@@ -1,0 +1,20 @@
+# 14: Partition worker with lease applies the queue copy
+
+**What to build:** Queued transactions now settle: a worker instance takes a lease on each partition it owns, reads that partition's Redis Stream one message at a time, and applies the transfer by writing the queue copy `<ref>_q` (APPLIED, or INFLIGHT when the inflight flag is set) under the same lock-and-version-check path the sync engine uses. Each partition has exactly one consumer cluster-wide, so transactions from the same source balance are applied in acceptance order (D-4), and when a worker dies its partitions move to another instance without losing or double-applying anything.
+
+**Blocked by:** 10: Split transactions (multi-source / multi-destination), 13: Queued transaction accepted with outbox relay
+
+**Status:** done
+
+- [ ] WHEN a worker instance starts THE SYSTEM SHALL compete for partition leases `ledger:lease:txn:{p}` (Redisson lock with watchdog renewal), trying each partition in turn and holding at most `ceil(N / instances) + 1` leases, and SHALL run exactly one virtual-thread consumer per held partition (04 §4, ADR 0001).
+- [ ] WHILE an instance holds a partition lease THE SYSTEM SHALL read `ledger:q:txn:{p}` through a single consumer group, handle one message at a time, and `XACK` only after the outcome is committed to Postgres (04 §3.1, §4).
+- [ ] WHEN a task is consumed THE SYSTEM SHALL bind the task's tenant, re-read the QUEUED parent from Postgres (the payload is never the source of truth), and acknowledge without effect if a terminal child already exists (04 §3.3, CG-2).
+- [ ] WHEN the worker applies a task THE SYSTEM SHALL run the 03 §4 apply path (sorted multi-lock, reference check, currency and precision checks, funds check, version-checked balance update) and insert the queue copy `<ref>_q` with `parent_transaction` = the parent, mapping QUEUED to APPLIED, or to INFLIGHT when the inflight flag is set, while the parent stays QUEUED (03 §2, IF-1, 11 §6).
+- [ ] WHEN the queue copy's reference already exists THE SYSTEM SHALL treat the task as processed and acknowledge it, so a redelivered or twice-published task has exactly one balance effect (CG-2, 04 §3.4).
+- [ ] WHEN a worker instance dies or loses Redis THE SYSTEM SHALL let its leases expire (watchdog stop, about 30s), let another instance acquire them, and redeliver unacknowledged messages with `XAUTOCLAIM` after the visibility timeout (04 §4).
+- [ ] WHEN the application shuts down gracefully THE SYSTEM SHALL stop taking new messages, finish or leave unacknowledged the one in progress, and release its partition leases (09 §5).
+- [ ] Failure outcomes (insufficient funds, lock contention, validation, other errors) are left unacknowledged for redelivery here; ticket 15 replaces this with the retry and reject policy.
+- [ ] Operators can see per-partition depth and lease owner at `/actuator/queues`, and metrics `ledger.queue.processing.duration` and `ledger.queue.depth` (tag partition), `ledger.transaction.duration{path=queued}` and `ledger.lock.wait{path=worker}` are exported; the consume span continues the trace from the payload's `traceparent` (09 §2).
+- [ ] Tests pass: strict FIFO per partition (N queued debits from one source produce queue copies whose apply order, by internal `id`, matches the parents' acceptance order); the kill-worker resilience test (kill the lease holder mid-stream; the lease moves and every QUEUED parent ends with exactly one queue copy) (10 §4); balances equal the sum of APPLIED rows afterwards (BAL-1); and the ported Blnk scenarios `TestProcessTransaction_AppliesQueuedTransaction`, `TestProcessTransaction_DuplicateReferenceAcks`, `TestProcessTransaction_MalformedPayload` and `TestRunWorkers_LifecycleStartsAndShutsDown`.
+- [ ] WHEN a queued split is accepted THE SYSTEM SHALL record each leg `<ref>_<n>` as its own QUEUED row with its own queue copy `<ref>_<n>_q`, partitioned by that leg's source, and the parent's status SHALL reflect its legs as Blnk does (03 §3 step 7, 03 §5).
+- [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

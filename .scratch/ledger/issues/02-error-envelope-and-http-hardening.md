@@ -1,0 +1,19 @@
+# 02: Error envelope and LedgerException hierarchy
+
+**What to build:** Every failure the service returns uses Blnk's error envelope with a stable error code, so existing Blnk clients can parse errors unchanged. Error codes come from a typed exception hierarchy where each exception carries its own code and HTTP status, never from matching message text. Every response also carries an `X-Request-Id` and the standard security headers, and an oversized request body is refused with 413 before it reaches any controller.
+
+**Blocked by:** 01: Walking skeleton
+
+**Status:** done
+
+- [ ] WHEN any request fails THE SYSTEM SHALL respond with `{"error": "<message>", "error_detail": {"code", "message", "details"}}`, using the HTTP status the error code carries in the 06 §3 catalogue (06 §1, §3).
+- [ ] THE SYSTEM SHALL derive every error code from a sealed exception hierarchy whose subclasses each carry their `ErrorCode`, and SHALL NOT classify errors by message substring; the full 06 §3 catalogue is defined, including the new `TXN_IDEMPOTENCY_MISMATCH`, `TENANT_NOT_FOUND` and `TENANT_SUSPENDED` codes (D-3, 06 §2).
+- [ ] WHEN a request body cannot be parsed THE SYSTEM SHALL respond 400 `GEN_MALFORMED_REQUEST`; WHEN no route matches THE SYSTEM SHALL respond 404 `GEN_NOT_FOUND`; WHEN an optimistic-lock failure escapes THE SYSTEM SHALL respond 409 `GEN_CONFLICT`; WHEN a `ResourceLockedException` escapes THE SYSTEM SHALL respond 423 `GEN_RESOURCE_LOCKED` with header `Retry-After: 1` (06 §2).
+- [ ] WHEN Bean Validation fails on a transaction, ledger, balance or account request THE SYSTEM SHALL use the legacy top-level `errors` key (the list or map of messages) instead of `error`, and still include `error_detail`; other validation failures use `error` with `GEN_VALIDATION_ERROR` or the entity's `<ENTITY>_VALIDATION_ERROR` code (06 §1, §2).
+- [ ] WHEN an unexpected exception escapes THE SYSTEM SHALL respond 500 `GEN_INTERNAL` with message exactly `"internal server error"`, and SHALL log the cause together with the request ID, never echoing internal messages to the client (06 §1).
+- [ ] THE SYSTEM SHALL provide the alternative envelope shapes for later use: the bare `{code, message, details, error_detail}` form for hook endpoints and `{"error": {code, message, details}, "error_detail": {…}}` for backup endpoints; legacy codes (`NOT_FOUND`, `CONFLICT`, `BAD_REQUEST`, `INVALID_INPUT`, `INTERNAL_SERVER_ERROR`, `RATE_LIMITED`) are accepted only as aliases and never emitted (06 §1, §2).
+- [ ] WHEN a request arrives with an `X-Request-Id` header THE SYSTEM SHALL echo it on the response; otherwise it SHALL generate one; the value is available to logging for the whole request (API-9).
+- [ ] THE SYSTEM SHALL set `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'` and `Cache-Control: no-store` on every response, including error responses, and add HSTS `max-age=31536000; includeSubDomains` only when the request is HTTPS or carries `X-Forwarded-Proto=https` (07 §6).
+- [ ] WHEN a non-multipart request body exceeds `ledger.http.max-request-body-size` (default 5MB) THE SYSTEM SHALL respond 413 `GEN_PAYLOAD_TOO_LARGE`; WHEN a multipart upload exceeds `spring.servlet.multipart.max-file-size` (default 256MB) THE SYSTEM SHALL respond 413 `GEN_PAYLOAD_TOO_LARGE`; `BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB` and `BLNK_SERVER_MAX_UPLOAD_SIZE_MB` map onto these (API-8, 07 §6, 09 §1.1). CORS stays disabled.
+- [ ] API slice tests SHALL cover the envelope for each mapped exception type, the legacy `errors` key, the security headers, request-ID echo and generation, and the 413 path; port the scenarios from Blnk's `api/errors_test.go`, `api/error_detail_api_test.go` and `api/middleware/request_size_test.go` (10 §4).
+- [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

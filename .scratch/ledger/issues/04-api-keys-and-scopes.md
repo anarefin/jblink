@@ -1,0 +1,20 @@
+# 04: API keys and scopes
+
+**What to build:** A tenant can create, list and revoke API keys with `resource:action` scopes, and use them in `X-Blnk-Key` instead of the master key. Every authenticated request is then checked against one central scope matrix that maps the path to a resource and the HTTP method to an action, exactly as Blnk does. Records created with a non-master key are stamped with `meta_data.BLNK_GENERATED_BY`, so the tenant can see which key wrote them.
+
+**Blocked by:** 03: Tenants, RLS and master-key auth
+
+**Status:** done
+
+- [ ] WHEN a caller sends `POST /api-keys` `{name*, scopes*[], owner*, expires_at*}` THE SYSTEM SHALL respond 201 with the ApiKey (`api_key_<uuid>` ID) including the plaintext `key` only in this response; the key is 32 `SecureRandom` bytes base64url-encoded, stored as its first 16 characters (`key_prefix`) and a bcrypt hash (cost 10–12) (01 §3.8, 07 §4.3, 05 §12).
+- [ ] WHEN a caller sends `GET /api-keys?owner=` THE SYSTEM SHALL return that owner's keys without plaintext; WHEN it sends `DELETE /api-keys/{id}?owner=` THE SYSTEM SHALL revoke the key (`is_revoked`, `revoked_at`) and respond 204; an unknown key → 404 `APIKEY_NOT_FOUND` (05 §12, 06 §3).
+- [ ] WHEN the master key manages keys without naming an `owner` THE SYSTEM SHALL respond 400 `APIKEY_OWNER_REQUIRED`; WHEN a non-master key lists, creates or revokes keys of another `owner_id` THE SYSTEM SHALL respond 403 `AUTH_CROSS_OWNER_ACCESS`; WHEN a key tries to create a key with scopes broader than its own THE SYSTEM SHALL respond 403 `AUTH_SCOPE_ESCALATION` (07 §4.3).
+- [ ] WHEN a request carries an API key in `X-Blnk-Key` THE SYSTEM SHALL find candidates by prefix through a `SECURITY DEFINER` lookup that works before the tenant is known, verify with bcrypt, and bind the key's tenant; a revoked or unknown key → 401 `AUTH_INVALID_API_KEY`, a key past `expires_at` → 401 `AUTH_EXPIRED_API_KEY` (02 §2.11, 07 §1, §4.3).
+- [ ] THE SYSTEM SHALL cache a verified key in Redis under `apikey:{prefix}` for 5 minutes and evict it on revoke, so a revoked key stops working immediately; `last_used_at` is updated asynchronously at most once a minute per key (07 §4.3).
+- [ ] THE SYSTEM SHALL map each request to a resource by its first path segment (`ledgers, balances, accounts, identities, transactions, balance-monitors, hooks, api-keys, search, reconciliation, metadata, backup`), with `refund-transaction` → transactions, `mocked-account` → accounts, `balances-snapshots` → balances, `multi-search` → search and `/{id}/metadata` → metadata; an unknown segment → 403 `AUTH_UNKNOWN_RESOURCE` (07 §5).
+- [ ] THE SYSTEM SHALL map GET/HEAD → read, POST/PUT/PATCH → write and DELETE → delete, except that `POST /*/filter`, `POST /multi-search` and `POST /search/{collection}` need only read; a scope that does not allow the resource and action → 403 `AUTH_INSUFFICIENT_PERMISSIONS`, and `*` wildcards work for both resource and action. The rules live in one central authorization table, not scattered annotations (07 §5).
+- [ ] WHEN a hook path is called without the master key or a `hooks:*` scope THE SYSTEM SHALL respond 403 `AUTH_MASTER_KEY_REQUIRED` (07 §5). The `tenant_admin` JWT role is added by ticket 12.
+- [ ] WHEN a POST body is sent with a non-master API key THE SYSTEM SHALL inject `meta_data.BLNK_GENERATED_BY = <api_key_id>` into it; master-key requests are not stamped (API-11). The JWT `<sub>` variant is added by ticket 12.
+- [ ] THE SYSTEM SHALL audit-log key create and revoke and auth failures, never logging plaintext keys or hashes (07 §11).
+- [ ] API slice tests SHALL cover the full scope matrix (each resource × action, the read-only POST exceptions, special-case segments, unknown resource), and security tests SHALL cover scope escalation and cross-owner access; port the scenarios from Blnk's `api/apikeys_test.go`, `api/apikeys_http_test.go`, `api/middleware/auth_test.go` and `database/api_key_test.go` (10 §4).
+- [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

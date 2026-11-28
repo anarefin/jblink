@@ -1,0 +1,20 @@
+# 21: Inflight auto-commit and auto-expiry
+
+**What to build:** An API consumer can place an inflight hold with `inflight_expiry_date` or `inflight_commit_date` and rely on the ledger to resolve it without a further call: at the expiry date the uncommitted remainder is voided, and at the commit date the remainder is committed. This works for holds made on the sync (`skip_queue`) and queued paths, survives worker restarts and redelivery, and never double-applies when a client commits or voids the hold manually around the same time. This is the safety net described in 11 §3 for hold-then-commit flows.
+
+**Blocked by:** 18: Scheduled transactions: ZSET delay mover, leader-elected, 20: Inflight hold, commit (partial/full), void, sync and queued, action idempotency
+
+**Status:** done
+
+- [ ] WHEN an inflight transaction is recorded with `inflight_expiry_date` THE SYSTEM SHALL schedule a delayed auto-void task on `ledger:q:inflight-expiry` with task ID `<txnId>:expiry`, due at that date, through the delay ZSET (IF-11, 03 §3 step 8, 04 §5, ADR 0001).
+- [ ] WHEN an inflight transaction is recorded with `inflight_commit_date` THE SYSTEM SHALL schedule a delayed auto-commit task on `ledger:q:inflight-expiry` with task ID `<txnId>`, due at that date (IF-11, 04 §5).
+- [ ] WHEN the same timer task ID is scheduled more than once (for example after an outbox or queue redelivery) THE SYSTEM SHALL keep exactly one pending task, deduplicated with a set cache that holds the task ID until it fires (04 §5).
+- [ ] WHEN an auto-expiry task fires and the hold has an uncommitted remainder THE SYSTEM SHALL void the remainder exactly as a manual void does: release `inflight_debit`/`inflight_credit` on both balances, insert a VOID child row, and write the `transaction.void` webhook outbox row, in one DB transaction under the balance locks (IF-4, IF-5, IF-11).
+- [ ] WHEN an auto-commit task fires and the hold has an uncommitted remainder THE SYSTEM SHALL commit the full remainder as a manual commit does, inserting an APPLIED child row (IF-2, IF-3, IF-5, IF-11).
+- [ ] WHEN a hold was partially committed before its expiry date THE SYSTEM SHALL void only the remainder at expiry, and the sum of APPLIED children plus the VOID child SHALL equal the original `precise_amount` (IF-2, IF-4).
+- [ ] WHEN a timer fires against a hold that is already fully committed, already voided, or not INFLIGHT THE SYSTEM SHALL acknowledge the task without retrying, change no balance, and count the outcome; retryable failures such as lock contention (423) SHALL be retried (IF-11, 04 §3.4).
+- [ ] WHEN a timer and a manual commit or void target the same hold concurrently THE SYSTEM SHALL serialize them on `inflight-action:{tenant}:{txnId}` so that exactly one effect is applied and the loser gets the normal `TXN_ALREADY_VOIDED` / `TXN_ALREADY_COMMITTED` outcome (04 §2, IF-8).
+- [ ] WHEN a timer task is redelivered after the child row was written THE SYSTEM SHALL treat it as already processed (the child row uses a deterministic reference, so the `(tenant_id, reference)` uniqueness makes the replay a no-op) (CG-2).
+- [ ] Every timer task SHALL carry `tenant_id` and run under that tenant's context, so a task only ever touches its own tenant's rows (07 §2, 07 §3). The timer dates stay in the `inflight_expiry_date` / `inflight_commit_date` columns as the durable record; leave a hook so the sweeper (17) can re-enqueue overdue timers that have no resolving child (04 §5).
+- [ ] Tests: unit tests on the injected `Clock` for due-time computation; an integration test (PG + Redis) for sync and queued holds with expiry and commit dates, partial-commit-then-expiry, and timer-versus-manual-void races; the end-to-end "inflight with auto-expiry" scenario in compose (10 §4); port Blnk's inflight expiry and auto-commit scenarios from `transaction_inflight*_test.go`. `ledger.inflight.commit.total` / `.void.total` count timer-driven actions (09 §2).
+- [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

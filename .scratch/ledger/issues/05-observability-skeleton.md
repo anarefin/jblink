@@ -1,0 +1,17 @@
+# 05: Observability skeleton
+
+**What to build:** An operator can scrape Prometheus metrics from `/metrics` with a bearer token, follow a request through OpenTelemetry traces, and read structured logs that carry the request, tenant and trace IDs, without ever seeing PII, secrets or API keys. Liveness and readiness health groups report the state of the database and Redis. This sets the conventions every later ticket follows when it adds its own `ledger.*` metrics.
+
+**Blocked by:** 03: Tenants, RLS and master-key auth
+
+**Status:** done
+
+- [ ] WHEN a client calls `GET /metrics` (an alias of the Actuator Prometheus endpoint) with `Authorization: Bearer <ledger.security.metrics-bearer-token>` THE SYSTEM SHALL return the Prometheus scrape; with no token → 401 `AUTH_METRICS_TOKEN_REQUIRED`; with a wrong token → 401 `AUTH_INVALID_BEARER_TOKEN`; in secure mode with no token configured → 403 `AUTH_METRICS_DISABLED` (07 §7, API-7). `BLNK_METRICS_BEARER_TOKEN` maps onto the property (09 §1.1).
+- [ ] THE SYSTEM SHALL register metrics under the `ledger.` prefix and SHALL add a `tenant` tag only when `ledger.metrics.tenant-tag-enabled=true` (default false), so tenant cardinality is opt-in (09 §2). Later tickets add the instruments in the 09 §2 table; this ticket provides the naming and tagging convention plus standard HTTP server, JVM and Hikari metrics.
+- [ ] WHEN `management.tracing.enabled=true` (mapped from `BLNK_ENABLE_OBSERVABILITY`) THE SYSTEM SHALL export traces over OTLP to the configured endpoint (`BLNK_MONITORING_DSN`) with W3C propagation, and SHALL create spans for HTTP requests and JDBC calls; Redisson, queue, outbox and webhook spans are added by the tickets that introduce them (09 §2).
+- [ ] WHEN the app runs in a non-local profile THE SYSTEM SHALL log structured JSON (`logging.structured.format.console=ecs`) with MDC keys `request_id`, `tenant_id`, `principal`, `trace_id` and `span_id` populated for every log line written during an authenticated request; `transaction_id` is filled by later tickets (09 §2).
+- [ ] THE SYSTEM SHALL never log PII, secrets, master keys, API keys, bearer tokens, or full request bodies of identity endpoints; a test SHALL drive requests carrying a master key, an API key and a metrics token and assert none of those values appear in the captured log output (09 §2, 10 §4 security).
+- [ ] WHEN a client calls `/actuator/health/liveness` or `/actuator/health/readiness` THE SYSTEM SHALL report the liveness and readiness groups, with readiness including `db` and `redis`, and `typesense` only when `ledger.search.typesense.url` is set; `/health` stays aliased and returns 503 `DOWN` when the database is unreachable (09 §2). The `outboxLag` readiness contributor is added by ticket 13.
+- [ ] WHEN an operator runs docker compose with the `tracing` profile THE SYSTEM SHALL start a trace backend (Jaeger, or Grafana Tempo with an OTel collector) that receives the app's spans; with the `monitoring` profile it SHALL start Prometheus, configured with the metrics bearer token, and Grafana (09 §5).
+- [ ] An integration test SHALL check the three `/metrics` auth outcomes plus a successful scrape, and a test SHALL check that a request's `X-Request-Id` and tenant appear in its log lines; port the scenarios from Blnk's `api/middleware/metrics_security_test.go` and `api/api_logging_test.go` (10 §4).
+- [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

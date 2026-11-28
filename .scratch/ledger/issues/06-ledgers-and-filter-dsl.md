@@ -1,0 +1,19 @@
+# 06: Ledgers and the shared filter DSL
+
+**What to build:** A tenant can create, fetch, rename and list ledgers, and query them with both Blnk's GET query filters (`<field>_<op>=<value>`) and the `POST /ledgers/filter` body DSL, with pagination and an optional total count. The tenant's general ledger appears to clients as `general_ledger_id`. The filter engine is built once here, with a per-entity field whitelist and bound parameters, so balances, transactions, identities and accounts reuse it later.
+
+**Blocked by:** 04: API keys and scopes, 05: Observability skeleton
+
+**Status:** done
+
+- [ ] WHEN a caller sends `POST /ledgers` `{name*, meta_data}` THE SYSTEM SHALL respond 201 with `{ledger_id, name, created_at, meta_data}`, where `ledger_id` is `ldg_<uuidv7>` and `created_at` is set by the server in UTC; a missing `name` → 400 with the legacy `errors` key (05 §2, 01 §3.1, 06 §1). The `ledger.created` webhook is emitted once webhooks exist (ticket 26).
+- [ ] WHEN a caller sends `GET /ledgers/{id}` THE SYSTEM SHALL respond 200 with the ledger, or 404 `LGR_NOT_FOUND`; `PUT /ledgers/{id}` `{name}` changes only `name` and responds 200 with the ledger (05 §2).
+- [ ] WHEN a ledger is read, listed or filtered THE SYSTEM SHALL present the tenant's general ledger as `ledger_id = "general_ledger_id"`, and WHEN a request names `general_ledger_id` THE SYSTEM SHALL resolve it to the tenant's own general ledger row, so two tenants each see only their own (02 §2.2, ID-3).
+- [ ] WHEN a caller sends `GET /ledgers` THE SYSTEM SHALL paginate with `limit` (default 10, max 100) and `offset`, and apply query filters of the form `<field>_<op>=<value>` with operators `eq ne gt gte lt lte in between like ilike isnull isnotnull` (`in` comma-separated up to 100 values, `between` as `a|b`), ignoring the reserved names `page, per_page, limit, offset, sort, order, order_by, logical_operator, include, with_queued, from_source, timestamp, owner, type` (05 §13.1).
+- [ ] WHEN a GET list has more than 20 filters, a value over 1000 characters, an unknown field or an invalid operator THE SYSTEM SHALL respond 400 `GEN_VALIDATION_ERROR` with the problems listed in both `details` and `errors` (05 §13.1).
+- [ ] WHEN a caller sends `POST /ledgers/filter` with `{filters[], logical_operator, limit, offset, sort_by, sort_order, include_count}` THE SYSTEM SHALL apply the filters combined by `and` (default) or `or`, sort by any allowed field (`sort_order` default `desc`), page with `limit` 1–100 (default 20), and return a bare array, or `{data, total_count}` when `include_count=true` (05 §13.2).
+- [ ] THE SYSTEM SHALL accept only whitelisted fields per entity (ledgers: `ledger_id, name, created_at, meta_data`) and `meta_data.<key>` paths whose key matches `^[a-zA-Z][a-zA-Z0-9_]*$`, compiled to a JSONB lookup with a numeric cast for numeric comparisons; field names are never concatenated into SQL and every value is a bound parameter (05 §13.2).
+- [ ] THE SYSTEM SHALL build the filter engine generically from a per-entity whitelist so later tickets register the balances, transactions, identities and accounts field lists from 05 §13.2 (including the transactions virtual field `balance_id`) without new parsing code.
+- [ ] WHEN a key with `ledgers:read` calls `POST /ledgers/filter` THE SYSTEM SHALL allow it, and WHEN it calls `POST /ledgers` THE SYSTEM SHALL respond 403 `AUTH_INSUFFICIENT_PERMISSIONS` (07 §5).
+- [ ] Tests SHALL port the scenarios from Blnk's `api/ledger_api_test.go`, `ledger_test.go`, `database/ledger_test.go`, `api/filter_helper_test.go` and `internal/filter/filter_test.go`, plus a SQL-injection test showing a hostile field name or `meta_data` key is rejected and a hostile value is matched literally (10 §4).
+- [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.
