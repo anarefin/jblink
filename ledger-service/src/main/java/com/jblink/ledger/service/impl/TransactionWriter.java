@@ -111,6 +111,8 @@ public class TransactionWriter {
     inflightTimers.record(t);
     // Ticket 26: transaction.applied / .inflight commits with the row (D-2).
     ledgerEvents.transaction(t);
+    // Ticket 37: the lineage work of a tracked balance commits with the row (08 §6, D-2).
+    ledgerEvents.lineage(t, source, destination);
     return TransactionRows.toModel(saved, t.skipQueue());
   }
 

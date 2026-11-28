@@ -1,8 +1,10 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.util.IdGenerator;
+import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.service.config.OutboxProperties;
+import com.jblink.ledger.service.domain.Lineage;
 import com.jblink.ledger.service.domain.WebhookEvents;
 import com.jblink.ledger.service.model.MetadataUpdated;
 import com.jblink.ledger.service.outbox.OutboxEventType;
@@ -12,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -48,6 +51,13 @@ public class LedgerEvents {
 
   static final String LEDGER_AGGREGATE = "ledger";
   static final String IDENTITY_AGGREGATE = "identity";
+
+  /**
+   * Lineage events (ticket 37) are not ordered by the relay: the processor itself waits for a
+   * balance's earlier unfinished lineage events (08 §6).
+   */
+  static final String LINEAGE_AGGREGATE = "lineage";
+
   static final String EVENT = "event";
 
   private final OutboxEventRepository outbox;
@@ -140,6 +150,39 @@ public class LedgerEvents {
                 event + ":" + eventId,
                 payload,
                 properties.maxAttempts())));
+  }
+
+  /**
+   * The {@code LINEAGE} event (ticket 37; 08 §6, D-2) of an applied row whose source is tracked, or
+   * whose destination is tracked and which names a {@code BLNK_LINEAGE_PROVIDER}; nothing
+   * otherwise. Deduplicated by {@code transaction_id}. Returns the outbox id, or {@code null} when
+   * no event was needed.
+   */
+  public @Nullable Long lineage(
+      PreparedTransaction row, BalanceEntity source, BalanceEntity destination) {
+    String provider = Lineage.provider(row.metaData());
+    Lineage.Type type =
+        Lineage.typeOf(provider, source.isTrackFundLineage(), destination.isTrackFundLineage());
+    if (type == null) {
+      return null;
+    }
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("transaction_id", row.transactionId());
+    payload.put("lineage_type", type.wire());
+    payload.put("source_balance_id", source.getBalanceId());
+    payload.put("destination_balance_id", destination.getBalanceId());
+    payload.put("provider", provider == null ? "" : provider);
+    payload.put("inflight", row.inflight());
+    return publish(
+            List.of(
+                outbox.insert(
+                    OutboxEventType.LINEAGE.name(),
+                    LINEAGE_AGGREGATE,
+                    row.transactionId(),
+                    row.transactionId(),
+                    payload,
+                    properties.maxAttempts())))
+        .getFirst();
   }
 
   private long transactionRow(PreparedTransaction row) {
