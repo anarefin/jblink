@@ -1,0 +1,27 @@
+{
+  "transaction_id": "txn_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "fund_allocation": [
+    {
+      "provider": "stripe",
+      "amount": 3000
+    }
+  ],
+  "shadow_transactions": [
+    {
+      "transaction_id": "txn_9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
+      "amount": 30,
+      "precise_amount": 3000,
+      "precision": 100,
+      "reference": "pay_ref_release_stripe",
+      "currency": "USD",
+      "source": "bln_4f2d1a3b-2c1d-4e5f-8a9b-0c1d2e3f4a5b",
+      "destination": "bln_7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928",
+      "status": "APPLIED",
+      "meta_data": {
+        "_shadow_for": "txn_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "_provider": "stripe",
+        "_lineage_type": "release"
+      }
+    }
+  ]
+}
