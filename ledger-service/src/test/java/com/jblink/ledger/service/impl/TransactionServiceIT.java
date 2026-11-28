@@ -196,7 +196,8 @@ class TransactionServiceIT {
     assertThat(get(dst).precision()).isNull();
   }
 
-  // TXN-4: under the lock an existing reference is refused before any balance is written.
+  // TXN-4: under the lock an existing reference is refused before any balance is written; with
+  // replay on (D-13) a different request under it is a mismatch.
   @Test
   void aDuplicateReferenceIsRefusedWithBlnksMessage() {
     String src = balance("USD", null);
@@ -206,7 +207,7 @@ class TransactionServiceIT {
 
     assertCode(
         () -> record(txn("2", dst, src).reference(reference).allowOverdraft().build()),
-        ErrorCode.TXN_DUPLICATE_REFERENCE,
+        ErrorCode.TXN_IDEMPOTENCY_MISMATCH,
         "reference " + reference + " has already been used");
     assertThat(get(dst).balance()).isEqualTo(BigInteger.valueOf(100));
   }

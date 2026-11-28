@@ -68,6 +68,15 @@ public class TransactionApplier {
    *     acquired within {@code ledger.transaction.lock-wait-timeout}; nothing is written then
    */
   public Transaction apply(String tenantId, PreparedTransaction t, Path path) {
+    return apply(tenantId, t, path, null);
+  }
+
+  /**
+   * {@link #apply(String, PreparedTransaction, Path)}, storing {@code requestFingerprint} on the
+   * row (03 §3.1; only the row that carries the client's reference has one).
+   */
+  public Transaction apply(
+      String tenantId, PreparedTransaction t, Path path, byte @Nullable [] requestFingerprint) {
     List<String> keys = BalanceLockKeys.of(tenantId, List.of(t.source(), t.destination()));
     long started = System.nanoTime();
     BalanceLocker.Held held;
@@ -84,7 +93,7 @@ public class TransactionApplier {
       throw locked(path, null);
     }
     try (held) {
-      return writer.write(t);
+      return writer.write(t, requestFingerprint);
     }
   }
 

@@ -209,6 +209,40 @@ class SplitTransactionsIT {
     balanceOf(src).body("debit_balance", equalTo(1000));
   }
 
+  // 03 §3.1, TE-2b: a split under a reference already stored by another request is a mismatch,
+  // because the split lists are fingerprinted; nothing moves.
+  @Test
+  void aSplitReusingAStoredReferenceIsAnIdempotencyMismatch() {
+    String src = balance();
+    String a = balance();
+    String reference = "ref_" + UUID.randomUUID();
+    Map<String, Object> first = single(src, a, reference);
+    first.put("amount", 10);
+    String stored =
+        as(master)
+            .body(first)
+            .post("/transactions")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("transaction_id");
+
+    Map<String, Object> split = base(reference);
+    split.put("amount", 10);
+    split.put("allow_overdraft", true);
+    split.put("source", src);
+    split.put("destinations", List.of(Map.of("identifier", a, "distribution", "left")));
+    as(master)
+        .body(split)
+        .post("/transactions")
+        .then()
+        .statusCode(409)
+        .body("error_detail.code", equalTo("TXN_IDEMPOTENCY_MISMATCH"))
+        .body("error_detail.details.transaction_id", equalTo(stored));
+    balanceOf(a).body("credit_balance", equalTo(1000)).body("version", equalTo(2));
+    as(master).body(single(src, a, reference + "_1")).post("/transactions").then().statusCode(201);
+  }
+
   // A failing leg returns its own error (Blnk); earlier legs stay applied until ticket 23.
   @Test
   void aFailingLegReturnsItsError() {

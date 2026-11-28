@@ -9,9 +9,11 @@ import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.service.SplitTransactionService;
+import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.SplitAllocation;
 import com.jblink.ledger.service.domain.SplitAllocation.Leg;
 import com.jblink.ledger.service.domain.SplitAllocation.Share;
+import com.jblink.ledger.service.domain.SplitFingerprint;
 import com.jblink.ledger.service.domain.TransactionHash;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Distribution;
@@ -47,6 +49,8 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
   private final IndicatorResolver indicators;
   private final TransactionApplier applier;
   private final IdGenerator ids;
+  private final TransactionReplays replays;
+  private final boolean idempotentReplay;
   private final MeterRegistry meters;
 
   public SplitTransactionServiceImpl(
@@ -54,11 +58,15 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       IndicatorResolver indicators,
       TransactionApplier applier,
       IdGenerator ids,
+      TransactionReplays replays,
+      TransactionProperties properties,
       ObjectProvider<MeterRegistry> meters) {
     this.preparer = preparer;
     this.indicators = indicators;
     this.applier = applier;
     this.ids = ids;
+    this.replays = replays;
+    this.idempotentReplay = properties.idempotentReplay();
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -73,6 +81,17 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, original.transactionId());
       boolean onSources = !request.sources().isEmpty();
       List<Distribution> side = onSources ? request.sources() : request.destinations();
+      if (idempotentReplay) {
+        // 03 §3.1: a row already carrying the bare reference answers by the match rule. A sync
+        // split never stores one, so its own retry fails on <ref>_1 instead.
+        byte[] fingerprint =
+            SplitFingerprint.of(request, original.preciseAmount(), original.precision());
+        var replayed = replays.find(base.reference(), fingerprint, base.skipQueue());
+        if (replayed.isPresent()) {
+          return new SplitTransaction(
+              replayed.get().transaction(), request.sources(), request.destinations(), true);
+        }
+      }
 
       List<Leg> legs =
           SplitAllocation.legs(
@@ -112,7 +131,8 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       return new SplitTransaction(
           TransactionRows.toModel(TransactionRows.toEntity(original), true),
           onSources ? written : List.of(),
-          onSources ? List.of() : written);
+          onSources ? List.of() : written,
+          false);
     } catch (LedgerException e) {
       LedgerMetrics.counter(
               meters, TransactionServiceImpl.REJECTED_METRIC, "reason", e.code().name())
