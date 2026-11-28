@@ -2,11 +2,14 @@ package com.jblink.ledger.queue.config;
 
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.queue.producer.RedisQueueBackpressure;
+import com.jblink.ledger.queue.scheduler.InflightTimerSweepSource;
 import com.jblink.ledger.queue.scheduler.LeaderElectedJob;
 import com.jblink.ledger.queue.scheduler.OverdueSweeper;
 import com.jblink.ledger.queue.scheduler.RedisRecoveryRunLog;
 import com.jblink.ledger.queue.scheduler.ScheduledTransactionSweepSource;
 import com.jblink.ledger.queue.scheduler.SweepSource;
+import com.jblink.ledger.service.InflightTimerRecovery;
+import com.jblink.ledger.service.InflightTimerScheduler;
 import com.jblink.ledger.service.OverdueScheduledTransactions;
 import com.jblink.ledger.service.QueueBackpressure;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
@@ -57,16 +60,28 @@ public class QueueRecoveryConfiguration {
 
   @Bean
   SweepSource scheduledTransactionSweepSource(
+      RedissonClient redisson,
       OverdueScheduledTransactions scheduled,
       IdGenerator ids,
       QueueProperties queue,
       RecoveryProperties recovery) {
     return new ScheduledTransactionSweepSource(
+        redisson,
         scheduled,
         ids,
         queue.numberOfQueues(),
         recovery.scheduledGrace(),
         recovery.sweepBatchSize());
+  }
+
+  /** Ticket 21's timers, rebuilt from the inflight date columns when Redis lost them. */
+  @Bean
+  SweepSource inflightTimerSweepSource(
+      InflightTimerRecovery timers,
+      ObjectProvider<InflightTimerScheduler> scheduler,
+      RecoveryProperties recovery) {
+    return new InflightTimerSweepSource(
+        timers, scheduler, recovery.scheduledGrace(), recovery.sweepBatchSize());
   }
 
   @Bean

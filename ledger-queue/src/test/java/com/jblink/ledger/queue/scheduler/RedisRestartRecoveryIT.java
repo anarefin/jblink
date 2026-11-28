@@ -223,6 +223,53 @@ class RedisRestartRecoveryIT {
     awaitExactlyOneAppliedCopyEach(List.of(parent));
   }
 
+  // Ticket 21's timers are swept too: a hold whose auto-void timer Redis lost is voided once it is
+  // overdue by more than scheduled-grace.
+  @Test
+  void anInflightExpiryTimerLostWithRedisStillVoidsTheHold() {
+    String src = balance();
+    String dst = balance();
+    Instant expiry = clock.instant().plus(Duration.ofMinutes(5)).truncatedTo(ChronoUnit.SECONDS);
+    NewTransaction hold =
+        new NewTransaction(
+            new BigDecimal("1"),
+            null,
+            100,
+            "ref_" + UUID.randomUUID(),
+            "hold",
+            "USD",
+            src,
+            dst,
+            true,
+            BigDecimal.ZERO,
+            true,
+            false,
+            true,
+            null,
+            null,
+            expiry,
+            null,
+            Map.of());
+    Transaction held = as(() -> transactions.record(hold));
+    await()
+        .atMost(Duration.ofSeconds(20))
+        .until(() ->
+            redisson
+                    .getScoredSortedSet(RedisInflightTimerScheduler.ZSET, StringCodec.INSTANCE)
+                    .size()
+                > 0);
+
+    redisson.getKeys().flushall();
+    clock.set(expiry.plus(Duration.ofMinutes(3)));
+    assertThat(sweeperJob.tick()).isTrue();
+
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(() ->
+            assertThat(children(held.transactionId()))
+                .contains(held.transactionId() + "_void_timer:VOID"));
+  }
+
   private void awaitAllPublished(int tasks) {
     await().atMost(Duration.ofSeconds(20)).until(() -> waitingTasks() >= tasks);
   }

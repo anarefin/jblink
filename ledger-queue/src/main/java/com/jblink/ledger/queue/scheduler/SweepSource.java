@@ -2,24 +2,22 @@ package com.jblink.ledger.queue.scheduler;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Delayed work recorded in Postgres that the sweeper re-enqueues when it is overdue (04 §5). The
- * scheduled transactions are one source ({@link ScheduledTransactionSweepSource}); ticket 21
- * registers the inflight auto-commit and auto-expiry dates as another.
+ * scheduled transactions are one source ({@link ScheduledTransactionSweepSource}), the inflight
+ * auto-commit and auto-expiry dates of ticket 21 another ({@link InflightTimerSweepSource}).
  */
 public interface SweepSource {
 
   /**
    * One overdue item to enqueue again.
    *
-   * @param id identifies the item for the re-enqueue cooldown (a transaction id, or {@code
-   *     <txnId>:expiry})
-   * @param stream the stream it is added to
-   * @param fields the stream entry
+   * @param id identifies the item for the re-enqueue cooldown (a transaction id, or an inflight
+   *     timer's task id such as {@code <txnId>:expiry})
+   * @param enqueue puts it back on its queue
    */
-  record Item(String id, String stream, Map<String, String> fields) {}
+  record Item(String id, Runnable enqueue) {}
 
   /** A bounded name, the metric tag of this source. */
   String name();

@@ -7,6 +7,10 @@ import com.jblink.ledger.service.model.TransactionTask;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import org.redisson.api.RedissonClient;
+import org.redisson.api.stream.StreamAddArgs;
+import org.redisson.client.codec.StringCodec;
 
 /**
  * SCHEDULED parents whose {@code scheduled_for} passed more than {@code scheduled-grace} ago and
@@ -16,6 +20,7 @@ import java.util.List;
  */
 public class ScheduledTransactionSweepSource implements SweepSource {
 
+  private final RedissonClient redisson;
   private final OverdueScheduledTransactions scheduled;
   private final IdGenerator ids;
   private final int numberOfQueues;
@@ -23,11 +28,13 @@ public class ScheduledTransactionSweepSource implements SweepSource {
   private final int batchSize;
 
   public ScheduledTransactionSweepSource(
+      RedissonClient redisson,
       OverdueScheduledTransactions scheduled,
       IdGenerator ids,
       int numberOfQueues,
       Duration grace,
       int batchSize) {
+    this.redisson = redisson;
     this.scheduled = scheduled;
     this.ids = ids;
     this.numberOfQueues = numberOfQueues;
@@ -43,12 +50,18 @@ public class ScheduledTransactionSweepSource implements SweepSource {
   @Override
   public List<Item> overdue(String tenantId, Instant now) {
     return scheduled.findOverdueScheduled(now.minus(grace), batchSize).stream()
-        .map(row ->
-            new Item(
-                row.transactionId(),
-                Partitions.stream(Partitions.of(row.source(), numberOfQueues)),
-                new TransactionTask(tenantId, ids.next("txn"), row.transactionId(), now, 0, null)
-                    .toFields()))
+        .map(row -> {
+          String stream = Partitions.stream(Partitions.of(row.source(), numberOfQueues));
+          Map<String, String> fields =
+              new TransactionTask(tenantId, ids.next("txn"), row.transactionId(), now, 0, null)
+                  .toFields();
+          return new Item(
+              row.transactionId(),
+              () ->
+                  redisson
+                      .<String, String>getStream(stream, StringCodec.INSTANCE)
+                      .add(StreamAddArgs.entries(fields)));
+        })
         .toList();
   }
 }

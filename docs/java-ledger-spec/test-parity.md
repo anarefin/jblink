@@ -374,6 +374,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestAssertEnqueueAllowedDisabled` | `QueueBackpressureTest.testAssertEnqueueAllowedDisabled` | Ported |
 | `TestRecoverQueuedTransactions` | `TransactionRecoveryIT` | Ported; a threshold below 2m is 400 `GEN_VALIDATION_ERROR` (ticket 17) where Blnk clamps it |
 | (new) Redis restart, recovery and the sweeper re-drive every row to one queue copy (10 §4) | `RedisRestartRecoveryIT.afterARedisRestartRecoveryAndTheSweeperReDriveEveryRowToExactlyOneQueueCopy` | New (Toxiproxy in front of a restarted Redis) |
+| (new) Redis flushed, an overdue inflight still expires (04 §5, ticket 21 timers) | `RedisRestartRecoveryIT.anInflightExpiryTimerLostWithRedisStillVoidsTheHold` | New; the sweeper reschedules timers from `InflightTimerRecovery`, and the inflight workers re-create their consumer group after `NOGROUP` |
 | (new) low `maxmemory` gives 503 and persists nothing (04 §7) | `QueueBackpressureIT` | New |
 | (new) verdict cached for `check-interval`, fail-open counted | `QueueBackpressureTest.theVerdictIsCachedForTheCheckInterval`, `aFailingCheckFailsOpenAndIsCounted` | New |
 | (new) per-tenant pending quota (07 §3) | `QueueRecoveryIT.aTenantAtItsPendingQuotaIsRefusedAndOthersAreNot` | New |

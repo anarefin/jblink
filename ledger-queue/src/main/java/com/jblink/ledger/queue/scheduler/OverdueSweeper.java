@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.util.List;
 import org.redisson.api.RBucket;
 import org.redisson.api.RedissonClient;
-import org.redisson.api.stream.StreamAddArgs;
 import org.redisson.client.codec.StringCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,12 +88,14 @@ public class OverdueSweeper {
         if (!marker.setIfAbsent(now.toString(), cooldown)) {
           continue;
         }
-        redisson
-            .<String, String>getStream(item.stream(), StringCodec.INSTANCE)
-            .add(StreamAddArgs.entries(item.fields()));
+        try {
+          item.enqueue().run();
+        } catch (RuntimeException e) {
+          marker.delete();
+          throw e;
+        }
         LedgerMetrics.counter(meters, METRIC, "source", source.name()).increment();
-        log.info(
-            "sweeper re-enqueued overdue {} {} on {}", source.name(), item.id(), item.stream());
+        log.info("sweeper re-enqueued overdue {} {}", source.name(), item.id());
         enqueued++;
       }
     }
