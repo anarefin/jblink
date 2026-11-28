@@ -106,7 +106,35 @@ class SearchReindexControllerTest {
     assertThat(r).bodyJson().extractingPath("$.progress.batch_size").isEqualTo(1000);
   }
 
-  // Blnk: an empty or unreadable body starts with the default batch size.
+  // 05 §10 gives no range: batch_size is 1 to 1000 (the default and the cap).
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(
+      strings = {"0", "-1", "1001", "1000000000000", "1.5", "\"50\"", "null", "true"})
+  void anOutOfRangeOrNonIntegerBatchSizeIs400(String value) {
+    MvcTestResult r = post(master(), "{\"batch_size\":" + value + "}");
+
+    assertThat(r).hasStatus(400);
+    assertThat(r)
+        .bodyJson()
+        .extractingPath("$.error_detail.code")
+        .isEqualTo("GEN_VALIDATION_ERROR");
+    verify(reindex, never()).start(org.mockito.ArgumentMatchers.any(), anyInt());
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(ints = {1, 1000})
+  void theRangeLimitsAreAccepted(int value) {
+    given(reindex.start(TENANT, value)).willReturn(new SearchReindexService.Start(true, RUNNING));
+    assertThat(post(master(), "{\"batch_size\":" + value + "}")).hasStatus(202);
+  }
+
+  @Test
+  void aBodyThatIsNotJsonIs400() {
+    assertThat(post(master(), "not json")).hasStatus(400);
+    verify(reindex, never()).start(org.mockito.ArgumentMatchers.any(), anyInt());
+  }
+
+  // Blnk: an empty body, or one without batch_size, starts with the default batch size.
   @Test
   void noBodyOrNoBatchSizeUsesTheDefault() {
     given(reindex.start(eq(TENANT), anyInt()))

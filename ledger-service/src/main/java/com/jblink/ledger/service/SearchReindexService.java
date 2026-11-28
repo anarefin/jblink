@@ -18,6 +18,9 @@ public interface SearchReindexService {
   /** The batch size when the caller sends none (05 §10). */
   int DEFAULT_BATCH_SIZE = 1000;
 
+  /** The largest batch: 05 §10 gives no range, so the default is also the cap. */
+  int MAX_BATCH_SIZE = 1000;
+
   /** Whether search is configured; when not, reindexing is unavailable (08 §4). */
   boolean enabled();
 
@@ -25,7 +28,7 @@ public interface SearchReindexService {
    * Starts a background reindex of the scope, unless one is already running there.
    *
    * @param batchSize rows read and upserted together; {@code <= 0} means {@link
-   *     #DEFAULT_BATCH_SIZE}
+   *     #DEFAULT_BATCH_SIZE}, and more than {@link #MAX_BATCH_SIZE} is clamped to it
    */
   Start start(@Nullable String tenantId, int batchSize);
 

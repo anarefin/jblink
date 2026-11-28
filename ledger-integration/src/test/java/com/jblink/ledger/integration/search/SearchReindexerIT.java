@@ -168,6 +168,13 @@ class SearchReindexerIT {
     awaitFinished(r, tenantA);
   }
 
+  // Callers other than the API (the CLI) are clamped to the 1000 cap too.
+  @Test
+  void aBatchSizeAboveTheCapIsClamped() {
+    SearchReindexer r = reindexer(Duration.ofMinutes(30));
+    assertThat(r.run(tenantA, 1_000_000).progress().batchSize()).isEqualTo(1000);
+  }
+
   // Blnk TestReindexProgressLifecycle: no reindex started yet.
   @Test
   void noProgressBeforeTheFirstReindex() {

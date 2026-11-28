@@ -4,6 +4,7 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.UnauthorizedException;
+import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.SearchReindexService;
 import com.jblink.ledger.service.model.ReindexProgress;
@@ -102,17 +103,38 @@ public class SearchReindexController {
     return null;
   }
 
-  /** {@code batch_size}, or 0 (the default) when absent or the body is unreadable, as in Blnk. */
+  /**
+   * {@code batch_size}, or 0 (the default) when the body or the field is absent. 05 §10 gives no
+   * range, so it is an integer from 1 to {@value SearchReindexService#MAX_BATCH_SIZE} (the default
+   * is also the cap); anything else, or a body that is not a JSON object, is {@code
+   * GEN_VALIDATION_ERROR}.
+   */
   private int batchSize(@Nullable String body) {
     if (body == null || body.isBlank()) {
       return 0;
     }
+    JsonNode root;
     try {
-      JsonNode size = json.readTree(body).get("batch_size");
-      return size != null && size.canConvertToInt() ? size.intValue() : 0;
+      root = json.readTree(body);
     } catch (JacksonException e) {
+      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, "invalid request body");
+    }
+    if (root == null || !root.isObject()) {
+      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, "invalid request body");
+    }
+    JsonNode size = root.get("batch_size");
+    if (size == null) {
       return 0;
     }
+    if (!size.isIntegralNumber()
+        || !size.canConvertToInt()
+        || size.intValue() < 1
+        || size.intValue() > SearchReindexService.MAX_BATCH_SIZE) {
+      throw new ValidationException(
+          ErrorCode.GEN_VALIDATION_ERROR,
+          "batch_size must be an integer between 1 and " + SearchReindexService.MAX_BATCH_SIZE);
+    }
+    return size.intValue();
   }
 
   private static ResponseEntity<Object> disabled() {

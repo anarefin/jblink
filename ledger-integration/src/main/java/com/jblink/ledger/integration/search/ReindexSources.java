@@ -7,6 +7,7 @@ import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.IdentityService;
 import com.jblink.ledger.service.LedgerService;
+import com.jblink.ledger.service.SearchReindexService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.FilteredPage;
@@ -66,8 +67,10 @@ final class ReindexSources {
     };
   }
 
+  /** One page, never larger than {@link SearchReindexService#MAX_BATCH_SIZE} rows. */
   private static FilterQuery query(int limit, int offset, boolean count) {
+    int bounded = Math.clamp(limit, 1, SearchReindexService.MAX_BATCH_SIZE);
     return new FilterQuery(
-        List.of(), LogicalOperator.AND, limit, offset, null, SortOrder.ASC, count);
+        List.of(), LogicalOperator.AND, bounded, offset, null, SortOrder.ASC, count);
   }
 }

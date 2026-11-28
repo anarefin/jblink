@@ -124,7 +124,8 @@ public class SearchReindexer implements SearchReindexService {
 
   private Start begin(@Nullable String tenantId, int requestedBatch, boolean background) {
     requireEnabled();
-    int batchSize = requestedBatch <= 0 ? DEFAULT_BATCH_SIZE : requestedBatch;
+    int batchSize =
+        requestedBatch <= 0 ? DEFAULT_BATCH_SIZE : Math.min(requestedBatch, MAX_BATCH_SIZE);
     ReindexStore.Scope scope = new ReindexStore.Scope(tenantId);
     Instant now = clock.instant();
     Instant deadline = now.plus(timeout);
