@@ -125,6 +125,13 @@ As built (ticket 08):
 | `POST /identities/{id}/tokenize` | `{fields*:[…]}` (non-empty) | 200 `{message:"Fields tokenized successfully"}` |
 | `POST /identities/{id}/detokenize` | `{fields:[…]}`; empty means all | 200 `{fields:{name:value}}` |
 
+As built (ticket 29):
+- Every field is optional (organisation identities need no name). `dob` is a date or an RFC 3339 timestamp; the response carries Blnk's field order, `""` for unset text and Go's zero time for an unset `dob`. A bad `dob` is 400 `IDT_VALIDATION_ERROR`. `GET /identities` pages by 20.
+- `PUT` sets each non-empty field and merges `meta_data`; a body with nothing in it is 400 `GEN_BAD_REQUEST` `"No fields provided for update"`. A new value for a tokenized field is tokenized again. `meta_data.tokenized_fields` is server-owned: create, `PUT` and `POST /{idt_…}/metadata` drop it from the client's patch.
+- `DELETE` while a balance (or, from ticket 30, an account) names the identity is 409 `GEN_CONFLICT`. `POST /balances` with an `identity_id` the tenant does not have is 400 `GEN_BAD_REQUEST` `"Invalid identity ID"`.
+- Field names are snake_case (`first_name`); Blnk's camelCase (`firstName`) is accepted. `tokenized_fields` is stored as `{"first_name": true}` and listed in snake_case. Tokenize defaults to the format-preserving form (as Blnk); `?mode=standard` stores the bare AES-GCM token. A batch tokenize is all or nothing.
+- Errors: a non-tokenizable field 400 `IDT_FIELD_NOT_TOKENIZABLE`; already tokenized 409 `IDT_FIELD_ALREADY_TOKENIZED`; detokenizing a field that is not tokenized 400 `IDT_FIELD_NOT_TOKENIZED`; no key 403 `IDT_TOKENIZATION_DISABLED`; an empty `fields` on batch tokenize 400 `GEN_VALIDATION_ERROR`.
+
 ## 8. Accounts
 | Method & path | Request | Success |
 |---|---|---|
