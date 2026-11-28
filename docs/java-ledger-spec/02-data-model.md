@@ -58,6 +58,7 @@ CREATE INDEX ON ledger.identity (tenant_id, created_at DESC);
 CREATE INDEX ON ledger.identity (tenant_id, country, created_at DESC);
 ```
 Blnk declares `first_name` and `last_name` NOT NULL but never validates them on the API, so this schema makes them nullable to allow organisation identities. Tokenized values are stored in the same columns as `TEXT`.
+- As built (`V29.1__identity.sql`, ticket 29): the table above with RLS, `ledger_app` may DELETE (hard delete, 08 §7), and `balances_identity_id_fkey` now ties `balances.identity_id` to it (ruling 3). Foreign-key checks bypass RLS, so the balance service checks the identity under RLS first.
 
 ### 2.4 balances
 ```sql

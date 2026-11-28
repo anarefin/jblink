@@ -2,6 +2,7 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.service.BalanceService;
+import com.jblink.ledger.service.IdentityService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.WebhookBodies;
@@ -22,7 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <ul>
  *   <li>{@code transaction.*}: the transaction row named by {@code transaction_id};
- *   <li>{@code balance.created}, {@code ledger.created}: the entity;
+ *   <li>{@code balance.created}, {@code ledger.created}, {@code identity.created}: the entity (an
+ *       identity as stored, so a tokenized field is sent as its token);
  *   <li>{@code <entity>.metadata.updated}: the entity with the {@code meta_data} that update
  *       stored, plus its {@code event_id} and {@code timestamp} (Blnk {@code
  *       metadataUpdatedWebhookData}); when only child rows matched, the id and {@code meta_data};
@@ -45,12 +47,17 @@ public class WebhookBodiesImpl implements WebhookBodies {
   private final TransactionQueryService transactions;
   private final BalanceService balances;
   private final LedgerService ledgers;
+  private final IdentityService identities;
 
   public WebhookBodiesImpl(
-      TransactionQueryService transactions, BalanceService balances, LedgerService ledgers) {
+      TransactionQueryService transactions,
+      BalanceService balances,
+      LedgerService ledgers,
+      IdentityService identities) {
     this.transactions = transactions;
     this.balances = balances;
     this.ledgers = ledgers;
+    this.identities = identities;
   }
 
   @Override
@@ -80,6 +87,9 @@ public class WebhookBodiesImpl implements WebhookBodies {
     }
     if (event.equals(WebhookEvents.LEDGER_CREATED)) {
       return ledgers.get(required(payload, "ledger_id"));
+    }
+    if (event.equals(WebhookEvents.IDENTITY_CREATED)) {
+      return identities.get(required(payload, "identity_id"));
     }
     Map<String, Object> rest = new LinkedHashMap<>(payload);
     rest.remove(LedgerEvents.EVENT);
@@ -115,6 +125,7 @@ public class WebhookBodiesImpl implements WebhookBodies {
       case "transaction" -> transactions.get(id);
       case "balance" -> balances.get(id, false);
       case "ledger" -> ledgers.get(id);
+      case "identity" -> identities.get(id);
       default -> null;
     };
   }

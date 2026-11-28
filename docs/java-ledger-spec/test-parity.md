@@ -176,7 +176,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) D-14 sync-path guard, worker `enable-queued-checks` (TE-4, TE-5) | `QueuedDebitGuardIT`, `QueuedDebitRuleTest`, `SyncVersusQueuedConcurrencyIT.queuedDebitsAcceptedFirstAreNeverStarvedByConcurrentSyncDebits` | New (10 §4 concurrency row) |
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
-| `TestUpdateBalanceIdentity*`, monitor, snapshot, at-time and lineage tests | Tickets 29, 21–25 and later | Pending |
+| `TestUpdateBalanceIdentity*`, monitor, snapshot, at-time and lineage tests | Later tickets (`PUT /balances/{id}/identity` and `include[]=identity` were not in ticket 29) | Pending |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyBlnksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
 | (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
@@ -298,7 +298,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
 | Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `WebhookOutboxIT.aMetadataUpdateWritesEntityMetadataUpdated` | Webhook ported (ticket 26); index pending (ticket 33) |
-| Identity scenarios | Ticket 29 | Pending |
+| Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `IdentityServiceIT.theMetadataEndpointResolvesIdentitiesAndPublishesTheUpdate`, `MetadataEntitiesTest.theEntityComesFromThePrefix` | Ported (ticket 29) |
 
 ## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
 
@@ -550,3 +550,29 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) the event commits with its change, none on rollback (D-2) | `WebhookOutboxIT.*` | New |
 | (new) dead-letter after the last attempt, `ledger.webhook.failed`, logs without secrets | `WebhookDeliveryIT.aDeliveryThatKeepsFailingIsDeadLetteredAfterTheLastAttempt` | New (08 §1, 09 §2) |
 | (new) tenant isolation of deliveries | `WebhookDeliveryIT.eachTenantsEventsGoOnlyToItsOwnUrlWithItsOwnHeadersAndSecret`, `TenantServiceIT.theWebhookTargetCarriesTheDecryptedSecretOfThatTenantOnly` | New (07 §3) |
+
+## `identity_test.go`, `api/identity_test.go`, `api/identity_tokenization_api_test.go`, `internal/tokenization/tokenization_test.go` (ticket 29)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestNewTokenizationService`, `TestKeySize`, `TestInvalidKeySize` | `PiiTokenizerTest.onlyA32ByteKeyIsAccepted`, `LocalKeyProviderTest.aSecretThatIsNot32BytesIsRefusedWithoutEchoingIt` | Ported |
+| `TestTokenizeDetokenize_StandardMode`, `TestUTF8Tokenization` | `PiiTokenizerTest.standardTokensRoundTrip`, `aStandardTokenIsBase64OfNonceCiphertextAndTag`, `theNonceIsRandomSoEqualValuesGiveDifferentTokens` | Ported |
+| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit` | Changed (security review): every letter or digit is masked and the HMAC key is HKDF-derived; vectors from an independent Python implementation, plus `noLetterOrDigitOfTheValueSurvivesInTheVisiblePart` |
+| `TestDetokenize_AutoDetection`, `TestDetokenizeWithMode`, `TestDetokenize_InvalidToken` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit`, `malformedTokensAreRefused`, `aTamperedTokenIsDetected`, `aTamperedCiphertextInsideAFormatPreservingTokenIsDetected` | Ported |
+| `TestTokenizableFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` (`category` is refused) | Ported; names are snake_case, camelCase accepted |
+| (new) tenant keys (07 §3), key providers | `PiiTokenizerTest.aTokenDoesNotOpenUnderAnotherKey`, `IdentityServiceIT.eachTenantGetsItsOwnWrappedDataKey`, `aTokenFromAnotherTenantDoesNotDetokenize`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest` (stubbed KMS) | New |
+| `TestCreateIdentity`, `TestGetIdentity` (core and api) | `IdentityServiceIT.createThenGet`, `IdentitiesIT.createReturns201WithAnIdtIdAndEveryBlnkField`, `unknownIdentitiesAre404AndBadBodies400` | Ported; `identity.created` is a WEBHOOK outbox row |
+| `TestUpdateIdentity` (core and api) | `IdentityServiceIT.updateSetsTheSentFieldsAndMergesMetaData`, `anUpdateWithNothingInItIs400AndAnUnknownIdentity404`, `IdentitiesIT.putUpdatesTheSentFieldsAndAnswersWithAMessage` | Ported |
+| `TestGetAllIdentities`, `TestFilterIdentities` | `IdentityServiceIT.listFiltersPagesAndCounts`, `IdentitiesIT.listAndFilterUseTheIdentitiesWhitelist` | Ported (paged by 20; Blnk returns every row without filters) |
+| `TestDeleteIdentity` | `IdentityServiceIT.deleteIsHardAndBlockedWhileABalanceReferencesIt`, `IdentitiesIT.deleteIsHardAndRefusedWhileABalanceReferencesTheIdentity`, `IdentitySchemaIT.aBalanceNamingAnIdentityBlocksItsDeletion` | Ported; 409 `GEN_CONFLICT` while referenced (08 §7) |
+| `TestTokenizeIdentityField_InvalidField`, `_Success`, `_AlreadyTokenized`, api `TestTokenizeIdentityField` | `IdentityServiceIT.tokenizationErrorsUseTheIdtCodes`, `aTokenizedFieldIsStoredAsAFormatPreservingTokenAndDetokenizes`, `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported |
+| `TestTokenizeIdentity_Success`, api `TestTokenizeIdentityBatch`, `TestDetokenizeIdentityBatch` | `IdentityServiceIT.aBatchTokenizesEveryFieldOrNone`, `IdentitiesIT.batchTokenizeAndDetokenize` | Ported; a batch is all or nothing (Blnk stops part way) |
+| `TestDetokenizeIdentityField_NotTokenized`, `TestDetokenizeIdentity_Empty`, api `TestDetokenizeIdentityField` | `IdentityServiceIT.tokenizationErrorsUseTheIdtCodes`, `standardModeStoresTheBareAesGcmToken`, `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported |
+| `TestTokenizationDisabled` | `IdentityTokenizationDisabledIT.tokenizingWithoutAKeyIs403AndLeavesTheIdentityAlone` | Ported (403 `IDT_TOKENIZATION_DISABLED`) |
+| `TestGetTokenizedFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported (`{tokenized_fields: [...]}`, snake_case names) |
+| `TestUpdateIdentityMetadataKeepsTokenizedFields`, `TestPutIdentityCannotChangeTokenizedFields` | `IdentityServiceIT.neitherAnUpdateNorTheMetadataEndpointCanChangeTheTokenizationRecord`, `IdentitiesIT.clientsCannotChangeTheTokenizationRecord`, `IdentitySchemaIT.aMetadataMergeNeverTouchesTokenizedFields` | Ported |
+| `TestTokenizeAllPII`, `TestConvertToStructFieldName` | Not ported: no endpoint calls `TokenizeAllPII`; field-name aliases are covered by `tokenizeSingleFieldsThenDetokenizeThem` (`firstName`) | Not applicable |
+| (new) a new value for a tokenized field is tokenized again | `IdentityServiceIT.aNewValueForATokenizedFieldIsTokenizedAgain` | New |
+| (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
+| (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
+| (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |

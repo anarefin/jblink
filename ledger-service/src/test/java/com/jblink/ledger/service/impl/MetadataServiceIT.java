@@ -230,7 +230,7 @@ class MetadataServiceIT {
 
   @Test
   void theIdDecidesTheEntityBeforeAnyLookup() {
-    assertCode(() -> update("idt_123", Map.of()), ErrorCode.META_UNSUPPORTED_ENTITY);
+    assertCode(() -> update("bulk_123", Map.of()), ErrorCode.META_UNSUPPORTED_ENTITY);
     assertCode(() -> update("txn_", Map.of()), ErrorCode.META_INVALID_ENTITY_ID);
   }
 
