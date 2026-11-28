@@ -95,6 +95,8 @@ uses those two to set the passwords of the roles it creates.
   `mk_<tenant_id>_<BLNK_SERVER_SECRET_KEY>`.
 - **CLI:** `java -jar ledger.jar --ledger.command=create-tenant --name=Acme [--master-key-out=key.txt]`
   creates a tenant and exits, writing the master key to the file (mode 600) or to stdout.
+- **Search reindex:** `java -jar ledger.jar --ledger.command=reindex [--tenant=<id>] [--batch-size=1000]`
+  rebuilds the Typesense documents from Postgres and exits non-zero unless it completed.
 - `ledger.security.secure=false` (`BLNK_SERVER_SECURE`) opens the tenant API only under profile
   `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
 - Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).

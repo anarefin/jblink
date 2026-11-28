@@ -154,4 +154,43 @@ public final class Lineage {
   public static String receiveReference(String reference, String provider) {
     return reference + "_receive_" + provider;
   }
+
+  /** Ticket 38: {@code lineage_type} of the work that follows an inflight parent's commit. */
+  public static final String SHADOW_COMMIT = "shadow_commit";
+
+  /** Ticket 38: {@code lineage_type} of the work that follows an inflight parent's void. */
+  public static final String SHADOW_VOID = "shadow_void";
+
+  /** Ticket 38: shadow work, as opposed to the credit / debit work of {@link Type}. */
+  public static boolean isShadowWork(String lineageType) {
+    return SHADOW_COMMIT.equals(lineageType) || SHADOW_VOID.equals(lineageType);
+  }
+
+  /**
+   * The work id {@code <parent>_<commitId>_<type>} of one commit or void of an inflight parent (08
+   * §6): the outbox dedup key, so each commit is followed once.
+   */
+  public static String shadowWorkId(String parentId, String actionId, String lineageType) {
+    return parentId + "_" + actionId + "_" + lineageType;
+  }
+
+  /**
+   * The reference of the child that commits or voids {@code shadowId} as part of the parent's
+   * action {@code actionId} (Blnk {@code shadowCommitReference}): a repeat finds it taken.
+   */
+  public static String shadowActionReference(String actionId, String shadowId) {
+    return actionId + "_" + shadowId;
+  }
+
+  /**
+   * Blnk {@code inflightTransactionNeedsShadowWork}: whether a settled inflight leg has shadows to
+   * follow it. A shadow itself never has (its metadata names a {@code _lineage_type}).
+   */
+  public static boolean needsShadowWork(
+      Map<String, Object> metaData, boolean sourceTracked, boolean destinationTracked) {
+    if (metaData.containsKey("_lineage_type")) {
+      return false;
+    }
+    return typeOf(provider(metaData), sourceTracked, destinationTracked) != null;
+  }
 }

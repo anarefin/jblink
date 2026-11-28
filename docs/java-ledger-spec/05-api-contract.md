@@ -177,6 +177,12 @@ As built (ticket 11):
 - Collections: `ledgers`, `balances`, `transactions`, `reconciliations`, `identities`.
 - **Tenant isolation:** the server **always** appends `&& tenant_id:=<tenant>` to `filter_by`. Clients cannot override this (07 §3).
 
+As built (ticket 34):
+- `POST /search/reindex` needs `search:write`, `GET /search/reindex` `search:read`. A tenant caller reindexes and watches its own tenant; the platform admin (`X-Platform-Key`, no tenant) the all-tenants scope, a separate scope. `batch_size` absent (or no body) means 1000. 05 gives no range, so it must be an integer from 1 to 1000 (the default is also the cap); anything else, or a body that is not a JSON object, is 400 `GEN_VALIDATION_ERROR`. The job clamps any larger value (the CLI `--batch-size`) to 1000 again.
+- 409 body: the standard envelope (`error` = `"A reindex operation is already in progress"`, `error_detail.details` = the progress) plus a top-level `progress`, as in Blnk.
+- Progress: `{status: in_progress|completed|failed, phase, total_records, processed_records, errors?, started_at, completed_at?, paused, pause_reason?, paused_at?, batch_size}`. It is kept in Redis under `ledger:{tenant}:reindex:progress` (`ledger:reindex:all:progress` for all tenants). The job never drops a collection (they are shared); it ensures they exist and upserts. Refused documents are recorded in `errors` (ids only); memory backpressure pauses it; the timeout (`ledger.search.reindex.timeout`, 30 min) or any other failure stops it as `failed`.
+- CLI: `--ledger.command=reindex [--tenant=<id>] [--batch-size=<n>]` waits and exits non-zero unless the job completed.
+
 ## 11. Reconciliation
 | Method & path | Request | Success |
 |---|---|---|
@@ -190,6 +196,7 @@ As built (ticket 11):
 
 - Upload (ticket 35): a multipart `file` wins over a `url` field. Neither gives 400 `RECON_UPLOAD_FAILED` "File upload failed". A missing column or an unreadable row (amount, date, field count) gives 400 `RECON_UPLOAD_FAILED` naming the row, and stores nothing. A URL body over the upload limit gives 413 `GEN_PAYLOAD_TOO_LARGE`; a non-2xx answer, a timeout or more than 5 redirects gives 500 `RECON_UPLOAD_PROCESSING_FAILED`.
 - MatchingRule: `{rule_id, created_at, updated_at, name, description, criteria:[{field, operator, value, pattern, allowable_drift}]}`; absent text is `""` and absent drift `0`. Scopes follow the method mapping (07 §5): upload and rule create/update need `reconciliation:write`, rule delete `reconciliation:delete`.
+- Runs (ticket 36): `start` needs `upload_id` and `strategy` (else 400 `GEN_MALFORMED_REQUEST`) and a non-empty `matching_rule_ids` (else 400 `RECON_MATCHING_RULES_REQUIRED`); an unknown rule is 404 `RECON_RULE_NOT_FOUND`; an unsupported strategy, or a missing or unsupported `grouping_criteria` for `one_to_many` (a transaction column or `meta_data.<key>`) or `many_to_one` (`id, amount, reference, currency, description, date, source`), is 400 `GEN_VALIDATION_ERROR`; any other failure is 500 `RECON_START_FAILED`. `start-instant` defaults the strategy to `ledger.reconciliation.default-strategy`, answers 400 `RECON_EXTERNAL_TXNS_REQUIRED` for an empty list, and 400 `GEN_VALIDATION_ERROR` for more than 10,000 entries, an entry without `amount` (≤ 18 decimals, ≤ 30 integer digits) or `date`, or a repeated `id`. Reconciliation: `{reconciliation_id, upload_id, status, matched_transactions, unmatched_transactions, is_dry_run, started_at, completed_at}`, `completed_at` null until completed; another tenant's id is 404 `RECON_NOT_FOUND` "Reconciliation not found". The counts are match and miss rows (one per matched member in grouped strategies), recorded also in a dry run, which only skips the metadata stamp.
 
 ## 12. Hooks, API keys, admin
 | Method & path | Request | Success | Auth |

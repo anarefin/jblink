@@ -74,6 +74,7 @@ public class LineageProcessorImpl implements LineageProcessor {
   private final TransactionApplier applier;
   private final BalanceLocker locker;
   private final TransactionProperties properties;
+  private final LineageShadowFollower shadows;
 
   public LineageProcessorImpl(
       LineageStore store,
@@ -81,7 +82,9 @@ public class LineageProcessorImpl implements LineageProcessor {
       IndicatorResolver indicators,
       TransactionApplier applier,
       BalanceLocker locker,
-      TransactionProperties properties) {
+      TransactionProperties properties,
+      LineageShadowFollower shadows) {
+    this.shadows = shadows;
     this.store = store;
     this.preparer = preparer;
     this.indicators = indicators;
@@ -93,6 +96,11 @@ public class LineageProcessorImpl implements LineageProcessor {
   @Override
   public void process(long eventId, Map<String, Object> payload) {
     String tenant = TenantContext.require();
+    // Ticket 38: an inflight parent's commit or void, followed by its shadows.
+    if (Lineage.isShadowWork(text(payload, "lineage_type"))) {
+      shadows.follow(eventId, payload);
+      return;
+    }
     String transactionId = text(payload, "transaction_id");
     Lineage.Type type = Lineage.Type.fromWire(text(payload, "lineage_type"));
     boolean inflight = Boolean.TRUE.equals(payload.get("inflight"));

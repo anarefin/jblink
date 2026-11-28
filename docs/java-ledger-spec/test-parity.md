@@ -529,7 +529,22 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
 | (new) search needs the collection's own read scope too (identity PII) | `SearchIT.searchNeedsSearchReadAndTheCollectionsOwnReadScope` | New (07 §5) |
 | (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
-| `TestReindexProgressLifecycle`, `TestReindexConflictWithTypesense`, `reindex_test.go` | Ticket 34 | Pending |
+| `TestReindexProgressLifecycle` | `SearchReindexIT.progressIsNotFoundBeforeTheFirstStartAndAvailableAfter`, `SearchReindexControllerTest` (202/404/200), `SearchReindexerIT.noProgressBeforeTheFirstReindex` | Ported (ticket 34) |
+| `TestReindexConflictWithTypesense` | `SearchReindexIT.twoConcurrentStartsGiveOne202AndOne409`, `SearchReindexerIT.twoConcurrentStartsStartOneJobAndTheOtherSeesItsProgress`, `SearchReindexControllerTest.aStartWhileOneRunsIs409WithTheRunningProgress` | Ported; the conflict is per scope (tenant, or all tenants), claimed atomically in Redis |
+| `TestNewReindexService_ClampsBatchSize` | `SearchReindexerIT.aMissingBatchSizeMeansOneThousand`, `SearchReindexControllerTest.noBodyOrNoBatchSizeUsesTheDefault` | Ported |
+| `TestGetProgress_ReturnsCopy` | Not applicable: progress is a JSON value in Redis, read fresh each time | — |
+| `TestStartReindex_HappyPath` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes`, `SearchReindexIT.droppedCollectionsAreRefilledWithIdenticalContent` (10 §4 E2E) | Changed: collections are never dropped (they are shared by tenants); the job ensures they exist and upserts |
+| `TestStartReindex_DataSourceFailureMarksFailed`, `TestStartReindex_TypesenseDownFails`, `TestStartReindex_FallbackAbortsWhenTypesenseIsDown` | `SearchReindexerIT.anUnreachableTypesenseFailsTheJob` | Ported |
+| `TestStartReindex_RejectedDocumentIsRecordedNotFatal` | `SearchReindexerIT.aRefusedDocumentIsRecordedWithoutFailingTheJob` | Ported |
+| `TestRetryWithMemoryBackpressurePausesAndResumes`, `TestStartReindex_PausesOnOutOfMemoryThenResumes` | `SearchReindexerIT.memoryBackpressurePausesTheJobUntilTypesenseRecovers` | Ported |
+| `TestRetryWithMemoryBackpressureRespectsContextCancellation` | `SearchReindexerIT.aJobPastItsTimeoutStopsAsFailed` | Changed: the bound is the 30 min job timeout (08 §4) |
+| `TestStartReindex_IndexesPagesInChunks` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes` (batch 2) | Ported |
+| `TestStartReindex_BulkFailureFallsBackToSingleDocuments` | Not ported: an import answers per document, so refused documents are recorded individually without a fallback | — |
+| `TestShouldReindex`, `TestTryReindexIfNeeded_NilArgsAreSafe` | `SearchReindexIT.anEmptyTypesenseIsFilledAtStartUp` | Ported; runs on the leader that migrated the schema |
+| (new) tenant isolation of progress and documents (07 §3) | `SearchReindexIT.aTenantsReindexTouchesNeitherAnotherTenantsDocumentsNorProgress`, `SearchReindexerIT.oneTenantsReindexNeitherBlocksNorShowsInAnothersProgress` | New |
+| (new) platform admin all-tenants reindex (08 §4) | `SearchReindexIT.thePlatformAdminReindexesEveryTenant`, `SearchReindexerIT.anAllTenantsReindexReadsEveryTenantUnderItsOwnContext`, `SearchReindexControllerTest.thePlatformAdminStartsAndWatchesTheAllTenantsReindex` | New |
+| (new) `reindex` CLI (09 §5) | `SearchReindexIT.theReindexCommandRefillsATenantAndFailsForAnUnknownOne`, `ReindexCommandTest` | New |
+| (new) reindex while search is disabled: 503 `SRCH_FAILED` | `SearchReindexControllerTest.bothEndpointsAre503WhileSearchIsDisabled`, `SearchDisabledIT.reindexEndpointsAnswer503SrchFailed` | New (08 §4) |
 
 ## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
 
@@ -557,6 +572,30 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4); IPv6 deny-by-default (2000::/3 minus 2001::/23, 2001:db8::/32, 2002::/16, 3fff::/20); IPv4 inside mapped and NAT64 addresses | `AddressPolicyTest` | New (07 §10) |
 | (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
 | (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
+
+## `reconciliation_test.go`, `reconciliation_matching_test.go`, `reconciliation_engine_test.go`, `api/reconciliation_api_test.go` run cases (ticket 36)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestMatchingRules` (amount/date drift, partial description and reference, currency, multiple criteria, non-matching) | `ReconciliationMatcherTest.amountMatchingWithDrift`, `dateMatchingWithDrift`, `descriptionAndReferencePartialMatching`, `currencyExactMatching`, `multipleCriteriaMatching`, `nonMatchingRule` | Ported |
+| `TestRecon_MatchesGroupAmount_*`, `TestRecon_AmountDriftFractionSemantics`, `TestRecon_NegativeAmountsMatchWithinDrift` | `ReconciliationMatcherTest.amountEqualsBoundaries`, `amountGreaterAndLessThanAreStrictAndContainsNeverMatches` | Changed: drift scales the **external** amount (`|ext − int| ≤ drift × |ext|`, ticket 36), so the boundary rows are restated against the external side |
+| `TestRecon_MatchesGroupDate_*`, `TestRecon_DateDriftComparesFractionalSeconds`, `TestRecon_DateOperatorsAlignedWithValidation` | `ReconciliationMatcherTest.dateEqualsBoundaries`, `dateGreaterAndLessThanCompareTheExternalDateStrictly` | Ported (`after`/`before` are not valid operators here; `greater_than`/`less_than` are) |
+| `TestRecon_MatchesString_*`, `TestRecon_MatchesCurrency`, `TestRecon_DominantCurrency` | `ReconciliationMatcherTest.stringEqualsIsCaseInsensitiveAndMatchesAnyGroupPart`, `containsUsesContainmentThenLevenshteinSimilarity`, `currencyIsCaseInsensitiveAndAMixedGroupPasses` | Ported (Levenshtein over code points, not bytes) |
+| (new) `contains` on 64 KB statement fields stays bounded (first 255 code points, length-gap short cut, banded Levenshtein) | `ReconciliationMatcherTest.containsOnLargeFieldsStaysFast`, `levenshteinBandMatchesTheFullDistanceWithinTheBound` | New (review finding) |
+| `TestRecon_MatchesRules_EdgeCases`, `TestRecon_MatchesGroup_SumAndEarliestDate` | `ReconciliationMatcherTest.ruleSetEdgeCases`, `aGroupSumsAmountsTakesTheEarliestDateAndJoinsTexts` | Ported |
+| `TestRecon_CalculateMatchingBounds` | `ReconciliationMatcherTest.boundsWidenAcrossRulesAndAreDroppedWhenARuleHasNoSuchCriterion` | Changed: a bound is dropped when some rule lacks that criterion (Blnk would wrongly exclude that rule's matches) |
+| `TestRecon_OneToOne_ExactMatchAndQueryBounds`, `TestRecon_OneToOne_DriftBoundary`, `TestReconciliationEdgeCases` (no internal match) | `ReconciliationRunIT.oneToOneMatchesWithinDriftOnceEachAndStampsMetadata`, `aDriftOfZeroNeedsTheExactAmountAndCurrencyMustAgree` | Ported |
+| `TestOneToManyReconciliation`, `TestOneToManyReconciliationNoMatches`, `TestRecon_OneToManyReportsUnmatchedWhenNoGroupsExist`, `TestRecon_MatchSingleTransaction_ConsumesGroupAndOrientsIDs` | `ReconciliationRunIT.oneToManyMatchesAGroupBySummedAmount`, `oneToManyWithNoMatchingGroupLeavesTheExternalUnmatched` | Ported (`meta_data.<key>` grouping is new) |
+| `TestManyToOneReconciliationUsesUploadID`, `TestRecon_ProcessTransactions_UsesInternalSourceForManyToOne` | `ReconciliationRunIT.manyToOneMatchesAGroupOfExternalsToOneInternal` | Changed: external **groups** are the unit (08 §5.3), so misses are external ids |
+| `TestRecon_Process_DryRunSkipsPersistence`, `TestRecon_StartReconciliation_DryRunCompletes`, `TestRecon_FinalizeReconciliation_DryRun` | `ReconciliationRunIT.aDryRunCountsButLeavesTransactionMetadataUntouched` | Changed: a dry run still records matches and misses (counts, resume); only the metadata stamp is skipped |
+| `TestRecon_Process_RecordsMatchesUnmatchedAndMetadata`, `TestRecon_FinalizeReconciliation_NonDryRun` | `ReconciliationRunIT.oneToOneMatchesWithinDriftOnceEachAndStampsMetadata` | Ported |
+| `TestRecon_Process_SavesProgressAtInterval`, `TestRecon_LoadReconciliationProgress`, `TestRecon_InitializeReconciliationProgress` | `ReconciliationRunIT.aRunKilledMidWayResumesFromItsCheckpointWithoutDoubleCounting` | Ported; the checkpoint commits with its step, so a kill mid-step redoes only that step |
+| `TestRecon_StartReconciliation_ProcessFailureMarksFailed`, `TestRecon_ProcessReconciliation_TransactionFetchError` | `ReconciliationRunIT.aRunWhoseStepKeepsFailingIsMarkedFailedAfterTheRetries` | Ported (after `max-retries`) |
+| `TestRecon_ProcessReconciliation_RuleFetchError`, `TestStartReconciliation` (missing rules / unknown rule) | `ReconciliationRunIT.startValidatesItsRequest` | Changed: rules are loaded (and snapshotted) at start, so an unknown rule is 404 `RECON_RULE_NOT_FOUND` at once |
+| `TestInstantReconciliation` (empty list, missing rules), `TestRecon_StartInstantReconciliation_*` | `ReconciliationRunIT.startInstantValidatesItsRequestAndDefaultsTheStrategy`, `ReconciliationWorkerIT.anInstantRunIsReconciledAsynchronously` | Ported; an omitted strategy is `default-strategy` |
+| `TestGetReconciliation` | `ReconciliationRunIT.getIsTenantScoped` | Ported (`RECON_NOT_FOUND`, also for another tenant's id) |
+| `TestRecon_ProcessTransactionInBatches`-style worker run (10 §4 reconciliation-run E2E) | `ReconciliationWorkerIT.anUploadedStatementIsReconciledAsynchronously` | Ported as a full-stack Testcontainers IT (no compose E2E harness exists) |
+| `TestRecon_CreateReconciler_Dispatch`, `TestRecon_CreateTransactionProcessor`, `TestRecon_GetResults`, `TestRecon_Process_Record*ErrorPropagates`, `TestRecon_ProgressSaveErrorIsNonFatal` | — | Not applicable: mock-level internals; each step is one transaction, so any write error fails (and retries) the step |
 
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
 
@@ -674,7 +713,15 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) RLS isolation of `lineage_mappings` (10 §6) | `LineageSchemaIT` | New |
 | `TestGetIdentityIdentifier` | Not applicable: indicators use the identity id, never the person's name | Changed (PII) |
 | `TestGetLineageProvider` | `LineageIT` (provider in `meta_data.BLNK_LINEAGE_PROVIDER`) | Ported |
-| Inflight hold/commit/void, `TestSplitShadowCommit`, `TestShadowCommit*`, `TestCommitShadowAmounts`, `TestLineageE2E_Get*Lineage_API` | Ticket 38 | Pending |
+| `TestSplitShadowCommit` | `ShadowCommitSplitTest` (Blnk literals) | Ported (ticket 38) |
+| `TestLineageInflightHold`, `TestLineageInflightCommit`, `TestLineageInflightVoid` | `LineageInflightIT.shadowsFollowAnInflightHoldThroughPartialCommitCommitAndVoid`, `aPartlyCommittedDebitHoldSpendsByTheStrategyAndAVoidReleasesTheRest` | Ported (ticket 38); shadow work always goes through the outbox (`shadow_commit`/`shadow_void` `LINEAGE` events written with the commit), never synchronously first |
+| `TestShadowCommitAmounts`, `TestCommitShadowAmounts`, `TestShadowCommitReference`, `TestProcessLineageFromOutbox_shadowCommitAmounts` | `LineageInflightIT.aRedeliveredShadowCommitAppliesOnce` | Ported; work id `<parent>_<commitId>_<type>` is the dedup key, child references `<commitId>_<shadowId>` matched on `parent_transaction`, shares computed without this commit's own children. Blnk's `owedShadowCommits` is not needed: a parent's lineage events are delivered in order |
+| `TestShadowCommitAmounts_queuedCommits`, `TestQueueShadowWork_eligibilityAndParentID` | `LineageInflightIT.aShadowCommitBeforeTheShadowExistsIsRetried` | Ported; the event fails (retried) while the parent's own lineage event is undelivered |
+| `TestInflightTransactionNeedsShadowWork` | `LineageInflightIT` (untracked holds write no shadow event; shadows never get nested shadow work) | Ported |
+| (new) an inflight release reserves shadow funds | `LineageInflightIT.shadowsFollowAnInflightHoldThroughPartialCommitCommitAndVoid` | New: allocation subtracts the shadow's `inflight_credit_balance`, so two holds never allocate the same funds |
+| `TestLineageE2E_GetBalanceLineage_API`, `api.TestGetBalanceLineage` | `LineageInflightIT.balanceLineageMatchesTheBlnkContract`, `unknownIdsAreNotFoundAndAnUntrackedBalanceIsABadRequest` | Ported (fixture `fixtures/blnk/lineage/balance-lineage-response.json`; untracked balance 400 `GEN_BAD_REQUEST`, unknown 404 `BAL_NOT_FOUND`) |
+| `TestLineageE2E_GetTransactionLineage_API`, `api.TestGetTransactionLineage` | `LineageInflightIT.transactionLineageMatchesTheBlnkContract`, `unknownIdsAreNotFoundAndAnUntrackedBalanceIsABadRequest` | Ported (fixture `transaction-lineage-response.json`; unknown 404 `TXN_NOT_FOUND`) |
+| (new) lineage endpoints: read scope per resource, tenant isolation (07 §5) | `LineageInflightIT.theEndpointsNeedReadScopeAndShowOnlyTheCallersTenant` | New |
 
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 
