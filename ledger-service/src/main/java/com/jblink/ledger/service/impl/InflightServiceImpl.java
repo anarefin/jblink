@@ -21,6 +21,7 @@ import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.InflightActionResult;
 import com.jblink.ledger.service.model.InflightActionTask;
+import com.jblink.ledger.service.model.InflightTimer;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -54,6 +55,8 @@ public class InflightServiceImpl implements InflightService {
 
   static final String COMMIT_METRIC = "ledger.inflight.commit.total";
   static final String VOID_METRIC = "ledger.inflight.void.total";
+  static final String TIMER_METRIC = "ledger.inflight.timer.total";
+  static final String MANUAL_PENDING = "a queued commit or void is pending on this hold";
   static final String ALREADY_QUEUED = "a commit or void is already queued for this transaction";
 
   private static final Logger log = LoggerFactory.getLogger(InflightServiceImpl.class);
@@ -298,6 +301,83 @@ public class InflightServiceImpl implements InflightService {
     } finally {
       MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);
     }
+  }
+
+  @Override
+  public TaskOutcome runTimer(InflightTimer timer) {
+    return TenantContext.callAs(timer.tenantId(), () -> runTimerBound(timer));
+  }
+
+  /**
+   * IF-11 (Blnk {@code processInflightExpiry}): settles every leg the timer names through {@link
+   * #settleLeg}, the path of a manual action, so the action lock and the re-check under the balance
+   * locks make a timer and a manual action on one hold apply once; the loser sees the leg settled.
+   * While a manual queued action is pending on the hold the timer steps back (FAILED, redelivered
+   * later), so the action the client was told is queued applies first.
+   */
+  private TaskOutcome runTimerBound(InflightTimer timer) {
+    MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, timer.transactionId());
+    try {
+      TaskOutcome outcome = settleTimer(timer);
+      String result =
+          switch (outcome.kind()) {
+            case APPLIED -> "applied";
+            case ALREADY_PROCESSED -> "already_processed";
+            case FAILED -> "retry";
+          };
+      LedgerMetrics.counter(meters, TIMER_METRIC, "action", timer.action().wire(), "result", result)
+          .increment();
+      log.info("inflight {} timer processed: {}", timer.action().wire(), result);
+      return outcome;
+    } finally {
+      MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);
+    }
+  }
+
+  private TaskOutcome settleTimer(InflightTimer timer) {
+    List<InflightLegs.Leg> found;
+    try {
+      found = legs.of(timer.transactionId());
+    } catch (NotFoundException | ValidationException e) {
+      return TaskOutcome.alreadyProcessed();
+    }
+    InflightActionQueue actions = queue.getIfAvailable();
+    if (actions != null) {
+      for (InflightLegs.Leg leg : found) {
+        for (String target : legs.actionTargets(leg.row())) {
+          if (actions.pending(timer.tenantId(), target)) {
+            return TaskOutcome.failed(
+                new ConflictException(ErrorCode.GEN_CONFLICT, MANUAL_PENDING));
+          }
+        }
+      }
+    }
+    Transaction first = null;
+    RuntimeException transientFailure = null;
+    for (InflightLegs.Leg leg : found) {
+      String legId = leg.row().transactionId();
+      String childReference = timer.childReference(legId);
+      try {
+        if (legs.replay(childReference, legId, timer.action(), null).isPresent()) {
+          continue;
+        }
+        Transaction child =
+            settleLeg(timer.tenantId(), leg.row(), timer.action(), null, childReference, false);
+        if (first == null) {
+          first = child;
+        }
+      } catch (LedgerException e) {
+        if (!terminal(e)) {
+          transientFailure = e;
+        }
+      } catch (RuntimeException e) {
+        transientFailure = e;
+      }
+    }
+    if (transientFailure != null) {
+      return TaskOutcome.failed(transientFailure);
+    }
+    return first == null ? TaskOutcome.alreadyProcessed() : TaskOutcome.applied(first);
   }
 
   /** Failures that settle the question for a leg: retrying the same action cannot succeed. */

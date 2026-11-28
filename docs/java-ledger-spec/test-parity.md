@@ -323,6 +323,25 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) outbox rows and metrics per commit/void | `InflightServiceIT.commitsAndVoidsWriteTheirOutboxRowsAndAreCounted` | New (09 §2) |
 | (new) client-planted `QUEUED_PARENT_TRANSACTION` | `InflightServiceIT.aClientPlantedQueuedParentLinkHasNoEffectOnAnotherHoldsAction`, `MetadataEntitiesTest`, `TransactionPreparationTest` | New (security) |
 
+## `cmd/workers_lifecycle_test.go`, `queue_enqueue_test.go` inflight timers (ticket 21: auto-commit and auto-expiry)
+
+Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; they live in the files above.
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestProcessInflightCommitAndExpiry` (commit, expiry voids) | `InflightTimerServiceIT.anAutoCommitCommitsTheRemainder`, `anExpiryVoidsTheHold`, `InflightTimersIT.aSyncHoldIsVoidedAtItsExpiryDate`, `aQueuedHoldIsCommittedAtItsCommitDate` | Ported |
+| `TestProcessInflightCommitAndExpiry` (malformed payload) | `InflightTimerTest.malformedFieldsAreRefused` (the consumer acknowledges and drops it) | Ported |
+| `TestProcessInflightExpiry_CommittedQueuedHoldLeavesOtherHold` | `InflightTimerServiceIT.aQueuedHoldsTimerTargetsItsQueueCopyAndLeavesOtherHolds`, `aTimerOnASettledHoldIsAcknowledgedWithoutEffect` | Ported; the timer targets the queue copy, so it never fires before the money is held |
+| `TestQueueInflightExpiry_ScheduledExactlyAtExpiryTime` | `InflightTimerSchedulerIT.aTimerWaitsInItsOwnZsetUntilDueThenMovesToTheExpiryStream`, `InflightTimerTest.theDelayIsMeasuredOnTheInjectedClockAndNeverNegative` | Ported (ZSET `ledger:q:inflight-delayed`) |
+| `TestQueueInflightExpiry_ZeroExpiryDateIsSkipped` | `InflightTimerServiceIT.aHoldWithoutDatesOrANonInflightRowRecordsNoTimer` | Ported |
+| `TestQueueInflightExpiry_DuplicateTransactionIDConflicts` | `InflightTimerSchedulerIT.aRepeatedScheduleKeepsOnePendingTimer` | Ported (RSetCache `ledger:q:inflight-expiry:scheduled`) |
+| `TestQueueInflightExpiry_PastExpiryBecomesImmediatelyPending` | `InflightTimerSchedulerIT.aRescheduleBypassesTheDedupAndAPastDateIsDueAtOnce` | Ported |
+| (new) partial commit then expiry | `InflightTimerServiceIT.anExpiryAfterAPartialCommitVoidsOnlyTheRemainder`, `InflightTimersIT.aPartiallyCommittedHoldHasOnlyItsRemainderVoided` | New (IF-2, IF-4) |
+| (new) timer versus manual void | `InflightTimerServiceIT.aTimerAndAManualVoidRacingApplyOnce`, `aTimerWaitsForAPendingQueuedAction`, `InflightTimersIT.aHoldVoidedByHandBeforeItsExpiryIsLeftAlone` | New (04 §2, IF-8) |
+| (new) redelivered timer | `InflightTimerServiceIT.aRedeliveredTimerAppliesOnce`, `InflightTimerSchedulerIT.theConsumersRunDueTimersAndRedeliverRetryableOnes` | New (CG-2) |
+| (new) tenant scoping | `InflightTimerServiceIT.aTimerOnlyTouchesItsOwnTenant` | New (07 §2) |
+| (new) Redis lost a timer | `InflightTimerServiceIT.overdueTimersWithoutAResolvingChildAreRequeued` (the `InflightTimerRecovery` hook) | Hook only; ticket 17's sweeper calls it |
+
 ## `cmd/workers_test.go`, `transaction_rejection_test.go` (ticket 15: retry and reject policy)
 
 | Go scenario | Java test | Status |

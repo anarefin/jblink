@@ -37,16 +37,19 @@ public class TransactionWriter {
   private final BalanceRepository balances;
   private final BalanceWriteRepository balanceWrites;
   private final QueuedDebits queuedDebits;
+  private final InflightTimerRecorder inflightTimers;
 
   public TransactionWriter(
       TransactionRepository transactions,
       BalanceRepository balances,
       BalanceWriteRepository balanceWrites,
-      QueuedDebits queuedDebits) {
+      QueuedDebits queuedDebits,
+      InflightTimerRecorder inflightTimers) {
     this.transactions = transactions;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
     this.queuedDebits = queuedDebits;
+    this.inflightTimers = inflightTimers;
   }
 
   /** Applies {@code t} (source and destination already resolved to balance ids). */
@@ -101,6 +104,8 @@ public class TransactionWriter {
       }
       throw e;
     }
+    // Ticket 21: a hold's auto-void / auto-commit timers commit with it.
+    inflightTimers.record(t);
     return TransactionRows.toModel(saved, t.skipQueue());
   }
 

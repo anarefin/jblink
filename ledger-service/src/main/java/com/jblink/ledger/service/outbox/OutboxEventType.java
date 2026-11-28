@@ -12,5 +12,7 @@ public enum OutboxEventType {
   INDEX,
   HOOK,
   LINEAGE,
-  MONITOR_EVAL
+  MONITOR_EVAL,
+  /** Schedule an inflight auto-void or auto-commit timer on the delay ZSET (ticket 21). */
+  INFLIGHT_TIMER
 }

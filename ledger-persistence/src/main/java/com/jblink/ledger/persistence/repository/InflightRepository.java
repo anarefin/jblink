@@ -4,8 +4,12 @@ import com.jblink.ledger.persistence.entity.TransactionEntity;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.hibernate.Session;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -47,6 +51,29 @@ public class InflightRepository {
                      WHERE parent_transaction = :id AND status = 'VOID')
       """;
 
+  /**
+   * INFLIGHT rows with a timer date at or before {@code :dueBy} and no resolving child: no VOID
+   * child, and less committed than held (ticket 21; the sweeper's hook, 04 §5).
+   */
+  static final String OVERDUE_TIMERS =
+      """
+      SELECT t.transaction_id, t.inflight_expiry_date, t.inflight_commit_date
+      FROM ledger.transactions t
+      WHERE t.status = 'INFLIGHT'
+        AND (t.inflight_expiry_date <= :dueBy OR t.inflight_commit_date <= :dueBy)
+        AND NOT EXISTS (SELECT 1 FROM ledger.transactions v
+                        WHERE v.parent_transaction = t.transaction_id AND v.status = 'VOID')
+        AND t.precise_amount > (SELECT COALESCE(SUM(c.precise_amount), 0) FROM ledger.transactions c
+                                WHERE c.parent_transaction = t.transaction_id
+                                  AND c.status = 'APPLIED')
+      ORDER BY t.created_at, t.transaction_id
+      LIMIT :limit
+      """;
+
+  /** An unresolved INFLIGHT row with its timer dates ({@link #overdueTimers}). */
+  public record TimerRow(
+      String transactionId, @Nullable Instant expiryDate, @Nullable Instant commitDate) {}
+
   private final EntityManager entityManager;
 
   public InflightRepository(EntityManager entityManager) {
@@ -72,6 +99,30 @@ public class InflightRepository {
     return sum instanceof BigInteger i
         ? i
         : new BigDecimal(String.valueOf(sum)).toBigIntegerExact();
+  }
+
+  /** Up to {@code limit} unresolved INFLIGHT rows with a timer date at or before {@code dueBy}. */
+  public List<TimerRow> overdueTimers(Instant dueBy, int limit) {
+    List<?> rows =
+        entityManager
+            .createNativeQuery(OVERDUE_TIMERS)
+            .setParameter("dueBy", OffsetDateTime.ofInstant(dueBy, ZoneOffset.UTC))
+            .setParameter("limit", limit)
+            .getResultList();
+    return rows.stream()
+        .map(r -> (Object[]) r)
+        .map(r -> new TimerRow((String) r[0], instant(r[1]), instant(r[2])))
+        .toList();
+  }
+
+  private static @Nullable Instant instant(@Nullable Object value) {
+    return switch (value) {
+      case null -> null;
+      case Instant i -> i;
+      case OffsetDateTime o -> o.toInstant();
+      case java.sql.Timestamp ts -> ts.toInstant();
+      default -> throw new IllegalStateException("unexpected timestamp " + value.getClass());
+    };
   }
 
   /** Whether {@code legId} has a VOID child (IF-4). */

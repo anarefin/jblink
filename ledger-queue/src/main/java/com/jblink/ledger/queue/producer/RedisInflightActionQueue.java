@@ -80,6 +80,13 @@ public class RedisInflightActionQueue implements InflightActionQueue {
     return ok;
   }
 
+  @Override
+  public boolean pending(String tenantId, String transactionId) {
+    return redisson
+        .getBucket(InflightKeys.pending(tenantId, transactionId), StringCodec.INSTANCE)
+        .isExists();
+  }
+
   /** Clears the pending marker of {@code task}, unless a newer action has taken it. */
   public void completed(InflightActionTask task) {
     redisson

@@ -20,6 +20,11 @@ public class InProcessInflightActionQueue implements InflightActionQueue {
     return pending.putIfAbsent(task.tenantId() + "/" + task.taskId(), task) == null;
   }
 
+  @Override
+  public boolean pending(String tenantId, String transactionId) {
+    return pending.containsKey(tenantId + "/" + InflightActionTask.TASK_ID_PREFIX + transactionId);
+  }
+
   /** Removes and returns the pending tasks of {@code tenantId}, as a worker would consume them. */
   public List<InflightActionTask> take(String tenantId) {
     List<InflightActionTask> tasks =
