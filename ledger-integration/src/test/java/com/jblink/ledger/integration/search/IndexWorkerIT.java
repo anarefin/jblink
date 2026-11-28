@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.common.util.RedisKeys;
+import com.jblink.ledger.queue.index.IndexDispatcher;
+import com.jblink.ledger.queue.index.IndexWorker;
 import com.jblink.ledger.service.model.IndexTask;
 import com.jblink.ledger.service.outbox.OutboxEvent;
 import com.jblink.ledger.service.outbox.OutboxEventType;
@@ -43,7 +46,7 @@ class IndexWorkerIT {
     Config config = new Config();
     config.useSingleServer().setAddress(LedgerContainers.redisUrl());
     redisson = Redisson.create(config);
-    redisson.getKeys().delete(IndexDispatcher.STREAM);
+    redisson.getKeys().delete(RedisKeys.Global.indexStream());
   }
 
   @AfterEach
@@ -75,10 +78,9 @@ class IndexWorkerIT {
     worker =
         new IndexWorker(
             redisson,
-            new SearchIndexer(List.of(ledgers), scripted, (c, id, t) -> {}),
-            properties(),
+            new SearchIndexer(List.of(ledgers), scripted, (c, id, t) -> {}).asPort(),
+            properties().indexWorkerOptions(Duration.ofMillis(200)),
             "index-it",
-            Duration.ofMillis(200),
             meters);
     worker.start();
   }
@@ -120,7 +122,7 @@ class IndexWorkerIT {
   }
 
   long streamSize() {
-    return redisson.getStream(IndexDispatcher.STREAM, StringCodec.INSTANCE).size();
+    return redisson.getStream(RedisKeys.Global.indexStream(), StringCodec.INSTANCE).size();
   }
 
   double counter(String name) {

@@ -66,6 +66,11 @@ public class LineageShadowFollower {
         balances.add(s);
       }
     }
+    if (store.lineageParked(parentId)) {
+      // A counted failure, not a deferral: the parent's shadows will never be posted (item 14).
+      throw new IllegalStateException(
+          "the lineage event of " + parentId + " is parked; its shadows cannot follow");
+    }
     if (store.lineageUndelivered(parentId) || store.hasEarlierUnfinished(eventId, balances)) {
       throw new LineageProcessorImpl.EarlierLineagePending(parentId);
     }

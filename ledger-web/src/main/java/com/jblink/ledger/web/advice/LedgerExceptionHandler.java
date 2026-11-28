@@ -40,10 +40,12 @@ import org.springframework.web.bind.MissingRequestValueException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -51,15 +53,22 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * The single translation of failures into the Blnk error envelope (06 §2). Codes come from the
  * exception type, never from message text (D-3). Unexpected exceptions become {@code GEN_INTERNAL}
  * with the fixed message {@code "internal server error"}; the cause is logged with the request ID.
+ * It is the only advice (an ArchUnit rule): a controller annotated {@link ErrorShape} gets its
+ * ledger errors in the bare (hooks) or nested (backup) shape of 06 §1 instead of the standard one.
  */
 @RestControllerAdvice
 public class LedgerExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(LedgerExceptionHandler.class);
 
+  /** Hooks (06 §1): a body that cannot be read as a hook. */
+  static final String INVALID_HOOK_DATA = "invalid hook data";
+
   @ExceptionHandler(LedgerException.class)
   ResponseEntity<Map<String, Object>> ledger(LedgerException e, HttpServletRequest request) {
-    if (e.code().status() >= 500) {
+    ErrorShape.@Nullable Shape shape = shapeOf(request);
+    // The backup service has already logged its cause with the request ID.
+    if (e.code().status() >= 500 && shape != ErrorShape.Shape.NESTED) {
       log.error(
           "request failed with {} [request_id={}]",
           e.code(),
@@ -71,7 +80,25 @@ public class LedgerExceptionHandler {
       // 04 §2: nothing was persisted, so the client may retry the identical request at once.
       response.header(HttpHeaders.RETRY_AFTER, "1");
     }
+    if (shape == ErrorShape.Shape.BARE) {
+      return response.body(
+          ErrorEnvelope.bare(e.code(), ErrorEnvelope.clientMessage(e), e.details()));
+    }
+    if (shape == ErrorShape.Shape.NESTED) {
+      return response.body(
+          ErrorEnvelope.nested(e.code(), ErrorEnvelope.clientMessage(e), e.details()));
+    }
     return response.body(ErrorEnvelope.of(e));
+  }
+
+  /** The {@link ErrorShape} of the controller handling {@code request}, if it declares one. */
+  private static ErrorShape.@Nullable Shape shapeOf(HttpServletRequest request) {
+    if (!(request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+        instanceof HandlerMethod handler)) {
+      return null;
+    }
+    @Nullable ErrorShape shape = handler.getBeanType().getAnnotation(ErrorShape.class);
+    return shape == null ? null : shape.value();
   }
 
   /** 05 §13.1: the filter problems go in both the legacy {@code errors} key and {@code details}. */
@@ -122,7 +149,12 @@ public class LedgerExceptionHandler {
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException e) {
+  ResponseEntity<Map<String, Object>> unreadable(
+      HttpMessageNotReadableException e, HttpServletRequest request) {
+    if (shapeOf(request) == ErrorShape.Shape.BARE) {
+      return ResponseEntity.status(ErrorCode.HOOK_INVALID.status())
+          .body(ErrorEnvelope.bare(ErrorCode.HOOK_INVALID, INVALID_HOOK_DATA, null));
+    }
     // A body cut off by RequestSizeLimitFilter surfaces here, wrapped by the JSON parser.
     for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
       if (cause instanceof PayloadTooLargeException tooLarge) {

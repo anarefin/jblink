@@ -14,6 +14,8 @@ import com.jblink.ledger.persistence.repository.ReconciliationRepository;
 import com.jblink.ledger.service.MatchingRuleService;
 import com.jblink.ledger.service.ReconciliationService;
 import com.jblink.ledger.service.config.ReconciliationProperties;
+import com.jblink.ledger.service.domain.SearchCollections;
+import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.InstantExternalRecord;
 import com.jblink.ledger.service.model.MatchingRule;
 import com.jblink.ledger.service.model.Reconciliation;
@@ -51,6 +53,7 @@ public class ReconciliationServiceImpl implements ReconciliationService {
   private final IdGenerator ids;
   private final ReconciliationProperties properties;
   private final ApplicationEventPublisher events;
+  private final SearchIndexEvents searchIndex;
 
   public ReconciliationServiceImpl(
       ReconciliationRepository runs,
@@ -58,7 +61,9 @@ public class ReconciliationServiceImpl implements ReconciliationService {
       MatchingRuleService rules,
       IdGenerator ids,
       ReconciliationProperties properties,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      SearchIndexEvents searchIndex) {
+    this.searchIndex = searchIndex;
     this.runs = runs;
     this.externals = externals;
     this.rules = rules;
@@ -113,6 +118,14 @@ public class ReconciliationServiceImpl implements ReconciliationService {
         .orElseThrow(() -> new NotFoundException(ErrorCode.RECON_NOT_FOUND, NOT_FOUND));
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public FilteredPage<Reconciliation> list(int limit, int offset, boolean withCount) {
+    List<Reconciliation> page =
+        runs.page(limit, offset).stream().map(ReconciliationServiceImpl::toModel).toList();
+    return new FilteredPage<>(page, withCount ? runs.count() : null);
+  }
+
   private record Plan(String strategy, @Nullable String grouping, String rulesJson) {}
 
   private String record(String uploadId, StartReconciliation request, @Nullable String strategy) {
@@ -161,6 +174,8 @@ public class ReconciliationServiceImpl implements ReconciliationService {
     runs.insert(
         reconciliationId, uploadId, dryRun, plan.strategy(), plan.grouping(), plan.rulesJson());
     String tenant = TenantContext.require();
+    // Item 18 (08 §4): the run's search document commits with it.
+    searchIndex.changed(SearchCollections.RECONCILIATIONS, reconciliationId);
     events.publishEvent(new ReconciliationStarted(tenant, reconciliationId));
     AuditLog audit =
         AuditLog.event("reconciliation_started")

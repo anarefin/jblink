@@ -1,11 +1,11 @@
 package com.jblink.ledger.queue.config;
 
-import com.jblink.ledger.queue.consumer.WebhookWorker;
-import com.jblink.ledger.queue.producer.WebhookDispatcher;
-import com.jblink.ledger.queue.producer.WebhookStream;
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.queue.scheduler.DelayedMover;
 import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.queue.scheduler.DelayedQueueProperties;
+import com.jblink.ledger.queue.webhook.WebhookDispatcher;
+import com.jblink.ledger.queue.webhook.WebhookWorker;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.WebhookBodies;
 import com.jblink.ledger.service.WebhookTransport;
@@ -32,7 +32,7 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(WebhookQueueProperties.class)
 public class QueueWebhookConfiguration {
 
-  /** The metric tag and lock suffix of {@link WebhookStream#DELAYED}. */
+  /** The metric tag and lock suffix of {@code RedisKeys.Global.webhookDelayed()}. */
   public static final String DELAYED_NAME = "webhook-delayed";
 
   @Bean
@@ -47,7 +47,7 @@ public class QueueWebhookConfiguration {
 
   @Bean
   DelayedQueue webhookRetryQueue(RedissonClient redisson) {
-    return new DelayedQueue(redisson, WebhookStream.DELAYED);
+    return new DelayedQueue(redisson, RedisKeys.Global.webhookDelayed());
   }
 
   @Bean

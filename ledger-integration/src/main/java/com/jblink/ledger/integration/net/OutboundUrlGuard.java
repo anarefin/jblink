@@ -13,8 +13,8 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The 07 §10 SSRF guard for any server-side request to a client-supplied URL (reconciliation
- * uploads; webhook and hook URLs are meant to reuse it). A URL passes when:
+ * The 07 §10 SSRF guard for any server-side request to a client-supplied URL: reconciliation
+ * uploads (host whitelist) and tenant webhook and hook URLs ({@link #anyHost}). A URL passes when:
  *
  * <ul>
  *   <li>it is an absolute {@code http}/{@code https} URL with a host and no user info;
@@ -34,7 +34,9 @@ public final class OutboundUrlGuard {
     /** Not an absolute http(s) URL with a host and no user info. */
     MALFORMED,
     /** The host, or an address it resolves to, is not allowed. */
-    NOT_ALLOWED
+    NOT_ALLOWED,
+    /** The host resolves to no address (now); nothing can be reached through it. */
+    UNRESOLVED
   }
 
   /** A refused URL. The message never echoes the URL. */
@@ -95,10 +97,16 @@ public final class OutboundUrlGuard {
     return new OutboundUrlGuard(allowed::contains, resolver, policy);
   }
 
+  /** A guard for tenant-set URLs (webhooks, hooks): any host, as long as its addresses pass. */
+  public static OutboundUrlGuard anyHost(HostResolver resolver, AddressPolicy policy) {
+    return new OutboundUrlGuard(host -> true, resolver, policy);
+  }
+
   /**
    * The target of {@code rawUrl}, once it passes every check.
    *
-   * @throws RejectedException {@link Reason#MALFORMED} or {@link Reason#NOT_ALLOWED}
+   * @throws RejectedException {@link Reason#MALFORMED}, {@link Reason#NOT_ALLOWED} or {@link
+   *     Reason#UNRESOLVED}
    */
   public Target check(String rawUrl) {
     URI uri;
@@ -145,10 +153,10 @@ public final class OutboundUrlGuard {
     try {
       addresses = resolver.resolve(host);
     } catch (UnknownHostException e) {
-      throw notAllowed();
+      throw unresolved();
     }
     if (addresses.length == 0) {
-      throw notAllowed();
+      throw unresolved();
     }
     for (InetAddress address : addresses) {
       if (!policy.allows(address)) {
@@ -157,6 +165,21 @@ public final class OutboundUrlGuard {
     }
     int port = uri.getPort() != -1 ? uri.getPort() : isHttps(uri) ? 443 : 80;
     return new Target(uri, host, port, List.of(addresses));
+  }
+
+  /** {@code scheme://host[:port]} of {@code uri}: never its user info, path, query or fragment. */
+  public static String origin(URI uri) {
+    StringBuilder b = new StringBuilder();
+    b.append(uri.getScheme()).append("://").append(uri.getRawAuthority() == null ? "" : host(uri));
+    if (uri.getPort() != -1) {
+      b.append(':').append(uri.getPort());
+    }
+    return b.toString();
+  }
+
+  private static String host(URI uri) {
+    @Nullable String host = uri.getHost();
+    return host == null ? "" : host;
   }
 
   private static boolean hasHost(URI uri) {
@@ -179,6 +202,10 @@ public final class OutboundUrlGuard {
 
   private static boolean isHttps(URI uri) {
     return "https".equalsIgnoreCase(uri.getScheme());
+  }
+
+  private static RejectedException unresolved() {
+    return new RejectedException(Reason.UNRESOLVED, "host does not resolve");
   }
 
   private static RejectedException notAllowed() {

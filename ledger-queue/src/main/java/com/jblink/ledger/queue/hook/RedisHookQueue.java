@@ -1,5 +1,6 @@
 package com.jblink.ledger.queue.hook;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.HookQueue;
 import com.jblink.ledger.service.model.HookCall;
 import java.util.LinkedHashMap;
@@ -27,7 +28,7 @@ public class RedisHookQueue implements HookQueue {
     fields.put(HookStream.ATTEMPT, "1");
     fields.put(HookStream.BODY, call.body());
     redisson
-        .<String, String>getStream(HookStream.STREAM, StringCodec.INSTANCE)
+        .<String, String>getStream(RedisKeys.Global.hookStream(), StringCodec.INSTANCE)
         .add(StreamAddArgs.entries(fields));
   }
 }

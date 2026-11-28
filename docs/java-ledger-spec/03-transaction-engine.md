@@ -275,6 +275,7 @@ ORDER BY effective_date
   - All six balance fields, with `snapshot_time = now()`.
   - `last_tx_seq = MAX(transactions.id)` over APPLIED rows touching the balance, and `last_tx_id` = that row's `transaction_id`.
 - Write the snapshot while holding the balance lock, or in a REPEATABLE READ transaction, so the values and `last_tx_seq` are consistent.
+- **Watermark (verified in the 26–40 final review):** the watermark stays `transactions.id`; no other sequence is needed. The snapshot reads the balance row and its `MAX(id)` in one statement, so both come from the same committed state. Every writer of an APPLIED row (`TransactionWriter`, `InflightActionWriter`, `QueuedBatchWriter`) runs the balance `UPDATE … WHERE version = ?` first, which takes the balance's row lock until commit, and inserts the row (drawing its `id`) after that. So, per balance, ids are drawn in commit order: a row still uncommitted when a snapshot is taken always gets an id above that snapshot's `last_tx_seq`, and replay adds it. **Invariant for future writers:** update the balance before inserting the row it moves. `BalanceSnapshotServiceIT.aWriteUncommittedWhileTheSnapshotIsTakenIsReplayedAfterIt` pins this interleaving.
 
 ## 13. Hash chain (optional; `ledger.transaction.hashchain.enabled`)
 Port of `chain_worker.go` and `model/chain.go:53`.

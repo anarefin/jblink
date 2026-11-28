@@ -177,6 +177,9 @@ ledger:
     max-attempts: 5
     retention: 7d
     relay-enabled: true
+    # An event that must wait (a lineage event behind an older one of its balance) is deferred
+    # without spending attempts, but parked as failed once it is older than max-deferral.
+    max-deferral: 1h
     # 09 §2 readiness: DOWN once an event took longer than this from commit to delivery.
     lag-threshold: 5m
   search:
@@ -344,6 +347,12 @@ spring:
     schemas: ledger
     default-schema: ledger
     create-schemas: true
+    # Migrations are numbered V<ticket>.N, so tickets built in parallel merge out of numeric order
+    # (26-40: V29.1 and V35.1 landed before V27.1 and V28.1). out-of-order lets a database migrated
+    # at such a point apply the lower-numbered ones it missed instead of failing validation; a fresh
+    # database still runs in numeric order. Every 26-40 migration depends only on earlier tickets'
+    # (29 before 30/37, 35 before 36), which both orders respect (MigrationOrderIT).
+    out-of-order: true
     placeholders:
       app_password: ${LEDGER_DB_APP_PASSWORD:}
       admin_password: ${LEDGER_DB_ADMIN_PASSWORD:}

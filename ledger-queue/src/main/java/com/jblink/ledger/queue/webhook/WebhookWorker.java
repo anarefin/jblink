@@ -1,12 +1,14 @@
-package com.jblink.ledger.queue.consumer;
+package com.jblink.ledger.queue.webhook;
 
-import static com.jblink.ledger.queue.producer.WebhookStream.ATTEMPT;
-import static com.jblink.ledger.queue.producer.WebhookStream.BODY;
-import static com.jblink.ledger.queue.producer.WebhookStream.EVENT;
-import static com.jblink.ledger.queue.producer.WebhookStream.TENANT_ID;
+import static com.jblink.ledger.queue.webhook.WebhookStream.ATTEMPT;
+import static com.jblink.ledger.queue.webhook.WebhookStream.BODY;
+import static com.jblink.ledger.queue.webhook.WebhookStream.EVENT;
+import static com.jblink.ledger.queue.webhook.WebhookStream.TENANT_ID;
 
-import com.jblink.ledger.queue.producer.WebhookStream;
+import com.jblink.ledger.common.util.RedisKeys;
+import com.jblink.ledger.queue.consumer.DeadLetterQueue;
 import com.jblink.ledger.queue.scheduler.DelayedQueue;
+import com.jblink.ledger.queue.support.StreamConsumerPool;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.WebhookTransport;
 import com.jblink.ledger.service.config.WebhookProperties;
@@ -15,32 +17,24 @@ import com.jblink.ledger.service.model.WebhookTarget;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
-import org.redisson.api.RStream;
 import org.redisson.api.RedissonClient;
-import org.redisson.api.stream.AutoClaimResult;
 import org.redisson.api.stream.StreamAddArgs;
-import org.redisson.api.stream.StreamCreateGroupArgs;
 import org.redisson.api.stream.StreamMessageId;
-import org.redisson.api.stream.StreamReadGroupArgs;
-import org.redisson.client.RedisException;
 import org.redisson.client.codec.StringCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.context.SmartLifecycle;
 
 /**
  * The consumers of the webhook delivery queue {@code ledger:q:webhook} (08 §1; {@code
- * ledger.queue.webhook-concurrency}, default 20), on virtual threads in the worker consumer group.
- * Each entry is POSTed to the webhook URL of the tenant it names, with that tenant's headers and
- * secret only (07 §3): the target is read per delivery from the entry's {@code tenant_id}.
+ * ledger.queue.webhook-concurrency}, default 20), on virtual threads in the worker consumer group
+ * ({@link StreamConsumerPool}). Each entry is POSTed to the webhook URL of the tenant it names,
+ * with that tenant's headers and secret only (07 §3): the target is read per delivery from the
+ * entry's {@code tenant_id}.
  *
  * <ul>
  *   <li>a 2xx answer completes it ({@code delivered});
@@ -54,31 +48,21 @@ import org.springframework.context.SmartLifecycle;
  * </ul>
  *
  * Every outcome counts {@code ledger.webhook.delivery.total{outcome}}. Logs carry the tenant id,
- * event name and outcome only: never the body, URL, headers or secret (09 §2). If reading the
- * target fails (the admin database is down) the entry is left pending and claimed again with {@code
- * XAUTOCLAIM} after the visibility timeout.
+ * event name and outcome only: never the body, URL, headers or secret (09 §2); a failure is stored
+ * as the exception's class name. If reading the target fails (the admin database is down) the entry
+ * is left pending and claimed again with {@code XAUTOCLAIM} after the visibility timeout.
  */
-public class WebhookWorker implements SmartLifecycle {
+public class WebhookWorker extends StreamConsumerPool {
 
   private static final Logger log = LoggerFactory.getLogger(WebhookWorker.class);
 
-  private final RStream<String, String> stream;
   private final RedissonClient redisson;
   private final TenantService tenants;
   private final ObjectProvider<WebhookTransport> transports;
   private final DelayedQueue delayed;
   private final WebhookProperties properties;
-  private final String group;
-  private final String instanceId;
-  private final int workers;
-  private final Duration visibilityTimeout;
-  private final Duration pollTimeout;
-  private final Duration shutdownTimeout;
   private final Clock clock;
   private final MeterRegistry meters;
-  private final List<Thread> threads = new ArrayList<>();
-  private volatile boolean running;
-  private volatile boolean groupReady;
   private @Nullable WebhookTransport transport;
 
   public WebhookWorker(
@@ -95,92 +79,42 @@ public class WebhookWorker implements SmartLifecycle {
       Duration shutdownTimeout,
       Clock clock,
       MeterRegistry meters) {
+    super(
+        redisson,
+        RedisKeys.Global.webhookStream(),
+        new Settings(
+            "webhook",
+            group,
+            instanceId,
+            workers,
+            1,
+            visibilityTimeout,
+            pollTimeout,
+            shutdownTimeout,
+            false));
     this.redisson = redisson;
-    this.stream = redisson.getStream(WebhookStream.STREAM, StringCodec.INSTANCE);
     this.tenants = tenants;
     this.transports = transports;
     this.delayed = delayed;
     this.properties = properties;
-    this.group = group;
-    this.instanceId = instanceId;
-    this.workers = workers;
-    this.visibilityTimeout = visibilityTimeout;
-    this.pollTimeout = pollTimeout;
-    this.shutdownTimeout = shutdownTimeout;
     this.clock = clock;
     this.meters = meters;
   }
 
   @Override
-  public synchronized void start() {
-    if (running) {
-      return;
-    }
+  protected boolean prepare() {
     WebhookTransport found = transports.getIfAvailable();
     if (found == null) {
       log.warn("no webhook transport is configured; webhook deliveries stay queued");
-      return;
+      return false;
     }
     transport = found;
-    running = true;
-    for (int i = 0; i < workers; i++) {
-      String consumer = instanceId + "-webhook-" + i;
-      threads.add(Thread.ofVirtual().name("webhook-consumer-" + i).start(() -> loop(consumer)));
-    }
-    log.info("webhook worker started with {} consumers", workers);
+    return true;
   }
 
   @Override
-  public void stop() {
-    List<Thread> stopping;
-    synchronized (this) {
-      running = false;
-      stopping = new ArrayList<>(threads);
-      threads.clear();
-    }
-    long deadline = System.nanoTime() + shutdownTimeout.toNanos();
-    for (Thread t : stopping) {
-      long wait = deadline - System.nanoTime();
-      if (wait > 0) {
-        try {
-          t.join(Duration.ofNanos(wait));
-        } catch (InterruptedException e) {
-          Thread.currentThread().interrupt();
-          return;
-        }
-      }
-    }
-  }
-
-  @Override
-  public boolean isRunning() {
-    return running;
-  }
-
-  private void loop(String consumer) {
-    long nextClaim = 0;
-    while (running) {
-      try {
-        ensureGroup();
-        Map.Entry<StreamMessageId, Map<String, String>> entry = null;
-        if (System.nanoTime() - nextClaim >= 0) {
-          entry = claimIdle(consumer);
-          nextClaim = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-        }
-        if (entry == null && running) {
-          entry = readNew(consumer);
-        }
-        if (entry != null) {
-          handle(entry.getKey(), entry.getValue());
-        }
-      } catch (RuntimeException e) {
-        log.warn("webhook consumer {} failed: {}", consumer, e.getClass().getSimpleName());
-        if (String.valueOf(e.getMessage()).contains("NOGROUP")) {
-          groupReady = false; // Redis lost the stream (flush, restart): create the group again
-        }
-        sleep();
-      }
-    }
+  protected void handle(Map<StreamMessageId, Map<String, String>> entries) {
+    entries.forEach(this::handle);
   }
 
   /** Delivers one entry and acknowledges it, unless its target could not be read. */
@@ -216,7 +150,8 @@ public class WebhookWorker implements SmartLifecycle {
     }
     Map<String, String> next = new LinkedHashMap<>(fields);
     next.put(ATTEMPT, Integer.toString(attempt + 1));
-    delayed.schedule(WebhookStream.STREAM, next, clock.instant().plus(properties.backoff(attempt)));
+    delayed.schedule(
+        RedisKeys.Global.webhookStream(), next, clock.instant().plus(properties.backoff(attempt)));
     acknowledge(id);
     outcome(WebhookStream.RETRIED, tenant, event, attempt);
   }
@@ -250,7 +185,7 @@ public class WebhookWorker implements SmartLifecycle {
     entry.put(WebhookStream.ERROR, error);
     entry.put(DeadLetterQueue.AT, clock.instant().toString());
     redisson
-        .<String, String>getStream(WebhookStream.DEAD_LETTERS, StringCodec.INSTANCE)
+        .<String, String>getStream(RedisKeys.Global.webhookDeadLetters(), StringCodec.INSTANCE)
         .add(StreamAddArgs.entries(entry));
   }
 
@@ -262,59 +197,6 @@ public class WebhookWorker implements SmartLifecycle {
       return Integer.parseInt(value);
     } catch (NumberFormatException e) {
       return 0;
-    }
-  }
-
-  private void ensureGroup() {
-    if (groupReady) {
-      return;
-    }
-    try {
-      stream.createGroup(StreamCreateGroupArgs.name(group).id(StreamMessageId.ALL).makeStream());
-    } catch (RedisException e) {
-      if (e.getMessage() == null || !e.getMessage().contains("BUSYGROUP")) {
-        throw e;
-      }
-    }
-    groupReady = true;
-  }
-
-  private Map.@Nullable Entry<StreamMessageId, Map<String, String>> claimIdle(String consumer) {
-    AutoClaimResult<String, String> result =
-        stream.autoClaim(
-            group,
-            consumer,
-            visibilityTimeout.toMillis(),
-            TimeUnit.MILLISECONDS,
-            StreamMessageId.MIN,
-            1);
-    Map<StreamMessageId, Map<String, String>> messages = result.getMessages();
-    if (messages == null || messages.isEmpty()) {
-      return null;
-    }
-    return messages.entrySet().iterator().next();
-  }
-
-  private Map.@Nullable Entry<StreamMessageId, Map<String, String>> readNew(String consumer) {
-    Map<StreamMessageId, Map<String, String>> read =
-        stream.readGroup(
-            group, consumer, StreamReadGroupArgs.neverDelivered().count(1).timeout(pollTimeout));
-    if (read == null || read.isEmpty()) {
-      return null;
-    }
-    return read.entrySet().iterator().next();
-  }
-
-  private void acknowledge(StreamMessageId id) {
-    stream.ack(group, id);
-    stream.remove(id);
-  }
-
-  private static void sleep() {
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
     }
   }
 }

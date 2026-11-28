@@ -1,7 +1,8 @@
 package com.jblink.ledger.web.controller;
 
-import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.ForbiddenException;
+import static com.jblink.ledger.web.controller.ResourceScopes.require;
+import static com.jblink.ledger.web.controller.ResourceScopes.requireReadIfLinked;
+
 import com.jblink.ledger.service.AccountService;
 import com.jblink.ledger.service.AccountService.Include;
 import com.jblink.ledger.service.domain.Scopes;
@@ -37,8 +38,10 @@ import org.springframework.web.bind.annotation.RestController;
  * of every other resource a request touches (07 §5): creating without a {@code balance_id} creates
  * a balance ({@code balances:write}); defaulting the name reads the identity ({@code
  * identities:read}); each {@code include} embeds another resource ({@code balances:read}, {@code
- * identities:read}, {@code ledgers:read}). A {@code :write} scope also grants the read, as on the
- * {@code /filter} read queries. The master key and other callers pass, as everywhere.
+ * identities:read}, {@code ledgers:read}); linking an existing {@code balance_id}, {@code
+ * ledger_id} or {@code identity_id} needs that resource's read scope (item 15, security over
+ * parity: Blnk asks only {@code accounts:write}). A {@code :write} scope also grants the read, as
+ * on the {@code /filter} read queries. The master key and other callers pass, as everywhere.
  */
 @RestController
 @Validated
@@ -61,7 +64,11 @@ public class AccountController {
       @AuthenticationPrincipal(errorOnInvalidType = false) @Nullable Caller caller) {
     if (isBlank(request.balanceId())) {
       require(caller, "balances", Scopes.WRITE);
+      requireReadIfLinked(caller, "ledgers", request.ledgerId());
+    } else {
+      requireReadIfLinked(caller, "balances", request.balanceId());
     }
+    requireReadIfLinked(caller, "identities", request.identityId());
     if (isBlank(request.name())) {
       require(caller, "identities", Scopes.READ);
     }
@@ -114,21 +121,6 @@ public class AccountController {
       case IDENTITY -> "identities";
       case LEDGER -> "ledgers";
     };
-  }
-
-  /** An API key needs {@code resource:action}; for a read, {@code resource:write} also passes. */
-  private static void require(@Nullable Caller caller, String resource, String action) {
-    if (!(caller instanceof Caller.ApiKey key)) {
-      return;
-    }
-    boolean granted =
-        Scopes.permits(key.scopes(), resource, action)
-            || (Scopes.READ.equals(action) && Scopes.permits(key.scopes(), resource, Scopes.WRITE));
-    if (!granted) {
-      throw new ForbiddenException(
-          ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
-          "Insufficient permissions for " + resource + ":" + action);
-    }
   }
 
   private static boolean isBlank(@Nullable String value) {

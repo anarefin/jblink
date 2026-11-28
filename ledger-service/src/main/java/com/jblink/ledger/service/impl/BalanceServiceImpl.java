@@ -11,6 +11,7 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceQueryRepository;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
+import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.persistence.repository.IdentityRepository;
 import com.jblink.ledger.persistence.repository.LedgerRepository;
 import com.jblink.ledger.service.BalanceService;
@@ -39,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BalanceServiceImpl implements BalanceService {
 
   static final String NOT_FOUND = "Balance not found";
+  static final String IDENTITY_NOT_FOUND = "Identity not found";
   static final String CREATED_METRIC = "ledger.balance.created.total";
   static final String UQ_INDICATOR_CURRENCY = "uq_indicator_currency";
   private static final String LEDGER_ID = "ledger_id";
@@ -52,6 +54,7 @@ public class BalanceServiceImpl implements BalanceService {
   private final MeterRegistry meters;
   private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
+  private final BalanceWriteRepository balanceWrites;
 
   public BalanceServiceImpl(
       BalanceRepository balances,
@@ -62,8 +65,10 @@ public class BalanceServiceImpl implements BalanceService {
       IdGenerator ids,
       ObjectProvider<MeterRegistry> meters,
       SearchIndexEvents searchIndex,
-      LedgerEvents ledgerEvents) {
+      LedgerEvents ledgerEvents,
+      BalanceWriteRepository balanceWrites) {
     this.ledgerEvents = ledgerEvents;
+    this.balanceWrites = balanceWrites;
     this.balances = balances;
     this.queries = queries;
     this.ledgerRows = ledgerRows;
@@ -154,6 +159,23 @@ public class BalanceServiceImpl implements BalanceService {
     FilterQuery stored = query.mapFilters(f -> GeneralLedgerIds.toStored(f, LEDGER_ID, tenant));
     List<Balance> page = queries.find(stored).stream().map(BalanceServiceImpl::toModel).toList();
     return new FilteredPage<>(page, query.includeCount() ? queries.count(stored) : null);
+  }
+
+  @Override
+  public void updateIdentity(String balanceId, String identityId) {
+    if (!identityRows.existsByIdentityId(identityId)) {
+      throw new NotFoundException(ErrorCode.IDT_NOT_FOUND, IDENTITY_NOT_FOUND);
+    }
+    if (balanceWrites.updateIdentity(balanceId, identityId) == 0) {
+      throw new NotFoundException(
+          ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId));
+    }
+    // The balance document carries identity_id (ticket 33).
+    searchIndex.balanceChanged(balanceId);
+    AuditLog.event("balance_identity_updated")
+        .with("balance_id", balanceId)
+        .with("identity_id", identityId)
+        .info();
   }
 
   private static boolean violates(Throwable e, String constraint) {

@@ -127,6 +127,40 @@ public class ReconciliationRepository {
         reconciliationId);
   }
 
+  /** A page of the tenant's runs, oldest first ({@code started_at}, then id), for a reindex. */
+  public List<ReconciliationRow> page(int limit, int offset) {
+    return work(c -> {
+      try (PreparedStatement ps =
+          c.prepareStatement(
+              "SELECT "
+                  + COLUMNS
+                  + " FROM ledger.reconciliations ORDER BY started_at, reconciliation_id"
+                  + " LIMIT ? OFFSET ?")) {
+        ps.setInt(1, limit);
+        ps.setInt(2, offset);
+        try (ResultSet rs = ps.executeQuery()) {
+          List<ReconciliationRow> rows = new ArrayList<>();
+          while (rs.next()) {
+            rows.add(row(rs));
+          }
+          return rows;
+        }
+      }
+    });
+  }
+
+  /** How many runs the tenant has. */
+  public long count() {
+    return work(c -> {
+      try (PreparedStatement ps =
+              c.prepareStatement("SELECT count(*) FROM ledger.reconciliations");
+          ResultSet rs = ps.executeQuery()) {
+        rs.next();
+        return rs.getLong(1);
+      }
+    });
+  }
+
   /** The run's checkpoint; zero progress when none is stored yet. */
   public Progress progress(String reconciliationId) {
     return work(c -> {

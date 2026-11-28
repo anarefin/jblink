@@ -5,6 +5,7 @@ import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.Identity;
 import com.jblink.ledger.service.model.Ledger;
+import com.jblink.ledger.service.model.Reconciliation;
 import com.jblink.ledger.service.model.Transaction;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -114,6 +115,22 @@ final class SearchDocuments {
     doc.put("created_at", epoch(i.createdAt()));
     doc.put("meta_data", i.metaData());
     return finish(SearchCollections.IDENTITIES, doc, i.identityId(), tenantId);
+  }
+
+  /**
+   * A reconciliation run (08 §4, item 18): Blnk's {@code reconciliations} fields; an unfinished
+   * run's {@code completed_at} is 0.
+   */
+  static Map<String, Object> reconciliation(Reconciliation r, String tenantId) {
+    Map<String, Object> doc = new LinkedHashMap<>();
+    doc.put("reconciliation_id", r.reconciliationId());
+    doc.put("upload_id", r.uploadId());
+    doc.put("status", r.status());
+    doc.put("matched_transactions", r.matchedTransactions());
+    doc.put("unmatched_transactions", r.unmatchedTransactions());
+    put(doc, "started_at", epochOrNull(r.startedAt()));
+    put(doc, "completed_at", epochOrNull(r.completedAt()));
+    return finish(SearchCollections.RECONCILIATIONS, doc, r.reconciliationId(), tenantId);
   }
 
   /** Sets {@code id} and {@code tenant_id} and fills missing required fields (Blnk defaults). */

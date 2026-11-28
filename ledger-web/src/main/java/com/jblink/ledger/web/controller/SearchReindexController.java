@@ -4,7 +4,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.UnauthorizedException;
-import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.SearchReindexService;
 import com.jblink.ledger.service.model.ReindexProgress;
@@ -106,10 +105,12 @@ public class SearchReindexController {
   }
 
   /**
-   * {@code batch_size}, or 0 (the default) when the body or the field is absent. 05 §10 gives no
-   * range, so it is an integer from 1 to {@value SearchReindexService#MAX_BATCH_SIZE} (the default
-   * is also the cap); anything else, or a body that is not a JSON object, is {@code
-   * GEN_VALIDATION_ERROR}.
+   * {@code batch_size}, or 0 (the default, 1000) when it cannot be used. User ruling of the 26–40
+   * review, Blnk's lenient behaviour ({@code api/search_api_test.go:87}): a missing, malformed or
+   * non-object body, and a {@code batch_size} that is not an integer from 1 to {@value
+   * SearchReindexService#MAX_BATCH_SIZE}, all fall back to the default and the reindex starts
+   * (202). The server clamps again to 1–1000 ({@code SearchReindexer.begin}, {@code
+   * ReindexSources}).
    */
   private int batchSize(@Nullable String body) {
     if (body == null || body.isBlank()) {
@@ -119,22 +120,15 @@ public class SearchReindexController {
     try {
       root = json.readTree(body);
     } catch (JacksonException e) {
-      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, "invalid request body");
-    }
-    if (root == null || !root.isObject()) {
-      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, "invalid request body");
-    }
-    JsonNode size = root.get("batch_size");
-    if (size == null) {
       return 0;
     }
-    if (!size.isIntegralNumber()
+    JsonNode size = root == null || !root.isObject() ? null : root.get("batch_size");
+    if (size == null
+        || !size.isIntegralNumber()
         || !size.canConvertToInt()
         || size.intValue() < 1
         || size.intValue() > SearchReindexService.MAX_BATCH_SIZE) {
-      throw new ValidationException(
-          ErrorCode.GEN_VALIDATION_ERROR,
-          "batch_size must be an integer between 1 and " + SearchReindexService.MAX_BATCH_SIZE);
+      return 0;
     }
     return size.intValue();
   }

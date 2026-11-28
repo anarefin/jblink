@@ -3,25 +3,17 @@ package com.jblink.ledger.integration.reconciliation;
 import com.jblink.ledger.integration.net.AddressPolicy;
 import com.jblink.ledger.integration.net.HostResolver;
 import com.jblink.ledger.service.ReconciliationUploadService;
-import java.net.InetAddress;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Reconciliation URL uploads (ticket 35, 07 §10). */
+/**
+ * Reconciliation URL uploads (ticket 35, 07 §10). The resolver and address policy are the shared
+ * ones of {@code integration.net.OutboundNetConfiguration}.
+ */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(ReconciliationUploadProperties.class)
 public class ReconciliationUploadConfiguration {
-
-  @Bean
-  HostResolver uploadHostResolver() {
-    return InetAddress::getAllByName;
-  }
-
-  @Bean
-  AddressPolicy uploadAddressPolicy() {
-    return AddressPolicy.PUBLIC_ONLY;
-  }
 
   @Bean
   ReconciliationUrlUploads reconciliationUrlUploads(

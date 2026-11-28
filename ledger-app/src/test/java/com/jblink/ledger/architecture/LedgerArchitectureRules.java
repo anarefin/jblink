@@ -196,6 +196,22 @@ final class LedgerArchitectureRules {
         .allowEmptyShould(true);
   }
 
+  /**
+   * 06 §2 / 00-architecture: failures are translated by one {@code @RestControllerAdvice}, {@code
+   * web.advice.LedgerExceptionHandler}; per-endpoint shapes (hooks, backup) are chosen there.
+   */
+  ArchRule singleErrorAdvice() {
+    return com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes()
+        .that()
+        .areAnnotatedWith("org.springframework.web.bind.annotation.RestControllerAdvice")
+        .or()
+        .areAnnotatedWith("org.springframework.web.bind.annotation.ControllerAdvice")
+        .should()
+        .haveFullyQualifiedName(base + ".web.advice.LedgerExceptionHandler")
+        .because("errors go through the one advice in web.advice (06 §2)")
+        .allowEmptyShould(true);
+  }
+
   ArchRule noFieldInjection() {
     return GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
   }

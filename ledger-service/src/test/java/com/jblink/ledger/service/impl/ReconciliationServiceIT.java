@@ -229,6 +229,46 @@ class ReconciliationServiceIT {
 
   // --- helpers ---
 
+  // Item 18 (08 §4: the reconciliations collection): a run is indexed when it is started and again
+  // when it finishes, and the tenant's runs page in start order for a reindex.
+  @Test
+  void aRunIsIndexedWhenStartedAndWhenItFinishesAndRunsPageForAReindex() throws SQLException {
+    String rule = rule(c("amount", "equals", "0.01"));
+    String id = instant(List.of(ext("i1", "5", "x")), null, List.of(rule), null, true);
+    assertThat(indexEvents(id)).isEqualTo(1);
+    superuser(
+        "UPDATE ledger.outbox_events SET status = 'completed' WHERE event_type = 'INDEX'"
+            + " AND aggregate_type = 'reconciliations' AND aggregate_id = ?",
+        id);
+
+    drive(id);
+    // One when it moves to in_progress and one when it completes.
+    assertThat(indexEvents(id)).isEqualTo(3);
+
+    String second = instant(List.of(ext("i2", "6", "y")), null, List.of(rule), null, true);
+    var page = as(() -> reconciliations.list(1000, 0, true));
+    List<String> ids = page.data().stream().map(Reconciliation::reconciliationId).toList();
+    assertThat(page.totalCount()).isEqualTo((long) ids.size());
+    assertThat(ids).endsWith(id, second);
+    assertThat(as(() -> reconciliations.list(1, ids.size() - 1, false)).data())
+        .extracting(Reconciliation::reconciliationId)
+        .containsExactly(second);
+  }
+
+  private static int indexEvents(String reconciliationId) throws SQLException {
+    try (Connection c = LedgerContainers.superuserConnection();
+        PreparedStatement ps =
+            c.prepareStatement(
+                "SELECT count(*) FROM ledger.outbox_events WHERE event_type = 'INDEX'"
+                    + " AND aggregate_type = 'reconciliations' AND aggregate_id = ?")) {
+      ps.setString(1, reconciliationId);
+      try (java.sql.ResultSet rs = ps.executeQuery()) {
+        rs.next();
+        return rs.getInt(1);
+      }
+    }
+  }
+
   void drive(String id) {
     as(() -> {
       if (runs.begin(id)) {

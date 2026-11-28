@@ -106,19 +106,16 @@ class SearchReindexControllerTest {
     assertThat(r).bodyJson().extractingPath("$.progress.batch_size").isEqualTo(1000);
   }
 
-  // 05 §10 gives no range: batch_size is 1 to 1000 (the default and the cap).
+  // User ruling (Blnk api/search_api_test.go:87): a batch_size <= 0, > 1000 or not an integer
+  // falls back to the default (0 here; SearchReindexer.begin makes it 1000) and the reindex starts.
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"0", "-1", "1001", "1000000000000", "1.5", "\"50\"", "null", "true"})
-  void anOutOfRangeOrNonIntegerBatchSizeIs400(String value) {
-    MvcTestResult r = post(master(), "{\"batch_size\":" + value + "}");
+  void anOutOfRangeOrNonIntegerBatchSizeFallsBackToTheDefault(String value) {
+    given(reindex.start(TENANT, 0)).willReturn(new SearchReindexService.Start(true, RUNNING));
 
-    assertThat(r).hasStatus(400);
-    assertThat(r)
-        .bodyJson()
-        .extractingPath("$.error_detail.code")
-        .isEqualTo("GEN_VALIDATION_ERROR");
-    verify(reindex, never()).start(org.mockito.ArgumentMatchers.any(), anyInt());
+    assertThat(post(master(), "{\"batch_size\":" + value + "}")).hasStatus(202);
+    verify(reindex).start(TENANT, 0);
   }
 
   @org.junit.jupiter.params.ParameterizedTest
@@ -128,10 +125,14 @@ class SearchReindexControllerTest {
     assertThat(post(master(), "{\"batch_size\":" + value + "}")).hasStatus(202);
   }
 
-  @Test
-  void aBodyThatIsNotJsonIs400() {
-    assertThat(post(master(), "not json")).hasStatus(400);
-    verify(reindex, never()).start(org.mockito.ArgumentMatchers.any(), anyInt());
+  // The same ruling: a malformed or non-object body starts with the default as well.
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"not json", "[1]", "42", "\"x\""})
+  void aBodyThatIsNotAJsonObjectFallsBackToTheDefault(String body) {
+    given(reindex.start(TENANT, 0)).willReturn(new SearchReindexService.Start(true, RUNNING));
+
+    assertThat(post(master(), body)).hasStatus(202);
+    verify(reindex).start(TENANT, 0);
   }
 
   // Blnk: an empty body, or one without batch_size, starts with the default batch size.

@@ -7,6 +7,7 @@ import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.IdentityService;
 import com.jblink.ledger.service.LedgerService;
+import com.jblink.ledger.service.ReconciliationService;
 import com.jblink.ledger.service.SearchReindexService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.domain.SearchCollections;
@@ -17,9 +18,10 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
- * The {@link SearchReindexSource}s of ledgers, balances, identities and transactions: filtered
- * pages through the services (so under RLS in the bound tenant), oldest first with the id as tie
- * breaker, turned into the same documents the indexer writes ({@link SearchDocuments}).
+ * The {@link SearchReindexSource}s of ledgers, balances, identities, reconciliations and
+ * transactions: filtered pages through the services (so under RLS in the bound tenant), oldest
+ * first with the id as tie breaker, turned into the same documents the indexer writes ({@link
+ * SearchDocuments}).
  */
 final class ReindexSources {
 
@@ -35,6 +37,14 @@ final class ReindexSources {
 
   static SearchReindexSource identities(IdentityService identities) {
     return source(SearchCollections.IDENTITIES, identities::list, SearchDocuments::identity);
+  }
+
+  /** Item 18: reconciliation runs, oldest first ({@code started_at}, then id). */
+  static SearchReindexSource reconciliations(ReconciliationService reconciliations) {
+    return source(
+        SearchCollections.RECONCILIATIONS,
+        q -> reconciliations.list(q.limit(), q.offset(), q.includeCount()),
+        SearchDocuments::reconciliation);
   }
 
   static SearchReindexSource transactions(TransactionQueryService transactions) {

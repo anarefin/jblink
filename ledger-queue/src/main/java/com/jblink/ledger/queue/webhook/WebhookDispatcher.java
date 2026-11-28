@@ -1,5 +1,6 @@
-package com.jblink.ledger.queue.producer;
+package com.jblink.ledger.queue.webhook;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.WebhookBodies;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
@@ -65,7 +66,7 @@ public class WebhookDispatcher implements OutboxDispatcher {
     fields.put(WebhookStream.ATTEMPT, "1");
     fields.put(WebhookStream.BODY, bodies.render(event.payload()));
     redisson
-        .<String, String>getStream(WebhookStream.STREAM, StringCodec.INSTANCE)
+        .<String, String>getStream(RedisKeys.Global.webhookStream(), StringCodec.INSTANCE)
         .add(StreamAddArgs.entries(fields));
   }
 }

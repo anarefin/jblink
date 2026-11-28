@@ -17,6 +17,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param backoffMax the longest delay between attempts
  * @param fastPathConcurrency after-commit deliveries running at once; beyond it the relay delivers
  * @param relayEnabled whether this instance polls (the {@code api} role, 09 §5)
+ * @param maxDeferral how long after it was written an event may keep being deferred ({@code
+ *     OutboxDeferral}, which spends no attempt); past it the event is parked as {@code failed}
  */
 @ConfigurationProperties("ledger.outbox")
 public record OutboxProperties(
@@ -29,7 +31,8 @@ public record OutboxProperties(
     @DefaultValue("1s") Duration backoffBase,
     @DefaultValue("5m") Duration backoffMax,
     @DefaultValue("64") int fastPathConcurrency,
-    @DefaultValue("true") boolean relayEnabled) {
+    @DefaultValue("true") boolean relayEnabled,
+    @DefaultValue("1h") Duration maxDeferral) {
 
   public OutboxProperties {
     if (!positive(pollInterval)
@@ -40,7 +43,8 @@ public record OutboxProperties(
         || !positive(purgeInterval)
         || !positive(backoffBase)
         || backoffMax.compareTo(backoffBase) < 0
-        || fastPathConcurrency < 0) {
+        || fastPathConcurrency < 0
+        || !positive(maxDeferral)) {
       throw new IllegalArgumentException(
           "ledger.outbox: durations must be positive, batch-size and max-attempts >= 1,"
               + " backoff-max >= backoff-base and fast-path-concurrency >= 0");

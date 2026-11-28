@@ -5,9 +5,9 @@ import java.util.Map;
 
 /**
  * Reads the current Typesense documents of one collection from Postgres, under the bound tenant (08
- * §4: the indexer never trusts a snapshot). Register one bean per collection; identities (ticket
- * 29) and reconciliations (tickets 35/36) add theirs, and until then their {@code INDEX} events
- * complete without indexing.
+ * §4: the indexer never trusts a snapshot). Register one bean per collection (ledgers, balances,
+ * identities, reconciliations, transactions); an {@code INDEX} event of a collection without a
+ * source completes without indexing.
  */
 public interface SearchDocumentSource {
 

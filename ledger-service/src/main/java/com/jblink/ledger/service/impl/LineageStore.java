@@ -225,12 +225,21 @@ public class LineageStore {
   }
 
   /**
-   * Whether the parent's own lineage event (dedup key = its id) is stored and not delivered yet:
-   * pending, processing, or parked {@code failed}. Its shadows may not exist yet.
+   * Whether the parent's own lineage event (dedup key = its id) is stored and still on its way:
+   * pending or processing. Its shadows may not exist yet.
    */
   @Transactional(readOnly = true)
   public boolean lineageUndelivered(String transactionId) {
-    return lineage.eventStatus(transactionId).filter(s -> !"completed".equals(s)).isPresent();
+    return lineage
+        .eventStatus(transactionId)
+        .filter(s -> "pending".equals(s) || "processing".equals(s))
+        .isPresent();
+  }
+
+  /** Whether the parent's own lineage event was parked {@code failed}: it will never deliver. */
+  @Transactional(readOnly = true)
+  public boolean lineageParked(String transactionId) {
+    return lineage.eventStatus(transactionId).filter("failed"::equals).isPresent();
   }
 
   /** The reference of a shadow's commit or void is held by a row that is not that child. */

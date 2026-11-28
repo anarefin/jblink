@@ -16,6 +16,7 @@ import com.jblink.ledger.service.config.ReconciliationProperties;
 import com.jblink.ledger.service.domain.MatchingBounds;
 import com.jblink.ledger.service.domain.ReconItem;
 import com.jblink.ledger.service.domain.ReconciliationMatcher;
+import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.MatchingCriterion;
 import java.time.Clock;
 import java.time.Instant;
@@ -69,6 +70,7 @@ public class ReconciliationRunServiceImpl implements ReconciliationRunService {
   private final MetadataService metadata;
   private final ReconciliationProperties properties;
   private final Clock clock;
+  private final SearchIndexEvents searchIndex;
 
   public ReconciliationRunServiceImpl(
       ReconciliationRepository runs,
@@ -76,7 +78,9 @@ public class ReconciliationRunServiceImpl implements ReconciliationRunService {
       ReconciliationAdminRepository admin,
       MetadataService metadata,
       ReconciliationProperties properties,
-      Clock clock) {
+      Clock clock,
+      SearchIndexEvents searchIndex) {
+    this.searchIndex = searchIndex;
     this.runs = runs;
     this.candidates = candidates;
     this.admin = admin;
@@ -95,17 +99,30 @@ public class ReconciliationRunServiceImpl implements ReconciliationRunService {
 
   @Override
   public boolean begin(String reconciliationId) {
-    return runs.markInProgress(reconciliationId).isPresent();
+    boolean begun = runs.markInProgress(reconciliationId).isPresent();
+    if (begun) {
+      indexed(reconciliationId);
+    }
+    return begun;
   }
 
   @Override
   public void complete(String reconciliationId) {
-    runs.complete(reconciliationId);
+    if (runs.complete(reconciliationId) > 0) {
+      indexed(reconciliationId);
+    }
   }
 
   @Override
   public void fail(String reconciliationId) {
-    runs.fail(reconciliationId);
+    if (runs.fail(reconciliationId) > 0) {
+      indexed(reconciliationId);
+    }
+  }
+
+  /** Item 18 (08 §4): the run's search document follows its status and counts. */
+  private void indexed(String reconciliationId) {
+    searchIndex.changed(SearchCollections.RECONCILIATIONS, reconciliationId);
   }
 
   @Override

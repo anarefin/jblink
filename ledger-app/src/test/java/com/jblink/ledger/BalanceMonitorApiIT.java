@@ -47,7 +47,7 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.queue.worker.instance-id=monitor-it",
       "ledger.queue.delayed.move-interval=100ms"
     })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
+@Import({com.jblink.ledger.testsupport.LedgerContainersConfiguration.class, LoopbackOutbound.class})
 @DirtiesContext
 class BalanceMonitorApiIT {
 

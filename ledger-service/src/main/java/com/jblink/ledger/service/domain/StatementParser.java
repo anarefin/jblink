@@ -2,6 +2,7 @@ package com.jblink.ledger.service.domain;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.service.model.ExternalRecord;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -61,8 +62,13 @@ public final class StatementParser {
       List.of("amount", "currency", "reference", "description", "date");
 
   private static final int SNIFF_LIMIT = 1 << 16;
-  private static final int MAX_SCALE = 18;
-  private static final int MAX_INTEGER_DIGITS = 30;
+
+  /** A statement amount has at most this many decimal places (uploads and instant runs). */
+  public static final int AMOUNT_MAX_SCALE = 18;
+
+  /** A statement amount has at most this many whole digits. */
+  public static final int AMOUNT_MAX_INTEGER_DIGITS = 30;
+
   private static final char BOM = '﻿';
 
   /** The longest CSV field or JSON string accepted, in characters. */
@@ -343,10 +349,18 @@ public final class StatementParser {
     } catch (NumberFormatException e) {
       throw failed(where + ": invalid amount");
     }
-    if (amount.scale() > MAX_SCALE || amount.precision() - amount.scale() > MAX_INTEGER_DIGITS) {
+    if (!isAmount(amount)) {
       throw failed(where + ": invalid amount");
     }
     return amount;
+  }
+
+  /**
+   * Whether {@code amount} is a usable statement amount ({@link #AMOUNT_MAX_SCALE} decimals, {@link
+   * #AMOUNT_MAX_INTEGER_DIGITS} whole digits), by {@link Money#isBounded(BigDecimal, int, int)}.
+   */
+  public static boolean isAmount(BigDecimal amount) {
+    return Money.isBounded(amount, AMOUNT_MAX_SCALE, AMOUNT_MAX_INTEGER_DIGITS);
   }
 
   private static Instant date(String text, String where) {

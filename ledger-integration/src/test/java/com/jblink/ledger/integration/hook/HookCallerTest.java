@@ -13,10 +13,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import com.jblink.ledger.integration.net.AddressPolicy;
+import com.jblink.ledger.integration.net.OutboundUrlGuard;
 import com.jblink.ledger.integration.webhook.WebhookSender;
 import com.jblink.ledger.integration.webhook.WebhookSigner;
 import com.jblink.ledger.service.HookTransport;
 import com.jblink.ledger.service.config.WebhookProperties;
+import java.net.InetAddress;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -59,7 +62,10 @@ class HookCallerTest {
                     10,
                     Duration.ofSeconds(1),
                     Duration.ofHours(1)),
-                Clock.fixed(NOW, ZoneOffset.UTC)));
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                OutboundUrlGuard.anyHost(
+                    InetAddress::getAllByName,
+                    a -> a.isLoopbackAddress() || AddressPolicy.PUBLIC_ONLY.allows(a))));
   }
 
   @AfterEach
@@ -150,6 +156,22 @@ class HookCallerTest {
     assertThat(HookCaller.clamp(Duration.ofMillis(300))).isEqualTo(Duration.ofSeconds(1));
     assertThat(HookCaller.clamp(Duration.ofMillis(2500))).isEqualTo(Duration.ofSeconds(3));
     assertThat(HookCaller.clamp(Duration.ZERO)).isEqualTo(Duration.ofSeconds(1));
+  }
+
+  // Item 10: hook URLs go through the same SSRF guard as webhooks.
+  @Test
+  void aHookUrlOnAPrivateAddressIsRefusedWithoutACall() {
+    accept("{\"success\":true}");
+
+    assertThatThrownBy(() ->
+            caller.call(
+                "http://10.0.0.1:" + server.port() + "/hook",
+                BODY,
+                "s",
+                HEADERS,
+                Duration.ofSeconds(1)))
+        .isInstanceOf(RuntimeException.class);
+    assertThat(server.getAllServeEvents()).isEmpty();
   }
 
   private void accept(String body) {

@@ -26,6 +26,7 @@ import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionLineage;
+import com.jblink.ledger.service.outbox.OutboxDeferral;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import java.math.BigDecimal;
@@ -156,6 +157,27 @@ class LineageShadowServiceIT {
     assertThat(shadow.inflightCreditBalance()).isZero();
   }
 
+  // Item 17 (ticket 38 on top of 37): funds an open hold has reserved on a shadow (its
+  // inflight_credit_balance) are not allocated again; the next debit moves on by the strategy.
+  @Test
+  void fundsReservedByAnOpenHoldAreNotAllocatedAgain() {
+    deliver(record("@world", alice, "50", false, "stripe").transactionId());
+    deliver(record("@world", alice, "40", false, "paypal").transactionId());
+    Transaction hold = record(alice, merchant, "30", true, null);
+    deliver(hold.transactionId());
+
+    Transaction debit = record(alice, merchant, "30", false, null);
+    deliver(debit.transactionId());
+
+    // FIFO: stripe has 50 but 30 are held, so 20 come from it and 10 from paypal.
+    assertThat(queries(debit.transactionId()).fundAllocation())
+        .extracting(e -> e.get("provider") + "=" + e.get("amount"))
+        .containsExactly("stripe=2000", "paypal=1000");
+    // The query's "available" (Blnk: not yet spent) still counts the 30 the hold only reserves.
+    assertThat(provider("stripe").available()).isEqualTo(BigInteger.valueOf(3000));
+    assertThat(provider("paypal").available()).isEqualTo(BigInteger.valueOf(3000));
+  }
+
   @Test
   void aShadowCommitWaitsForTheParentsOwnLineageEvent() {
     Transaction hold = record("@world", alice, "10", true, "stripe");
@@ -166,6 +188,24 @@ class LineageShadowServiceIT {
     deliver(hold.transactionId());
     deliver(work);
     assertThat(provider("stripe").amount()).isEqualTo(BigInteger.valueOf(1000));
+  }
+
+  // Item 14 follow-up: a parked parent event is not "still pending": its shadow work fails as a
+  // counted attempt (and so parks) instead of being deferred forever.
+  @Test
+  void aShadowCommitOfAParkedParentFailsInsteadOfWaiting() {
+    Transaction hold = record("@world", alice, "10", true, "stripe");
+    String commit = act(hold.transactionId(), InflightAction.COMMIT, null);
+    String work = hold.transactionId() + "_" + commit + "_shadow_commit";
+    execute(
+        "UPDATE ledger.outbox_events SET status = 'failed'"
+            + " WHERE tenant_id = ? AND event_type = 'LINEAGE' AND dedup_key = ?",
+        tenant,
+        hold.transactionId());
+
+    assertThatThrownBy(() -> redeliver(work))
+        .isNotInstanceOf(OutboxDeferral.class)
+        .hasMessageContaining("parked");
   }
 
   @Test

@@ -11,8 +11,9 @@ import static org.awaitility.Awaitility.await;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.integration.webhook.WebhookSigner;
-import com.jblink.ledger.queue.producer.WebhookStream;
+import com.jblink.ledger.queue.webhook.WebhookStream;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -62,7 +63,7 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.webhook.backoff-base=100ms",
       "ledger.webhook.backoff-max=200ms"
     })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
+@Import({com.jblink.ledger.testsupport.LedgerContainersConfiguration.class, LoopbackOutbound.class})
 @DirtiesContext
 @ExtendWith(OutputCaptureExtension.class)
 class WebhookDeliveryIT {
@@ -302,7 +303,7 @@ class WebhookDeliveryIT {
 
   private List<Map<String, String>> deadLetters(String tenantId) {
     return redisson
-        .<String, String>getStream(WebhookStream.DEAD_LETTERS, StringCodec.INSTANCE)
+        .<String, String>getStream(RedisKeys.Global.webhookDeadLetters(), StringCodec.INSTANCE)
         .range(StreamRangeArgs.startId(StreamMessageId.MIN).endId(StreamMessageId.MAX))
         .values()
         .stream()

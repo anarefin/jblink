@@ -144,6 +144,7 @@ Load tests with Gatling or k6 live in `perf/`, and run in CI nightly against Tes
   - Both profiles together give a single-node dev setup.
 - **CLI commands**, run as an `ApplicationRunner` with `--ledger.command=<cmd>`, replacing Blnk's cobra commands:
   - `migrate` (Flyway migrate, then exit). Blnk's `migrate down` is not ported; roll forward only.
+    Migrations are `V<ticket>.N`, so parallel tickets merge out of numeric order; `spring.flyway.out-of-order=true` lets a database migrated at an intermediate point apply a lower-numbered migration it missed (decision of the 26–40 final review, pinned by `MigrationOrderIT`). The 26–40 files were not renumbered.
   - `verify-chain [--tenant=]`
   - `reindex [--tenant=]`
   - `create-tenant --name= [--master-key-out=]`

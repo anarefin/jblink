@@ -1,5 +1,7 @@
 package com.jblink.ledger.integration.search;
 
+import com.jblink.ledger.queue.index.IndexDispatcher;
+import com.jblink.ledger.queue.index.IndexWorker;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.SearchService;
@@ -57,6 +59,12 @@ public class SearchConfiguration {
   }
 
   @Bean
+  SearchDocumentSource reconciliationSearchDocuments(
+      com.jblink.ledger.service.ReconciliationService reconciliations) {
+    return LedgerDocumentSources.reconciliations(reconciliations);
+  }
+
+  @Bean
   SearchDocumentSource transactionSearchDocuments(TransactionQueryService transactions) {
     return LedgerDocumentSources.transactions(transactions);
   }
@@ -78,10 +86,9 @@ public class SearchConfiguration {
       ObjectProvider<MeterRegistry> meters) {
     return new IndexWorker(
         redisson,
-        new SearchIndexer(sources, client(properties), client(properties)),
-        properties,
+        new SearchIndexer(sources, client(properties), client(properties)).asPort(),
+        properties.indexWorkerOptions(Duration.ofSeconds(1)),
         instanceId.isBlank() ? "worker-" + UUID.randomUUID() : instanceId,
-        Duration.ofSeconds(1),
         meters.getIfAvailable(() -> Metrics.globalRegistry));
   }
 

@@ -1,19 +1,11 @@
-package com.jblink.ledger.queue.producer;
+package com.jblink.ledger.queue.webhook;
 
 /**
- * The webhook delivery queue (08 §1, 04 §3.1; ticket 26): its Redis keys (ruling 9: global, the
- * entries name their tenant), entry fields and metrics.
+ * The webhook delivery queue (08 §1, 04 §3.1; ticket 26): its entry fields and metrics. Its Redis
+ * keys (global, the entries name their tenant; ruling 9) are {@code
+ * RedisKeys.Global.webhookStream}, {@code webhookDelayed} and {@code webhookDeadLetters}.
  */
 public final class WebhookStream {
-
-  /** The delivery stream ({@code BLNK_QUEUE_WEBHOOK}). */
-  public static final String STREAM = "ledger:q:webhook";
-
-  /** The backoff ZSET of failed deliveries waiting for their next attempt. */
-  public static final String DELAYED = "ledger:q:webhook-delayed";
-
-  /** Deliveries that failed their last attempt; operators inspect and re-drive them. */
-  public static final String DEAD_LETTERS = "ledger:q:webhook:dlq";
 
   public static final String TENANT_ID = "tenant_id";
   public static final String EVENT = "event";

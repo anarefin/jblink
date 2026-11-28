@@ -23,6 +23,9 @@ public interface OutboxService {
 
   void completed(long id);
 
+  /** The event is due again after {@code backoff}; no attempt is counted (an OutboxDeferral). */
+  void defer(long id, String reason, Duration backoff);
+
   /** Counts a failed attempt; the event is due again after {@code backoff}. */
   void retryLater(long id, String error, Duration backoff);
 

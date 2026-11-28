@@ -5,8 +5,7 @@ import java.util.Map;
 
 /**
  * Pages through every row of one collection for a reindex (08 §4), reading through the services
- * under the bound tenant, so RLS confines it to that tenant. Register one bean per collection;
- * reconciliations (ticket 36) add theirs.
+ * under the bound tenant, so RLS confines it to that tenant. Register one bean per collection.
  */
 public interface SearchReindexSource {
 

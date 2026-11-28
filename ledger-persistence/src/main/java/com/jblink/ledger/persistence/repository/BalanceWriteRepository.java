@@ -31,6 +31,9 @@ public class BalanceWriteRepository {
       WHERE balance_id = :balanceId AND version = :version
       """;
 
+  static final String UPDATE_IDENTITY =
+      "UPDATE ledger.balances SET identity_id = :identityId WHERE balance_id = :balanceId";
+
   private final EntityManager entityManager;
 
   public BalanceWriteRepository(EntityManager entityManager) {
@@ -60,6 +63,20 @@ public class BalanceWriteRepository {
         .setParameter("precision", precision)
         .setParameter("balanceId", balanceId)
         .setParameter("version", expectedVersion)
+        .executeUpdate();
+  }
+
+  /**
+   * Links the balance to {@code identityId} (Blnk {@code UpdateBalanceIdentity}); amounts and
+   * version are untouched. The foreign key to {@code ledger.identity} and RLS still apply.
+   *
+   * @return 1, or 0 when the tenant has no such balance
+   */
+  public int updateIdentity(String balanceId, String identityId) {
+    return entityManager
+        .createNativeQuery(UPDATE_IDENTITY)
+        .setParameter("identityId", identityId)
+        .setParameter("balanceId", balanceId)
         .executeUpdate();
   }
 }

@@ -1,4 +1,4 @@
-package com.jblink.ledger.integration.search;
+package com.jblink.ledger.queue.index;
 
 import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.model.IndexTask;
@@ -20,8 +20,6 @@ import org.redisson.client.codec.StringCodec;
  * refresh. With search disabled the event completes without doing anything.
  */
 public class IndexDispatcher implements OutboxDispatcher {
-
-  public static final String STREAM = "ledger:q:index";
 
   private final RedissonClient redisson;
   private final boolean enabled;
@@ -54,7 +52,8 @@ public class IndexDispatcher implements OutboxDispatcher {
         return;
       }
     }
-    RStream<String, String> stream = redisson.getStream(STREAM, StringCodec.INSTANCE);
+    RStream<String, String> stream =
+        redisson.getStream(RedisKeys.Global.indexStream(), StringCodec.INSTANCE);
     try {
       stream.add(StreamAddArgs.entries(task.toFields()));
     } catch (RuntimeException e) {

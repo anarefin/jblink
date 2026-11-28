@@ -2,6 +2,7 @@ package com.jblink.ledger.service.domain;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.service.model.MatchingCriterion;
 import com.jblink.ledger.service.model.NewMatchingRule;
 import java.math.BigDecimal;
@@ -24,8 +25,14 @@ public final class MatchingRuleValidator {
       Set.of("equals", "greater_than", "less_than", "contains");
 
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-  private static final BigDecimal DRIFT_LIMIT = BigDecimal.TEN.pow(15);
-  private static final int MAX_DRIFT_SCALE = 18;
+
+  /** An {@code allowable_drift} has at most this many decimal places. */
+  public static final int DRIFT_MAX_SCALE = 18;
+
+  /** An {@code allowable_drift} has at most this many whole digits (below 10^15). */
+  public static final int DRIFT_MAX_INTEGER_DIGITS = 15;
+
+  public static final String DRIFT_OUT_OF_RANGE = "allowable_drift is out of range";
 
   private MatchingRuleValidator() {}
 
@@ -58,8 +65,8 @@ public final class MatchingRuleValidator {
     if (drift == null) {
       return;
     }
-    if (drift.scale() > MAX_DRIFT_SCALE || drift.abs().compareTo(DRIFT_LIMIT) >= 0) {
-      throw invalid("allowable_drift is out of range");
+    if (!isDriftInRange(drift)) {
+      throw invalid(DRIFT_OUT_OF_RANGE);
     }
     if (c.operator().equals("contains")) {
       if (drift.signum() < 0 || drift.compareTo(HUNDRED) > 0) {
@@ -74,6 +81,16 @@ public final class MatchingRuleValidator {
         throw invalid("drift for date must be non-negative (seconds)");
       }
     }
+  }
+
+  /**
+   * Whether {@code drift} is within {@link #DRIFT_MAX_SCALE} decimals and {@link
+   * #DRIFT_MAX_INTEGER_DIGITS} whole digits ({@link Money#isBounded(BigDecimal, int, int)}); the
+   * web layer checks a request's drift with it before any arithmetic (05 protocol), this class
+   * again for every other caller.
+   */
+  public static boolean isDriftInRange(BigDecimal drift) {
+    return Money.isBounded(drift, DRIFT_MAX_SCALE, DRIFT_MAX_INTEGER_DIGITS);
   }
 
   private static ValidationException invalid(String message) {

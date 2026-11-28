@@ -2,6 +2,8 @@ package com.jblink.ledger.web.mapper;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.service.domain.MatchingRuleValidator;
+import com.jblink.ledger.service.domain.StatementParser;
 import com.jblink.ledger.service.model.InstantExternalRecord;
 import com.jblink.ledger.service.model.MatchingCriterion;
 import com.jblink.ledger.service.model.MatchingRule;
@@ -27,8 +29,22 @@ public final class ReconciliationMapper {
 
   private ReconciliationMapper() {}
 
+  /**
+   * The rule as the service takes it. Each {@code allowable_drift} is bounds-checked first, before
+   * the service compares it with anything (05 protocol: no arithmetic on an unchecked request
+   * decimal); an out-of-range one is {@code RECON_RULE_INVALID}.
+   */
   public static NewMatchingRule toModel(MatchingRuleRequest request) {
     List<MatchingRuleRequest.Criterion> criteria = request.criteria();
+    if (criteria != null) {
+      for (MatchingRuleRequest.Criterion c : criteria) {
+        BigDecimal drift = c == null ? null : c.allowableDrift();
+        if (drift != null && !MatchingRuleValidator.isDriftInRange(drift)) {
+          throw new ValidationException(
+              ErrorCode.RECON_RULE_INVALID, MatchingRuleValidator.DRIFT_OUT_OF_RANGE);
+        }
+      }
+    }
     return new NewMatchingRule(
         orEmpty(request.name()),
         request.description(),
@@ -100,7 +116,9 @@ public final class ReconciliationMapper {
 
   /**
    * The inline external transactions, each checked before any arithmetic: an amount is required
-   * with at most 18 decimal places and 30 integer digits (as in uploads), and a date is required.
+   * with at most {@link StatementParser#AMOUNT_MAX_SCALE} decimal places and {@link
+   * StatementParser#AMOUNT_MAX_INTEGER_DIGITS} whole digits (as in uploads), and a date is
+   * required.
    *
    * @throws ValidationException {@code GEN_VALIDATION_ERROR} naming the first bad entry
    */
@@ -114,9 +132,7 @@ public final class ReconciliationMapper {
         throw invalid(where + ": must be an object");
       }
       BigDecimal amount = e.amount();
-      if (amount == null
-          || amount.scale() > MAX_SCALE
-          || amount.precision() - amount.scale() > MAX_INTEGER_DIGITS) {
+      if (amount == null || !StatementParser.isAmount(amount)) {
         throw invalid(where + ": invalid amount");
       }
       Instant date = e.date();
@@ -135,9 +151,6 @@ public final class ReconciliationMapper {
     }
     return records;
   }
-
-  private static final int MAX_SCALE = 18;
-  private static final int MAX_INTEGER_DIGITS = 30;
 
   private static List<String> ruleIds(@Nullable List<String> ids) {
     return ids == null ? List.of() : ids.stream().filter(Objects::nonNull).toList();

@@ -10,6 +10,7 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.config.AdminDatabase;
 import com.jblink.ledger.persistence.entity.TenantRow;
 import com.jblink.ledger.persistence.repository.TenantRepository;
+import com.jblink.ledger.service.OutboundUrlPolicy;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.TenancyProperties;
 import com.jblink.ledger.service.domain.AtRestCipher;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,7 @@ public class TenantServiceImpl implements TenantService {
   private final @Nullable AtRestCipher cipher;
   private final int bcryptCost;
   private final ApplicationEventPublisher events;
+  private final ObjectProvider<OutboundUrlPolicy> urlPolicy;
 
   /** Verified against when the tenant is unknown, so the response time does not reveal it. */
   private final String decoyHash;
@@ -68,8 +71,10 @@ public class TenantServiceImpl implements TenantService {
       IdGenerator ids,
       Clock clock,
       TenancyProperties properties,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      ObjectProvider<OutboundUrlPolicy> urlPolicy) {
     this.repository = repository;
+    this.urlPolicy = urlPolicy;
     this.events = events;
     this.ids = ids;
     this.clock = clock;
@@ -81,6 +86,7 @@ public class TenantServiceImpl implements TenantService {
 
   @Override
   public CreatedTenant create(NewTenant tenant) {
+    requireAllowedWebhookUrl(tenant.webhookUrl());
     CreatedTenant created = insert(tenant);
     AuditLog.event("tenant_created")
         .with("tenant_id", created.tenant().tenantId())
@@ -103,6 +109,7 @@ public class TenantServiceImpl implements TenantService {
 
   @Override
   public Tenant update(String tenantId, TenantPatch patch) {
+    requireAllowedWebhookUrl(patch.webhookUrl());
     TenantRow current = load(tenantId);
     TenantStatus status = patch.status() == null ? status(current) : patch.status();
     String webhookUrl =
@@ -204,6 +211,22 @@ public class TenantServiceImpl implements TenantService {
     repository.insertGeneralLedger(tenantId);
     repository.insertChainState(tenantId);
     return new CreatedTenant(toModel(load(tenantId)), new MasterKey(tenantId, secret).value());
+  }
+
+  /**
+   * Items 7/10 (07 §10): a tenant-set {@code webhook_url} must be a public http(s) target. Checked
+   * again, and the connection pinned, on every send.
+   */
+  private void requireAllowedWebhookUrl(@Nullable String url) {
+    if (url == null || url.isBlank()) {
+      return;
+    }
+    OutboundUrlPolicy policy = urlPolicy.getIfAvailable();
+    if (policy != null && !policy.allows(url)) {
+      throw new ValidationException(
+          ErrorCode.GEN_VALIDATION_ERROR,
+          "webhook_url must be an http or https URL of a public host");
+    }
   }
 
   private static void validateSuppliedSecret(String secret) {

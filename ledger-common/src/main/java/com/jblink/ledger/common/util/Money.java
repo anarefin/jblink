@@ -34,6 +34,20 @@ public final class Money {
    * stripTrailingZeros} costs the length of the unscaled digits, which the request size cap bounds.
    */
   public static boolean isBounded(BigDecimal value) {
+    return isBounded(value, MAX_SCALE, MAX_INTEGER_DIGITS);
+  }
+
+  /**
+   * {@link #isBounded(BigDecimal)} with tighter limits for a field that needs them (statement
+   * amounts, matching-rule drift): at most {@code maxScale} fractional and {@code maxIntegerDigits}
+   * whole digits once trailing zeros are trimmed. The same cheap checks only, so it is safe on any
+   * parsed decimal; {@code maxScale} and {@code maxIntegerDigits} must not exceed {@link
+   * #MAX_SCALE} and {@link #MAX_INTEGER_DIGITS}.
+   */
+  public static boolean isBounded(BigDecimal value, int maxScale, int maxIntegerDigits) {
+    if (maxScale > MAX_SCALE || maxIntegerDigits > MAX_INTEGER_DIGITS) {
+      throw new IllegalArgumentException("limits beyond Money.MAX_SCALE / MAX_INTEGER_DIGITS");
+    }
     if (value.signum() == 0) {
       return true;
     }
@@ -44,7 +58,9 @@ public final class Money {
       return false;
     }
     long scale = trimmed.scale();
-    return Math.abs(scale) <= MAX_SCALE && trimmed.precision() - scale <= MAX_INTEGER_DIGITS;
+    return scale <= maxScale
+        && -scale <= MAX_SCALE
+        && trimmed.precision() - scale <= maxIntegerDigits;
   }
 
   /**
