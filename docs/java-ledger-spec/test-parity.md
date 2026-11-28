@@ -114,3 +114,42 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) rps/burst defaults, tenant overrides, isolation, IP fallback | `RateLimitTest`, `RateLimitIT.oneTenantOrKeyNeverConsumesAnothersCapacity`, `bearerCallersAreLimitedPerSubject`, `aTenantsOwnSettingsOverrideTheGlobalLimit`, `unauthenticatedRequestsAreLimitedByClientIpButHealthProbesNever`, `bucketsAreStoredUnderTheTenantsRedisPrefix` | New (07 §3, §6; 09 §1) |
 | `TestInjectAPIKeyToMetadata` (JWT variant) | `JwtAuthIT.postBodiesFromAJwtAreStampedWithItsSubject`, `existingMetaDataKeepsItsKeysAndGainsTheStamp`, `masterKeyBodiesAreNotStamped` | Ported (API-11) |
 | (new) JWT auth matrix | `JwtAuthIT` (valid, nested tenant claim, expired / wrong issuer / wrong key / malformed, no `exp`, wrong or missing audience, missing or unknown tenant, suspended tenant, equal-scope parity with API keys, `tenant_admin`, `platform_admin`, public paths), `LedgerJwtDecodersTest` | New (07 §1, §4.2) |
+
+## `api/ledger_api_test.go`, `ledger_test.go`, `database/ledger_test.go` (ticket 06)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCreateLedger` (Valid Ledger), `ledger_test TestCreateLedger`, `TestCreateLedger_Success` | `LedgersIT.createLedgerReturns201WithAServerIdAndUtcTimestamp` | Ported |
+| `TestCreateLedger` (Empty Name) | `LedgersIT.aMissingOrBlankNameIs400WithTheLegacyErrorsKey` | Ported |
+| `TestGetLedger`, `TestGetLedgerByID`, `TestGetLedgerByID_Success` | `LedgersIT.createLedgerReturns201WithAServerIdAndUtcTimestamp` | Ported |
+| `TestGetLedgerByID_NotFound` | `LedgersIT.anUnknownLedgerIs404` | Ported |
+| `TestGetAllLedgers` (Default pagination), `TestGetAllLedgers_Success`, `TestGetAllLedgers_Empty` | `LedgersIT.listPagesWithLimitDefaultTenAndOffsetNewestFirst` | Ported (a tenant always has its general ledger, so a list is never empty) |
+| `TestGetAllLedgers` (Invalid limit / offset), `TestGetAllLedgers_InvalidLimit` | `LedgersIT.listRefusesBadPagination` | Ported |
+| `TestGetAllLedgers` (Query param filter) | `LedgersIT.listAppliesQueryFilters` | Ported |
+| `TestGetAllLedgers` (Malformed filter operator) | `LedgersIT.listRefusesMalformedFiltersListingEveryProblem` | Ported |
+| `TestUpdateLedger` (Valid update), `ledger_test TestUpdateLedger`, `TestUpdateLedger_Success` | `LedgersIT.putChangesOnlyTheName` | Ported |
+| `TestUpdateLedger` (Invalid JSON / Empty name / Nonexistent), `TestUpdateLedgerNotFound`, `TestUpdateLedger_NotFound` | `LedgersIT.putRefusesBadBodiesAndUnknownLedgers` | Ported |
+| `TestFilterLedgers` (Filter by name eq / Include count) | `LedgersIT.filterReturnsABareArrayOrDataWithTotalCount` | Ported |
+| `TestFilterLedgers` (Malformed JSON / Invalid logical operator / Invalid filter operator / Oversized limit / Negative limit) | `LedgersIT.filterRefusesBadRequests` | Ported |
+| `TestFilterLedgers` (Zero limit uses default page size) | `LedgersIT.aZeroLimitUsesTheDefaultPageSizeOfTwenty` | Ported |
+| `TestCreateLedger_UniqueViolation`, `TestUpdateLedger_UniqueViolation` | Not applicable: ids are server-generated UUIDv7 and names are not unique | — |
+| `*_QueryError` | Not applicable: sqlmock driver failures; real PostgreSQL is used | — |
+| (new) general ledger per tenant | `LedgersIT.theGeneralLedgerIsPresentedAndAddressedAsGeneralLedgerIdPerTenant`, `GeneralLedgerIdsTest` | New (02 §2.2, ID-3) |
+| (new) scopes | `LedgersIT.aReadKeyMayFilterAndListButNotCreate` | New (07 §5) |
+| (new) SQL injection | `LedgersIT.hostileFieldsAndKeysAreRefusedAndHostileValuesMatchLiterally`, `FilterCompilerTest.aHostileFieldNameIsRefusedAndNeverReachesTheSql`, `aHostileValueOnlyEverTravelsAsABoundParameter`, `rejectsMetaDataWithInvalidKeyFormat` | New (10 §4) |
+| Tenant isolation (RLS) | `TenantIsolationIT` (ticket 03; ticket 06 adds no table) | Covered |
+
+## `internal/filter/filter_test.go`, `api/filter_helper_test.go` (ticket 06)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestResolveOperator`, `TestResolveLogicalOperator`, `TestIsValidOperator` | `FilterRequestsTest.resolveOperator`, `resolveOperatorRejectsUnknownNames`, `resolveLogicalOperator` | Ported |
+| `TestParseFromQuery` (all 12 cases) | `FilterRequestsTest` (same names, camel-cased) | Ported. An unknown operator suffix is refused rather than skipped (05 §13.1) |
+| `TestQueryOptionsDefaultSortOrder` | `FilterRequestsTest.bodySortOrderDefaultsToDescAndSortByIsNormalised` | Ported |
+| `TestParseFiltersFromBodyLogicalOperator`, `TestHasFiltersTreatsParseErrorsAsFilters` | `FilterRequestsTest.bodyAcceptsOrAndDefaultsToAnd`, `bodyRejectsInvalidLogicalOperator`, `returnsErrorForInvalidLogicalOperator` | Ported |
+| `TestValidate` (all cases) | `FilterCompilerTest.rejectsUnknownFields`, `rejectsMetaDataWithInvalidKeyFormat`, `malformedOperandsAreRefusedRatherThanDropped`; logical/operator cases in `FilterRequestsTest` | Ported ("unsupported table" is impossible: schemas are typed constants) |
+| `TestBuild`, `TestBuildWithOptions`, `TestBuildConditionExpression`, `TestBuildOrderBy` | `FilterCompilerTest` (`buildsEqualityCondition`, `joinsWithAndByDefault`, `joinsWithOrAndWrapsConditions`, `buildsInWithOneCollectionParameter`, `buildsBetweenConditionWithNumericOperands`, `buildsNullChecksWithoutParameters`, `sortsByAnyWhitelistedColumn`) | Ported |
+| `TestValidateSortField`, `TestValidateSortByForTable` | `FilterCompilerTest.rejectsSortFieldsOutsideTheWhitelist` | Ported. An invalid `sort_by` is refused with 400 rather than coerced to the default |
+| `TestGetValidFieldsForTable` (ledgers) | `FilterCompilerTest.theLedgerWhitelistIsExactlyThatOf05Section13` | Ported; the other entities register their lists with their tickets |
+| `TestBuildBalanceIdCondition` | `FilterCompilerTest.aVirtualFieldMatchesAnyOfItsColumns`, `aVirtualFieldRefusesOperatorsItDoesNotImplement` (on a transactions schema registered in the test) | Ported |
+| `TestBuildIndicatorCondition` | Ticket 11 (transactions) | Pending |
