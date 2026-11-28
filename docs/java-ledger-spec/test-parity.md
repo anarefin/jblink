@@ -239,7 +239,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) replay with `scheduled_for` in the fingerprint | `ScheduledTransactionsIT.aRepeatedScheduledRequestReplaysAndADifferentScheduleIsAMismatch` | New (03 §3.1, D-13) |
 | (new) scheduled split legs | `ScheduledTransactionsIT.aScheduledSplitAppliesEachLegOnceDue` | New (03 §3 step 7) |
 | (new) delayed depth and mover lag metrics | `DelayedMoverIT.depthAndLagAreExported`, `ScheduledTransactionsIT.theDelayedDepthAndMoverLagAreExported` | New (09 §2) |
-| (new) flush Redis, the scheduled transaction still applies | — | Not yet: needs ticket 17's sweeper; whichever of 17 and 18 lands second adds it (04 §5) |
+| (new) flush Redis, the scheduled transaction still applies | `RedisRestartRecoveryIT.aScheduledTransactionStillAppliesAfterRedisIsFlushed` | New (ticket 17): the sweeper re-enqueues it once overdue by more than `scheduled-grace` (04 §5) |
 
 ## `api/transaction_api_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` (ticket 08: sync path)
 
@@ -355,6 +355,32 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) per-tenant `insufficient_fund_retries` (09 §1) | `RetryRejectPolicyIT.aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive` | New |
 | (new) rejection is idempotent (CG-2) | `QueuedTransactionRejecterIT.aTaskAlreadySettledIsNotRejectedAgain`, `aTaskWithoutAQueuedParentCannotBeRejected` | New |
 | (new) retry backoff | `RetryBackoffTest` | New (base 1 s, max 5 min, jitter) |
+
+## `queue_recovery_test.go`, `queue_recovery_zero_amount_test.go`, `queue_backpressure_test.go`, `api/transaction_query_api_test.go` recover cases (ticket 17: recovery, sweeper, backpressure)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRecoverWithThreshold_CountsOnlySuccessfulRecoveries` | `QueueRecoveryTest.testRecoverWithThreshold_CountsOnlySuccessfulRecoveries` | Ported; `recovered` counts settled rows (applied, already processed, rejected), the failure stays QUEUED |
+| `TestProcessStuckTransaction_RejectsWhenOverdraftLimitExceeded` | `QueueRecoveryTest.testProcessStuckTransaction_RejectsWhenOverdraftLimitExceeded`, `QueueRecoveryIT.aReplayOverItsOverdraftLimitIsRejected` | Ported; matched by `TXN_INSUFFICIENT_FUNDS` plus Blnk's fixed message (D-3) |
+| `TestProcessStuckTransaction_OverdraftSentenceAloneIsNotRejected` | `QueueRecoveryTest.testProcessStuckTransaction_OverdraftSentenceAloneIsNotRejected` | Ported |
+| `TestProcessStuckTransaction_RejectFailureRemainsRetryable` | `QueueRecoveryTest.testProcessStuckTransaction_RejectFailureRemainsRetryable` | Ported; no metadata write, the parent stays in the stuck set |
+| `TestQueueTransaction_RejectsZeroAmount` | `QueueRecoveryIT.testQueueTransaction_RejectsZeroAmount` | Ported (`TXN_INVALID_AMOUNT`, nothing persisted) |
+| `TestRecoverZeroAmountQueuedTransactionWritesRejectedChild` | `QueueRecoveryIT.testRecoverZeroAmountQueuedTransactionWritesRejectedChild`, `QueueRecoveryTest.aZeroAmountIsRejectedWithoutAReplay` | Ported |
+| `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay`, `_UsesHotLaneCoalescingWhenMarkedHot`, `_FallsBackToDirectReplayWhenBatchNotHandled` | — | Pending (ticket 19: coalescing and hot lane); recovery replays through `QueuedTransactionProcessor` |
+| `TestProcessStuckTransaction_MetadataUpdateFailureKeepsTxnRetryable` | `QueueRecoveryTest.attemptsAreCountedFromTheStoredMetadata` (attempt bookkeeping) | Partly: a failed metadata write is logged and the parent stays QUEUED |
+| Atomic batch rejection in recovery | — | Pending (ticket 23): `QueuedTransactionRecoveryImpl.AtomicBatchCheck` is the hook |
+| `TestParseRedisMemoryInfo` | `QueueBackpressureTest.testParseRedisMemoryInfo` | Ported |
+| `TestEvaluateBackpressureRejectsHighMemory`, `TestEvaluateBackpressureAllowsHealthyMemory` | `QueueBackpressureTest` (same names) | Ported on a stub memory probe |
+| `TestAssertEnqueueAllowedDisabled` | `QueueBackpressureTest.testAssertEnqueueAllowedDisabled` | Ported |
+| `TestRecoverQueuedTransactions` | `TransactionRecoveryIT` | Ported; a threshold below 2m is 400 `GEN_VALIDATION_ERROR` (ticket 17) where Blnk clamps it |
+| (new) Redis restart, recovery and the sweeper re-drive every row to one queue copy (10 §4) | `RedisRestartRecoveryIT.afterARedisRestartRecoveryAndTheSweeperReDriveEveryRowToExactlyOneQueueCopy` | New (Toxiproxy in front of a restarted Redis) |
+| (new) Redis flushed, an overdue inflight still expires (04 §5, ticket 21 timers) | `RedisRestartRecoveryIT.anInflightExpiryTimerLostWithRedisStillVoidsTheHold` | New; the sweeper reschedules timers from `InflightTimerRecovery`, and the inflight workers re-create their consumer group after `NOGROUP` |
+| (new) low `maxmemory` gives 503 and persists nothing (04 §7) | `QueueBackpressureIT` | New |
+| (new) verdict cached for `check-interval`, fail-open counted | `QueueBackpressureTest.theVerdictIsCachedForTheCheckInterval`, `aFailingCheckFailsOpenAndIsCounted` | New |
+| (new) per-tenant pending quota (07 §3) | `QueueRecoveryIT.aTenantAtItsPendingQuotaIsRefusedAndOthersAreNot` | New |
+| (new) attempts tracked, rejected after `max-attempts` | `QueueRecoveryIT.aStuckQueuedTransactionIsReplayedOnceAndRecordsTheAttempt`, `aFailingReplayStaysQueuedUntilItsAttemptsRunOut` | New |
+| (new) readiness `outboxLag` (09 §2) | `OutboxLagHealthIndicatorTest` | New |
+| (new) Go-style durations | `GoDurationsTest` | New |
 
 ## `transaction_refunds_options_test.go`, `transaction_refunds_batch_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` and `api/transaction_refund_idempotence_test.go` refund cases (ticket 22)
 
