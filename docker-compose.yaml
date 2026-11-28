@@ -2,6 +2,12 @@
 # Redis 8 (AOF everysec), MinIO, the one-shot migrate job and the ledger app (api + worker
 # profiles). Typesense is available with `--profile search`.
 #
+# Observability (09 §2, §5):
+#   --profile tracing     Jaeger (OTLP on :4318, UI on http://localhost:16686). Set
+#                         BLNK_ENABLE_OBSERVABILITY=true so the app exports its spans to it.
+#   --profile monitoring  Prometheus (http://localhost:9090), scraping /metrics with the metrics
+#                         bearer token, and Grafana (http://localhost:3000, admin / admin).
+#
 # The passwords below are laptop-only defaults; override them via environment variables or a
 # git-ignored `.env` file. Infrastructure ports are bound to loopback (127.0.0.1) only.
 name: jblink-ledger
@@ -97,6 +103,13 @@ services:
       BLNK_SERVER_SECRET_KEY: ${BLNK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
       # base64 32-byte AES key sealing webhook secrets at rest (laptop-only default).
       LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY: ${LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY:-bGVkZ2VyLWxhcHRvcC1vbmx5LWRldi1rZXktMzJieXQ=}
+      # Bearer token for GET /metrics (07 §7); Prometheus below presents the same value.
+      BLNK_METRICS_BEARER_TOKEN: ${BLNK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+      # OTLP trace and metric export (off unless enabled) to the `tracing` profile's Jaeger.
+      BLNK_ENABLE_OBSERVABILITY: ${BLNK_ENABLE_OBSERVABILITY:-false}
+      BLNK_MONITORING_DSN: ${BLNK_MONITORING_DSN:-http://jaeger:4318}
+      # Jaeger takes traces only; metrics reach Prometheus by scraping /metrics.
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
     ports:
       - "5001:5001"
     depends_on:
@@ -107,7 +120,56 @@ services:
       minio:
         condition: service_started
 
+  # --- observability (09 §5) ---
+
+  jaeger:
+    image: jaegertracing/jaeger:2.11.0
+    profiles: ["tracing"]
+    ports:
+      - "127.0.0.1:16686:16686" # UI
+      - "127.0.0.1:4318:4318" # OTLP/HTTP
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    profiles: ["monitoring"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    configs:
+      - source: prometheus-config
+        target: /etc/prometheus/prometheus.yml
+      - source: prometheus-metrics-token
+        target: /etc/prometheus/metrics-token
+    volumes:
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      ledger:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana:12.2.1
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+configs:
+  prometheus-config:
+    file: ./ops/prometheus/prometheus.yml
+  # Prometheus cannot read environment variables, so the token is handed over as a file.
+  prometheus-metrics-token:
+    content: ${BLNK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+
 volumes:
+  prometheus-data:
+  grafana-data:
   postgres-data:
   redis-data:
   minio-data:
