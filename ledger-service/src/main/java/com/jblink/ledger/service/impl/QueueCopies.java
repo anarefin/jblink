@@ -53,6 +53,26 @@ public final class QueueCopies {
         workerStatus(parent.status(), parent.inflight()));
   }
 
+  /** {@code meta_data} key of a REJECTED copy's reason (03 §14, Blnk parity). */
+  public static final String REJECTION_REASON = "blnk_rejection_reason";
+
+  /**
+   * The REJECTED queue copy (03 §14, Blnk {@code RejectTransaction}): {@link #of} with status
+   * REJECTED and {@code meta_data.blnk_rejection_reason = reason}.
+   */
+  public static PreparedTransaction rejected(
+      PreparedTransaction parent, String copyId, String reason) {
+    Map<String, Object> metaData = new LinkedHashMap<>(parent.metaData());
+    metaData.put(REJECTION_REASON, reason);
+    return withIdentity(
+        parent,
+        copyId,
+        parent.transactionId(),
+        parent.reference() + REFERENCE_SUFFIX,
+        metaData,
+        TransactionStatus.REJECTED);
+  }
+
   /**
    * 03 §2: QUEUED, SCHEDULED and APPLIED become APPLIED, VOID stays VOID, and any of them becomes
    * INFLIGHT when the inflight flag is set.

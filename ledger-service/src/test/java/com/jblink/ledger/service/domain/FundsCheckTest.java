@@ -42,14 +42,6 @@ class FundsCheckTest {
     "1000, 600, 0, 400, false, 0, 100, ok, inflight debits leave exactly enough",
     "1000, 0, 800, 300, false, 0, 100, funds, queued debits reduce the available balance",
     "1000, 0, 800, 200, false, 0, 100, ok, queued debits leave exactly enough",
-    // D-14 (ticket 16): the queued-debit term with inflight debits and the overdraft rules.
-    "1000, 300, 500, 200, false, 0, 100, ok, inflight and queued debits leave exactly enough",
-    "1000, 300, 500, 201, false, 0, 100, funds, inflight and queued debits leave too little",
-    "1000, 0, 1000, 500, false, 5, 100, ok, queued debits claim all, the limit covers the rest",
-    "1000, 0, 1000, 501, false, 5, 100, limit, the limit counts from after the queued debits",
-    "1000, 0, 1200, 1, true, 0, 100, ok, an unlimited overdraft passes whatever is queued",
-    "0, 0, 300, 100, true, 5, 100, ok, queued debits may push into the overdraft limit",
-    "0, 0, 300, 201, true, 5, 100, limit, queued debits and the debit past the limit",
     "0, 0, 0, 1125899906842624, true, 0, 100, ok, unconditional overdraft bypasses every check",
     "0, 0, 0, 29, false, 0.29, 100, ok, a float-hostile overdraft limit does not truncate",
     // The limit applies even when allow_overdraft is false; a negative balance counts.

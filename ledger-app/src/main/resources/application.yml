@@ -43,14 +43,24 @@ ledger:
     # D-13: a resent POST /transactions with a used reference and the same request answers 200
     # with the stored row (Idempotent-Replayed: true); false gives Blnk's 409 duplicate reference.
     idempotent-replay: true
-    # 03 §6 (BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS): the worker's funds check also subtracts the
-    # source's other pending queued debits. A tenant's settings.enable_queued_checks overrides it.
-    # The skip_queue path always subtracts them, whatever this says (D-14).
-    enable-queued-checks: false
   queue:
     # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
     number-of-queues: 20
+    # 04 §3.4, §4, ADR 0002 retry and reject. Business failures are rejected at once (a REJECTED
+    # <ref>_q copy plus a transaction.rejected event); insufficient funds too unless
+    # insufficient-fund-retries (or tenants.settings.insufficient_fund_retries) is on. Retryable
+    # failures are retried partition-retry-inline-max times in place, then parked in
+    # ledger:q:retry-delayed (exponential backoff with jitter, retry-base-delay to retry-max-delay)
+    # and moved to ledger:q:txn:{p}:retry when due; rejected after max-retry-attempts (0 = never).
+    # Unprocessable messages go to ledger:q:dlq.
+    insufficient-fund-retries: false
+    max-retry-attempts: 5
+    reject-lock-contention-immediately: false
+    partition-retry-inline-max: 3
+    partition-retry-inline-backoff: 100ms
+    retry-base-delay: 1s
+    retry-max-delay: 5m
     # 04 §3.3, §4 partition worker, on under profile worker. Each instance leases at most
     # ceil(N / instances) + 1 partitions (ledger:lease:txn:{p}, renewed by Redisson's watchdog) and
     # runs one consumer per lease; an unacknowledged message is redelivered after visibility-timeout.

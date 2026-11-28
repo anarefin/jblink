@@ -78,7 +78,7 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
                     .formatted(parent.transactionId(), parent.status())));
       }
       if (parent.preciseAmount().signum() == 0) {
-        // 03 §4 step 11: rejected by ticket 15; until then it stays unacknowledged.
+        // 03 §4 step 11: a validation failure, so the failure policy rejects it.
         return TaskOutcome.failed(
             new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, ZERO_AMOUNT));
       }
@@ -94,7 +94,7 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
       }
       return TaskOutcome.failed(e);
     } catch (RuntimeException e) {
-      // Counted as a rejection only once ticket 15's policy rejects it.
+      // Counted as a rejection only when the failure policy rejects it.
       return TaskOutcome.failed(e);
     } finally {
       MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);

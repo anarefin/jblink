@@ -168,12 +168,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestGetBalances`, `TestGetAllBalances`, `TestGetAllBalances_Success`, `TestGetAllBalances_Empty` | `BalancesIT.listPagesByTenWithQueryFilters`, `aFreshTenantListsNoBalances` | Ported |
 | `TestFilterBalances` (all cases) | `BalancesIT.filterAppliesTheBalanceWhitelistWithNumericAmountComparisons`, `generalLedgerFiltersUseThePublicId` | Ported |
 | `TestGetValidFieldsForTable` (balances) | `FilterCompilerTest.theBalanceWhitelistIsExactlyThatOf05Section13WithNumericAmounts` | Ported |
-| `TestGetBalanceByID_WithQueuedTransactions*`, `_WithoutQueuedTransactions` | `BalancesIT.withQueuedAddsThePendingQueuedSums` | Ported (ticket 16); only `with_queued=true` adds the fields |
-| `database/transactions_test.go` `TestGetQueuedAmounts_Success`, `_NoTransactions` | `QueuedDebitGuardIT.queuedAmountsSumThePendingQueuedRows`, `queuedAmountsAreZeroWithoutQueuedRows` | Ported (ticket 16) against PostgreSQL; queued splits count by their legs |
-| `TestGetQueuedAmounts_InvalidAmount` | `QueuedAmountsTest.anInvalidAmountIsAnError` | Ported (ticket 16) |
-| `TestGetQueuedAmounts_QueryError` | Not applicable: sqlmock driver failure | — |
-| `TestQueuedTransactionHasChild` (exists=true/false) | `QueuedDebitGuardIT.aQueuedParentHasAChildOnceItsCopyIsWritten` | Ported (ticket 16); a child counts once it is terminal (APPLIED, INFLIGHT, REJECTED, VOID) |
-| (new) D-14 sync-path guard, worker `enable-queued-checks` (TE-4, TE-5) | `QueuedDebitGuardIT`, `QueuedDebitRuleTest`, `SyncVersusQueuedConcurrencyIT.queuedDebitsAcceptedFirstAreNeverStarvedByConcurrentSyncDebits` | New (10 §4 concurrency row) |
+| `TestGetBalanceByID_WithQueuedTransactions*`, `_WithoutQueuedTransactions` | Ticket 16 (`with_queued`) | Pending |
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
 | `TestUpdateBalanceIdentity*`, monitor, snapshot, at-time and lineage tests | Tickets 29, 21–25 and later | Pending |
@@ -191,7 +186,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 |---|---|---|
 | `TestApplyPrecision`, `TestApplyPrecisionWithEmptyAmount`, `TestApplyPrecision_EdgeCases` (all cases) | `MoneyTest.anAmountConvertsExactlyToMinorUnits`, `aFinerAmountRoundsHalfAwayFromZero`, `aMissingOrZeroPrecisionMeansOne`, `theDecimalAmountIsExactAndPlain`, `aRoundTripThroughTheDecimalAmountIsLossless` | Ported; "amount finer than precision" rounds half away from zero (AM-4) instead of Blnk's suspected corruption. "negative precise amount" is refused at validation (AM-7) |
 | `TestTransaction_HashTxn`, `TestHashTxn_StabilityAndSensitivity` | `TransactionPreparationTest.theHashIsSha256HexOfTheConcatenatedFields`, `theAmountIsHashedAsGoFormatsItsFloat`, `theHashIsDeterministicAndSensitiveToEachField` | Ported; amounts differing beyond 6 decimals do not collide |
-| `TestCanProcessTransaction`, `TestCanProcessTransaction_OverdraftBoundary` (all cases) | `FundsCheckTest.theFundsCheckFollows03Section6` | Ported; the "float-hostile overdraft limit" case passes (AM-8 decimal math). Rows for the queued-debit term with inflight debits and overdraft added by ticket 16 (D-14) |
+| `TestCanProcessTransaction`, `TestCanProcessTransaction_OverdraftBoundary` (all cases) | `FundsCheckTest.theFundsCheckFollows03Section6` | Ported; the "float-hostile overdraft limit" case passes (AM-8 decimal math). Queued debits (D-14) are subtracted on the sync path by ticket 16 |
 | `TestUpdateBalances`, `TestUpdateBalances_CreditEqualsDebit`, `TestUpdateBalances_Conservation` | `BalanceAmountsTest` (incl. the jqwik BAL-1/BAL-2 conservation property) | Ported |
 | `TestTransaction_Validate` | `TransactionsIT.anInvalidRequestIs400WithTheLegacyErrorsKey` (zero and negative amounts) | Ported |
 | `TestPrecisionBankersRound` | — | Not ported: the split allocation is exact decimal arithmetic and never rounds floats |
@@ -217,8 +212,8 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 |---|---|---|
 | `TestProcessTransaction_AppliesQueuedTransaction` | `QueuedTransactionProcessorIT.aTaskAppliesTheQueueCopyAndLeavesTheParentQueued`, `QueuedWorkerIT.theWorkerSettlesAQueuedTransferInTheRequestsTrace` | Ported; the worker writes `<ref>_q` and the parent stays QUEUED (03 §2) |
 | `TestProcessTransaction_DuplicateReferenceAcks` | `QueuedTransactionProcessorIT.aRedeliveredOrRepublishedTaskIsAcknowledgedWithoutASecondEffect` | Ported (CG-2) |
-| `TestProcessTransaction_MalformedPayload` | `PartitionWorkerIT.aMalformedEntryIsLeftPendingAndThePartitionKeepsGoing` | Ported; left unacknowledged (ticket 15 dead-letters it) |
-| `TestProcessTransaction_InsufficientFundsRejects` | `QueuedTransactionProcessorIT.anInsufficientFundsTaskFailsWithoutWritingAnything` | Partly: the failure writes nothing and is left for redelivery; the REJECTED copy is ticket 15 |
+| `TestProcessTransaction_MalformedPayload` | `PartitionWorkerIT.aMalformedEntryIsLeftPendingAndThePartitionKeepsGoing`, `RetryRejectPolicyIT.anUnreadableEntryIsDeadLetteredCountedAndThePartitionKeepsGoing` | Ported; the default policy moves it to `ledger:q:dlq` and counts it (ticket 15) |
+| `TestProcessTransaction_InsufficientFundsRejects` | `QueuedTransactionProcessorIT.anInsufficientFundsTaskFailsWithoutWritingAnything`, `QueuedTransactionRejecterIT.aRejectedTaskWritesTheRejectedCopyAndItsWebhookAndLeavesBothBalancesUnchanged`, `RetryRejectPolicyIT.anInsufficientFundsTransferIsRejectedAtOnceAndNoBalanceMoves` | Ported (ticket 15): REJECTED `<ref>_q`, reason in `meta_data.blnk_rejection_reason`, balances unchanged |
 | `TestRunWorkers_LifecycleStartsAndShutsDown` | `PartitionWorkerIT.aLoneInstanceLeasesEveryPartitionAndAGracefulStopReleasesThem` | Ported; graceful stop finishes the message in progress and releases the leases (09 §5) |
 | (new) one holder per partition, lease budget `ceil(N/instances)+1` | `PartitionWorkerIT.twoInstancesShareThePartitionsWithOneHolderEach`, `LeaseBudgetTest` | New (04 §4) |
 | (new) strict FIFO per partition, BAL-1 | `PartitionWorkerIT.queuedDebitsFromOneSourceAreAppliedInAcceptanceOrder` | New (10 §4, D-4) |
@@ -299,3 +294,17 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
 | Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated` | Pending (tickets 26, 33) |
 | Identity scenarios | Ticket 29 | Pending |
+
+## `cmd/workers_test.go`, `transaction_rejection_test.go` (ticket 15: retry and reject policy)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestHasReachedMaxRetryAttempt` | `FailureClassifierTest.hasReachedMaxRetryAttempt`, `aMaxOfZeroNeverStopsRetrying` | Ported |
+| `TestShouldRejectLockContentionImmediately` | `FailureClassifierTest.shouldRejectLockContentionImmediately`, `lockContentionIsRetriedOrRejectedAtOnceByPolicy` | Ported; contention is `GEN_RESOURCE_LOCKED`, not a message match (D-3) |
+| `TestRejectTransaction_QueuesPostTransactionHook` (rejection half) | `QueuedTransactionRejecterIT.aRejectedTaskWritesTheRejectedCopyAndItsWebhookAndLeavesBothBalancesUnchanged` | Ported: REJECTED status, reason, and a `WEBHOOK transaction.rejected` outbox row in the same DB transaction. The POST_TRANSACTION hook half is ticket 27 |
+| `recordQueuedTransaction` retry/reject table (04 §3.4) | `FailureClassifierTest` | Ported |
+| (new) poison message leaves its partition (ADR 0002) | `RetryRejectPolicyIT.aPoisonTransactionLeavesItsPartitionAndIsAppliedFromTheRetryStreamLater` | New |
+| (new) competing queued debits, loser REJECTED, no double spend (CG-1) | `RetryRejectPolicyIT.twoQueuedDebitsCompeteAndTheLoserIsRejectedWithNoDoubleSpend` | New |
+| (new) per-tenant `insufficient_fund_retries` (09 §1) | `RetryRejectPolicyIT.aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive` | New |
+| (new) rejection is idempotent (CG-2) | `QueuedTransactionRejecterIT.aTaskAlreadySettledIsNotRejectedAgain`, `aTaskWithoutAQueuedParentCannotBeRejected` | New |
+| (new) retry backoff | `RetryBackoffTest` | New (base 1 s, max 5 min, jitter) |

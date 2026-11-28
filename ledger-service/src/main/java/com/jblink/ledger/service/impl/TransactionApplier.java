@@ -93,7 +93,7 @@ public class TransactionApplier {
       throw locked(path, null);
     }
     try (held) {
-      return writer.write(t, requestFingerprint, path);
+      return writer.write(t, requestFingerprint);
     }
   }
 

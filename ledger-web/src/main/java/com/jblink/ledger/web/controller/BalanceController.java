@@ -1,8 +1,6 @@
 package com.jblink.ledger.web.controller;
 
 import com.jblink.ledger.service.BalanceService;
-import com.jblink.ledger.service.QueuedAmountsService;
-import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import com.jblink.ledger.web.dto.request.FilterRequest;
 import com.jblink.ledger.web.dto.response.BalanceResponse;
@@ -25,8 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Balances (05 §3), a port of Blnk {@code api/balance.go}. {@code include[]=identity} and the
- * identity endpoint arrive with ticket 29.
+ * Balances (05 §3), a port of Blnk {@code api/balance.go}. {@code include[]=identity}, {@code
+ * with_queued} and the identity endpoint arrive with tickets 29 and 16.
  */
 @RestController
 @Validated
@@ -39,11 +37,9 @@ public class BalanceController {
   private static final String LEDGER = "ledger";
 
   private final BalanceService balances;
-  private final QueuedAmountsService queued;
 
-  public BalanceController(BalanceService balances, QueuedAmountsService queued) {
+  public BalanceController(BalanceService balances) {
     this.balances = balances;
-    this.queued = queued;
   }
 
   @PostMapping
@@ -52,25 +48,18 @@ public class BalanceController {
         .body(BalanceMapper.toResponse(balances.create(BalanceMapper.toModel(request))));
   }
 
-  /**
-   * {@code include} is read both as Gin's repeated {@code include} and as {@code include[]}. Only
-   * {@code with_queued=true} exactly (Blnk) adds the {@code queued_*} sums (03 §9).
-   */
+  /** {@code include} is read both as Gin's repeated {@code include} and as {@code include[]}. */
   @GetMapping("/{id}")
   public ResponseEntity<BalanceResponse> get(
       @PathVariable String id,
       @RequestParam(name = "include", required = false) @Nullable List<String> include,
-      @RequestParam(name = "include[]", required = false) @Nullable List<String> includeArray,
-      @RequestParam(name = "with_queued", required = false) @Nullable String withQueued) {
+      @RequestParam(name = "include[]", required = false) @Nullable List<String> includeArray) {
     boolean withLedger =
         Stream.concat(
                 include == null ? Stream.empty() : include.stream(),
                 includeArray == null ? Stream.empty() : includeArray.stream())
             .anyMatch(LEDGER::equals);
-    Balance balance = balances.get(id, withLedger);
-    return ResponseEntity.ok(
-        BalanceMapper.toResponse(
-            balance, "true".equals(withQueued) ? queued.queuedAmounts(id) : null));
+    return ResponseEntity.ok(BalanceMapper.toResponse(balances.get(id, withLedger)));
   }
 
   @GetMapping("/indicator/{indicator}/currency/{currency}")

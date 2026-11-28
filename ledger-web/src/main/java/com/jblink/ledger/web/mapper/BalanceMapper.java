@@ -3,7 +3,6 @@ package com.jblink.ledger.web.mapper;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.Ledger;
 import com.jblink.ledger.service.model.NewBalance;
-import com.jblink.ledger.service.model.QueuedAmounts;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import com.jblink.ledger.web.dto.response.BalanceResponse;
 import com.jblink.ledger.web.validation.CreateBalanceValidator;
@@ -41,11 +40,6 @@ public final class BalanceMapper {
   }
 
   public static BalanceResponse toResponse(Balance b) {
-    return toResponse(b, null);
-  }
-
-  /** {@link #toResponse(Balance)} with the {@code queued_*} sums when {@code queued} is given. */
-  public static BalanceResponse toResponse(Balance b, @Nullable QueuedAmounts queued) {
     Ledger ledger = b.ledger();
     String identityId = b.identityId();
     Instant expiresAt = b.inflightExpiresAt();
@@ -57,8 +51,6 @@ public final class BalanceMapper {
         b.inflightCreditBalance(),
         b.debitBalance(),
         b.inflightDebitBalance(),
-        queued == null ? null : queued.queuedDebitBalance(),
-        queued == null ? null : queued.queuedCreditBalance(),
         b.ledgerId(),
         identityId == null ? "" : identityId,
         b.balanceId(),
