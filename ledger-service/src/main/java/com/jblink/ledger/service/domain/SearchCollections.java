@@ -27,6 +27,17 @@ public final class SearchCollections {
     return ALL.contains(collection);
   }
 
+  /**
+   * The scope resource (07 §5) whose read a search of {@code collection} also needs, or empty for
+   * an unknown collection.
+   */
+  public static Optional<String> scopeResource(String collection) {
+    if (!isKnown(collection)) {
+      return Optional.empty();
+    }
+    return Optional.of(collection.equals(RECONCILIATIONS) ? "reconciliation" : collection);
+  }
+
   /** The import rank of {@code collection}: lower is imported first. */
   public static int rank(String collection) {
     int i = ALL.indexOf(collection);

@@ -263,36 +263,64 @@ class SearchIT {
             .post("/multi-search"));
   }
 
-  // 07 §5: search and multi-search need only search:read.
+  // 07 §5: search and multi-search need search:read plus the read scope of every collection they
+  // touch, so a search-only key cannot read identity PII.
   @Test
-  void searchNeedsOnlySearchRead() {
-    String reader = apiKey(List.of("search:read"));
+  void searchNeedsSearchReadAndTheCollectionsOwnReadScope() {
+    String ledgersReader = apiKey(List.of("search:read", "ledgers:read"));
+    status(ledgersReader, "/search/ledgers", Map.of("q", "*"), 201);
+    status(
+        ledgersReader,
+        "/multi-search",
+        Map.of("searches", List.of(Map.of("collection", "ledgers", "q", "*"))),
+        200);
+
+    String searchOnly = apiKey(List.of("search:read"));
+    for (String collection : List.of("identities", "ledgers", "balances", "transactions")) {
+      forbidden(searchOnly, "/search/" + collection, Map.of("q", "*"));
+    }
+    forbidden(
+        searchOnly,
+        "/multi-search",
+        Map.of("searches", List.of(Map.of("collection", "identities", "q", "*"))));
+    // Every entry of a multi-search is checked, not just the first.
+    forbidden(
+        ledgersReader,
+        "/multi-search",
+        Map.of(
+            "searches",
+            List.of(
+                Map.of("collection", "ledgers", "q", "*"),
+                Map.of("collection", "identities", "q", "*"))));
+    forbidden(ledgersReader, "/search/identities", Map.of("q", "*"));
+
+    String identitiesReader = apiKey(List.of("search:read", "identities:read"));
+    status(identitiesReader, "/search/identities", Map.of("q", "*"), 201);
+    // The collection scope alone is not enough either.
+    status(apiKey(List.of("ledgers:read")), "/search/ledgers", Map.of("q", "*"), 403);
+  }
+
+  private void forbidden(String key, String path, Map<String, Object> body) {
     given()
         .port(port)
-        .header("X-Blnk-Key", reader)
+        .header("X-Blnk-Key", key)
         .contentType(ContentType.JSON)
-        .body(Map.of("q", "*"))
-        .post("/search/ledgers")
+        .body(body)
+        .post(path)
         .then()
-        .log()
-        .ifValidationFails()
-        .statusCode(201);
+        .statusCode(403)
+        .body("error_detail.code", equalTo("AUTH_INSUFFICIENT_PERMISSIONS"));
+  }
+
+  private void status(String key, String path, Map<String, Object> body, int status) {
     given()
         .port(port)
-        .header("X-Blnk-Key", reader)
+        .header("X-Blnk-Key", key)
         .contentType(ContentType.JSON)
-        .body(Map.of("searches", List.of(Map.of("collection", "ledgers", "q", "*"))))
-        .post("/multi-search")
+        .body(body)
+        .post(path)
         .then()
-        .statusCode(200);
-    given()
-        .port(port)
-        .header("X-Blnk-Key", apiKey(List.of("ledgers:read")))
-        .contentType(ContentType.JSON)
-        .body(Map.of("q", "*"))
-        .post("/search/ledgers")
-        .then()
-        .statusCode(403);
+        .statusCode(status);
   }
 
   // 10 §5 phase 7, 07 §3: tenant B never sees tenant A's documents, with or without a hostile
