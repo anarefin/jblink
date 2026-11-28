@@ -648,6 +648,28 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
 
+## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (ticket 37)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestSequentialAllocation_FIFO`, `TestCalculateAllocation`, `TestProportionalAllocation` | `LineageAllocationTest` (Blnk literals), plus `allocationsSumToTheDebitCappedAtAvailableAndNeverExceedASource` (jqwik) | Ported; a PROPORTIONAL remainder the last provider cannot hold spills to earlier providers instead of being lost |
+| (new) PROPORTIONAL rounding remainder on the last provider | `LineageAllocationTest.proportionalRoundingRemainderLandsOnTheLastProvider`, `LineageIT.proportionalRoundingRemainderLandsOnTheLastProvider` | New (ticket 37) |
+| `TestLineageFullFlow`, `TestLineageIntegration_MultiProvider_FIFO`, `TestLineageE2E_DebitFlow_FIFO_ToNonLineageBalance`, `TestLineageIntegration_FundAllocationMetadata` | `LineageIT.fifoSpendsTheOldestProviderFirst`, `aCreditIsMirroredIntoTheProvidersShadowAndTheAggregate` | Ported through the public API (the lineage endpoints are ticket 38) |
+| `TestLineageAllocationStrategies`, `TestLineageIntegration_MultiProvider_LIFO`, `_PROPORTIONAL` | `LineageIT.lifoSpendsTheNewestProviderFirst`, `proportionalSpendsProRata` | Ported |
+| `TestLineageToLineageTransfer`, `TestLineageE2E_DebitFlow_ToLineageEnabledBalance` | `LineageIT.aTrackedDestinationReceivesTheAllocatedProviders` | Ported |
+| `TestValidateLineageProvider` | `LineageIT.aProviderTheTrackedSourceDoesNotHoldIsIgnored`, `aTrackedToTrackedTransferCreditsTheDestinationOnce` | Changed: a tracked source passes provenance only through its allocation; Blnk also credits a provider the source holds, counting the money twice |
+| (new) provider names `[A-Za-z0-9][A-Za-z0-9_-]{0,63}` | `LineageTest.providerNamesAreShortAndPlain`, `LineageIT.aProviderNameOutsideTheAllowedCharsetIsRefused` | New (400 `TXN_VALIDATION_ERROR`) |
+| (new) lineage metadata is server-owned | `LineageTest.aClientsCreateLosesTheLineageKeys`, `aClientsMetadataUpdateLosesTheLineageKeysOnTransactionsOnly`, `LineageIT.lineageMetadataIsServerOwned` | New (`BLNK_FUND_ALLOCATION`, `_shadow_for`, `_provider`, `_lineage*`, ...) |
+| (new) a client row under a lineage reference is not a lineage step | `LineageIT.aClientTransactionUnderALineageReferenceFailsTheEventLoudly` | New: the event fails (`_shadow_for` must name the original) |
+| `TestPrepareLineageOutbox`, `TestInsertLineageOutboxInTx_RealDB` | `LineageIT.aCreditIsMirroredIntoTheProvidersShadowAndTheAggregate` (event payload), `queuedTransactionsGetLineageWhenTheWorkerAppliesThem` | Ported; the generic outbox (ticket 13) replaces `lineage_outbox` |
+| `TestRemainingDebitAmount`, `TestProcessLineageFromOutbox`, `TestLineageOutboxProcessor` | `LineageIT.aRedeliveredLineageEventPostsNothingTwice` | Ported; the outbox relay is the processor (1 s, 100, 30 s lease, 5 attempts) |
+| `TestClaimPendingOutboxEntries_*` | `OutboxRelayIT` (ticket 13) | Covered by the generic relay |
+| (new) split legs | `LineageIT.eachSplitLegIntoATrackedBalanceGetsItsOwnLineage` | New (03 §5) |
+| (new) RLS isolation of `lineage_mappings` (10 §6) | `LineageSchemaIT` | New |
+| `TestGetIdentityIdentifier` | Not applicable: indicators use the identity id, never the person's name | Changed (PII) |
+| `TestGetLineageProvider` | `LineageIT` (provider in `meta_data.BLNK_LINEAGE_PROVIDER`) | Ported |
+| Inflight hold/commit/void, `TestSplitShadowCommit`, `TestShadowCommit*`, `TestCommitShadowAmounts`, `TestLineageE2E_Get*Lineage_API` | Ticket 38 | Pending |
+
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 
 | Go scenario | Java test | Status |
@@ -665,3 +687,20 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) cache TTL 5 m, tenant key, eviction after commit | `HookQueueIT.*`, `HookServiceIT.everyChangeEvictsTheTenantsCacheAfterCommit`, `aChangeThatRollsBackEvictsNothing` | New (08 §2) |
 | (new) pre queued non-blocking, post via outbox in the ledger transaction | `HookEventsIT.*` | New (D-12, 03 §4) |
 | (new) per-hook timeout, retry_count, last_run/last_success, inactive and cross-tenant hooks never called | `HookCallerTest.aSlowerAnswerThanTheHooksTimeoutThrows`, `HookDeliveryIT.*`, `HookWorkerTimeoutTest.*` | New (08 §2, 07 §3) |
+
+## `database/balance_at_time_*_test.go`, `effective_date_test.go`, `api/balance_api_test.go` at-time and snapshot cases (ticket 31)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetBalanceAtTime_RealDB`, `TestGetBalanceAtTime_EffectiveDateOverridesCreatedAt_RealDB` | `BalanceHistoryServiceIT.fromSourceReplaysEveryAppliedRowEffectiveByTheTimestamp` | Ported |
+| `TestGetBalanceAtTime_SnapshotSeq_RealDB` | `BalanceHistoryServiceIT.theSnapshotPathAddsBackdatedRowsAfterItAndSubtractsRowsEffectiveAfterTheTimestamp`, `theLatestSnapshotWithASequenceIsTheStartPoint`, `aTimestampBeforeEverySnapshotStartsFromZero` | Ported |
+| `TestGetBalanceAtTime_SnapshotSeqMatchesFromSource_RealDB` | `BalanceHistoryServiceIT.theSnapshotPath…`, `BalanceHistoryIT.snapshotsRunInTheBackgroundAndTheSnapshotPathMatchesTheSource` | Ported |
+| `TestTakeBalanceSnapshots_RecordsLastAppliedSeq_RealDB` | `BalanceSnapshotServiceIT.aSnapshotHoldsTheSixFieldsAndTheLastAppliedRow`, `onlyMetaDataOfASnapshotCanChange` | Ported; INFLIGHT rows are not `last_tx` |
+| `TestTakeBalanceSnapshots_SameDayLegacySnapshotDoesNotBlock_RealDB` | n/a | Not applicable: there are no pre-sequence (legacy) snapshots; `uq_snapshot_balance_day` allows one snapshot per balance per UTC day (02 §2.9) |
+| `TestGetBalanceAtTime_NonUTCSession_RealDB`, `TestGetBalanceAtTime_TargetTimeOffset_RealDB` | `BalanceHistoryIT.theBalanceAtAnInstantIsTheSameWhateverOffsetItIsWrittenIn` | Ported; columns are `TIMESTAMPTZ`, so the session zone does not matter |
+| `TestSetTransactionMetadata_EffectiveDateDefault` | `TransactionServiceIT.aSyncTransferIsAppliedToBothBalancesInOneStep` (ticket 08) | Ported earlier |
+| api `TestGetBalanceAtTime` (valid, invalid timestamp, not found) | `BalanceHistoryIT.theBalanceAtAnInstant…`, `aMissingOrMalformedTimestampIs400AndAnUnknownBalance404` | Ported; a missing `timestamp` is 400 `BAL_INVALID_TIMESTAMP` (ticket 31), where Blnk used now |
+| api `TestTakeBalanceSnapshots` (default, invalid batch size) | `BalanceHistoryIT.snapshotsRunInTheBackground…`, `anInvalidBatchSizeIs400`, `snapshottingNeedsBalancesWrite` | Ported |
+| (new) at most one snapshot per balance per UTC day, across batches and runs | `BalanceSnapshotServiceIT.atMostOneSnapshotPerBalancePerUtcDayAcrossBatches`, `BalanceSnapshotJobIT.aSecondRunTheSameDayWritesNothing` | New (10 §4) |
+| (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc`, `ofNodesTickingTogetherOneSnapshotsEveryTenant` | New (09 §5) |
+| (new) RLS isolation of `balance_snapshots` | `BalanceSnapshotServiceIT.snapshotsAreTenantIsolated`, `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New (10 §6) |
