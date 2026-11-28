@@ -508,35 +508,39 @@ class AccountsIT {
   }
 
   // Security review: the ledger_id + identity_id path creates a balance, so it needs
-  // balances:write; defaulting the name reads the identity, so that needs identities:read.
+  // balances:write; defaulting the name reads the identity, so that needs identities:read. Item 15
+  // (security over parity): linking an existing ledger, identity or balance needs its read scope.
   @Test
   void creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead() {
+    String linker = apiKey(List.of("accounts:write", "ledgers:read", "identities:read"));
     String accountsWriter = apiKey(List.of("accounts:write"));
     assertError(
         json(accountsWriter).body(named(fresh(person, "8200000001"))).post("/accounts").then(),
         403,
         "AUTH_INSUFFICIENT_PERMISSIONS");
+    assertError(
+        json(linker).body(named(fresh(person, "8200000001"))).post("/accounts").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
     as(master).get("/balances").then().body("$", hasSize(0));
     as(master).get("/accounts").then().body("$", hasSize(0));
 
-    String withBalances = apiKey(List.of("accounts:write", "balances:write"));
+    String withBalances =
+        apiKey(List.of("accounts:write", "balances:write", "ledgers:read", "identities:read"));
     json(withBalances)
         .body(named(fresh(person, "8200000001")))
         .post("/accounts")
         .then()
         .statusCode(201);
-    assertError(
-        json(withBalances).body(fresh(person, "8200000002")).post("/accounts").then(),
-        403,
-        "AUTH_INSUFFICIENT_PERMISSIONS");
-    json(apiKey(List.of("accounts:write", "balances:write", "identities:read")))
+    json(withBalances)
         .body(fresh(person, "8200000002"))
         .post("/accounts")
         .then()
         .statusCode(201)
         .body("name", org.hamcrest.Matchers.equalTo("Ann Bello"));
 
-    // On an existing balance no balance is created, so accounts:write is enough with a name.
+    // On an existing balance no balance is created, but linking it needs balances:read, and the
+    // identity it names needs identities:read.
     String balance =
         created("/balances", Map.of("ledger_id", ledger, "currency", "USD"), "balance_id");
     Map<String, Object> onBalance = new HashMap<>();
@@ -545,10 +549,28 @@ class AccountsIT {
     onBalance.put("number", "8200000003");
     onBalance.put("bank_name", "b");
     assertError(
-        json(accountsWriter).body(onBalance).post("/accounts").then(),
+        json(accountsWriter).body(named(onBalance)).post("/accounts").then(),
         403,
         "AUTH_INSUFFICIENT_PERMISSIONS");
-    json(accountsWriter).body(named(onBalance)).post("/accounts").then().statusCode(201);
+    assertError(
+        json(apiKey(List.of("accounts:write", "balances:read")))
+            .body(named(onBalance))
+            .post("/accounts")
+            .then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    json(apiKey(List.of("accounts:write", "balances:read", "identities:read")))
+        .body(named(onBalance))
+        .post("/accounts")
+        .then()
+        .statusCode(201);
+    // The master key passes, as everywhere.
+    Map<String, Object> other = new HashMap<>(onBalance);
+    other.put("number", "8200000004");
+    other.put(
+        "balance_id",
+        created("/balances", Map.of("ledger_id", ledger, "currency", "USD"), "balance_id"));
+    json(master).body(named(other)).post("/accounts").then().statusCode(201);
   }
 
   private static Map<String, Object> named(Map<String, Object> body) {
