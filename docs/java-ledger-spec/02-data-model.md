@@ -308,6 +308,8 @@ CREATE INDEX ON ledger.matches (reconciliation_id);
 Blnk uses `NUMERIC(12,2)` for `matches.amount`. This service uses unbounded `NUMERIC`.
 As built (ticket 35, `V35.1__reconciliation.sql`): every table has `tenant_id REFERENCES tenants` and the RLS template. `external_transactions.id` is the statement's own id (or a generated `ext_<uuidv7>`), so its key is `PRIMARY KEY (tenant_id, upload_id, id)` instead of a global `id`; a repeated id within one upload fails that upload. `reconciliations.status` has a CHECK on the four statuses.
 
+As built (ticket 36, `V36.1__reconciliation_runs.sql`): `reconciliations` gains `strategy` (CHECK on the three strategies), `grouping_criteria` and `matching_rules` JSONB (a snapshot of the rules' criteria taken at start, so a resumed run matches as the first attempt did), plus a partial index on open runs for the worker poll. `matches` is unique on `(tenant_id, reconciliation_id, internal_transaction_id, external_transaction_id)` and `unmatched` on `(tenant_id, reconciliation_id, external_transaction_id)`. `reconciliation_progress.last_processed_external_txn_id` is the last external id (`one_to_one`, `one_to_many`) or external group key (`many_to_one`), in `COLLATE "C"` order, committed with the step it covers.
+
 ### 2.14 lineage_mappings (`sql/1768746546.sql`, `1769343506.sql`)
 ```sql
 CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
