@@ -110,6 +110,7 @@ public final class LedgerContainers {
         .createSchemas(true)
         .locations("classpath:db/migration")
         .placeholders(flywayPlaceholders())
+        .outOfOrder(true) // as spring.flyway.out-of-order in application.yml
         .load();
   }
 
