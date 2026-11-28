@@ -111,6 +111,7 @@ public class QueuedBatchWriter {
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
   private final InflightTimerRecorder inflightTimers;
+  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
   public QueuedBatchWriter(
@@ -123,6 +124,7 @@ public class QueuedBatchWriter {
       IdGenerator ids,
       ApplicationEventPublisher events,
       InflightTimerRecorder inflightTimers,
+      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
@@ -134,6 +136,7 @@ public class QueuedBatchWriter {
     this.ids = ids;
     this.events = events;
     this.inflightTimers = inflightTimers;
+    this.searchIndex = searchIndex;
   }
 
   /**
@@ -224,6 +227,10 @@ public class QueuedBatchWriter {
     // Ticket 21: every INFLIGHT copy's auto-void / auto-commit timers commit with the batch.
     inflightTimers.record(leaderCopy);
     appliedCopies.forEach(inflightTimers::record);
+    // Ticket 33: every copy and its balances are re-indexed once the batch commits.
+    for (TransactionEntity row : saved) {
+      searchIndex.transactionWritten(row.getTransactionId(), row.getSource(), row.getDestination());
+    }
     // Ticket 26: transaction.applied / .inflight of every copy the batch applied.
     List<PreparedTransaction> appliedRows = new ArrayList<>();
     appliedRows.add(leaderCopy);
