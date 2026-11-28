@@ -284,6 +284,74 @@ class BalancesIT {
     assertError(as(newTenant()).get("/balances/" + id).then(), 404, "BAL_NOT_FOUND");
   }
 
+  // Ticket 16 (05 §3, 03 §9): api TestGetBalanceByID_WithQueuedTransactions*, _Without...: only
+  // with_queued=true adds the pending queued sums, computed on read. The worker is off here, so
+  // the queued rows stay pending.
+  @Test
+  void withQueuedAddsThePendingQueuedSums() {
+    String id = createdId(Map.of("ledger_id", ledger, "currency", "USD"));
+    String other = createdId(Map.of("ledger_id", ledger, "currency", "USD"));
+    queue(id, other, 12.5);
+    queue(id, other, 0.5);
+    queue(other, id, 3);
+
+    as(master)
+        .queryParam("with_queued", "true")
+        .get("/balances/" + id)
+        .then()
+        .statusCode(200)
+        .body("queued_debit_balance", equalTo(1300))
+        .body("queued_credit_balance", equalTo(300))
+        .body("balance", equalTo(0));
+    as(master)
+        .get("/balances/" + id)
+        .then()
+        .statusCode(200)
+        .body("$", not(hasKey("queued_debit_balance")))
+        .body("$", not(hasKey("queued_credit_balance")));
+    as(master)
+        .queryParam("with_queued", "false")
+        .get("/balances/" + id)
+        .then()
+        .body("$", not(hasKey("queued_debit_balance")));
+    String empty = createdId(Map.of("ledger_id", ledger, "currency", "USD"));
+    as(master)
+        .queryParam("with_queued", "true")
+        .get("/balances/" + empty)
+        .then()
+        .body("queued_debit_balance", equalTo(0))
+        .body("queued_credit_balance", equalTo(0));
+    assertError(
+        as(master).queryParam("with_queued", "true").get("/balances/bln_missing").then(),
+        404,
+        "BAL_NOT_FOUND");
+  }
+
+  private void queue(String source, String destination, double amount) {
+    as(master)
+        .contentType(ContentType.JSON)
+        .body(
+            Map.of(
+                "amount",
+                amount,
+                "precision",
+                100,
+                "currency",
+                "USD",
+                "reference",
+                "ref_" + UUID.randomUUID(),
+                "description",
+                "queued",
+                "source",
+                source,
+                "destination",
+                destination))
+        .post("/transactions")
+        .then()
+        .statusCode(201)
+        .body("status", equalTo("QUEUED"));
+  }
+
   // api TestGetBalanceByIndicator; balance_test TestGetBalanceByIndicator; database
   // TestGetBalanceByIndicator_Success/_NotFound
   @Test
