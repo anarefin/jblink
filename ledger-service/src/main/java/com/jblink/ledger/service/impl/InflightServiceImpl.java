@@ -103,27 +103,48 @@ public class InflightServiceImpl implements InflightService {
   /** IF-9: settle every leg now; the answer is the first leg's child. */
   private InflightActionResult actNow(
       String tenant, InflightActionRequest request, List<InflightLegs.Leg> found) {
-    Transaction first = null;
+    Transaction first =
+        settleEachNow(
+            request,
+            found,
+            (leg, requested, childReference) ->
+                settleLeg(tenant, leg.row(), request.action(), requested, childReference, true));
+    return InflightActionResult.applied(first);
+  }
+
+  /** Settles one leg with its requested amount and child reference; returns what it answers. */
+  @FunctionalInterface
+  interface LegSettler<T> {
+    T settle(InflightLegs.Leg leg, @Nullable BigInteger requested, @Nullable String childReference);
+  }
+
+  /**
+   * IF-9 on the sync path, shared with the dry run: every leg in order, each with its own requested
+   * amount (IF-5) and child reference. One hold: its error is the answer. Several legs: a leg
+   * already final is skipped, any other error is the answer; when every leg was final, the first
+   * such error is.
+   *
+   * @return the first leg's answer
+   */
+  static <T> T settleEachNow(
+      InflightActionRequest request, List<InflightLegs.Leg> found, LegSettler<T> settler) {
+    T first = null;
     LedgerException firstError = null;
     for (InflightLegs.Leg leg : found) {
       String childReference =
           InflightKeys.childReference(
               leg.row().transactionId(), request.action(), request.reference(), null, found.size());
       try {
-        Transaction child =
-            settleLeg(
-                tenant,
-                leg.row(),
-                request.action(),
+        T answer =
+            settler.settle(
+                leg,
                 InflightLegs.requested(
                     leg.row(), request.action(), request.amount(), request.preciseAmount()),
-                childReference,
-                true);
+                childReference);
         if (first == null) {
-          first = child;
+          first = answer;
         }
       } catch (LedgerException e) {
-        // One hold: its error is the answer. Several legs: a leg already settled is skipped.
         if (found.size() == 1 || !terminal(e)) {
           throw e;
         }
@@ -137,7 +158,7 @@ public class InflightServiceImpl implements InflightService {
           ? new ValidationException(ErrorCode.TXN_NOT_INFLIGHT, InflightSettlement.NOT_INFLIGHT)
           : firstError;
     }
-    return InflightActionResult.applied(first);
+    return first;
   }
 
   /**
