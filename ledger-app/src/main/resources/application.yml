@@ -240,6 +240,19 @@ ledger:
     # local-secret:
     # aws-kms:
     #   key-id: alias/ledger-tokenization
+  account-number-generation:
+    # 08 §8, 09 §1 (ticket 30; Blnk account_number_generation, JSON only, no BLNK_* variable).
+    # When true, POST /accounts without a number or bank_name first GETs http-service.url with
+    # http-service.headers (for example Authorization) and uses its {account_number, bank_name};
+    # a failure, non-2xx answer or timeout is 500 ACC_GENERATION_FAILED and creates nothing.
+    # The URL is operator configuration (it may be an internal address), so the 07 §10 SSRF guard
+    # does not apply; redirects are not followed. When false, number and bank_name are required.
+    enable-auto-generation: false
+    http-service:
+      # url: http://account-generator.internal/generateAccount
+      timeout: 10s
+      # headers:
+      #   Authorization: Bearer <token>
 
 server:
   port: 5001
