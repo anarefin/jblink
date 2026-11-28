@@ -256,6 +256,53 @@ public class LedgerEvents {
   }
 
   /**
+   * Ticket 38 (08 §6): the {@code shadow_commit} or {@code shadow_void} {@code LINEAGE} event of a
+   * commit or void {@code child} of the inflight {@code leg}, when the leg has lineage (its shadows
+   * follow it); nothing otherwise. The dedup key is the work id {@code <leg>_<child>_<type>}, so
+   * each commit is followed once. The aggregate is the leg, as for its own lineage event, so the
+   * relay never delivers the follow-up before the event that posts the shadows.
+   *
+   * @param amount the part of the leg this child settled, in minor units
+   * @param settlesRest whether nothing of the leg stays inflight after it
+   * @return the outbox id, or {@code null} when no event was needed
+   */
+  public @Nullable Long shadowWork(
+      PreparedTransaction leg,
+      PreparedTransaction child,
+      boolean commit,
+      java.math.BigInteger amount,
+      boolean settlesRest,
+      BalanceEntity source,
+      BalanceEntity destination) {
+    if (!Lineage.needsShadowWork(
+        leg.metaData(), source.isTrackFundLineage(), destination.isTrackFundLineage())) {
+      return null;
+    }
+    String type = commit ? Lineage.SHADOW_COMMIT : Lineage.SHADOW_VOID;
+    String provider = Lineage.provider(leg.metaData());
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("transaction_id", leg.transactionId());
+    payload.put("lineage_type", type);
+    payload.put("commit_id", child.transactionId());
+    payload.put("precise_amount", amount);
+    payload.put("final", settlesRest);
+    payload.put("source_balance_id", source.getBalanceId());
+    payload.put("destination_balance_id", destination.getBalanceId());
+    payload.put("provider", provider == null ? "" : provider);
+    payload.put("inflight", false);
+    return publish(
+            List.of(
+                outbox.insert(
+                    OutboxEventType.LINEAGE.name(),
+                    LINEAGE_AGGREGATE,
+                    leg.transactionId(),
+                    Lineage.shadowWorkId(leg.transactionId(), child.transactionId(), type),
+                    payload,
+                    properties.maxAttempts())))
+        .getFirst();
+  }
+
+  /**
    * Ticket 28 (08 §3, 03 §4 step 9): one {@code MONITOR_EVAL} row per balance a commit wrote,
    * carrying its amounts and {@code version} as of that write, so the relay evaluates its monitors
    * against exactly that balance. The dedup key {@code <balance>:<version>} names the write.
