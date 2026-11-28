@@ -181,6 +181,8 @@ public class InflightActionWriter {
                 BalanceSnapshot.of(
                     w.balance().getBalanceId(), w.balance().getVersion() + 1, w.amounts()))
             .toList());
+    // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
+    ledgerEvents.postTransactionHooks(List.of(child));
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 

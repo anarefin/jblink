@@ -1,11 +1,15 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.repository.OutboxEventRepository;
+import com.jblink.ledger.service.HookService;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.WebhookEvents;
 import com.jblink.ledger.service.model.BalanceMonitor;
+import com.jblink.ledger.service.model.Hook;
+import com.jblink.ledger.service.model.HookType;
 import com.jblink.ledger.service.model.MetadataUpdated;
 import com.jblink.ledger.service.outbox.OutboxEventType;
 import com.jblink.ledger.service.outbox.OutboxEventsWritten;
@@ -14,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -58,6 +63,17 @@ public class LedgerEvents {
    */
   static final String MONITOR_AGGREGATE = "balance_monitor";
 
+  /** Hook calls are ordered per transaction, apart from its webhooks (ticket 27). */
+  static final String HOOK_AGGREGATE = "hook";
+
+  /** The statuses of a row that has executed (Blnk runs post hooks after execution). */
+  static final Set<TransactionStatus> EXECUTED =
+      Set.of(
+          TransactionStatus.APPLIED,
+          TransactionStatus.INFLIGHT,
+          TransactionStatus.VOID,
+          TransactionStatus.REJECTED);
+
   static final String EVENT = "event";
 
   private final OutboxEventRepository outbox;
@@ -65,13 +81,16 @@ public class LedgerEvents {
   private final ApplicationEventPublisher events;
   private final IdGenerator ids;
   private final Clock clock;
+  private final HookService hooks;
 
   public LedgerEvents(
       OutboxEventRepository outbox,
       OutboxProperties properties,
       ApplicationEventPublisher events,
       IdGenerator ids,
-      Clock clock) {
+      Clock clock,
+      HookService hooks) {
+    this.hooks = hooks;
     this.outbox = outbox;
     this.properties = properties;
     this.events = events;
@@ -84,7 +103,9 @@ public class LedgerEvents {
    * ...). Returns the outbox id.
    */
   public long transaction(PreparedTransaction row) {
-    return publish(List.of(transactionRow(row))).getFirst();
+    long id = publish(List.of(transactionRow(row))).getFirst();
+    postTransactionHooks(List.of(row));
+    return id;
   }
 
   /** {@link #transaction} for several rows written together; one fast-path publish. */
@@ -94,6 +115,47 @@ public class LedgerEvents {
     }
     List<Long> written = new ArrayList<>(rows.size());
     rows.forEach(r -> written.add(transactionRow(r)));
+    publish(written);
+    postTransactionHooks(rows);
+    return written;
+  }
+
+  /**
+   * Ticket 27 (08 §2, 03 §4 step 9): one {@code HOOK} row per active {@code POST_TRANSACTION} hook
+   * of the bound tenant for each row that has executed (applied, inflight, void or rejected; a
+   * queued or scheduled parent has not), in the transaction of the ledger write. The payload is
+   * {@code {hook_id, hook_type, transaction_id}}; delivery renders the body from the committed row.
+   * Its dedup key {@code <hook id>:<transaction id>} makes a replayed write call each hook once.
+   *
+   * @return the outbox ids written (none when the tenant has no active post hooks)
+   */
+  public List<Long> postTransactionHooks(List<PreparedTransaction> rows) {
+    List<PreparedTransaction> executed =
+        rows.stream().filter(r -> EXECUTED.contains(r.status())).toList();
+    if (executed.isEmpty()) {
+      return List.of();
+    }
+    List<Hook> active = hooks.active(HookType.POST_TRANSACTION);
+    if (active.isEmpty()) {
+      return List.of();
+    }
+    List<Long> written = new ArrayList<>(executed.size() * active.size());
+    for (PreparedTransaction row : executed) {
+      for (Hook hook : active) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("hook_id", hook.hookId());
+        payload.put("hook_type", HookType.POST_TRANSACTION.name());
+        payload.put("transaction_id", row.transactionId());
+        written.add(
+            outbox.insert(
+                OutboxEventType.HOOK.name(),
+                HOOK_AGGREGATE,
+                row.transactionId(),
+                hook.hookId() + ":" + row.transactionId(),
+                payload,
+                properties.maxAttempts()));
+      }
+    }
     return publish(written);
   }
 

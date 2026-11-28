@@ -39,12 +39,15 @@ public class QueuedRejectionWriter {
   private final OutboxEventRepository outbox;
   private final OutboxProperties outboxProperties;
   private final ApplicationEventPublisher events;
+  private final LedgerEvents ledgerEvents;
 
   public QueuedRejectionWriter(
       TransactionRepository transactions,
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      LedgerEvents ledgerEvents) {
+    this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.outbox = outbox;
     this.outboxProperties = outboxProperties;
@@ -98,6 +101,8 @@ public class QueuedRejectionWriter {
             payload,
             outboxProperties.maxAttempts());
     events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
+    // Ticket 27: Blnk runs post-transaction hooks on a rejection too (transaction_rejection.go).
+    ledgerEvents.postTransactionHooks(List.of(copy));
     return RejectionOutcome.rejected(TransactionRows.toModel(saved, false));
   }
 }

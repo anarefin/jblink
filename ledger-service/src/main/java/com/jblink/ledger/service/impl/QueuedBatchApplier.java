@@ -2,6 +2,7 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
+import com.jblink.ledger.service.PreTransactionHooks;
 import com.jblink.ledger.service.SiblingFailurePolicy;
 import com.jblink.ledger.service.config.CoalescingProperties;
 import com.jblink.ledger.service.config.TransactionProperties;
@@ -51,6 +52,7 @@ public class QueuedBatchApplier {
   private final TransactionProperties lockProperties;
   private final ObjectProvider<SiblingFailurePolicy> policy;
   private final MeterRegistry meters;
+  private final PreTransactionHooks preHooks;
 
   public QueuedBatchApplier(
       QueuedBatchReader reader,
@@ -59,7 +61,9 @@ public class QueuedBatchApplier {
       CoalescingProperties properties,
       TransactionProperties lockProperties,
       ObjectProvider<SiblingFailurePolicy> policy,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      PreTransactionHooks preHooks) {
+    this.preHooks = preHooks;
     this.reader = reader;
     this.writer = writer;
     this.locker = locker;
@@ -124,6 +128,8 @@ public class QueuedBatchApplier {
     }
     QueuedBatchWriter.Result written;
     try (held) {
+      // Ticket 27 (D-12): each transaction of the batch queues its pre-transaction hooks.
+      preHooks(task.tenantId(), parent, task.transactionId(), candidates.siblings());
       written =
           writer.write(
               task.tenantId(),
@@ -176,6 +182,26 @@ public class QueuedBatchApplier {
         candidates.scope(),
         task.transactionId());
     return Optional.of(TaskOutcome.applied(leaderCopy));
+  }
+
+  /**
+   * The leader's queue copy and each sibling's parent row, as the batch is about to apply them (a
+   * sibling's copy id is only drawn by the writer).
+   */
+  private void preHooks(
+      String tenantId,
+      TransactionEntity parent,
+      String leaderCopyId,
+      List<TransactionEntity> siblings) {
+    preHooks.beforeExecution(
+        tenantId,
+        TransactionRows.toModel(
+            TransactionRows.toEntity(
+                QueueCopies.applied(TransactionRows.toPrepared(parent), leaderCopyId)),
+            false));
+    for (TransactionEntity sibling : siblings) {
+      preHooks.beforeExecution(tenantId, TransactionRows.toModel(sibling, false));
+    }
   }
 
   private Optional<TaskOutcome> failedOpen(String reason, QueuedBatchReader.Candidates candidates) {
