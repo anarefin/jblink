@@ -454,7 +454,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestRejectTransaction_AtomicBatchItemWaitsForTheMark` | `BulkTransactionServiceIT.aRejectionWaitsForTheBatchMark` | Ported |
 | `TestWorker_AtomicBulkRefundKeepsTheBatchID` | `BulkTransactionServiceIT.aRejectedQueuedItemRollsBackItsAtomicBatch`, `BulkTransactionsIT.anAtomicQueuedBatchIsRolledBackByTheWorker` | Ported |
 | `TestRecovery_StuckItemOfFailedAtomicBatchIsRejected` | `BulkTransactionServiceIT.recoveryRejectsTheStuckItemsOfAFailedAtomicBatch`, `recoveryReplaysTheStuckItemsOfAHealthyAtomicBatch` | Ported |
-| `TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch` | Not ported: an async queued batch is reported when its items are queued (03 §11 as built) | Deviation |
+| `TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch` | `BulkTransactionServiceIT.recoveryLandingTheLastItemOfAnAsyncAtomicBatchReportsTheBatch`, `aQueuedAsyncAtomicBatchIsReportedOnceItsItemsLand`, `RedisAtomicBatchMarksIT` | Ported; one outcome event per batch (03 §11 as built) |
 | `TestBulkMissingBalanceReportsBalanceNotFound` | `BulkTransactionsIT.aMissingBalanceReportsBalanceNotFoundWithTheBatchId` | Ported |
 | (carry-over) atomic split rolls back its legs (`transaction_queue.go:281`) | `BulkTransactionServiceIT.anAtomicSplitRollsBackItsEarlierLegsWhenALegFails`, `aNonAtomicSplitKeepsItsEarlierLegs` | Ported |
 | (new) BK-1 limits, item validation (dry run or not), split items refused, `transactions:write` | `BulkTransactionServiceIT.anEmptyOrOversizedBatchIsRefusedAndWritesNothing`, `BulkTransactionsIT.invalidBatchesAreRefusedBeforeAnythingIsWritten`, `aReadOnlyKeyCannotSubmitABatch` | New |

@@ -36,6 +36,21 @@ public final class BulkBatches {
     return "ledger:" + tenantId + ":atomic-batch-rolled-back:" + batchId;
   }
 
+  /** The size and recorded-item count of a tracked queued async atomic batch (a hash). */
+  public static String progressKey(String tenantId, String batchId) {
+    return "ledger:" + tenantId + ":atomic-batch-progress:" + batchId;
+  }
+
+  /** The queued rows of a tracked batch that have not landed yet (a set). */
+  public static String pendingKey(String tenantId, String batchId) {
+    return "ledger:" + tenantId + ":atomic-batch-pending:" + batchId;
+  }
+
+  /** The mark of a tracked batch reported as applied or inflight. */
+  public static String reportedKey(String tenantId, String batchId) {
+    return "ledger:" + tenantId + ":atomic-batch-reported:" + batchId;
+  }
+
   /**
    * Blnk {@code batchFailureMessage}: why an atomic batch failed and what its rollback did, built
    * after the rollback, so it reports reversals that happened.

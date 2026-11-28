@@ -107,7 +107,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
           ErrorCode.TXN_BULK_LIMIT_EXCEEDED,
           "too many transactions; max is " + properties.maxItems());
     }
-    if (request.transactions().stream().anyMatch(t -> !(t.skipQueue() || request.skipQueue()))) {
+    if (hasQueuedItem(request)) {
       // 04 §7, 07 §3: refused before anything is written or a background batch starts; each
       // queued item is admitted again as it is queued.
       admission.check();
@@ -150,11 +150,21 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
   /** The background half of {@code run_async} (Blnk's goroutine): process, then report. */
   private void runAsync(String tenant, String batchId, NewBulkTransaction request) {
     try {
+      // BK-6 (Blnk trackQueuedAtomicBatch): the queued items of an atomic batch are still queued
+      // when it returns, so the worker reports the batch once they have all landed.
+      boolean tracked = request.atomic() && hasQueuedItem(request);
+      if (tracked) {
+        marks.track(tenant, batchId, request.transactions().size());
+      }
       BulkResult result = process(tenant, batchId, request);
       count(result.status());
       BulkResult.Failure failure = result.failure();
       if (failure != null) {
         rollback.report(batchId, failure.message());
+      } else if (tracked) {
+        // Its queued items may all have landed before the last (sync) item was recorded.
+        batches.reportIfLanded(tenant, batchId, null, request.inflight());
+        log.info("queued async bulk batch {}", batchId);
       } else {
         rollback.publish(batchId, result.status(), result.transactionCount(), null);
       }
@@ -162,6 +172,10 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       log.error("async bulk batch {} failed", batchId, e);
       rollback.report(batchId, ErrorEnvelope.INTERNAL_MESSAGE);
     }
+  }
+
+  private static boolean hasQueuedItem(NewBulkTransaction request) {
+    return request.transactions().stream().anyMatch(t -> !(t.skipQueue() || request.skipQueue()));
   }
 
   /** BK-3: the items in request order; the first failure stops the batch (BK-4, BK-5). */
@@ -243,7 +257,15 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     }
     if (item.skipQueue()) {
       applier.apply(tenant, resolved, TransactionApplier.Path.SYNC);
+      if (item.atomic()) {
+        // BK-6: counted once applied, so a failing sync item never completes a tracked batch.
+        marks.register(tenant, batchId, List.of());
+      }
     } else {
+      if (item.atomic()) {
+        // BK-6: registered before it is enqueued, so it cannot land before the batch knows it.
+        marks.register(tenant, batchId, List.of(resolved.transactionId()));
+      }
       // One QUEUED row with its own ENQUEUE event and no fingerprint (03 §3.1).
       queued.acceptLegs(tenant, List.of(QueueCopies.markedAsQueuedParent(resolved)));
     }

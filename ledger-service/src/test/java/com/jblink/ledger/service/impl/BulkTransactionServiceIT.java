@@ -343,6 +343,23 @@ class BulkTransactionServiceIT {
     assertThat(items(result.batchId())).containsExactly("QUEUED|1|3000");
   }
 
+  // Blnk TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch: recovery landing the last item
+  // of a queued async atomic batch reports the batch, once.
+  @Test
+  void recoveryLandingTheLastItemOfAnAsyncAtomicBatchReportsTheBatch() {
+    BulkResult result = submit(true, false, false, true, pay("10", src, dst), pay("20", src, dst));
+    await().atMost(Duration.ofSeconds(20)).until(() -> itemIds(result.batchId()).size() == 2);
+    awaitQuiet();
+    process(itemIds(result.batchId()).getFirst());
+    assertThat(webhooks(result.batchId())).isEmpty();
+
+    clock.advance(Duration.ofMinutes(10));
+    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+
+    assertThat(run.recovered()).isEqualTo(1);
+    assertThat(webhooks(result.batchId())).containsExactly("bulk_transaction.applied");
+  }
+
   // Ticket 19: an item of a batch carries parent_transaction, so it never coalesces; each item
   // lands on its own task, under the batch lock when atomic.
   @Test
@@ -459,6 +476,36 @@ class BulkTransactionServiceIT {
     assertThat(webhooks(failed.batchId())).containsExactly("bulk_transaction.failed");
     assertThat(payload(failed.batchId())).contains("have been refunded");
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(1_000));
+  }
+
+  // BK-6 (Blnk trackQueuedAtomicBatch): a queued async atomic batch is reported once, by the
+  // worker, when its last item has landed; a worker rejection reports only failed.
+  @Test
+  void aQueuedAsyncAtomicBatchIsReportedOnceItsItemsLand() {
+    BulkResult ok = submit(true, false, false, true, pay("10", src, dst), pay("20", src, dst));
+    await().atMost(Duration.ofSeconds(20)).until(() -> itemIds(ok.batchId()).size() == 2);
+    awaitQuiet();
+    assertThat(webhooks(ok.batchId())).isEmpty();
+    List<String> okIds = itemIds(ok.batchId());
+    assertThat(process(okIds.get(0)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(webhooks(ok.batchId())).isEmpty();
+    assertThat(process(okIds.get(1)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(webhooks(ok.batchId())).containsExactly("bulk_transaction.applied");
+    assertThat(payload(ok.batchId())).contains("\"transaction_count\": 2");
+
+    BulkResult bad = submit(true, false, false, true, pay("10", src, dst), pay("500", src, dst));
+    await().atMost(Duration.ofSeconds(20)).until(() -> itemIds(bad.batchId()).size() == 2);
+    awaitQuiet();
+    List<String> badIds = itemIds(bad.batchId());
+    assertThat(process(badIds.get(0)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(process(badIds.get(1)).kind()).isEqualTo(TaskOutcome.Kind.FAILED);
+    as(() -> rejecter.reject(task(badIds.get(1)), "insufficient funds", "insufficient_funds"));
+    assertThat(webhooks(bad.batchId())).containsExactly("bulk_transaction.failed");
+  }
+
+  /** Gives the background half of an async batch time to (wrongly) report it. */
+  private static void awaitQuiet() {
+    await().pollDelay(Duration.ofMillis(500)).atMost(Duration.ofSeconds(5)).until(() -> true);
   }
 
   // TestCreateBulkTransactions_SemaphoreSaturated, BK-6: the 101st running batch is 429.
