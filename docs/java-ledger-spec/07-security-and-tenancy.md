@@ -109,6 +109,7 @@ Port of `webhooks.go:76-129`, with D-11.
 - The check is repeated on every redirect.
 - Hosts that resolve to private, loopback or link-local addresses are rejected.
 - Timeout `upload-url-timeout` (30 s).
+- As built (ticket 35, `integration.net`): `OutboundUrlGuard` checks the URL and resolves the host once; `PinnedHttpClient` connects only to the approved addresses (Host header, SNI and certificate check keep the URL's host), so DNS rebinding cannot move the connection. `AddressPolicy.PUBLIC_ONLY` also refuses 192.0.0.0/24, 198.18.0.0/15 and 240.0.0.0/4; for IPv6 it is deny-by-default (global unicast 2000::/3 only, minus 2001::/23, 2001:db8::/32, 2002::/16 and 3fff::/20) and judges the IPv4 inside ::ffff:0:0/96 and 64:ff9b::/96 by the IPv4 rules. One deadline bounds connect, TLS, response head and body; the head is capped at 5 interim responses and 16 KiB. Webhook and hook URLs are meant to reuse these.
 
 ## 11. Secrets and audit
 - Secrets (master KEK, DB, Redis, Typesense key, webhook secrets) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.

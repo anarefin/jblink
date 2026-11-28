@@ -531,6 +531,33 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
 | `TestReindexProgressLifecycle`, `TestReindexConflictWithTypesense`, `reindex_test.go` | Ticket 34 | Pending |
 
+## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRecon_ValidateRuleBasics` | `MatchingRuleValidatorTest.anEmptyNameIsRefused`, `noCriteriaIsRefused`, `aValidRuleIsAccepted` | Ported |
+| `TestRecon_ValidateOperator`, `TestRecon_ValidateField` | `MatchingRuleValidatorTest.unknownOperatorsAreRefused`, `unknownFieldsAreRefused` | Ported |
+| `TestRecon_ValidateDrift` | `MatchingRuleValidatorTest.driftIsCheckedForTheFieldAndOperator` | Ported; `contains` drift is now a 0–100 similarity percentage (ticket 35), so "amount contains drift 1000 unchecked" is refused |
+| `TestRecon_ValidateCriteria`, `TestRecon_ValidateRule` | `MatchingRuleValidatorTest.aCriterionNeedsFieldAndOperator`, `everyFieldAndOperatorCombinationIsAcceptedWithoutDrift`, `anInvalidSecondCriterionFailsTheRule` | Ported |
+| `TestRecon_CreateMatchingRule`, `TestCreateMatchingRule` (Invalid JSON) | `MatchingRulesIT.createReturns201WithTheRuleAsStored`, `anInvalidRuleIs400RuleInvalidAndAMalformedBodyIs400` | Ported (`RECON_RULE_INVALID`) |
+| `TestRecon_UpdateMatchingRule`, `TestUpdateMatchingRule` | `MatchingRulesIT.updateReplacesTheRuleKeepsCreatedAtAndAdvancesUpdatedAt`, `updatingAnUnknownRuleIs404` | Ported (`RECON_RULE_NOT_FOUND`) |
+| `TestRecon_DeleteMatchingRule`, `TestDeleteMatchingRule` | `MatchingRulesIT.deleteAnswersTheBlnkMessageAndASecondDeleteIs404` | Ported |
+| `TestRecon_GetMatchingRule`, `TestRecon_ListMatchingRules`, `TestRecon_GetMatchingRulesByIDs` | `MatchingRuleService.get` (used by ticket 36) | Pending (ticket 36; no GET endpoint in 05 §11) |
+| `TestUploadExternalData` (Valid CSV / Valid JSON / Missing file part) | `ReconciliationUploadIT.aCsvFileIsStoredRowByRowUnderANewUploadId`, `aJsonFileIsStored`, `neitherFileNorUrlIs400` | Ported |
+| `TestUploadExternalData` (CSV missing required columns) | `ReconciliationUploadIT.aFileMissingAColumnOrWithABadRowIs400AndStoresNothing`, `StatementParserTest` | Changed by ticket 35: 400 `RECON_UPLOAD_FAILED` (Blnk: 500), and a bad row fails the whole upload |
+| `TestUploadExternalData_RejectsOversizedBody` | `ReconciliationUploadIT.aFileOverTheUploadLimitIs413` | Ported |
+| `TestUploadExternalData_URLDownload` (valid CSV / invalid scheme / server error / file wins / JSON body) | `ReconciliationUploadIT.aUrlFormFieldIsFetchedAndStored`, `aMalformedUrlIs400UrlInvalid`, `aFailingOrSlowServerIs500ProcessingFailed`, `aFileWinsOverAUrl`, `aJsonOrUrlEncodedBodyWithAUrlIsFetchedAndStored` | Ported |
+| `TestUploadExternalData_URLWhitelist` (host not in whitelist / empty whitelist / timeout) | `ReconciliationUploadIT.aHostOutsideTheWhitelistIsRefusedAlsoAfterARedirect`, `UploadUrlGuardTest.anEmptyWhitelistDeniesEverything`, `StatementDownloaderTest.aSlowBodyIsCutOffAtTheTimeout` | Ported |
+| `TestUploadExternalData_URLWhitelist` (oversize download returns 500) | `StatementDownloaderTest.aBodyOverTheLimitIsPayloadTooLarge` | Changed: 413 `GEN_PAYLOAD_TOO_LARGE` |
+| (new) SSRF: names resolving to 127.0.0.1 / 10.x / 169.254.x, IPv6 and mapped forms; redirect to a private address | `UploadUrlGuardTest`, `StatementDownloaderTest.aWhitelistedHostRedirectingToAPrivateAddressIsRefused` | New (07 §10, 10 §4) |
+| (new) 1000+ row file, batches of 1000, all-or-nothing | `ReconciliationUploadIT.aLargeFileIsStoredInFullAcrossSeveralBatches`, `ReconciliationSchemaIT.anUploadsRowsAreStoredInBatchesAndSeenOnlyByItsTenant` | New (08 §5.1) |
+| (new) scopes and tenancy | `ReconciliationUploadIT.uploadNeedsReconciliationWriteAndStaysInTheCallersTenant`, `MatchingRulesIT.ruleChangesNeedTheReconciliationScope`, `anotherTenantsRuleIsNotFound` | New (07 §5) |
+| Tenant isolation (RLS) | `ReconciliationSchemaIT` (all six reconciliation tables) | Covered (10 §6) |
+| (new) DNS rebinding: the connection is pinned to the guard-approved address, Host header kept | `StatementDownloaderTest.theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader`, `aChunkedBodyIsReadInFull` | New (07 §10) |
+| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4); IPv6 deny-by-default (2000::/3 minus 2001::/23, 2001:db8::/32, 2002::/16, 3fff::/20); IPv4 inside mapped and NAT64 addresses | `AddressPolicyTest` | New (07 §10) |
+| (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
+| (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
+
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
 
 | Go scenario | Java test | Status |

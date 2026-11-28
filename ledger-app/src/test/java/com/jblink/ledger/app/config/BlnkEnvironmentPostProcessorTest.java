@@ -323,6 +323,30 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
+  void mapsTheReconciliationUploadWhitelistAndTimeout() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_UPLOAD_DOMAIN_WHITELIST", " files.example.com , bank.example.org ",
+                "BLNK_UPLOAD_URL_TIMEOUT_SEC", "45"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.reconciliation.upload-domain-whitelist"))
+        .isEqualTo("files.example.com,bank.example.org");
+    assertThat(env.getProperty("ledger.reconciliation.upload-url-timeout")).isEqualTo("45s");
+  }
+
+  @Test
+  void aNonNumericUploadTimeoutFailsStartUp() {
+    StandardEnvironment env = environment(Map.of("BLNK_UPLOAD_URL_TIMEOUT_SEC", "soon"));
+
+    assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("BLNK_UPLOAD_URL_TIMEOUT_SEC");
+  }
+
+  @Test
   void addsNothingWhenNoBlnkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());
     int before = env.getPropertySources().size();
