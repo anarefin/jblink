@@ -1,7 +1,6 @@
 package com.jblink.ledger.security.filter;
 
 import com.jblink.ledger.security.context.LedgerAuthentication;
-import com.jblink.ledger.service.model.Caller;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -31,9 +30,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * API-11, port of Blnk {@code injectAPIKeyToMetadata}: a POST JSON object body sent with an API key
- * gets {@code meta_data.BLNK_GENERATED_BY = <api_key_id>}, so the tenant can see which key wrote a
- * record. A missing or non-object {@code meta_data} is replaced; a body that is not a JSON object
- * is passed on unchanged. Master-key requests are never stamped. Runs after authorization.
+ * gets {@code meta_data.BLNK_GENERATED_BY = <api_key_id>}, and one sent with a bearer JWT {@code
+ * <sub>}, so the tenant can see which key or user wrote a record. A missing or non-object {@code
+ * meta_data} is replaced; a body that is not a JSON object is passed on unchanged. Master-key
+ * requests are never stamped. Runs after authorization.
  */
 public final class GeneratedByFilter extends OncePerRequestFilter {
 
@@ -51,16 +51,16 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    Optional<Caller.ApiKey> key = apiKey();
-    if (key.isEmpty() || !"POST".equals(request.getMethod())) {
+    Optional<String> by = generatedBy();
+    if (by.isEmpty() || !"POST".equals(request.getMethod())) {
       chain.doFilter(request, response);
       return;
     }
     byte[] body = request.getInputStream().readAllBytes();
-    chain.doFilter(new BodyRequest(request, stamp(body, key.get().apiKeyId())), response);
+    chain.doFilter(new BodyRequest(request, stamp(body, by.get())), response);
   }
 
-  static byte[] stamp(byte[] body, String apiKeyId) {
+  static byte[] stamp(byte[] body, String generatedBy) {
     if (body.length == 0) {
       return body;
     }
@@ -73,7 +73,7 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
           object.get("meta_data") instanceof ObjectNode existing
               ? existing
               : JSON.createObjectNode();
-      meta.put(GENERATED_BY, apiKeyId);
+      meta.put(GENERATED_BY, generatedBy);
       object.set("meta_data", meta);
       return JSON.writeValueAsBytes(object);
     } catch (JacksonException e) {
@@ -81,11 +81,11 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
     }
   }
 
-  private static Optional<Caller.ApiKey> apiKey() {
+  /** The API key id or JWT subject of a tenant caller; master keys are never stamped. */
+  private static Optional<String> generatedBy() {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-    if (auth instanceof LedgerAuthentication l
-        && l.caller().orElse(null) instanceof Caller.ApiKey key) {
-      return Optional.of(key);
+    if (auth instanceof LedgerAuthentication l && l.caller().isPresent()) {
+      return l.generatedBy();
     }
     return Optional.empty();
   }

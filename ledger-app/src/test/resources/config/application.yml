@@ -1,0 +1,7 @@
+# Test-only overrides, loaded on top of the main application.yml (classpath:/config/ wins).
+# Every IT shares one Redis and calls from the loopback address, so the pre-auth limit on refused
+# credentials would cross test classes; AuthFailureRateLimitIT sets its own low limit.
+ledger:
+  rate-limit:
+    auth-failures:
+      limit: 1000000
