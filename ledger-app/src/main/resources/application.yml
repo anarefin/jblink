@@ -40,6 +40,9 @@ ledger:
     # a skip_queue request waits this long for its locks, then answers 423 with Retry-After: 1.
     lock-wait-timeout: 3s
     lock-duration: 5m
+    # D-13: a resent POST /transactions with a used reference and the same request answers 200
+    # with the stored row (Idempotent-Replayed: true); false gives Blnk's 409 duplicate reference.
+    idempotent-replay: true
 
 server:
   port: 5001

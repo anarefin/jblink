@@ -24,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
  * 03 §4 steps 4-9, the part that runs inside the balance lock, as one database transaction (default
  * READ COMMITTED): check the reference, load both balances, check currency, precision and funds,
  * write both balances with their version check, and insert the row. {@link TransactionApplier}
- * holds the lock around this bean, so the commit happens before the lock is released. Ticket 09
- * adds idempotent replay here, and the outbox tickets their event rows.
+ * holds the lock around this bean, so the commit happens before the lock is released. A reference
+ * already used is refused as {@code TXN_DUPLICATE_REFERENCE}; {@link TransactionReplays} turns that
+ * into a replay or a mismatch (ticket 09). The outbox tickets add their event rows here.
  */
 @Service
 @Transactional
@@ -48,6 +49,13 @@ public class TransactionWriter {
 
   /** Applies {@code t} (source and destination already resolved to balance ids). */
   public Transaction write(PreparedTransaction t) {
+    return write(t, null);
+  }
+
+  /**
+   * {@link #write(PreparedTransaction)}, storing {@code requestFingerprint} on the row (03 §3.1).
+   */
+  public Transaction write(PreparedTransaction t, byte @Nullable [] requestFingerprint) {
     if (transactions.existsByReference(t.reference())) {
       throw duplicateReference(t.reference(), null);
     }
@@ -73,7 +81,9 @@ public class TransactionWriter {
 
     TransactionEntity saved;
     try {
-      saved = transactions.saveAndFlush(TransactionRows.toEntity(t));
+      TransactionEntity row = TransactionRows.toEntity(t);
+      row.setRequestFingerprint(requestFingerprint);
+      saved = transactions.saveAndFlush(row);
     } catch (DataIntegrityViolationException e) {
       if (Constraints.violates(e, UQ_TXN_REFERENCE)) {
         throw duplicateReference(t.reference(), e);
