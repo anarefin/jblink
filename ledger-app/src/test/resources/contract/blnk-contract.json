@@ -184,8 +184,9 @@
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "38"
+      "responses": {
+        "200": "#BalanceLineageResponse"
+      }
     },
     "GET /health": {
       "success": [
@@ -281,16 +282,18 @@
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "36"
+      "responses": {
+        "200": "#ReconciliationResponse"
+      }
     },
     "GET /search/reindex": {
       "success": [
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "34"
+      "responses": {
+        "200": "object"
+      }
     },
     "GET /transactions": {
       "success": [
@@ -324,8 +327,9 @@
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "38"
+      "responses": {
+        "200": "#TransactionLineageResponse"
+      }
     },
     "PATCH /admin/tenants/{id}": {
       "success": [
@@ -532,16 +536,20 @@
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "36"
+      "request": "#StartReconciliationRequest",
+      "responses": {
+        "200": "map<string>"
+      }
     },
     "POST /reconciliation/start-instant": {
       "success": [
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "36"
+      "request": "#InstantReconciliationRequest",
+      "responses": {
+        "200": "map<string>"
+      }
     },
     "POST /reconciliation/upload": {
       "success": [
@@ -570,8 +578,10 @@
         "202"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "34"
+      "request": "string",
+      "responses": {
+        "202": "object"
+      }
     },
     "POST /search/{collection}": {
       "success": [
@@ -848,6 +858,20 @@
         "balance",
         "from_source",
         "timestamp"
+      ]
+    },
+    "BalanceLineageResponse": {
+      "properties": {
+        "aggregate_balance_id": "string",
+        "balance_id": "string",
+        "providers": "array<#Provider>",
+        "total_with_lineage": "integer"
+      },
+      "required": [
+        "aggregate_balance_id",
+        "balance_id",
+        "providers",
+        "total_with_lineage"
       ]
     },
     "BalanceMonitorResponse": {
@@ -1159,6 +1183,18 @@
         "error_detail"
       ]
     },
+    "ExternalTransaction": {
+      "properties": {
+        "amount": "number",
+        "currency": "string",
+        "date": "string:date-time",
+        "description": "string",
+        "id": "string",
+        "reference": "string",
+        "source": "string"
+      },
+      "required": []
+    },
     "Filter": {
       "properties": {
         "field": "string",
@@ -1308,6 +1344,16 @@
       },
       "required": []
     },
+    "InstantReconciliationRequest": {
+      "properties": {
+        "dry_run": "boolean",
+        "external_transactions": "array<#ExternalTransaction>",
+        "grouping_criteria": "string",
+        "matching_rule_ids": "array<string>",
+        "strategy": "string"
+      },
+      "required": []
+    },
     "Item": {
       "properties": {
         "amount": "number",
@@ -1381,6 +1427,22 @@
         "updated_at"
       ]
     },
+    "Provider": {
+      "properties": {
+        "amount": "integer",
+        "available": "integer",
+        "provider": "string",
+        "shadow_balance_id": "string",
+        "spent": "integer"
+      },
+      "required": [
+        "amount",
+        "available",
+        "provider",
+        "shadow_balance_id",
+        "spent"
+      ]
+    },
     "QueuedInflightResponse": {
       "properties": {
         "allow_overdraft": "boolean",
@@ -1413,6 +1475,28 @@
       },
       "required": [
         "queued"
+      ]
+    },
+    "ReconciliationResponse": {
+      "properties": {
+        "completed_at": "string:date-time",
+        "is_dry_run": "boolean",
+        "matched_transactions": "integer:int32",
+        "reconciliation_id": "string",
+        "started_at": "string:date-time",
+        "status": "string",
+        "unmatched_transactions": "integer:int32",
+        "upload_id": "string"
+      },
+      "required": [
+        "completed_at",
+        "is_dry_run",
+        "matched_transactions",
+        "reconciliation_id",
+        "started_at",
+        "status",
+        "unmatched_transactions",
+        "upload_id"
       ]
     },
     "RecordTransactionRequest": {
@@ -1484,6 +1568,16 @@
         "transaction_id"
       ]
     },
+    "StartReconciliationRequest": {
+      "properties": {
+        "dry_run": "boolean",
+        "grouping_criteria": "string",
+        "matching_rule_ids": "array<string>",
+        "strategy": "string",
+        "upload_id": "string"
+      },
+      "required": []
+    },
     "TenantResponse": {
       "properties": {
         "created_at": "string:date-time",
@@ -1504,6 +1598,17 @@
         "webhook_headers",
         "webhook_secret_set",
         "webhook_url"
+      ]
+    },
+    "TransactionLineageResponse": {
+      "properties": {
+        "fund_allocation": "array<map<any>>",
+        "shadow_transactions": "array<#TransactionResponse>",
+        "transaction_id": "string"
+      },
+      "required": [
+        "shadow_transactions",
+        "transaction_id"
       ]
     },
     "TransactionPreviewResponse": {

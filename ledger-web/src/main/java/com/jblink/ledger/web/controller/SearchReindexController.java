@@ -8,6 +8,7 @@ import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.SearchReindexService;
 import com.jblink.ledger.service.model.ReindexProgress;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +52,7 @@ public class SearchReindexController {
     this.json = json;
   }
 
+  @ApiResponse(responseCode = "202", description = "Reindex started, with its progress")
   @PostMapping("/search/reindex")
   public ResponseEntity<Object> start(@RequestBody(required = false) @Nullable String body) {
     if (!reindex.enabled()) {
