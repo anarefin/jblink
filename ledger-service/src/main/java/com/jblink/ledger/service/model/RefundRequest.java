@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param description replaces the original's unless blank
  * @param metaData merged over the original's; these keys win (server-owned flags excepted, D-9)
- * @param dryRun the hook for ticket 25; refused until then
+ * @param dryRun preview only ({@link com.jblink.ledger.service.DryRunService#refund})
  */
 public record RefundRequest(
     String transactionId,

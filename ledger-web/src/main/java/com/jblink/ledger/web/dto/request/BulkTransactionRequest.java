@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  * {@code POST /transactions/bulk} (05 §5; Blnk {@code api/model.BulkTransactionRequest}). Each item
  * is a {@code POST /transactions} body and is validated by the same rules, one at a time, after the
  * batch size is checked; the controller does that so the failing item's index can be reported.
- * {@code dry_run} is ticket 25.
+ * {@code dry_run} previews the batch (03 §10).
  */
 public record BulkTransactionRequest(
     @Nullable List<@Nullable RecordTransactionRequest> transactions,

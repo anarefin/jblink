@@ -21,6 +21,8 @@ import org.jspecify.annotations.Nullable;
 public final class BulkInflightMapper {
 
   static final String ID_REQUIRED = "transaction_id is required";
+  public static final String ITEM_DRY_RUN =
+      "dry_run applies to the whole request; set it at the top level";
 
   private BulkInflightMapper() {}
 
@@ -31,10 +33,13 @@ public final class BulkInflightMapper {
    *     TXN_INVALID_AMOUNT} for a bad amount; {@code details.index} is {@code index}
    */
   public static BulkInflightItem commitItem(
-      int index, BulkInflightCommitRequest.@Nullable Item item) {
+      int index, BulkInflightCommitRequest.@Nullable Item item, boolean dryRun) {
     String id = item == null ? null : item.transactionId();
     if (item == null || id == null || id.isBlank()) {
       throw invalid(index, "transactions", ErrorCode.TXN_VALIDATION_ERROR, ID_REQUIRED);
+    }
+    if (Boolean.TRUE.equals(item.dryRun()) && !dryRun) {
+      throw invalid(index, "transactions", ErrorCode.TXN_VALIDATION_ERROR, ITEM_DRY_RUN);
     }
     InflightActionRequest checked;
     try {

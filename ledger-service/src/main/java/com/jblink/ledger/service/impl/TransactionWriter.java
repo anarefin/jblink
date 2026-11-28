@@ -3,13 +3,13 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.domain.BalanceAmounts;
+import com.jblink.ledger.service.domain.BalanceChecks;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
 import java.util.Comparator;
@@ -141,19 +141,12 @@ public class TransactionWriter {
 
   /** D-1 and D-15 (03 §4 step 6); also run when a queued transaction is accepted. */
   static void checkCurrencyAndPrecision(PreparedTransaction t, BalanceEntity balance) {
-    if (!t.currency().equals(balance.getCurrency())) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR,
-          "currency mismatch: transaction currency %s does not match balance %s currency %s"
-              .formatted(t.currency(), balance.getBalanceId(), balance.getCurrency()));
-    }
-    Long fixed = balance.getPrecision();
-    if (fixed != null && fixed != t.precision()) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR,
-          "precision mismatch: transaction precision %d does not match balance %s precision %d"
-              .formatted(t.precision(), balance.getBalanceId(), fixed));
-    }
+    BalanceChecks.currencyAndPrecision(
+        t.currency(),
+        t.precision(),
+        balance.getBalanceId(),
+        balance.getCurrency(),
+        balance.getPrecision());
   }
 
   private static BalanceAmounts amounts(BalanceEntity b) {

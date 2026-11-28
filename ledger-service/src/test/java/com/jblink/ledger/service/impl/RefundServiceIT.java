@@ -409,9 +409,10 @@ class RefundServiceIT {
     assertBalances(0, 0);
   }
 
-  // Ticket 25 wires dry_run; until then it is refused rather than ignored.
+  // Dry runs are previewed by DryRunService (ticket 25); this service refuses one rather than
+  // refunding for real.
   @Test
-  void aDryRunIsRefusedUntilItIsSupported() {
+  void aDryRunIsNeverRefundedForReal() {
     Transaction original = pay("100");
     assertThatThrownBy(() ->
             as(() ->

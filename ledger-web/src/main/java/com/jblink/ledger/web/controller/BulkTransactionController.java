@@ -4,6 +4,7 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.RateLimitedException;
 import com.jblink.ledger.service.BulkTransactionService;
+import com.jblink.ledger.service.DryRunService;
 import com.jblink.ledger.service.config.BulkProperties;
 import com.jblink.ledger.service.model.BulkResult;
 import com.jblink.ledger.service.model.NewBulkTransaction;
@@ -12,6 +13,8 @@ import com.jblink.ledger.web.dto.request.BulkTransactionRequest;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
 import com.jblink.ledger.web.dto.response.BulkAcceptedResponse;
 import com.jblink.ledger.web.dto.response.BulkTransactionResponse;
+import com.jblink.ledger.web.mapper.BulkInflightMapper;
+import com.jblink.ledger.web.mapper.PreviewMapper;
 import com.jblink.ledger.web.mapper.TransactionMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -37,7 +40,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code POST /transactions/bulk} (05 §5, 03 §11), a port of Blnk {@code CreateBulkTransactions}
  * ({@code api/transactions.go:577}). The batch size is checked first (BK-1), then every item by the
  * {@code POST /transactions} rules, each failure naming {@code transactions[i]}; nothing is written
- * until every item passed. Scope: {@code transactions:write} (07 §5).
+ * until every item passed; with {@code dry_run} the batch is then previewed (03 §10). Scope: {@code
+ * transactions:write} (07 §5).
  */
 @RestController
 @RequestMapping("/transactions")
@@ -46,15 +50,19 @@ public class BulkTransactionController {
   static final String STARTED = "Bulk transaction processing started";
   static final String SPLIT_UNSUPPORTED =
       "split transactions (sources or destinations) are not supported in a bulk request";
-  static final String DRY_RUN_UNSUPPORTED = "dry_run is not supported for bulk transactions yet";
 
   private final BulkTransactionService bulk;
+  private final DryRunService dryRuns;
   private final Validator validator;
   private final int maxItems;
 
   public BulkTransactionController(
-      BulkTransactionService bulk, Validator validator, BulkProperties properties) {
+      BulkTransactionService bulk,
+      DryRunService dryRuns,
+      Validator validator,
+      BulkProperties properties) {
     this.bulk = bulk;
+    this.dryRuns = dryRuns;
     this.validator = validator;
     this.maxItems = properties.maxItems();
   }
@@ -78,26 +86,26 @@ public class BulkTransactionController {
     List<NewTransaction> transactions = new ArrayList<>(items.size());
     for (int i = 0; i < items.size(); i++) {
       RecordTransactionRequest item = items.get(i);
-      ResponseEntity<?> invalid = validate(i, item);
+      ResponseEntity<?> invalid = validate(i, item, Boolean.TRUE.equals(request.dryRun()));
       if (invalid != null) {
         return invalid;
       }
       transactions.add(TransactionMapper.toModel(Objects.requireNonNull(item)));
     }
+    NewBulkTransaction batch =
+        new NewBulkTransaction(
+            transactions,
+            Boolean.TRUE.equals(request.inflight()),
+            Boolean.TRUE.equals(request.atomic()),
+            Boolean.TRUE.equals(request.runAsync()),
+            Boolean.TRUE.equals(request.skipQueue()));
     if (Boolean.TRUE.equals(request.dryRun())) {
-      // Ticket 25 (03 §10) previews the batch here; never write on a dry run.
-      return error(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_UNSUPPORTED, null);
+      // 03 §10: validated like a real batch above, then projected; nothing is written.
+      return ResponseEntity.ok(PreviewMapper.toResponse(dryRuns.bulk(batch)));
     }
     BulkResult result;
     try {
-      result =
-          bulk.submit(
-              new NewBulkTransaction(
-                  transactions,
-                  Boolean.TRUE.equals(request.inflight()),
-                  Boolean.TRUE.equals(request.atomic()),
-                  Boolean.TRUE.equals(request.runAsync()),
-                  Boolean.TRUE.equals(request.skipQueue())));
+      result = bulk.submit(batch);
     } catch (RateLimitedException e) {
       return ResponseEntity.status(e.code().status())
           .header(HttpHeaders.RETRY_AFTER, "1")
@@ -126,7 +134,8 @@ public class BulkTransactionController {
   }
 
   /** Blnk: {@code transactions[i]: <reason>} under the legacy {@code errors} key. */
-  private @Nullable ResponseEntity<?> validate(int index, @Nullable RecordTransactionRequest item) {
+  private @Nullable ResponseEntity<?> validate(
+      int index, @Nullable RecordTransactionRequest item, boolean dryRun) {
     String prefix = "transactions[" + index + "]";
     if (item == null) {
       return invalid(index, ErrorCode.TXN_VALIDATION_ERROR, Map.of(prefix, "is required"));
@@ -150,6 +159,13 @@ public class BulkTransactionController {
     }
     if (TransactionMapper.isSplit(item)) {
       return invalid(index, ErrorCode.TXN_VALIDATION_ERROR, Map.of(prefix, SPLIT_UNSUPPORTED));
+    }
+    if (Boolean.TRUE.equals(item.dryRun()) && !dryRun) {
+      // Never ignored: an item's dry_run on a real batch would otherwise be written for real.
+      return invalid(
+          index,
+          ErrorCode.TXN_VALIDATION_ERROR,
+          Map.of(prefix + ".dry_run", BulkInflightMapper.ITEM_DRY_RUN));
     }
     return null;
   }

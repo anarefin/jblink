@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * as decimals, never {@code double} (AM-6), so a fractional {@code precision} or {@code
  * precise_amount} can be refused rather than truncated. Dates stay strings until they are checked
  * as RFC 3339. Failures use the legacy {@code errors} key (06 §1); the validator picks the code.
- * The split lists (ticket 10) and {@code dry_run} (ticket 19) come later.
+ * With {@code dry_run} (ticket 25) the request is previewed and nothing is written (03 §10).
  */
 @ValidationEnvelope(code = ErrorCode.TXN_VALIDATION_ERROR, legacyErrorsKey = true)
 @ValidRecordTransaction
@@ -37,4 +37,5 @@ public record RecordTransactionRequest(
     @Nullable String inflightCommitDate,
     @Nullable Map<String, Object> metaData,
     @Nullable List<DistributionRequest> sources,
-    @Nullable List<DistributionRequest> destinations) {}
+    @Nullable List<DistributionRequest> destinations,
+    @Nullable Boolean dryRun) {}

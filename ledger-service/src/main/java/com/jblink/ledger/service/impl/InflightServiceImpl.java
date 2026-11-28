@@ -209,7 +209,7 @@ public class InflightServiceImpl implements InflightService {
    * Blnk {@code preValidateInflightAction}: one hold gets the full checks; for several legs, at
    * least one must still hold something.
    */
-  private static void preValidate(
+  static void preValidate(
       InflightAction action, @Nullable BigInteger requested, List<InflightLegs.Leg> found) {
     if (found.size() == 1) {
       InflightLegs.Leg leg = found.getFirst();
