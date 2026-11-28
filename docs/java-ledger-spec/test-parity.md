@@ -633,6 +633,27 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
 
+## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCreateAccount` (core), `TestCreateAccount_Success` (database) | `AccountServiceIT.anAccountOnAnExistingBalanceTakesTheBalancesLedgerIdentityAndCurrency`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InBlnksShapeAndEmbedsOnRequest` | Ported; the balance's ledger, identity and currency override the request |
+| (new, D-7) no `balance_id` creates a balance in the same transaction | `AccountServiceIT.withoutABalanceIdANewBalanceIsCreatedAndAnnounced`, `aNumberIsUniqueInTheTenantAndADuplicateLeavesNoBalanceBehind`, `AccountsIT.withoutABalanceIdANewBalanceIsCreatedForTheAccount` | New (`balance.created` WEBHOOK row) |
+| `applyAccountName` | `AccountServiceIT.theNameDefaultsToTheOrganisationElseFirstAndLastName` | Ported (organisation name if set, else first + last name) |
+| `TestCreateAccountWithExternalGenerator` | `AccountServiceIT.aMissingNumberOrBankNameComesFromTheGeneratorOutsideTheTransaction`, `HttpAccountNumberGeneratorTest.aGetWithTheConfiguredHeadersReturnsTheNumberAndBankName`, `AccountsIT.aMissingNumberComesFromTheGeneratorWithItsAuthorizationHeader` | Ported; called only for a missing number or bank name, before the DB transaction |
+| (new) generator error, timeout, bad body | `HttpAccountNumberGeneratorTest.aNon2xxAnswerFailsWithoutEchoingTheBody`, `aSlowGeneratorTimesOut`, `anAnswerWithoutANumberOrBankNameFails`, `anUnreachableGeneratorFails`, `AccountServiceIT.aFailingGeneratorIsAccGenerationFailedAndCreatesNothing`, `AccountsIT.aFailingOrSlowGeneratorIs500AccGenerationFailedAndCreatesNothing` | New (500 `ACC_GENERATION_FAILED`, nothing stored, no body logged) |
+| (new) generation disabled and no number | `AccountServiceIT.withoutAGeneratorANumberAndBankNameAreRequired` | New (400 `GEN_VALIDATION_ERROR`; Blnk stores `""`) |
+| `TestCreateAccount_QueryError` | `AccountServiceIT.aNumberIsUniqueInTheTenantAndADuplicateLeavesNoBalanceBehind`, `AccountSchemaIT.aNumberIsUniqueWithinItsTenantOnly`, `AccountsIT.aNumberIsUniqueInTheTenantOnly` | Ported as 409 `ACC_DUPLICATE` (D-10: per tenant) |
+| api `TestCreateAccount` ("Missing required fields", "Both BalanceId and LedgerId provided"), `TestValidateCreateAccount`, `TestToAccount` | `AccountsIT.invalidRequestsAre400WithTheLegacyErrorsKey` | Ported (legacy `errors` key, Blnk's messages) |
+| (new) unknown balance, identity, ledger | `AccountServiceIT.unknownBalancesIdentitiesAndLedgersGiveTheirNotFoundCodes`, `AccountsIT.unknownBalancesIdentitiesAndLedgersGiveTheirNotFoundCodes` | New (`BAL_NOT_FOUND`, `IDT_NOT_FOUND`, `LGR_NOT_FOUND`) |
+| `TestGetAccountByID` (core), `TestGetAccountByID_Success`, `_NotFound`, api `TestGetAccount`, `TestGetAccountWithIncludes` | `AccountServiceIT.getEmbedsWhatIsAskedForAndOtherTenantsGet404`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InBlnksShapeAndEmbedsOnRequest` | Ported (`include=balance,identity,ledger`, comma-separated or repeated; 404 `ACC_NOT_FOUND`) |
+| `TestGetAllAccounts` (core, api), `TestGetAllAccounts_Success`, `_Empty`, api `TestFilterAccounts` | `AccountServiceIT.listFiltersPagesAndCounts`, `AccountsIT.listAndFilterUseTheAccountsWhitelist` | Ported (paged by 20; Blnk returns every row without filters) |
+| `TestGetAllAccounts_QueryError`, `TestUpdateAccount_*`, `TestDeleteAccount_*`, `TestGetAccountByNumber_*` | n/a | Not applicable (no update, delete or by-number endpoint; sqlmock error paths) |
+| api `TestGenerateMockAccount` | `AccountsIT.theMockedAccountIsATenDigitNumberAtBlnkBank` | Ported (10 digits; `accounts` scope) |
+| (new) RLS isolation of `accounts` (10 §6) | `AccountSchemaIT.accountsCarryTheRlsTemplate`, `tenantsCannotSeeOrFilterEachOthersAccounts`, `aTransactionWithoutATenantSeesNoAccounts`, `AccountServiceIT.anotherTenantsBalanceIdentityAndLedgerAreNotFound`, `AccountsIT.anotherTenantCannotSeeTheAccount` | New |
+| (new) an account blocks the deletion of its identity (08 §7) | `AccountSchemaIT.anAccountBlocksTheDeletionOfItsIdentity`, `AccountServiceIT.aBalanceWithoutAnIdentityKeepsTheRequestsIdentity`, `AccountsIT.anAccountBlocksTheDeletionOfItsIdentity` | New (409 `GEN_CONFLICT`) |
+| (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | New (security review) |
+
 ## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (ticket 37)
 
 | Go scenario | Java test | Status |
@@ -680,3 +701,20 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) cache TTL 5 m, tenant key, eviction after commit | `HookQueueIT.*`, `HookServiceIT.everyChangeEvictsTheTenantsCacheAfterCommit`, `aChangeThatRollsBackEvictsNothing` | New (08 §2) |
 | (new) pre queued non-blocking, post via outbox in the ledger transaction | `HookEventsIT.*` | New (D-12, 03 §4) |
 | (new) per-hook timeout, retry_count, last_run/last_success, inactive and cross-tenant hooks never called | `HookCallerTest.aSlowerAnswerThanTheHooksTimeoutThrows`, `HookDeliveryIT.*`, `HookWorkerTimeoutTest.*` | New (08 §2, 07 §3) |
+
+## `database/balance_at_time_*_test.go`, `effective_date_test.go`, `api/balance_api_test.go` at-time and snapshot cases (ticket 31)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetBalanceAtTime_RealDB`, `TestGetBalanceAtTime_EffectiveDateOverridesCreatedAt_RealDB` | `BalanceHistoryServiceIT.fromSourceReplaysEveryAppliedRowEffectiveByTheTimestamp` | Ported |
+| `TestGetBalanceAtTime_SnapshotSeq_RealDB` | `BalanceHistoryServiceIT.theSnapshotPathAddsBackdatedRowsAfterItAndSubtractsRowsEffectiveAfterTheTimestamp`, `theLatestSnapshotWithASequenceIsTheStartPoint`, `aTimestampBeforeEverySnapshotStartsFromZero` | Ported |
+| `TestGetBalanceAtTime_SnapshotSeqMatchesFromSource_RealDB` | `BalanceHistoryServiceIT.theSnapshotPath…`, `BalanceHistoryIT.snapshotsRunInTheBackgroundAndTheSnapshotPathMatchesTheSource` | Ported |
+| `TestTakeBalanceSnapshots_RecordsLastAppliedSeq_RealDB` | `BalanceSnapshotServiceIT.aSnapshotHoldsTheSixFieldsAndTheLastAppliedRow`, `onlyMetaDataOfASnapshotCanChange` | Ported; INFLIGHT rows are not `last_tx` |
+| `TestTakeBalanceSnapshots_SameDayLegacySnapshotDoesNotBlock_RealDB` | n/a | Not applicable: there are no pre-sequence (legacy) snapshots; `uq_snapshot_balance_day` allows one snapshot per balance per UTC day (02 §2.9) |
+| `TestGetBalanceAtTime_NonUTCSession_RealDB`, `TestGetBalanceAtTime_TargetTimeOffset_RealDB` | `BalanceHistoryIT.theBalanceAtAnInstantIsTheSameWhateverOffsetItIsWrittenIn` | Ported; columns are `TIMESTAMPTZ`, so the session zone does not matter |
+| `TestSetTransactionMetadata_EffectiveDateDefault` | `TransactionServiceIT.aSyncTransferIsAppliedToBothBalancesInOneStep` (ticket 08) | Ported earlier |
+| api `TestGetBalanceAtTime` (valid, invalid timestamp, not found) | `BalanceHistoryIT.theBalanceAtAnInstant…`, `aMissingOrMalformedTimestampIs400AndAnUnknownBalance404` | Ported; a missing `timestamp` is 400 `BAL_INVALID_TIMESTAMP` (ticket 31), where Blnk used now |
+| api `TestTakeBalanceSnapshots` (default, invalid batch size) | `BalanceHistoryIT.snapshotsRunInTheBackground…`, `anInvalidBatchSizeIs400`, `snapshottingNeedsBalancesWrite` | Ported |
+| (new) at most one snapshot per balance per UTC day, across batches and runs | `BalanceSnapshotServiceIT.atMostOneSnapshotPerBalancePerUtcDayAcrossBatches`, `BalanceSnapshotJobIT.aSecondRunTheSameDayWritesNothing` | New (10 §4) |
+| (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc`, `ofNodesTickingTogetherOneSnapshotsEveryTenant` | New (09 §5) |
+| (new) RLS isolation of `balance_snapshots` | `BalanceSnapshotServiceIT.snapshotsAreTenantIsolated`, `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New (10 §6) |

@@ -209,6 +209,18 @@ ledger:
     scheduled-grace: 2m
     sweep-batch-size: 100
     reenqueue-cooldown: 10m
+  # 03 §12, 02 §2.9 (ticket 31): daily balance snapshots on worker instances, @Scheduled by cron
+  # (UTC) and ShedLock-guarded in Redis (ledger:lock:shedlock:balance-snapshots), so one node runs
+  # it. Each tenant's balances are snapshotted batch-size at a time, at most one per balance per UTC
+  # day; POST /balances-snapshots?batch_size= starts the same run for one tenant on demand.
+  # lock-at-least-for keeps nodes with a skewed clock from running it twice; lock-at-most-for frees
+  # the lock of a node that died mid-run.
+  snapshots:
+    enabled: true
+    cron: "0 0 0 * * *"
+    batch-size: 1000
+    lock-at-most-for: 1h
+    lock-at-least-for: 5m
   # 08 §5.1, 07 §10 (ticket 35): POST /reconciliation/upload with a url fetches only from these
   # hosts (exact, case-insensitive; BLNK_UPLOAD_DOMAIN_WHITELIST, comma-separated). Empty denies
   # every URL upload. A host resolving to a private, loopback or link-local address is refused, on
@@ -228,6 +240,19 @@ ledger:
     # local-secret:
     # aws-kms:
     #   key-id: alias/ledger-tokenization
+  account-number-generation:
+    # 08 §8, 09 §1 (ticket 30; Blnk account_number_generation, JSON only, no BLNK_* variable).
+    # When true, POST /accounts without a number or bank_name first GETs http-service.url with
+    # http-service.headers (for example Authorization) and uses its {account_number, bank_name};
+    # a failure, non-2xx answer or timeout is 500 ACC_GENERATION_FAILED and creates nothing.
+    # The URL is operator configuration (it may be an internal address), so the 07 §10 SSRF guard
+    # does not apply; redirects are not followed. When false, number and bank_name are required.
+    enable-auto-generation: false
+    http-service:
+      # url: http://account-generator.internal/generateAccount
+      timeout: 10s
+      # headers:
+      #   Authorization: Bearer <token>
 
 server:
   port: 5001
