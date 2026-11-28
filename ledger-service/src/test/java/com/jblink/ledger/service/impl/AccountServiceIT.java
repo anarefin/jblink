@@ -151,7 +151,7 @@ class AccountServiceIT {
     assertThat(
             query(
                 "SELECT payload->>'event' FROM ledger.outbox_events"
-                    + " WHERE tenant_id = ? AND aggregate_id = ?",
+                    + " WHERE tenant_id = ? AND aggregate_id = ? AND event_type = 'WEBHOOK'",
                 tenant,
                 created.balanceId()))
         .containsExactly("balance.created");

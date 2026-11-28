@@ -652,6 +652,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | api `TestGenerateMockAccount` | `AccountsIT.theMockedAccountIsATenDigitNumberAtBlnkBank` | Ported (10 digits; `accounts` scope) |
 | (new) RLS isolation of `accounts` (10 §6) | `AccountSchemaIT.accountsCarryTheRlsTemplate`, `tenantsCannotSeeOrFilterEachOthersAccounts`, `aTransactionWithoutATenantSeesNoAccounts`, `AccountServiceIT.anotherTenantsBalanceIdentityAndLedgerAreNotFound`, `AccountsIT.anotherTenantCannotSeeTheAccount` | New |
 | (new) an account blocks the deletion of its identity (08 §7) | `AccountSchemaIT.anAccountBlocksTheDeletionOfItsIdentity`, `AccountServiceIT.aBalanceWithoutAnIdentityKeepsTheRequestsIdentity`, `AccountsIT.anAccountBlocksTheDeletionOfItsIdentity` | New (409 `GEN_CONFLICT`) |
+| (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | New (security review) |
 
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 

@@ -464,6 +464,99 @@ class AccountsIT {
     assertThat(output.getAll()).doesNotContain("9988776655");
   }
 
+  // 07 §5 (security review): an embedded entity needs its own read scope, so accounts:read alone
+  // cannot read identity PII, a balance or a ledger through include.
+  @Test
+  void includeNeedsTheReadScopeOfEachEmbeddedResource() {
+    String id =
+        json(master)
+            .body(fresh(person, "8100000001"))
+            .post("/accounts")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("account_id");
+
+    String accountsOnly = apiKey(List.of("accounts:read"));
+    as(accountsOnly).get("/accounts/" + id).then().statusCode(200);
+    for (String include : List.of("identity", "balance", "ledger", "balance,identity")) {
+      assertError(
+          as(accountsOnly).get("/accounts/" + id + "?include=" + include).then(),
+          403,
+          "AUTH_INSUFFICIENT_PERMISSIONS");
+    }
+
+    String withIdentities = apiKey(List.of("accounts:read", "identities:read"));
+    as(withIdentities)
+        .get("/accounts/" + id + "?include=identity")
+        .then()
+        .statusCode(200)
+        .body("identity.first_name", org.hamcrest.Matchers.equalTo("Ann"));
+    assertError(
+        as(withIdentities).get("/accounts/" + id + "?include=identity,balance").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+
+    String all =
+        apiKey(List.of("accounts:read", "identities:read", "balances:read", "ledgers:read"));
+    as(all)
+        .get("/accounts/" + id + "?include=balance,identity,ledger")
+        .then()
+        .statusCode(200)
+        .body("balance", notNullValue())
+        .body("ledger", notNullValue());
+  }
+
+  // Security review: the ledger_id + identity_id path creates a balance, so it needs
+  // balances:write; defaulting the name reads the identity, so that needs identities:read.
+  @Test
+  void creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead() {
+    String accountsWriter = apiKey(List.of("accounts:write"));
+    assertError(
+        json(accountsWriter).body(named(fresh(person, "8200000001"))).post("/accounts").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    as(master).get("/balances").then().body("$", hasSize(0));
+    as(master).get("/accounts").then().body("$", hasSize(0));
+
+    String withBalances = apiKey(List.of("accounts:write", "balances:write"));
+    json(withBalances)
+        .body(named(fresh(person, "8200000001")))
+        .post("/accounts")
+        .then()
+        .statusCode(201);
+    assertError(
+        json(withBalances).body(fresh(person, "8200000002")).post("/accounts").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    json(apiKey(List.of("accounts:write", "balances:write", "identities:read")))
+        .body(fresh(person, "8200000002"))
+        .post("/accounts")
+        .then()
+        .statusCode(201)
+        .body("name", org.hamcrest.Matchers.equalTo("Ann Bello"));
+
+    // On an existing balance no balance is created, so accounts:write is enough with a name.
+    String balance =
+        created("/balances", Map.of("ledger_id", ledger, "currency", "USD"), "balance_id");
+    Map<String, Object> onBalance = new HashMap<>();
+    onBalance.put("balance_id", balance);
+    onBalance.put("identity_id", person);
+    onBalance.put("number", "8200000003");
+    onBalance.put("bank_name", "b");
+    assertError(
+        json(accountsWriter).body(onBalance).post("/accounts").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    json(accountsWriter).body(named(onBalance)).post("/accounts").then().statusCode(201);
+  }
+
+  private static Map<String, Object> named(Map<String, Object> body) {
+    Map<String, Object> copy = new HashMap<>(body);
+    copy.put("name", "Named Account");
+    return copy;
+  }
+
   // 08 §7 / 05 §7: an account naming an identity blocks its deletion.
   @Test
   void anAccountBlocksTheDeletionOfItsIdentity() {
