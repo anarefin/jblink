@@ -38,6 +38,14 @@ public final class RedisKeys {
     return tenant(tenantId, "lock:atomic-batch:" + batchId);
   }
 
+  /**
+   * Serializes the lineage work on one identity's shadow and aggregate balances (ticket 37; Blnk
+   * {@code acquireLineageLocks}).
+   */
+  public static String lineageLock(String tenantId, String identityId) {
+    return tenant(tenantId, "lock:lineage:" + identityId);
+  }
+
   // ---------------------------------------------------------------- marks and state
 
   /** The pending marker of a queued inflight action (IF-7). */
@@ -88,6 +96,14 @@ public final class RedisKeys {
   /** The tenant's API-key suspension marker (ticket 04). */
   public static String apiKeysSuspended(String tenantId) {
     return tenant(tenantId, "apikeys-suspended");
+  }
+
+  /**
+   * Marks a queued search-index refresh of one document (08 §4, ticket 33), so metadata updates in
+   * a row enqueue it once; the indexer clears it before re-reading the row.
+   */
+  public static String searchIndexRefresh(String tenantId, String collection, String documentId) {
+    return tenant(tenantId, "index:refresh:" + collection + ":" + documentId);
   }
 
   /** The cached monitors of one balance (08 §3, ticket 28; spec {@code monitors:{t}:{b}}). */

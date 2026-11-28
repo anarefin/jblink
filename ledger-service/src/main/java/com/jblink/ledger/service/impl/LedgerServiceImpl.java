@@ -30,17 +30,20 @@ public class LedgerServiceImpl implements LedgerService {
   private final LedgerRepository ledgers;
   private final LedgerQueryRepository queries;
   private final IdGenerator ids;
+  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
   public LedgerServiceImpl(
       LedgerRepository ledgers,
       LedgerQueryRepository queries,
       IdGenerator ids,
+      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.ledgers = ledgers;
     this.queries = queries;
     this.ids = ids;
+    this.searchIndex = searchIndex;
   }
 
   @Override
@@ -48,6 +51,7 @@ public class LedgerServiceImpl implements LedgerService {
     LedgerEntity entity = new LedgerEntity(ids.next("ldg"), ledger.name());
     entity.setMetaData(ledger.metaData());
     LedgerEntity saved = ledgers.saveAndFlush(entity);
+    searchIndex.ledgerChanged(saved.getLedgerId());
     ledgerEvents.ledgerCreated(saved.getLedgerId());
     AuditLog.event("ledger_created")
         .with("tenant_id", TenantContext.current().orElse(null))
@@ -66,7 +70,9 @@ public class LedgerServiceImpl implements LedgerService {
   public Ledger rename(String ledgerId, String name) {
     LedgerEntity entity = load(ledgerId);
     entity.setName(name);
-    return toModel(ledgers.saveAndFlush(entity));
+    Ledger renamed = toModel(ledgers.saveAndFlush(entity));
+    searchIndex.ledgerChanged(renamed.ledgerId());
+    return renamed;
   }
 
   @Override

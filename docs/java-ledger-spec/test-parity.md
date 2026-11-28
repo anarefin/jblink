@@ -506,6 +506,31 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) an item-level `dry_run` on a real batch is refused, never ignored | `DryRunIT.anItemLevelDryRunOnARealBatchIsRefused` | New (audit) |
 | (new) the footprint detects real writes | `DryRunIT.theFootprintSeesRealWrites` | New |
 
+## `internal/search/*_test.go`, `index_task_test.go`, `index_batch_ordering_test.go`, `api/search_api_test.go` (ticket 33)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestIsMemoryBackpressure` (all cases) | `TypesenseExceptionTest` | Ported; a 503 is backpressure too (08 §4) |
+| `TestTransactionSchemaHasEffectiveDate`, `TestTransactionSchemaHasQueuedParentTransaction`, `TestTransactionSchemaDefaultSortField`, `TestTransactionSchemaTimeFieldsComplete`, `TestAllSchemas`, `TestCollectionConfigsInitialized` | `SearchSchemasTest` | Ported, plus the `tenant_id` facet and `<bigint>_sort` companions |
+| `TestSchemaMigrationFields` | `SearchSchemasTest.migrationAddsMissingFieldsAndRetypesInt64BigIntegers` | Ported; the retired `rate`/`sources`/`destinations` cases are not applicable (no legacy collections) |
+| `TestRequiredLegacyArrayFields`, `TestApplyLegacyArrayFields` | Not applicable: no pre-existing Blnk collections to stay compatible with | — |
+| `TestTypesenseClient_ConvertNumberField_*`, `_NormalizeTimeFields_*`, `_ProcessMetadata_*`, `TestGetDefaultValue`, `TestToMap_*` | `SearchDocumentsTest` | Ported: documents are built from typed models, so the string/float coercions become direct conversions |
+| `TestIndexBatch_*` (dependencies, dedup) | `SearchIndexerTest.testProcessIndexBatch_PrimaryTransactionRereadsPostgres`, `balancesOfTheWholeBatchAreImportedBeforeAnyTransaction` | Ported |
+| `TestProcessIndexRefresh_LedgerUsesLatestDatabaseStateRegardlessOfTaskOrder`, `TestProcessIndexRefresh_BalanceUsesWorkerTimeRead`, `TestProcessIndexBatch_RefreshBeforePrimaryRead` | `SearchIndexerTest.testProcessIndexRefresh_LedgerUsesLatestDatabaseStateRegardlessOfTaskOrder`, `IndexWorkerIT.aQueuedRefreshAbsorbsLaterRefreshesOfTheSameDocumentUntilItRuns`, `SearchIT.aMetadataUpdateRefreshesTheDocument` | Ported: every task re-reads Postgres, so no snapshot can overwrite a newer stamp |
+| `TestProcessIndexRefresh_TransactionScopeHydratesFlags` | `SearchIT.aMetadataUpdateRefreshesTheDocument` (the transaction source re-reads the row and its `parent_transaction` children) | Ported |
+| `TestProcessIndexBatch_FetchErrorDoesNotUpsertStalePrimary`, `TestProcessIndexBatch_UnknownCollectionKeepsSnapshot` | `SearchIndexerTest.aDocumentThatIsGoneIsSkippedAndTheTaskCompletes`, `aCollectionWithNoSourceYetCompletesWithoutIndexing` | Changed: tasks carry no snapshot, so a collection without a source (identities, reconciliations) completes |
+| `TestProcessIndexTask_LegacySnapshotPathUnchanged`, `TestProcessIndexBatch_CustomIndexQueuePrefixStillRereadsTransaction` | Not applicable: no snapshot tasks, no custom index-queue prefix | — |
+| `TestCreateCollection_ServerErrorIsNotSwallowed`, `TestHandleNotification_UpsertServerErrorPropagates`, `TestHandleBatchNotification_FailingDependencyStopsBatch` | `SearchIndexerTest.anOrdinaryTypesenseErrorFailsTheTasksOfThatCollection`, `aRejectedDocumentFailsOnlyTheTasksThatNeedIt`, `IndexWorkerIT.otherFailuresAreRetriedUpToTheAttemptLimitThenDropped` | Ported |
+| (new) backpressure retried every interval without counting an attempt | `IndexWorkerIT.backpressureIsRetriedEveryIntervalWithoutCountingAnAttempt`, `anOutOfMemoryAnswerIsBackpressureToo`, `SearchIndexerTest.aServiceUnavailableAnswerIsBackpressure` | New (08 §4, 09 §2) |
+| `TestSearchValidation`, `TestMultiSearchValidation` | `SearchIT.invalidSearchesAre400SrchQueryInvalid` | Changed: an unreachable Typesense is `SRCH_FAILED` (06 §3), not 400 |
+| `TestSearchWithTypesense` (search 201, multi-search 200) | `SearchIT.theSearchContractMatchesBlnk` (request bodies in `fixtures/blnk/search/`) | Ported; documents are indexed through the outbox instead of a reindex |
+| (new) cross-tenant leak: hostile `filter_by`, `$` joins, `preset`, API-key parameters (10 §5 phase 7) | `SearchIT.tenantBNeverSeesTenantADocuments`, `TypesenseScopedSearchIT.theScopedKeyAloneConfinesASearchToItsTenant`, `TenantFilterTest`, `TypesenseSearchServiceTest`, `SearchSchemasTest.noSharedCollectionReferencesAnother` | New (07 §3) |
+| (new) outbox to Typesense, sync and queued | `SearchIT.aCommittedTransactionBecomesSearchable`, `aQueuedTransactionAndItsQueueCopyAreIndexed`, `aBalanceNamingAnIdentityIsIndexed`, `identitiesAreIndexedUpdatedAndRemoved` | New (D-2) |
+| (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
+| (new) search needs the collection's own read scope too (identity PII) | `SearchIT.searchNeedsSearchReadAndTheCollectionsOwnReadScope` | New (07 §5) |
+| (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
+| `TestReindexProgressLifecycle`, `TestReindexConflictWithTypesense`, `reindex_test.go` | Ticket 34 | Pending |
+
 ## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
 
 | Go scenario | Java test | Status |
@@ -607,6 +632,28 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
 | (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
+
+## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (ticket 37)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestSequentialAllocation_FIFO`, `TestCalculateAllocation`, `TestProportionalAllocation` | `LineageAllocationTest` (Blnk literals), plus `allocationsSumToTheDebitCappedAtAvailableAndNeverExceedASource` (jqwik) | Ported; a PROPORTIONAL remainder the last provider cannot hold spills to earlier providers instead of being lost |
+| (new) PROPORTIONAL rounding remainder on the last provider | `LineageAllocationTest.proportionalRoundingRemainderLandsOnTheLastProvider`, `LineageIT.proportionalRoundingRemainderLandsOnTheLastProvider` | New (ticket 37) |
+| `TestLineageFullFlow`, `TestLineageIntegration_MultiProvider_FIFO`, `TestLineageE2E_DebitFlow_FIFO_ToNonLineageBalance`, `TestLineageIntegration_FundAllocationMetadata` | `LineageIT.fifoSpendsTheOldestProviderFirst`, `aCreditIsMirroredIntoTheProvidersShadowAndTheAggregate` | Ported through the public API (the lineage endpoints are ticket 38) |
+| `TestLineageAllocationStrategies`, `TestLineageIntegration_MultiProvider_LIFO`, `_PROPORTIONAL` | `LineageIT.lifoSpendsTheNewestProviderFirst`, `proportionalSpendsProRata` | Ported |
+| `TestLineageToLineageTransfer`, `TestLineageE2E_DebitFlow_ToLineageEnabledBalance` | `LineageIT.aTrackedDestinationReceivesTheAllocatedProviders` | Ported |
+| `TestValidateLineageProvider` | `LineageIT.aProviderTheTrackedSourceDoesNotHoldIsIgnored`, `aTrackedToTrackedTransferCreditsTheDestinationOnce` | Changed: a tracked source passes provenance only through its allocation; Blnk also credits a provider the source holds, counting the money twice |
+| (new) provider names `[A-Za-z0-9][A-Za-z0-9_-]{0,63}` | `LineageTest.providerNamesAreShortAndPlain`, `LineageIT.aProviderNameOutsideTheAllowedCharsetIsRefused` | New (400 `TXN_VALIDATION_ERROR`) |
+| (new) lineage metadata is server-owned | `LineageTest.aClientsCreateLosesTheLineageKeys`, `aClientsMetadataUpdateLosesTheLineageKeysOnTransactionsOnly`, `LineageIT.lineageMetadataIsServerOwned` | New (`BLNK_FUND_ALLOCATION`, `_shadow_for`, `_provider`, `_lineage*`, ...) |
+| (new) a client row under a lineage reference is not a lineage step | `LineageIT.aClientTransactionUnderALineageReferenceFailsTheEventLoudly` | New: the event fails (`_shadow_for` must name the original) |
+| `TestPrepareLineageOutbox`, `TestInsertLineageOutboxInTx_RealDB` | `LineageIT.aCreditIsMirroredIntoTheProvidersShadowAndTheAggregate` (event payload), `queuedTransactionsGetLineageWhenTheWorkerAppliesThem` | Ported; the generic outbox (ticket 13) replaces `lineage_outbox` |
+| `TestRemainingDebitAmount`, `TestProcessLineageFromOutbox`, `TestLineageOutboxProcessor` | `LineageIT.aRedeliveredLineageEventPostsNothingTwice` | Ported; the outbox relay is the processor (1 s, 100, 30 s lease, 5 attempts) |
+| `TestClaimPendingOutboxEntries_*` | `OutboxRelayIT` (ticket 13) | Covered by the generic relay |
+| (new) split legs | `LineageIT.eachSplitLegIntoATrackedBalanceGetsItsOwnLineage` | New (03 §5) |
+| (new) RLS isolation of `lineage_mappings` (10 §6) | `LineageSchemaIT` | New |
+| `TestGetIdentityIdentifier` | Not applicable: indicators use the identity id, never the person's name | Changed (PII) |
+| `TestGetLineageProvider` | `LineageIT` (provider in `meta_data.BLNK_LINEAGE_PROVIDER`) | Ported |
+| Inflight hold/commit/void, `TestSplitShadowCommit`, `TestShadowCommit*`, `TestCommitShadowAmounts`, `TestLineageE2E_Get*Lineage_API` | Ticket 38 | Pending |
 
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 
