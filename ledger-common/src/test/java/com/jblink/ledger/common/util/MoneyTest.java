@@ -194,4 +194,27 @@ class MoneyTest {
                   .isInstanceOf(IllegalArgumentException.class));
     }
   }
+
+  // The tighter limits of statement amounts and matching-rule drift (18 decimals, 30 or 15 whole
+  // digits), applied after trailing zeros are trimmed.
+  @ParameterizedTest
+  @CsvSource({
+    "0, true",
+    "123456789012345678901234567890.123456789012345678, true",
+    "1234567890123456789012345678901, false",
+    "0.1234567890123456789, false",
+    "1.5000000000000000000000000, true",
+    "1E+29, true",
+    "1E+30, false",
+    "1E-999999999, false"
+  })
+  void tighterLimitsAreCheckedTheSameCheapWay(String value, boolean bounded) {
+    assertThat(Money.isBounded(new BigDecimal(value), 18, 30)).isEqualTo(bounded);
+  }
+
+  @Test
+  void tighterLimitsCannotExceedTheGeneralOnes() {
+    assertThatThrownBy(() -> Money.isBounded(BigDecimal.ONE, Money.MAX_SCALE + 1, 1))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }
