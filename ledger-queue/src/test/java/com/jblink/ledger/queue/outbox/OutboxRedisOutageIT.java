@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.queue.producer.WebhookStream;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.TenantService;
@@ -170,6 +171,65 @@ class OutboxRedisOutageIT {
             assertThat(task)
                 .containsEntry("parent_transaction_id", parent.transactionId())
                 .containsEntry("tenant_id", tenant));
+  }
+
+  // Ticket 26 (10 §4): a webhook event committed while Redis is cut reaches the delivery queue
+  // once Redis is back, with its body rendered from the committed entity.
+  @Test
+  void aWebhookCommittedDuringTheOutageReachesTheDeliveryQueueAfterIt() throws IOException {
+    tenant =
+        tenants
+            .create(
+                new NewTenant(
+                    "outage-webhook", null, "http://hooks.test/in", null, Map.of(), Map.of()))
+            .tenant()
+            .tenantId();
+
+    PROXY.disable();
+    String ledger;
+    try {
+      ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+      await()
+          .atMost(Duration.ofSeconds(20))
+          .untilAsserted(() -> assertThat(webhookAttempts(ledger)).isGreaterThanOrEqualTo(1));
+    } finally {
+      PROXY.enable();
+    }
+
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(() ->
+            assertThat(
+                    redisson
+                        .<String, String>getStream(WebhookStream.STREAM, StringCodec.INSTANCE)
+                        .range(
+                            StreamRangeArgs.startId(StreamMessageId.MIN).endId(StreamMessageId.MAX))
+                        .values())
+                .anySatisfy(entry -> {
+                  assertThat(entry)
+                      .containsEntry(WebhookStream.TENANT_ID, tenant)
+                      .containsEntry(WebhookStream.EVENT, "ledger.created")
+                      .containsEntry(WebhookStream.ATTEMPT, "1");
+                  assertThat(entry.get(WebhookStream.BODY))
+                      .startsWith("{\"event\":\"ledger.created\",\"data\":{")
+                      .contains("\"ledger_id\":\"" + ledger + "\"");
+                }));
+  }
+
+  private int webhookAttempts(String ledgerId) {
+    try (Connection c = LedgerContainers.superuserConnection();
+        PreparedStatement ps =
+            c.prepareStatement(
+                "SELECT attempts FROM ledger.outbox_events WHERE tenant_id = ?"
+                    + " AND event_type = 'WEBHOOK' AND aggregate_id = ?")) {
+      ps.setString(1, tenant);
+      ps.setString(2, ledgerId);
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next() ? rs.getInt(1) : 0;
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private Map<String, Object> event(String parentId) {

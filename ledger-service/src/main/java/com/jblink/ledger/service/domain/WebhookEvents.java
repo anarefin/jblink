@@ -1,0 +1,32 @@
+package com.jblink.ledger.service.domain;
+
+import com.jblink.ledger.common.enums.TransactionStatus;
+import java.util.Locale;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The webhook event catalogue (08 §1). Transaction events follow the row's status (Blnk {@code
+ * getEventFromStatus}, {@code webhooks.go:49}); later features add their names here.
+ */
+public final class WebhookEvents {
+
+  public static final String TRANSACTION_PREFIX = "transaction.";
+  public static final String TRANSACTION_UNKNOWN = "transaction.unknown";
+  public static final String BALANCE_CREATED = "balance.created";
+  public static final String LEDGER_CREATED = "ledger.created";
+  public static final String METADATA_UPDATED_SUFFIX = ".metadata.updated";
+
+  private WebhookEvents() {}
+
+  /** {@code transaction.<status>}, or {@code transaction.unknown} without a status. */
+  public static String forStatus(@Nullable TransactionStatus status) {
+    return status == null
+        ? TRANSACTION_UNKNOWN
+        : TRANSACTION_PREFIX + status.name().toLowerCase(Locale.ROOT);
+  }
+
+  /** {@code <entity>.metadata.updated}, the entity in its singular form ({@code ledger}). */
+  public static String metadataUpdated(String entity) {
+    return entity + METADATA_UPDATED_SUFFIX;
+  }
+}

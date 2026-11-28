@@ -20,6 +20,7 @@ import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.model.TenantPatch;
 import com.jblink.ledger.service.model.TenantStatus;
 import com.jblink.ledger.service.model.TenantStatusChanged;
+import com.jblink.ledger.service.model.WebhookTarget;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -212,6 +213,34 @@ public class TenantServiceImpl implements TenantService {
           ErrorCode.GEN_VALIDATION_ERROR,
           "master_key must be 16 to 72 printable ASCII characters without spaces");
     }
+  }
+
+  @Override
+  @Transactional(transactionManager = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
+  public Optional<WebhookTarget> webhookTarget(String tenantId) {
+    Optional<TenantRow> found = repository.findById(tenantId);
+    if (found.isEmpty()) {
+      return Optional.empty();
+    }
+    TenantRow row = found.get();
+    String url = row.webhookUrl();
+    if (url == null || url.isBlank()) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        new WebhookTarget(
+            tenantId, url, unseal(row.webhookSecret(), tenantId), row.webhookHeaders()));
+  }
+
+  private @Nullable String unseal(@Nullable String stored, String tenantId) {
+    if (stored == null) {
+      return null;
+    }
+    if (cipher == null) {
+      throw new IllegalStateException(
+          "webhook_secret cannot be read: no at-rest encryption key is configured");
+    }
+    return cipher.decrypt(stored, tenantId);
   }
 
   private @Nullable String seal(@Nullable String plaintext, String tenantId) {

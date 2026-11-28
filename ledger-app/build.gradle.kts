@@ -15,6 +15,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation(libs.rest.assured)
     testImplementation("io.opentelemetry:opentelemetry-sdk-trace")
+    testImplementation(libs.wiremock.standalone)
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {

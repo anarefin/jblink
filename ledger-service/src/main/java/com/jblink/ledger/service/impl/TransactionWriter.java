@@ -39,6 +39,7 @@ public class TransactionWriter {
   private final QueuedDebits queuedDebits;
   private final InflightTimerRecorder inflightTimers;
   private final SearchIndexEvents searchIndex;
+  private final LedgerEvents ledgerEvents;
 
   public TransactionWriter(
       TransactionRepository transactions,
@@ -46,7 +47,9 @@ public class TransactionWriter {
       BalanceWriteRepository balanceWrites,
       QueuedDebits queuedDebits,
       InflightTimerRecorder inflightTimers,
-      SearchIndexEvents searchIndex) {
+      SearchIndexEvents searchIndex,
+      LedgerEvents ledgerEvents) {
+    this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
@@ -111,6 +114,8 @@ public class TransactionWriter {
     inflightTimers.record(t);
     // Ticket 33: the row and both balances are re-indexed once this commits.
     searchIndex.transactionWritten(t.transactionId(), t.source(), t.destination());
+    // Ticket 26: transaction.applied / .inflight commits with the row (D-2).
+    ledgerEvents.transaction(t);
     return TransactionRows.toModel(saved, t.skipQueue());
   }
 
