@@ -28,6 +28,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -37,13 +39,16 @@ import org.springframework.stereotype.Service;
  * {@link SplitAllocation}. On the sync path it then applies each leg in order exactly as {@link
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
  * precision and funds checks); a failing leg stops the split with its own error, and the legs
- * before it stay applied, as in Blnk (ticket 23 adds atomic rollback). On the queued path (ticket
- * 14) every leg is stored QUEUED (SCHEDULED with {@code scheduled_for}) with its own enqueue event,
- * in one database transaction, and the worker applies each leg's {@code <ref>_<n>_q}. Not
- * {@code @Transactional}, for the same reason as {@link TransactionServiceImpl}.
+ * before it stay applied, as in Blnk, unless the split is {@code atomic}: then they are rolled back
+ * first (ticket 23). On the queued path (ticket 14) every leg is stored QUEUED (SCHEDULED with
+ * {@code scheduled_for}) with its own enqueue event, in one database transaction, and the worker
+ * applies each leg's {@code <ref>_<n>_q}. Not {@code @Transactional}, for the same reason as {@link
+ * TransactionServiceImpl}.
  */
 @Service
 public class SplitTransactionServiceImpl implements SplitTransactionService {
+
+  private static final Logger log = LoggerFactory.getLogger(SplitTransactionServiceImpl.class);
 
   static final String SAME_BALANCE = "source and destination cannot be the same balance";
 
@@ -53,6 +58,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
   private final IdGenerator ids;
   private final TransactionReplays replays;
   private final QueuedTransactionAcceptor queued;
+  private final BatchRollback rollback;
   private final boolean idempotentReplay;
   private final MeterRegistry meters;
 
@@ -63,6 +69,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       IdGenerator ids,
       TransactionReplays replays,
       QueuedTransactionAcceptor queued,
+      BatchRollback rollback,
       TransactionProperties properties,
       ObjectProvider<MeterRegistry> meters) {
     this.preparer = preparer;
@@ -71,6 +78,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     this.ids = ids;
     this.replays = replays;
     this.queued = queued;
+    this.rollback = rollback;
     this.idempotentReplay = properties.idempotentReplay();
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
@@ -121,7 +129,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       }
 
       if (base.skipQueue()) {
-        applySync(tenant, legRows);
+        applySync(tenant, original, legRows);
       } else {
         queue(tenant, legRows);
       }
@@ -151,19 +159,41 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     }
   }
 
-  /** Applies each leg in order on the sync path, as a single transaction is applied. */
-  private void applySync(String tenant, List<PreparedTransaction> legs) {
+  /**
+   * Applies each leg in order on the sync path, as a single transaction is applied. With {@code
+   * atomic} a failing leg first rolls back the legs before it (Blnk {@code processTxns}, {@code
+   * transaction_queue.go:281}; ticket 23): APPLIED legs are refunded and INFLIGHT legs voided, and
+   * then the leg's own error is raised.
+   */
+  private void applySync(
+      String tenant, PreparedTransaction original, List<PreparedTransaction> legs) {
+    List<String> applied = new ArrayList<>();
+    List<String> held = new ArrayList<>();
     for (PreparedTransaction leg : legs) {
       // 03 §4 step 11: a zero-amount leg on the direct path is dropped, not persisted.
       if (leg.preciseAmount().signum() == 0) {
         continue;
       }
-      String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
-      String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
-      if (source.equals(destination)) {
-        throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
+      try {
+        String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
+        String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
+        if (source.equals(destination)) {
+          throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
+        }
+        applier.apply(tenant, leg.between(source, destination), TransactionApplier.Path.SYNC);
+      } catch (RuntimeException e) {
+        if (original.atomic() && !(applied.isEmpty() && held.isEmpty())) {
+          BatchRollback.Result reversed = rollback.reverse(applied, held, original.transactionId());
+          if (reversed.error() != null) {
+            log.error(
+                "atomic split {} could not be fully rolled back: {}",
+                original.transactionId(),
+                reversed.error());
+          }
+        }
+        throw e;
       }
-      applier.apply(tenant, leg.between(source, destination), TransactionApplier.Path.SYNC);
+      (leg.status() == TransactionStatus.INFLIGHT ? held : applied).add(leg.transactionId());
       LedgerMetrics.counter(
               meters, TransactionServiceImpl.TOTAL_METRIC, "status", leg.status().name())
           .increment();

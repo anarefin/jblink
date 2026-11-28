@@ -1,0 +1,183 @@
+package com.jblink.ledger.web.controller;
+
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.ErrorEnvelope;
+import com.jblink.ledger.common.exception.RateLimitedException;
+import com.jblink.ledger.service.BulkTransactionService;
+import com.jblink.ledger.service.config.BulkProperties;
+import com.jblink.ledger.service.model.BulkResult;
+import com.jblink.ledger.service.model.NewBulkTransaction;
+import com.jblink.ledger.service.model.NewTransaction;
+import com.jblink.ledger.web.dto.request.BulkTransactionRequest;
+import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
+import com.jblink.ledger.web.dto.response.BulkAcceptedResponse;
+import com.jblink.ledger.web.dto.response.BulkTransactionResponse;
+import com.jblink.ledger.web.mapper.TransactionMapper;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import org.hibernate.validator.engine.HibernateConstraintViolation;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * {@code POST /transactions/bulk} (05 §5, 03 §11), a port of Blnk {@code CreateBulkTransactions}
+ * ({@code api/transactions.go:577}). The batch size is checked first (BK-1), then every item by the
+ * {@code POST /transactions} rules, each failure naming {@code transactions[i]}; nothing is written
+ * until every item passed. Scope: {@code transactions:write} (07 §5).
+ */
+@RestController
+@RequestMapping("/transactions")
+public class BulkTransactionController {
+
+  static final String STARTED = "Bulk transaction processing started";
+  static final String SPLIT_UNSUPPORTED =
+      "split transactions (sources or destinations) are not supported in a bulk request";
+  static final String DRY_RUN_UNSUPPORTED = "dry_run is not supported for bulk transactions yet";
+
+  private final BulkTransactionService bulk;
+  private final Validator validator;
+  private final int maxItems;
+
+  public BulkTransactionController(
+      BulkTransactionService bulk, Validator validator, BulkProperties properties) {
+    this.bulk = bulk;
+    this.validator = validator;
+    this.maxItems = properties.maxItems();
+  }
+
+  /**
+   * 201 {@code {batch_id, status, transaction_count}}; with {@code run_async} 202 {@code {message,
+   * batch_id, status: "processing"}}; a failed batch answers the failing item's code with {@code
+   * {error, batch_id, error_detail}}.
+   */
+  @PostMapping("/bulk")
+  public ResponseEntity<?> submit(@RequestBody BulkTransactionRequest request) {
+    List<@Nullable RecordTransactionRequest> items =
+        request.transactions() == null ? List.of() : request.transactions();
+    if (items.isEmpty()) {
+      return error(ErrorCode.TXN_BULK_EMPTY, "transactions cannot be empty", null);
+    }
+    if (items.size() > maxItems) {
+      return error(
+          ErrorCode.TXN_BULK_LIMIT_EXCEEDED, "too many transactions; max is " + maxItems, null);
+    }
+    List<NewTransaction> transactions = new ArrayList<>(items.size());
+    for (int i = 0; i < items.size(); i++) {
+      RecordTransactionRequest item = items.get(i);
+      ResponseEntity<?> invalid = validate(i, item);
+      if (invalid != null) {
+        return invalid;
+      }
+      transactions.add(TransactionMapper.toModel(Objects.requireNonNull(item)));
+    }
+    if (Boolean.TRUE.equals(request.dryRun())) {
+      // Ticket 25 (03 §10) previews the batch here; never write on a dry run.
+      return error(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_UNSUPPORTED, null);
+    }
+    BulkResult result;
+    try {
+      result =
+          bulk.submit(
+              new NewBulkTransaction(
+                  transactions,
+                  Boolean.TRUE.equals(request.inflight()),
+                  Boolean.TRUE.equals(request.atomic()),
+                  Boolean.TRUE.equals(request.runAsync()),
+                  Boolean.TRUE.equals(request.skipQueue())));
+    } catch (RateLimitedException e) {
+      return ResponseEntity.status(e.code().status())
+          .header(HttpHeaders.RETRY_AFTER, "1")
+          .body(ErrorEnvelope.of(e));
+    }
+    BulkResult.Failure failure = result.failure();
+    if (failure != null) {
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("error", failure.message());
+      body.put("batch_id", result.batchId());
+      body.put(
+          "error_detail",
+          ErrorEnvelope.standard(
+                  failure.code(), failure.message(), Map.of("batch_id", result.batchId()))
+              .get("error_detail"));
+      return ResponseEntity.status(failure.code().status()).body(body);
+    }
+    if (BulkResult.PROCESSING.equals(result.status())) {
+      return ResponseEntity.status(HttpStatus.ACCEPTED)
+          .body(new BulkAcceptedResponse(STARTED, result.batchId(), result.status()));
+    }
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(
+            new BulkTransactionResponse(
+                result.batchId(), result.status(), result.transactionCount()));
+  }
+
+  /** Blnk: {@code transactions[i]: <reason>} under the legacy {@code errors} key. */
+  private @Nullable ResponseEntity<?> validate(int index, @Nullable RecordTransactionRequest item) {
+    String prefix = "transactions[" + index + "]";
+    if (item == null) {
+      return invalid(index, ErrorCode.TXN_VALIDATION_ERROR, Map.of(prefix, "is required"));
+    }
+    Set<ConstraintViolation<RecordTransactionRequest>> violations = validator.validate(item);
+    if (!violations.isEmpty()) {
+      ErrorCode code = ErrorCode.TXN_VALIDATION_ERROR;
+      Map<String, String> errors = new TreeMap<>();
+      for (ConstraintViolation<RecordTransactionRequest> v : violations) {
+        ErrorCode chosen = payloadCode(v);
+        if (chosen != null) {
+          code = chosen;
+        }
+        String path = v.getPropertyPath().toString();
+        errors.merge(
+            path.isEmpty() ? prefix : prefix + "." + snakeCase(path),
+            v.getMessage(),
+            (a, b) -> a + ", " + b);
+      }
+      return invalid(index, code, errors);
+    }
+    if (TransactionMapper.isSplit(item)) {
+      return invalid(index, ErrorCode.TXN_VALIDATION_ERROR, Map.of(prefix, SPLIT_UNSUPPORTED));
+    }
+    return null;
+  }
+
+  private static ResponseEntity<?> invalid(int index, ErrorCode code, Map<String, String> errors) {
+    List<String> parts =
+        errors.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).toList();
+    String message = String.join("; ", parts) + ".";
+    return ResponseEntity.status(code.status())
+        .body(ErrorEnvelope.legacyErrors(code, message, errors, Map.of("index", index)));
+  }
+
+  private static ResponseEntity<?> error(ErrorCode code, String message, @Nullable Object details) {
+    return ResponseEntity.status(code.status())
+        .body(ErrorEnvelope.standard(code, message, details));
+  }
+
+  private static @Nullable ErrorCode payloadCode(ConstraintViolation<?> violation) {
+    try {
+      HibernateConstraintViolation<?> hibernate =
+          violation.unwrap(HibernateConstraintViolation.class);
+      return hibernate.getDynamicPayload(ErrorCode.class);
+    } catch (RuntimeException notHibernate) {
+      return null;
+    }
+  }
+
+  private static String snakeCase(String name) {
+    return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
+  }
+}

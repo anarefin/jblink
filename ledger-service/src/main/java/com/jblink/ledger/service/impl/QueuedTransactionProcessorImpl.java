@@ -42,6 +42,7 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
   private final QueuedTaskReader reader;
   private final TransactionApplier applier;
   private final RefundTargets refunds;
+  private final AtomicBatches atomicBatches;
   private final MeterRegistry meters;
   private final QueuedBatchApplier batches;
 
@@ -50,11 +51,13 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
       TransactionApplier applier,
       RefundTargets refunds,
       ObjectProvider<MeterRegistry> meters,
-      QueuedBatchApplier batches) {
+      QueuedBatchApplier batches,
+      AtomicBatches atomicBatches) {
     this.reader = reader;
     this.applier = applier;
     this.refunds = refunds;
     this.batches = batches;
+    this.atomicBatches = atomicBatches;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -109,7 +112,13 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
         return batched.get();
       }
       PreparedTransaction copy = QueueCopies.applied(parent, task.transactionId());
-      Transaction applied = applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER);
+      // 03 §11 BK-4 (ticket 23): an item of an atomic batch lands under the batch lock, and is
+      // refused once its batch has failed.
+      Transaction applied =
+          atomicBatches.apply(
+              task.tenantId(),
+              parent,
+              () -> applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER));
       LedgerMetrics.counter(
               meters, TransactionServiceImpl.TOTAL_METRIC, "status", applied.status().name())
           .increment();

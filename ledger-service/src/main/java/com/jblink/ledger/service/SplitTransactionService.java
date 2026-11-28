@@ -25,7 +25,8 @@ public interface SplitTransactionService {
    * @throws com.jblink.ledger.common.exception.ValidationException {@code TXN_INVALID_DISTRIBUTION}
    *     when the distributions cannot be allocated, or any error of {@link
    *     TransactionService#record} for the first leg that fails; on the sync path earlier legs stay
-   *     applied (atomic rollback is ticket 23), on the queued path nothing is stored
+   *     applied unless {@code atomic}, which refunds (or voids) them first; on the queued path
+   *     nothing is stored
    */
   SplitTransaction record(NewSplitTransaction transaction);
 }

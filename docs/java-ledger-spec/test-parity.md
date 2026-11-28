@@ -405,7 +405,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestRefundWithoutBodyStillWorks` | `RefundsIT.aRefundWithoutABodyIsQueued` | Ported |
 | `TestGetRefundableTransactionsByParentID_*`, `TestIsTransactionRefunded_*` (sqlmock) | Covered by the `RefundServiceIT` scenarios against PostgreSQL | Not applicable (no SQL mocks) |
 | `TestDryRunRefundProjectsReversal` | Ticket 25; `RefundServiceIT.aDryRunIsRefusedUntilItIsSupported` keeps the hook | Pending (ticket 25) |
-| `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 | Pending |
+| `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 (see the ticket 23 section) | Ported |
 | (new) a refund queued behind a QUEUED original waits for it and is rejected with it (CG-4) | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundBehindARejectedOriginalIsRejected`, `RefundWorkerIT.aRefundRightBehindItsQueuedOriginalIsAppliedAfterIt` | New |
 | (new) `transactions:write` scope (07 §5) | `RefundsIT.aReadOnlyKeyCannotRefund` | New |
 
@@ -441,3 +441,24 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestEnqueue_HotLaneRoutingAndLookup` | `HotLaneIT.aPromotingPairMovesToTheHotLaneOnlyOnceItsPartitionBacklogIsDone`, `theHotLaneIsConsumedByOneInstanceAtATime` | Ported (the lane is not looked up by id: the worker re-reads Postgres) |
 | `TestQueueLaneFromMetadata` | Not applicable: the lane is not stored in `meta_data` | — |
 | `TestIsLockContentionError` | `FailureClassifierTest` (`isLockContention` by error code, D-3) | Ported |
+## `transaction_bulk.go`, `transaction_bulk_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` and `api/transaction_bulk_error_code_test.go` bulk cases (ticket 23)
+
+| Blnk test | Java test | Status |
+|---|---|---|
+| `TestCreateBulkTransactions_SemaphoreSaturated` | `BulkTransactionServiceIT.theHundredAndFirstConcurrentAsyncBatchIsRateLimited` | Ported |
+| `TestCreateBulkTransactionsSyncNonAtomic`, `...SyncAtomicSuccess` | `BulkTransactionServiceIT.aSyncBatchAppliesItsItemsInOrderUnderOneBatchId`, `BulkTransactionsIT.aSyncBatchIsAppliedInOrder` | Ported |
+| `TestCreateBulkTransactionsNonAtomicPartialFailure` | `BulkTransactionServiceIT.aNonAtomicFailureKeepsTheEarlierItemsAndSaysSo` | Ported |
+| `TestCreateBulkTransactionsAsync`, `...InflightAsync` | `BulkTransactionServiceIT.anAsyncBatchReportsItsOutcomeAsAWebhookEvent`, `BulkTransactionsIT.anAsyncBatchIsAcceptedAndProcessedInTheBackground` | Ported (outbox row; delivery is ticket 26) |
+| `TestRollbackBatch_RefundsNonInflightBatch`, `TestRollbackBatch_VoidsInflightBatch` | `BulkTransactionServiceIT.anAtomicFailureRefundsAppliedItemsAndVoidsInflightOnes`, `BulkTransactionsIT.anAtomicSyncBatchWithMixedItemsIsRolledBack` | Ported |
+| `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | `BulkTransactionServiceIT.anAtomicFailureReportsTheRefundsItApplied` | Ported |
+| `TestRejectTransaction_AtomicBatchItemWaitsForTheMark` | `BulkTransactionServiceIT.aRejectionWaitsForTheBatchMark` | Ported |
+| `TestWorker_AtomicBulkRefundKeepsTheBatchID` | `BulkTransactionServiceIT.aRejectedQueuedItemRollsBackItsAtomicBatch`, `BulkTransactionsIT.anAtomicQueuedBatchIsRolledBackByTheWorker` | Ported |
+| `TestRecovery_StuckItemOfFailedAtomicBatchIsRejected` | `BulkTransactionServiceIT.recoveryRejectsTheStuckItemsOfAFailedAtomicBatch`, `recoveryReplaysTheStuckItemsOfAHealthyAtomicBatch` | Ported |
+| `TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch` | Not ported: an async queued batch is reported when its items are queued (03 §11 as built) | Deviation |
+| `TestBulkMissingBalanceReportsBalanceNotFound` | `BulkTransactionsIT.aMissingBalanceReportsBalanceNotFoundWithTheBatchId` | Ported |
+| (carry-over) atomic split rolls back its legs (`transaction_queue.go:281`) | `BulkTransactionServiceIT.anAtomicSplitRollsBackItsEarlierLegsWhenALegFails`, `aNonAtomicSplitKeepsItsEarlierLegs` | Ported |
+| (new) BK-1 limits, item validation, split items and `dry_run` refused, `transactions:write` | `BulkTransactionServiceIT.anEmptyOrOversizedBatchIsRefusedAndWritesNothing`, `BulkTransactionsIT.invalidBatchesAreRefusedBeforeAnythingIsWritten`, `aReadOnlyKeyCannotSubmitABatch` | New |
+| (new) duplicate item reference fails the item | `BulkTransactionServiceIT.aDuplicateItemReferenceFailsThatItem` | New |
+| (new) a batch failed by the worker mid-request applies no later sync item; failed after its last item it is rolled back | `BulkTransactionServiceIT.aMixedAtomicBatchAppliesNoSyncItemOnceAQueuedItemFailed`, `aBatchFailedAfterItsLastItemIsRolledBack` | New |
+| (new) a failed-batch mark that cannot be saved never reports success | `BulkTransactionServiceIT.aMarkThatCannotBeSavedIsReportedAsAnIncompleteRollback` | New |
+| (new) an acceptance failure of a queued atomic batch rejects its queued items | `BulkTransactionServiceIT.anAcceptanceFailureOfAQueuedAtomicBatchRejectsItsQueuedItems` | New |

@@ -378,6 +378,7 @@ class TransactionServiceIT {
     private boolean allowOverdraft;
     private boolean skipQueue = true;
     private boolean inflight;
+    private boolean atomic;
     private @Nullable Instant effectiveDate;
     private @Nullable Instant inflightExpiryDate;
     private @Nullable Instant inflightCommitDate;
@@ -418,6 +419,11 @@ class TransactionServiceIT {
       return this;
     }
 
+    Builder atomic() {
+      atomic = true;
+      return this;
+    }
+
     Builder expiresAt(Instant value) {
       inflightExpiryDate = value;
       return this;
@@ -441,7 +447,7 @@ class TransactionServiceIT {
           allowOverdraft,
           BigDecimal.ZERO,
           inflight,
-          false,
+          atomic,
           skipQueue,
           effectiveDate,
           null,
