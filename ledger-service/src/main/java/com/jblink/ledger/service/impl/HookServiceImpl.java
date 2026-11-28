@@ -3,12 +3,14 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
+import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.HookEntity;
 import com.jblink.ledger.persistence.repository.HookRepository;
 import com.jblink.ledger.service.HookCache;
 import com.jblink.ledger.service.HookService;
+import com.jblink.ledger.service.OutboundUrlPolicy;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.domain.HookRules;
 import com.jblink.ledger.service.model.Hook;
@@ -43,6 +45,7 @@ public class HookServiceImpl implements HookService {
   private final ApplicationEventPublisher events;
   private final IdGenerator ids;
   private final Clock clock;
+  private final ObjectProvider<OutboundUrlPolicy> urlPolicy;
 
   public HookServiceImpl(
       HookRepository repository,
@@ -50,7 +53,9 @@ public class HookServiceImpl implements HookService {
       ObjectProvider<HookCache> cache,
       ApplicationEventPublisher events,
       IdGenerator ids,
-      Clock clock) {
+      Clock clock,
+      ObjectProvider<OutboundUrlPolicy> urlPolicy) {
+    this.urlPolicy = urlPolicy;
     this.repository = repository;
     this.transactions = transactions;
     this.cache = cache;
@@ -61,7 +66,7 @@ public class HookServiceImpl implements HookService {
 
   @Override
   public Hook create(NewHook hook) {
-    HookRules.Definition d = HookRules.validate(hook);
+    HookRules.Definition d = allowed(HookRules.validate(hook));
     HookEntity saved =
         repository.saveAndFlush(
             new HookEntity(
@@ -79,11 +84,21 @@ public class HookServiceImpl implements HookService {
   @Override
   public Hook update(String hookId, NewHook hook) {
     HookEntity row = load(hookId);
-    HookRules.Definition d = HookRules.validate(hook);
+    HookRules.Definition d = allowed(HookRules.validate(hook));
     row.replace(d.name(), d.url(), d.type().name(), d.active(), d.timeoutSeconds(), d.retryCount());
     HookEntity saved = repository.saveAndFlush(row);
     changed("hook.updated", saved);
     return toModel(saved);
+  }
+
+  /** Items 7/10 (07 §10): the hook URL must be a public target; every call checks again. */
+  private HookRules.Definition allowed(HookRules.Definition d) {
+    OutboundUrlPolicy policy = urlPolicy.getIfAvailable();
+    if (policy != null && !policy.allows(d.url())) {
+      throw new ValidationException(
+          ErrorCode.HOOK_INVALID, "url must be an http or https URL of a public host");
+    }
+    return d;
   }
 
   @Override

@@ -13,14 +13,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import com.jblink.ledger.integration.net.AddressPolicy;
+import com.jblink.ledger.integration.net.OutboundUrlGuard;
 import com.jblink.ledger.service.config.WebhookProperties;
 import com.jblink.ledger.service.model.WebhookTarget;
+import io.micrometer.common.KeyValue;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +42,20 @@ class WebhookSenderTest {
       "{\"event\":\"transaction.applied\",\"data\":{\"transaction_id\":\"t\"}}";
   static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
 
+  /**
+   * Lets the tests reach WireMock on loopback; production uses {@link AddressPolicy#PUBLIC_ONLY}.
+   */
+  static final AddressPolicy LOOPBACK_OR_PUBLIC =
+      a -> a.isLoopbackAddress() || AddressPolicy.PUBLIC_ONLY.allows(a);
+
+  static final WebhookProperties PROPERTIES =
+      new WebhookProperties(
+          Duration.ofSeconds(5),
+          Duration.ofMillis(500),
+          10,
+          Duration.ofSeconds(1),
+          Duration.ofHours(1));
+
   WireMockServer server;
   WebhookSender sender;
 
@@ -40,16 +63,15 @@ class WebhookSenderTest {
   void start() {
     server = new WireMockServer(options().dynamicPort());
     server.start();
-    sender =
-        new WebhookSender(
-            RestClient.builder(),
-            new WebhookProperties(
-                Duration.ofSeconds(5),
-                Duration.ofMillis(500),
-                10,
-                Duration.ofSeconds(1),
-                Duration.ofHours(1)),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    sender = sender(RestClient.builder(), LOOPBACK_OR_PUBLIC);
+  }
+
+  static WebhookSender sender(RestClient.Builder builder, AddressPolicy policy) {
+    return new WebhookSender(
+        builder,
+        PROPERTIES,
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        OutboundUrlGuard.anyHost(InetAddress::getAllByName, policy));
   }
 
   @AfterEach
@@ -140,6 +162,77 @@ class WebhookSenderTest {
 
     assertThatThrownBy(() -> sender.post(new WebhookTarget("t", url("/slow"), "s", Map.of()), BODY))
         .isInstanceOf(RuntimeException.class);
+  }
+
+  // Item 7/10 (07 §10): a tenant URL that resolves to a private, loopback or metadata address is
+  // refused before any connection is made.
+  @Test
+  void aUrlResolvingToAPrivateAddressIsRefusedWithoutARequest() {
+    server.stubFor(post("/hook").willReturn(aResponse().withStatus(200)));
+    WebhookSender guarded = sender(RestClient.builder(), AddressPolicy.PUBLIC_ONLY);
+
+    assertThatThrownBy(
+            () -> guarded.post(new WebhookTarget("t", url("/hook"), "s", Map.of()), BODY))
+        .isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(() ->
+            guarded.post(
+                new WebhookTarget("t", "http://169.254.169.254/latest/meta-data", "s", Map.of()),
+                BODY))
+        .isInstanceOf(RuntimeException.class);
+    assertThat(server.getAllServeEvents()).isEmpty();
+  }
+
+  // Only http and https are ever sent to.
+  @Test
+  void aNonHttpUrlIsRefused() {
+    assertThatThrownBy(
+            () -> sender.post(new WebhookTarget("t", "file:///etc/passwd", "s", Map.of()), BODY))
+        .isInstanceOf(RuntimeException.class);
+  }
+
+  // A redirect is reported as the status it is and never followed (it could point inside).
+  @Test
+  void aRedirectIsNotFollowed() {
+    server.stubFor(
+        post("/hook")
+            .willReturn(aResponse().withStatus(302).withHeader("Location", url("/inside"))));
+    server.stubFor(post("/inside").willReturn(aResponse().withStatus(200)));
+
+    assertThat(sender.post(new WebhookTarget("t", url("/hook"), "s", Map.of()), BODY))
+        .isEqualTo(302);
+    server.verify(0, postRequestedFor(urlEqualTo("/inside")));
+  }
+
+  // Item 8: the client observation records scheme and host only, never the path or query, which
+  // may carry a token.
+  @Test
+  void theClientObservationRecordsOnlySchemeAndHost() {
+    server.stubFor(post("/hook/secret-token").willReturn(aResponse().withStatus(200)));
+    List<KeyValue> recorded = new CopyOnWriteArrayList<>();
+    ObservationRegistry registry = ObservationRegistry.create();
+    registry
+        .observationConfig()
+        .observationHandler(
+            new ObservationHandler<Observation.Context>() {
+              @Override
+              public void onStop(Observation.Context context) {
+                context.getAllKeyValues().forEach(recorded::add);
+              }
+
+              @Override
+              public boolean supportsContext(Observation.Context context) {
+                return true;
+              }
+            });
+    WebhookSender observed =
+        sender(RestClient.builder().observationRegistry(registry), LOOPBACK_OR_PUBLIC);
+
+    observed.post(new WebhookTarget("t", url("/hook/secret-token?key=abc"), "s", Map.of()), BODY);
+
+    assertThat(recorded).isNotEmpty();
+    assertThat(recorded).noneMatch(kv -> kv.getValue().contains("secret-token"));
+    assertThat(recorded).noneMatch(kv -> kv.getValue().contains("key=abc"));
+    assertThat(recorded).contains(KeyValue.of("http.url", "http://localhost:" + server.port()));
   }
 
   private String url(String path) {

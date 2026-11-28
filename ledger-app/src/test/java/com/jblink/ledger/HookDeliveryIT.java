@@ -46,7 +46,7 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.hooks.backoff-base=100ms",
       "ledger.hooks.backoff-max=200ms"
     })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
+@Import({com.jblink.ledger.testsupport.LedgerContainersConfiguration.class, LoopbackOutbound.class})
 @DirtiesContext
 class HookDeliveryIT {
 

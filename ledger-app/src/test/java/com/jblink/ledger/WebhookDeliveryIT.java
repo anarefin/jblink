@@ -62,7 +62,7 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.webhook.backoff-base=100ms",
       "ledger.webhook.backoff-max=200ms"
     })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
+@Import({com.jblink.ledger.testsupport.LedgerContainersConfiguration.class, LoopbackOutbound.class})
 @DirtiesContext
 @ExtendWith(OutputCaptureExtension.class)
 class WebhookDeliveryIT {

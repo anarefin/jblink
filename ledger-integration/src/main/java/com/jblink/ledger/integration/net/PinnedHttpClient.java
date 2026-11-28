@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
@@ -27,7 +28,7 @@ import javax.net.ssl.SSLSocketFactory;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A minimal HTTP/1.1 GET client that connects only to the addresses an {@link OutboundUrlGuard}
+ * A minimal HTTP/1.1 client that connects only to the addresses an {@link OutboundUrlGuard}
  * approved (07 §10). The host is never resolved again, so a DNS answer that changes after the check
  * (DNS rebinding) cannot redirect the connection. The {@code Host} header, TLS SNI and the
  * certificate's host-name check all use the host from the URL. Redirects are never followed here;
@@ -48,6 +49,9 @@ public final class PinnedHttpClient {
   static final int MAX_HEADERS = 100;
   static final int MAX_INTERIM = 5;
   static final int MAX_HEAD_BYTES = 16 * 1024;
+
+  private static final Set<String> FRAMING_HEADERS =
+      Set.of("host", "content-length", "transfer-encoding", "connection", "accept-encoding");
 
   private final Duration connectTimeout;
   private final SSLSocketFactory tls;
@@ -90,6 +94,23 @@ public final class PinnedHttpClient {
    */
   public Response get(Target target, Map<String, String> headers, long deadline)
       throws IOException {
+    return send("GET", target, headers, null, deadline);
+  }
+
+  /**
+   * Sends {@code method}, with {@code body} framed by {@code Content-Length} when there is one, to
+   * {@code target} as {@link #get} does. Webhook and hook POSTs (07 §9, §10) go through here.
+   */
+  public Response send(
+      String method,
+      Target target,
+      Map<String, String> headers,
+      byte @Nullable [] body,
+      long deadline)
+      throws IOException {
+    if (!method.matches("[A-Z]+")) {
+      throw new IllegalArgumentException("invalid HTTP method");
+    }
     Socket socket = connect(target.addresses(), target.port(), deadline);
     try {
       if (target.isHttps()) {
@@ -97,7 +118,10 @@ public final class PinnedHttpClient {
       }
       OutputStream out = socket.getOutputStream();
       setTimeout(socket, deadline);
-      out.write(request(target, headers).getBytes(StandardCharsets.ISO_8859_1));
+      out.write(request(method, target, headers, body).getBytes(StandardCharsets.ISO_8859_1));
+      if (body != null) {
+        out.write(body);
+      }
       out.flush();
       return read(socket, deadline);
     } catch (IOException | RuntimeException e) {
@@ -160,19 +184,23 @@ public final class PinnedHttpClient {
     return ssl;
   }
 
-  private static String request(Target target, Map<String, String> headers) {
+  private static String request(
+      String method, Target target, Map<String, String> headers, byte @Nullable [] body) {
     URI uri = target.uri();
     String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
     String query = uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery();
     String host = target.host().contains(":") ? "[" + target.host() + "]" : target.host();
     StringBuilder b = new StringBuilder();
-    b.append("GET ").append(path).append(query).append(" HTTP/1.1\r\n");
+    b.append(method).append(' ').append(path).append(query).append(" HTTP/1.1\r\n");
     b.append("Host: ").append(host);
     if (uri.getPort() != -1) {
       b.append(':').append(uri.getPort());
     }
     b.append("\r\n");
     for (Map.Entry<String, String> h : headers.entrySet()) {
+      if (FRAMING_HEADERS.contains(h.getKey().toLowerCase(Locale.ROOT))) {
+        continue; // this client frames the message itself
+      }
       if (h.getKey().indexOf('\r') >= 0
           || h.getKey().indexOf('\n') >= 0
           || h.getValue().indexOf('\r') >= 0
@@ -180,6 +208,9 @@ public final class PinnedHttpClient {
         throw new IllegalArgumentException("header contains a line break");
       }
       b.append(h.getKey()).append(": ").append(h.getValue()).append("\r\n");
+    }
+    if (body != null) {
+      b.append("Content-Length: ").append(body.length).append("\r\n");
     }
     b.append("Accept-Encoding: identity\r\nConnection: close\r\n\r\n");
     return b.toString();
