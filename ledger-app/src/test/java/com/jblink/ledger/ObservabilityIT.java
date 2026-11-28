@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 
 import com.jblink.ledger.common.tenant.TenantContext;
@@ -25,6 +26,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpointGroup;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpointGroups;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -64,6 +67,8 @@ class ObservabilityIT {
 
   @Autowired CapturingSpans spans;
 
+  @Autowired HealthEndpointGroups healthGroups;
+
   // --- /metrics (07 §7) ---
 
   @Test
@@ -71,6 +76,43 @@ class ObservabilityIT {
     assertError(given().port(port).get("/metrics").then(), 401, "AUTH_METRICS_TOKEN_REQUIRED");
     assertError(
         given().port(port).get("/actuator/prometheus").then(), 401, "AUTH_METRICS_TOKEN_REQUIRED");
+  }
+
+  @Test
+  void trailingSlashAndSubPathsOfTheScrapeStillNeedTheMetricsToken() {
+    for (String path :
+        List.of(
+            "/metrics/",
+            "/metrics/anything",
+            "/actuator/prometheus/",
+            "/actuator/prometheus/anything")) {
+      assertError(given().port(port).get(path).then(), 401, "AUTH_METRICS_TOKEN_REQUIRED");
+    }
+  }
+
+  @Test
+  void actuatorPathsOtherThanTheProbesAre403WhateverCredentialsAreSent() {
+    String[] t = createTenant();
+    for (String path :
+        List.of(
+            "/actuator",
+            "/actuator/",
+            "/actuator/env",
+            "/actuator/beans",
+            "/actuator/health/",
+            "/actuator/health/db",
+            "/actuator/health/redis",
+            "/actuator/health/readiness/db")) {
+      assertError(given().port(port).get(path).then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
+      assertError(
+          given().port(port).header("X-Blnk-Key", t[1]).get(path).then(),
+          403,
+          "AUTH_INSUFFICIENT_PERMISSIONS");
+      assertError(
+          given().port(port).header("Authorization", "Bearer " + METRICS_TOKEN).get(path).then(),
+          403,
+          "AUTH_INSUFFICIENT_PERMISSIONS");
+    }
   }
 
   @Test
@@ -206,22 +248,33 @@ class ObservabilityIT {
   // --- health (09 §2) ---
 
   @Test
-  void livenessAndReadinessGroupsReportTheDatabaseAndRedis() {
-    given()
-        .port(port)
-        .get("/actuator/health/liveness")
-        .then()
-        .statusCode(200)
-        .body("status", equalTo("UP"));
+  void readinessCoversTheDatabaseAndRedisButNotTypesenseWhenSearchIsOff() {
+    HealthEndpointGroup readiness = healthGroups.get("readiness");
+    assertThat(readiness.isMember("db")).isTrue();
+    assertThat(readiness.isMember("redis")).isTrue();
+    assertThat(readiness.isMember("typesense")).isFalse();
+  }
+
+  @Test
+  void anonymousProbesSeeOnlyTheAggregateStatus() {
+    for (String path : List.of("/actuator/health", "/actuator/health/liveness")) {
+      given()
+          .port(port)
+          .get(path)
+          .then()
+          .statusCode(200)
+          .body("status", equalTo("UP"))
+          .body("$", not(hasKey("components")));
+    }
     given()
         .port(port)
         .get("/actuator/health/readiness")
         .then()
         .statusCode(200)
         .body("status", equalTo("UP"))
-        .body("components.db.status", equalTo("UP"))
-        .body("components.redis.status", equalTo("UP"))
-        .body("components", not(org.hamcrest.Matchers.hasKey("typesense")));
+        .body("$", not(hasKey("components")))
+        .body(not(containsString("redis")))
+        .body(not(containsString("db")));
     given().port(port).get("/health").then().statusCode(200).body("status", equalTo("UP"));
   }
 

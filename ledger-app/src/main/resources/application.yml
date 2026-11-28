@@ -82,7 +82,9 @@ management:
         readiness:
           # typesense joins when ledger.search.typesense.url is set; ticket 13 adds outboxLag.
           include: readinessState,db,redis
-          show-components: always
+          # Probes are anonymous: they see only the aggregate status, never component names.
+          show-components: never
+          show-details: never
   # Spans are always created (trace_id / span_id in every request's logs, W3C propagation);
   # BLNK_ENABLE_OBSERVABILITY turns on the OTLP export to BLNK_MONITORING_DSN (09 §1.1, §2).
   tracing:
