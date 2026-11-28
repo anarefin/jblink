@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  * snapshot, so the rows and {@code chain_state} agree.
  */
 @Service
+@Transactional
 public class HashChainServiceImpl implements HashChainService {
 
   static final int VERIFY_PAGE = 1000;
