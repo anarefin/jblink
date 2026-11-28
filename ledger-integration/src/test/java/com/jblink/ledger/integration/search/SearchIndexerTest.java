@@ -29,9 +29,15 @@ class SearchIndexerTest {
         return docs.stream().map(d -> Map.<String, Object>of("success", true)).toList();
       };
 
+  final List<String> deletions = new ArrayList<>();
+  DocumentDeleter deleter =
+      (collection, id, tenant) -> deletions.add(collection + "/" + id + "@" + tenant);
+
   SearchIndexer indexer() {
     return new SearchIndexer(
-        List.of(source("ledgers"), source("balances"), source("transactions")), importer);
+        List.of(source("ledgers"), source("balances"), source("transactions")),
+        (collection, docs) -> importer.importUpsert(collection, docs),
+        (collection, id, tenant) -> deleter.deleteForTenant(collection, id, tenant));
   }
 
   SearchDocumentSource source(String collection) {
@@ -122,15 +128,36 @@ class SearchIndexerTest {
   }
 
   @Test
-  void aDocumentThatIsGoneIsSkippedAndTheTaskCompletes() {
+  void aDocumentThatIsGoneIsRemovedFromItsTenantsIndexAndTheTaskCompletes() {
     SearchIndexer.Result result = indexer().index(List.of(task("tnt_a", "ledgers", "ldg_x")));
     assertThat(result.failed()).isEmpty();
     assertThat(imports).isEmpty();
+    assertThat(deletions).containsExactly("ledgers/ldg_x@tnt_a");
+  }
+
+  @Test
+  void aGoneDependencyIsNotDeleted() {
+    row("tnt_a", "transactions", "txn_1", "t");
+    indexer()
+        .index(
+            List.of(task("tnt_a", "transactions", "txn_1", new DocumentRef("balances", "bln_x"))));
+    assertThat(deletions).isEmpty();
+  }
+
+  @Test
+  void aFailedDeletionUnderBackpressureIsRetriedLater() {
+    deleter =
+        (collection, id, tenant) -> {
+          throw new TypesenseException(503, "busy");
+        };
+    assertThat(indexer().index(List.of(task("tnt_a", "ledgers", "ldg_x"))).backpressure()).isTrue();
   }
 
   @Test
   void aCollectionWithNoSourceYetCompletesWithoutIndexing() {
-    SearchIndexer.Result result = indexer().index(List.of(task("tnt_a", "identities", "idt_1")));
+    SearchIndexer.Result result =
+        indexer().index(List.of(task("tnt_a", "reconciliations", "rec_1")));
+    assertThat(deletions).isEmpty();
     assertThat(result.failed()).isEmpty();
     assertThat(result.backpressure()).isFalse();
   }

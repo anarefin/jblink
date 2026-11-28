@@ -119,26 +119,61 @@ class SearchIT {
                 .isEqualTo("-1234"));
   }
 
-  // The identity reference is asynchronous: a balance naming an identity not indexed (ticket 29)
-  // is still indexed.
+  // A balance naming an identity is indexed with its identity_id (a plain field, no reference).
   @Test
-  void aBalanceNamingAnUnindexedIdentityIsIndexed() {
+  void aBalanceNamingAnIdentityIsIndexed() {
+    String identity =
+        as(master)
+            .body(Map.of("identity_type", "individual", "first_name", "Bal"))
+            .post("/identities")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("identity_id");
     String id =
         as(master)
-            .body(
-                Map.of(
-                    "ledger_id",
-                    ledger,
-                    "currency",
-                    "EUR",
-                    "identity_id",
-                    "idt_" + UUID.randomUUID()))
+            .body(Map.of("ledger_id", ledger, "currency", "EUR", "identity_id", identity))
             .post("/balances")
             .then()
             .statusCode(201)
             .extract()
             .path("balance_id");
     awaitOneHit(master, "balances", Map.of("q", "*", "filter_by", "balance_id:=`" + id + "`"));
+  }
+
+  // 08 §4 (ticket 29 identities): an identity is indexed on create and update, leaves the index
+  // when deleted, and stays invisible to another tenant.
+  @Test
+  void identitiesAreIndexedUpdatedAndRemoved() {
+    String last = "Ident" + UUID.randomUUID().toString().replace("-", "");
+    String id =
+        as(master)
+            .body(Map.of("identity_type", "individual", "first_name", "Ada", "last_name", last))
+            .post("/identities")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("identity_id");
+    Map<String, Object> byName = Map.of("q", last, "query_by", "last_name");
+    JsonPath hit = awaitOneHit(master, "identities", byName);
+    assertThat(hit.getString("hits[0].document.identity_id")).isEqualTo(id);
+    assertThat(hit.getString("hits[0].document.tenant_id")).isEqualTo(tenant);
+
+    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+    assertThat(searchOk(other, "identities", byName).getInt("found")).isZero();
+
+    as(master).body(Map.of("first_name", "Grace")).put("/identities/" + id).then().statusCode(200);
+    await()
+        .atMost(INDEXED)
+        .untilAsserted(() ->
+            assertThat(
+                    searchOk(master, "identities", byName).getString("hits[0].document.first_name"))
+                .isEqualTo("Grace"));
+
+    as(master).delete("/identities/" + id).then().statusCode(org.hamcrest.Matchers.lessThan(300));
+    await()
+        .atMost(INDEXED)
+        .until(() -> searchOk(master, "identities", byName).getInt("found") == 0);
   }
 
   // 04 §8: a queued transaction's parent and its worker-written copy are both indexed.

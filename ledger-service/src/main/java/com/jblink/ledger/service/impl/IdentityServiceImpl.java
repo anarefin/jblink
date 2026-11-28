@@ -15,6 +15,7 @@ import com.jblink.ledger.persistence.repository.IdentityRepository;
 import com.jblink.ledger.service.IdentityService;
 import com.jblink.ledger.service.TokenizationKeyService;
 import com.jblink.ledger.service.domain.PiiTokenizer;
+import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.domain.TokenizableField;
 import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.Identity;
@@ -150,6 +151,7 @@ public class IdentityServiceImpl implements IdentityService {
   private final TokenizationKeyService keys;
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
+  private final SearchIndexEvents searchIndex;
   private final SecureRandom random = new SecureRandom();
 
   public IdentityServiceImpl(
@@ -158,7 +160,9 @@ public class IdentityServiceImpl implements IdentityService {
       LedgerEvents ledgerEvents,
       TokenizationKeyService keys,
       IdGenerator ids,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      SearchIndexEvents searchIndex) {
+    this.searchIndex = searchIndex;
     this.identities = identities;
     this.queries = queries;
     this.ledgerEvents = ledgerEvents;
@@ -178,6 +182,7 @@ public class IdentityServiceImpl implements IdentityService {
     IdentityEntity saved = identities.saveAndFlush(entity);
 
     ledgerEvents.identityCreated(saved.getIdentityId());
+    searchIndex.changed(SearchCollections.IDENTITIES, saved.getIdentityId());
     AuditLog.event("identity_created")
         .with(TENANT_ID, tenant)
         .with(IDENTITY_ID, saved.getIdentityId())
@@ -237,6 +242,7 @@ public class IdentityServiceImpl implements IdentityService {
       events.publishEvent(
           new MetadataUpdated(tenant, AGGREGATE_TYPE, identityId, applied, saved.getMetaData()));
     }
+    searchIndex.changed(SearchCollections.IDENTITIES, identityId);
     AuditLog.event("identity_updated").with(TENANT_ID, tenant).with(IDENTITY_ID, identityId).info();
   }
 
@@ -260,6 +266,7 @@ public class IdentityServiceImpl implements IdentityService {
     if (deleted == 0) {
       throw notFound();
     }
+    searchIndex.changed(SearchCollections.IDENTITIES, identityId);
     AuditLog.event("identity_deleted").with(TENANT_ID, tenant).with(IDENTITY_ID, identityId).info();
   }
 
@@ -303,6 +310,7 @@ public class IdentityServiceImpl implements IdentityService {
     }
     entity.setMetaData(TokenizableField.withTokenized(entity.getMetaData(), tokenized));
     identities.saveAndFlush(entity);
+    searchIndex.changed(SearchCollections.IDENTITIES, identityId);
     AuditLog.event("identity_tokenized")
         .with(TENANT_ID, tenant)
         .with(IDENTITY_ID, identityId)

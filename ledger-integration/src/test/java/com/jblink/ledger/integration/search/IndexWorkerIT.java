@@ -75,7 +75,7 @@ class IndexWorkerIT {
     worker =
         new IndexWorker(
             redisson,
-            new SearchIndexer(List.of(ledgers), scripted),
+            new SearchIndexer(List.of(ledgers), scripted, (c, id, t) -> {}),
             properties(),
             "index-it",
             Duration.ofMillis(200),

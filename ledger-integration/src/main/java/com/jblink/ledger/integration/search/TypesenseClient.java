@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * and schema calls use the admin key; searches use the scoped key they are given. Failures are
  * {@link TypesenseException}s; no key is ever part of a message.
  */
-public class TypesenseClient implements DocumentImporter {
+public class TypesenseClient implements DocumentImporter, DocumentDeleter {
 
   static final String API_KEY_HEADER = "X-TYPESENSE-API-KEY";
 
@@ -115,6 +115,16 @@ public class TypesenseClient implements DocumentImporter {
       }
     }
     return results;
+  }
+
+  @Override
+  public void deleteForTenant(String collection, String id, String tenantId) {
+    String filter = "id:=`" + id + "` && " + TenantFilter.of(tenantId);
+    send(
+        request(
+                "/collections/" + encode(collection) + "/documents?filter_by=" + encode(filter),
+                adminKey)
+            .DELETE());
   }
 
   /** {@code GET /collections/{c}/documents/search} with {@code parameters}; raw JSON. */

@@ -42,6 +42,13 @@ final class LedgerDocumentSources {
             one(() -> SearchDocuments.balance(balances.get(id, false), TenantContext.require())));
   }
 
+  static SearchDocumentSource identities(com.jblink.ledger.service.IdentityService identities) {
+    return source(
+        SearchCollections.IDENTITIES,
+        (id, refresh) ->
+            one(() -> SearchDocuments.identity(identities.get(id), TenantContext.require())));
+  }
+
   static SearchDocumentSource transactions(TransactionQueryService transactions) {
     return source(
         SearchCollections.TRANSACTIONS,

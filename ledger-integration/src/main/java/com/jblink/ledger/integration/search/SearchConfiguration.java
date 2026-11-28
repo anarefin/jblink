@@ -51,6 +51,12 @@ public class SearchConfiguration {
   }
 
   @Bean
+  SearchDocumentSource identitySearchDocuments(
+      com.jblink.ledger.service.IdentityService identities) {
+    return LedgerDocumentSources.identities(identities);
+  }
+
+  @Bean
   SearchDocumentSource transactionSearchDocuments(TransactionQueryService transactions) {
     return LedgerDocumentSources.transactions(transactions);
   }
@@ -72,7 +78,7 @@ public class SearchConfiguration {
       ObjectProvider<MeterRegistry> meters) {
     return new IndexWorker(
         redisson,
-        new SearchIndexer(sources, client(properties)),
+        new SearchIndexer(sources, client(properties), client(properties)),
         properties,
         instanceId.isBlank() ? "worker-" + UUID.randomUUID() : instanceId,
         Duration.ofSeconds(1),

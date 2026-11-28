@@ -3,10 +3,13 @@ package com.jblink.ledger.integration.search;
 import com.jblink.ledger.service.domain.GeneralLedgerIds;
 import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.Balance;
+import com.jblink.ledger.service.model.Identity;
 import com.jblink.ledger.service.model.Ledger;
 import com.jblink.ledger.service.model.Transaction;
 import java.math.BigInteger;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -83,6 +86,34 @@ final class SearchDocuments {
     doc.put("effective_date", epoch(t.effectiveDate()));
     doc.put("meta_data", t.metaData());
     return finish(SearchCollections.TRANSACTIONS, doc, t.transactionId(), tenantId);
+  }
+
+  /** An identity as stored: tokenized fields stay tokens (ticket 29). */
+  static Map<String, Object> identity(Identity i, String tenantId) {
+    Map<String, Object> doc = new LinkedHashMap<>();
+    doc.put("identity_id", i.identityId());
+    put(doc, "identity_type", i.identityType());
+    put(doc, "organization_name", i.organizationName());
+    put(doc, "category", i.category());
+    put(doc, "first_name", i.firstName());
+    put(doc, "last_name", i.lastName());
+    put(doc, "other_names", i.otherNames());
+    put(doc, "gender", i.gender());
+    put(doc, "email_address", i.emailAddress());
+    put(doc, "phone_number", i.phoneNumber());
+    put(doc, "nationality", i.nationality());
+    put(doc, "street", i.street());
+    put(doc, "country", i.country());
+    put(doc, "state", i.state());
+    put(doc, "post_code", i.postCode());
+    put(doc, "city", i.city());
+    LocalDate dob = i.dob();
+    if (dob != null) {
+      doc.put("dob", dob.atStartOfDay(ZoneOffset.UTC).toEpochSecond());
+    }
+    doc.put("created_at", epoch(i.createdAt()));
+    doc.put("meta_data", i.metaData());
+    return finish(SearchCollections.IDENTITIES, doc, i.identityId(), tenantId);
   }
 
   /** Sets {@code id} and {@code tenant_id} and fills missing required fields (Blnk defaults). */
