@@ -62,6 +62,7 @@ public class InflightActionWriter {
   private final OutboxProperties outboxProperties;
   private final IdGenerator ids;
   private final Clock clock;
+  private final LedgerEvents ledgerEvents;
 
   public InflightActionWriter(
       TransactionRepository transactions,
@@ -71,7 +72,9 @@ public class InflightActionWriter {
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
       IdGenerator ids,
-      Clock clock) {
+      Clock clock,
+      LedgerEvents ledgerEvents) {
+    this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.inflight = inflight;
     this.balances = balances;
@@ -169,6 +172,8 @@ public class InflightActionWriter {
       throw e;
     }
     events(child, action);
+    // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
+    ledgerEvents.postTransactionHooks(List.of(child));
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 

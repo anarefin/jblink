@@ -236,6 +236,8 @@ public class QueuedBatchWriter {
     if (!eventIds.isEmpty()) {
       events.publishEvent(new OutboxEventsWritten(eventIds));
     }
+    // Ticket 27: the rejected copies' POST_TRANSACTION hook rows (the applied ones came above).
+    ledgerEvents.postTransactionHooks(rejectedCopies);
 
     Transaction leaderRow = TransactionRows.toModel(saved.get(0), false);
     List<Transaction> applied = new ArrayList<>();
