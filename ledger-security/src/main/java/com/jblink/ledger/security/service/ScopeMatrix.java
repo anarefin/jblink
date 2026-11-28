@@ -63,8 +63,15 @@ public final class ScopeMatrix {
     }
   }
 
-  /** Decides {@code method path} for {@code caller}; the master key may do anything. */
+  /**
+   * Decides {@code method path} for {@code caller}; the master key may do anything. {@code path} is
+   * the decoded path within the application, as the dispatcher routes it. A path that is not in
+   * canonical form (see {@link #isCanonical}) is refused to every caller: fail closed.
+   */
   public static Decision decide(Caller caller, String method, String path) {
+    if (!isCanonical(path)) {
+      return Decision.deny(ErrorCode.AUTH_UNKNOWN_RESOURCE, "Unknown resource type");
+    }
     if (!(caller instanceof Caller.ApiKey key)) {
       return Decision.GRANTED;
     }
@@ -113,6 +120,32 @@ public final class ScopeMatrix {
       return Optional.of(Scopes.READ);
     }
     return Optional.ofNullable(METHOD_TO_ACTION.get(method));
+  }
+
+  /**
+   * Whether {@code path} is a decoded, normalized path the table can judge unambiguously: it starts
+   * with {@code /}, has no empty (except a trailing one), {@code .} or {@code ..} segment, and no
+   * {@code ;}, {@code %}, backslash or control character.
+   */
+  public static boolean isCanonical(String path) {
+    if (!path.startsWith("/")) {
+      return false;
+    }
+    for (int i = 0; i < path.length(); i++) {
+      char c = path.charAt(i);
+      if (c == ';' || c == '%' || c == '\\' || Character.isISOControl(c)) {
+        return false;
+      }
+    }
+    String[] segments = path.substring(1).split("/", -1);
+    for (int i = 0; i < segments.length; i++) {
+      String segment = segments[i];
+      boolean trailing = i == segments.length - 1;
+      if ((segment.isEmpty() && !trailing) || segment.equals(".") || segment.equals("..")) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static boolean isReadQueryPath(String path) {
