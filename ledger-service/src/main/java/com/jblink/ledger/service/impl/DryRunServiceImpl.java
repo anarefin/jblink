@@ -47,7 +47,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -620,7 +619,8 @@ public class DryRunServiceImpl implements DryRunService {
             representative.row(), request.action(), request.amount(), request.preciseAmount());
     String reference = request.reference();
     if (reference != null) {
-      Optional<Transaction> replayed = replayAll(request.action(), reference, requested, found);
+      Optional<Transaction> replayed =
+          InflightServiceImpl.replayAll(inflightLegs, request, reference, found);
       if (replayed.isPresent()) {
         d.replayedAs(replayed.get().transactionId());
         return;
@@ -637,7 +637,15 @@ public class DryRunServiceImpl implements DryRunService {
           InflightKeys.childReference(
               leg.row().transactionId(), request.action(), reference, null, found.size());
       try {
-        settleLeg(d, set, leg, request.action(), requested, childReference, found.size());
+        settleLeg(
+            d,
+            set,
+            leg,
+            request.action(),
+            InflightLegs.requested(
+                leg.row(), request.action(), request.amount(), request.preciseAmount()),
+            childReference,
+            found.size());
         settled = true;
       } catch (LedgerException e) {
         if (!InflightServiceImpl.terminal(e)) {
@@ -649,29 +657,6 @@ public class DryRunServiceImpl implements DryRunService {
       d.wouldApply = false;
       d.notes.add("every leg is already final; the worker settles nothing");
     }
-  }
-
-  private Optional<Transaction> replayAll(
-      InflightAction action,
-      String reference,
-      @Nullable BigInteger requested,
-      List<InflightLegs.Leg> found) {
-    Transaction first = null;
-    for (InflightLegs.Leg leg : found) {
-      String childReference =
-          InflightKeys.childReference(
-              leg.row().transactionId(), action, reference, null, found.size());
-      Optional<Transaction> child =
-          inflightLegs.replay(
-              Objects.requireNonNull(childReference), leg.row().transactionId(), action, requested);
-      if (child.isEmpty()) {
-        return Optional.empty();
-      }
-      if (first == null) {
-        first = child.get();
-      }
-    }
-    return Optional.ofNullable(first);
   }
 
   /**

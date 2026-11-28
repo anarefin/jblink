@@ -154,7 +154,7 @@ public class InflightServiceImpl implements InflightService {
             representative.row(), request.action(), request.amount(), request.preciseAmount());
     String reference = request.reference();
     if (reference != null) {
-      Optional<Transaction> replayed = replayAll(request.action(), reference, requested, found);
+      Optional<Transaction> replayed = replayAll(legs, request, reference, found);
       if (replayed.isPresent()) {
         return InflightActionResult.applied(replayed.get());
       }
@@ -165,7 +165,11 @@ public class InflightServiceImpl implements InflightService {
             tenant,
             request.transactionId(),
             request.action(),
-            requested,
+            // IF-5: the worker converts amount at each leg's precision, as actNow does.
+            request.action() == InflightAction.COMMIT ? request.preciseAmount() : null,
+            request.action() == InflightAction.COMMIT && request.preciseAmount() == null
+                ? request.amount()
+                : null,
             reference,
             reference == null ? ids.next("act") : reference,
             clock.instant());
@@ -181,20 +185,27 @@ public class InflightServiceImpl implements InflightService {
     return InflightActionResult.queued(hold);
   }
 
-  /** The earlier children of {@code reference} on every leg, if it settled them all (IF-8). */
-  private Optional<Transaction> replayAll(
-      InflightAction action,
+  /**
+   * The earlier children of {@code reference} on every leg, if it settled them all (IF-8); each
+   * leg's requested amount at its own precision (IF-5). Shared with the dry run.
+   */
+  static Optional<Transaction> replayAll(
+      InflightLegs legs,
+      InflightActionRequest request,
       String reference,
-      @Nullable BigInteger requested,
       List<InflightLegs.Leg> found) {
     Transaction first = null;
     for (InflightLegs.Leg leg : found) {
       String childReference =
           InflightKeys.childReference(
-              leg.row().transactionId(), action, reference, null, found.size());
+              leg.row().transactionId(), request.action(), reference, null, found.size());
       Optional<Transaction> child =
           legs.replay(
-              Objects.requireNonNull(childReference), leg.row().transactionId(), action, requested);
+              Objects.requireNonNull(childReference),
+              leg.row().transactionId(),
+              request.action(),
+              InflightLegs.requested(
+                  leg.row(), request.action(), request.amount(), request.preciseAmount()));
       if (child.isEmpty()) {
         return Optional.empty();
       }
@@ -272,7 +283,8 @@ public class InflightServiceImpl implements InflightService {
                   task.tenantId(),
                   leg.row(),
                   task.action(),
-                  task.preciseAmount(),
+                  InflightLegs.requested(
+                      leg.row(), task.action(), task.amount(), task.preciseAmount()),
                   childReference,
                   false);
           if (first == null) {
