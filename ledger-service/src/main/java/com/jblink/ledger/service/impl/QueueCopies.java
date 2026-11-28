@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 public final class QueueCopies {
 
   /** Set on the QUEUED parent to its own id (Blnk parity); the queue copy inherits it. */
-  public static final String QUEUED_PARENT_TRANSACTION = "QUEUED_PARENT_TRANSACTION";
+  public static final String QUEUED_PARENT_TRANSACTION =
+      com.jblink.ledger.service.domain.ServerOwnedFlags.QUEUED_PARENT_TRANSACTION;
 
   public static final String REFERENCE_SUFFIX = "_q";
 

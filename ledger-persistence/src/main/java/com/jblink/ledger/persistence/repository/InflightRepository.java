@@ -19,17 +19,19 @@ import org.springframework.stereotype.Repository;
 public class InflightRepository {
 
   /**
-   * The INFLIGHT rows {@code id} names: the row itself, the rows whose parent it is (the queue copy
-   * of a queued hold, the legs of a sync split), and the rows that carry it as {@code
-   * QUEUED_PARENT_TRANSACTION} (the queue copies of a queued split's legs). Oldest first, which is
-   * leg order.
+   * The INFLIGHT rows {@code id} names, matched on the server-set {@code parent_transaction} column
+   * only (never on client-writable {@code meta_data}): the row itself, its children (the queue copy
+   * of a queued hold, the legs of a sync split), and the children of its QUEUED children (the queue
+   * copies of a queued split's legs). Oldest first, which is leg order.
    */
   static final String LEGS =
       """
       SELECT * FROM ledger.transactions
-      WHERE (transaction_id = :id OR parent_transaction = :id
-             OR meta_data->>'QUEUED_PARENT_TRANSACTION' = :id)
-        AND status = 'INFLIGHT'
+      WHERE status = 'INFLIGHT'
+        AND (transaction_id = :id
+             OR parent_transaction = :id
+             OR parent_transaction IN (SELECT q.transaction_id FROM ledger.transactions q
+                                       WHERE q.parent_transaction = :id AND q.status = 'QUEUED'))
       ORDER BY created_at, transaction_id
       """;
 

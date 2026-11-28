@@ -30,7 +30,10 @@ public class MetadataRepository {
 
   /** D-9, 03 §15: the flag keys never reach a transaction row, whatever the caller strips. */
   private static final String TRANSACTION_PATCH =
-      "(" + PATCH + " - 'allow_overdraft' - 'overdraft_limit' - 'inflight' - 'atomic')";
+      "("
+          + PATCH
+          + " - 'allow_overdraft' - 'overdraft_limit' - 'inflight' - 'atomic'"
+          + " - 'QUEUED_PARENT_TRANSACTION')";
 
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 

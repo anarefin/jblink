@@ -424,19 +424,26 @@ class TransactionsIT {
     as(master).body(body).post("/transactions").then().statusCode(201);
   }
 
-  // Ticket 20 adds holds (the queued path is covered by QueuedTransactionsIT, ticket 13).
+  // TestInflightTransactionFlowWithSkipQueue (IF-1, TE-3): a sync hold answers 201 INFLIGHT and
+  // moves only the inflight sums (ticket 20; commit and void are InflightTransactionsIT).
   @Test
-  void inflightRequestsAreRefusedUntilTheirTicket() {
-    Map<String, Object> body = txn(balance("USD"), balance("USD"), "ref_" + UUID.randomUUID());
+  void aSyncHoldAnswers201Inflight() {
+    String src = balance("USD");
+    String dst = balance("USD");
+    Map<String, Object> body = txn(src, dst, "ref_" + UUID.randomUUID());
     body.put("amount", 1);
     body.put("skip_queue", true);
     body.put("inflight", true);
+    body.put("allow_overdraft", true);
     as(master)
         .body(body)
         .post("/transactions")
         .then()
-        .statusCode(400)
-        .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"));
+        .statusCode(201)
+        .body("status", equalTo("INFLIGHT"))
+        .body("inflight", equalTo(true));
+    balanceOf(src).body("inflight_debit_balance", equalTo(100)).body("balance", equalTo(0));
+    balanceOf(dst).body("inflight_credit_balance", equalTo(100)).body("balance", equalTo(0));
   }
 
   @Test

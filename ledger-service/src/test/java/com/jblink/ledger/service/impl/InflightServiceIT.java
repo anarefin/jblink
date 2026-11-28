@@ -13,6 +13,7 @@ import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InProcessInflightActionQueue;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
+import com.jblink.ledger.service.MetadataService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.SplitTransactionService;
 import com.jblink.ledger.service.TenantService;
@@ -27,6 +28,7 @@ import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
 import com.jblink.ledger.service.model.NewTenant;
+import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
@@ -82,6 +84,7 @@ class InflightServiceIT {
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
   @Autowired TenantService tenants;
+  @Autowired MetadataService metadata;
   @Autowired InProcessInflightActionQueue queue;
   @Autowired MeterRegistry meters;
 
@@ -535,6 +538,51 @@ class InflightServiceIT {
         () -> now(split.transaction().transactionId(), InflightAction.VOID, null, null),
         ErrorCode.TXN_ALREADY_COMMITTED,
         "already committed");
+  }
+
+  // Security: QUEUED_PARENT_TRANSACTION is server-owned. A client that plants it, at create or
+  // through a metadata update, does not make its own hold a leg of another hold's action.
+  @Test
+  void aClientPlantedQueuedParentLinkHasNoEffectOnAnotherHoldsAction() {
+    Transaction victim = hold("100");
+    Map<String, Object> planted = Map.of("QUEUED_PARENT_TRANSACTION", victim.transactionId());
+    NewTransaction base =
+        TransactionServiceIT.txn("50", src, dst).allowOverdraft().inflight().build();
+    Transaction atCreate = as(() -> transactions.record(withMeta(base, planted)));
+    Transaction patched = hold("30");
+    as(() -> metadata.update(patched.transactionId(), planted));
+    assertThat(atCreate.metaData()).doesNotContainKey("QUEUED_PARENT_TRANSACTION");
+
+    now(victim.transactionId(), InflightAction.COMMIT, null, null);
+    assertThatThrownBy(() -> queued(victim.transactionId(), InflightAction.VOID, null, null))
+        .isInstanceOf(LedgerException.class);
+
+    assertThat(children(victim.transactionId())).containsExactly("APPLIED");
+    assertThat(children(atCreate.transactionId())).isEmpty();
+    assertThat(children(patched.transactionId())).isEmpty();
+    assertBalances(-10_000, -8000, 10_000, 8000);
+  }
+
+  private static NewTransaction withMeta(NewTransaction t, Map<String, Object> metaData) {
+    return new NewTransaction(
+        t.amount(),
+        t.preciseAmount(),
+        t.precision(),
+        t.reference(),
+        t.description(),
+        t.currency(),
+        t.source(),
+        t.destination(),
+        t.allowOverdraft(),
+        t.overdraftLimit(),
+        t.inflight(),
+        t.atomic(),
+        t.skipQueue(),
+        t.effectiveDate(),
+        t.scheduledFor(),
+        t.inflightExpiryDate(),
+        t.inflightCommitDate(),
+        metaData);
   }
 
   private Transaction hold(String amount) {
