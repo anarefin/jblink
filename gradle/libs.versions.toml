@@ -6,7 +6,6 @@ springdoc = "3.2.0"
 mapstruct = "1.6.3"
 bucket4j = "8.23.0"
 shedlock = "7.12.0"
-typesense = "2.1.0"
 awssdk = "2.59.10"
 archunit = "1.5.1"
 jqwik = "1.10.2"
@@ -27,7 +26,6 @@ bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bu
 bucket4j-redisson = { module = "com.bucket4j:bucket4j_jdk17-redisson", version.ref = "bucket4j" }
 shedlock-spring = { module = "net.javacrumbs.shedlock:shedlock-spring", version.ref = "shedlock" }
 shedlock-redis = { module = "net.javacrumbs.shedlock:shedlock-provider-redis-spring", version.ref = "shedlock" }
-typesense = { module = "org.typesense:typesense-java", version.ref = "typesense" }
 awssdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "awssdk" }
 awssdk-kms = { module = "software.amazon.awssdk:kms" }
 awssdk-s3 = { module = "software.amazon.awssdk:s3" }

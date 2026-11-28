@@ -155,5 +155,43 @@ public final class RedisKeys {
     public static String reindexAllRunning() {
       return ROOT + "reindex:all:running";
     }
+
+    // ------------------------------------------------ queues of tickets 26-40 (entries name their
+    // tenant, ruling 9)
+
+    /** The webhook delivery stream ({@code BLNK_QUEUE_WEBHOOK}; ticket 26). */
+    public static String webhookStream() {
+      return ROOT + "q:webhook";
+    }
+
+    /** The backoff ZSET of failed webhook deliveries waiting for their next attempt. */
+    public static String webhookDelayed() {
+      return ROOT + "q:webhook-delayed";
+    }
+
+    /** Webhook deliveries that failed their last attempt. */
+    public static String webhookDeadLetters() {
+      return ROOT + "q:webhook:dlq";
+    }
+
+    /** The hook call stream; pre- and post-transaction calls share it (ticket 27). */
+    public static String hookStream() {
+      return ROOT + "q:hook";
+    }
+
+    /** The backoff ZSET of failed hook calls waiting for their next attempt. */
+    public static String hookDelayed() {
+      return ROOT + "q:hook-delayed";
+    }
+
+    /** The search indexing stream (ticket 33). */
+    public static String indexStream() {
+      return ROOT + "q:index";
+    }
+
+    /** Held by the instance creating or patching the Typesense collections (ticket 33). */
+    public static String searchSchemaLock() {
+      return ROOT + "lock:job:search-schema";
+    }
   }
 }

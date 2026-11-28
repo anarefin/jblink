@@ -1,7 +1,7 @@
 package com.jblink.ledger.queue.config;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.queue.hook.HookDispatcher;
-import com.jblink.ledger.queue.hook.HookStream;
 import com.jblink.ledger.queue.hook.HookWorker;
 import com.jblink.ledger.queue.hook.RedisHookCache;
 import com.jblink.ledger.queue.hook.RedisHookQueue;
@@ -33,7 +33,7 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(HookQueueProperties.class)
 public class QueueHookConfiguration {
 
-  /** The metric tag and lock suffix of {@link HookStream#DELAYED}. */
+  /** The metric tag and lock suffix of {@code RedisKeys.Global.hookDelayed()}. */
   public static final String DELAYED_NAME = "hook-delayed";
 
   @Bean
@@ -53,7 +53,7 @@ public class QueueHookConfiguration {
 
   @Bean
   DelayedQueue hookRetryQueue(RedissonClient redisson) {
-    return new DelayedQueue(redisson, HookStream.DELAYED);
+    return new DelayedQueue(redisson, RedisKeys.Global.hookDelayed());
   }
 
   @Bean

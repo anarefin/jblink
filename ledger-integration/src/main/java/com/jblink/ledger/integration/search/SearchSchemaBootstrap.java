@@ -1,5 +1,6 @@
 package com.jblink.ledger.integration.search;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -20,8 +21,6 @@ import org.springframework.context.SmartLifecycle;
  * schema-retry-backoff}. It also creates the search-only parent of the scoped search keys.
  */
 public class SearchSchemaBootstrap implements SmartLifecycle {
-
-  static final String LOCK = "ledger:lock:job:search-schema";
 
   private static final Logger log = LoggerFactory.getLogger(SearchSchemaBootstrap.class);
 
@@ -67,7 +66,7 @@ public class SearchSchemaBootstrap implements SmartLifecycle {
   }
 
   public boolean runAsLeader() {
-    RLock lock = redisson.getLock(LOCK);
+    RLock lock = redisson.getLock(RedisKeys.Global.searchSchemaLock());
     try {
       if (!lock.tryLock(0, TimeUnit.MILLISECONDS)) {
         log.info("another instance migrates the typesense collections");

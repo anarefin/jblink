@@ -1,5 +1,6 @@
 package com.jblink.ledger.integration.search;
 
+import com.jblink.ledger.queue.index.IndexWorker;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -32,6 +33,17 @@ public record SearchProperties(
     @DefaultValue("5") int schemaAttempts,
     @DefaultValue("2s") Duration schemaRetryBackoff,
     @DefaultValue("1h") Duration refreshDedupTtl) {
+
+  /** The settings of the queue's index workers, polling up to {@code pollTimeout}. */
+  public IndexWorker.Options indexWorkerOptions(Duration pollTimeout) {
+    return new IndexWorker.Options(
+        indexConsumers,
+        indexBatchSize,
+        indexMaxAttempts,
+        visibilityTimeout,
+        backpressureRetryInterval,
+        pollTimeout);
+  }
 
   /**
    * The Typesense server.

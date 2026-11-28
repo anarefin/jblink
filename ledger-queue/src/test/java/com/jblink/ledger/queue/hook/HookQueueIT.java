@@ -176,7 +176,7 @@ class HookQueueIT {
 
   private List<Map<String, String>> entriesFor(String transactionId) {
     return redisson
-        .<String, String>getStream(HookStream.STREAM, StringCodec.INSTANCE)
+        .<String, String>getStream(RedisKeys.Global.hookStream(), StringCodec.INSTANCE)
         .range(StreamRangeArgs.startId(StreamMessageId.MIN).endId(StreamMessageId.MAX))
         .values()
         .stream()

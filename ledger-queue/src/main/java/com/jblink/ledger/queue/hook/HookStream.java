@@ -1,16 +1,11 @@
 package com.jblink.ledger.queue.hook;
 
 /**
- * The hook call queue (08 §2; ticket 27): its Redis keys (ruling 9: global, each entry names its
- * tenant), entry fields and metrics.
+ * The hook call queue (08 §2; ticket 27): its entry fields and metrics. Its Redis keys (global,
+ * each entry names its tenant; ruling 9) are {@code RedisKeys.Global.hookStream} and {@code
+ * hookDelayed}.
  */
 public final class HookStream {
-
-  /** The call stream; pre- and post-transaction calls share it. */
-  public static final String STREAM = "ledger:q:hook";
-
-  /** The backoff ZSET of failed calls waiting for their next attempt. */
-  public static final String DELAYED = "ledger:q:hook-delayed";
 
   public static final String TENANT_ID = "tenant_id";
   public static final String HOOK_ID = "hook_id";

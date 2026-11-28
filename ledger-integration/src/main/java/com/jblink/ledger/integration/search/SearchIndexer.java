@@ -1,6 +1,7 @@
 package com.jblink.ledger.integration.search;
 
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.service.SearchIndexing;
 import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.IndexTask;
 import java.util.ArrayList;
@@ -61,6 +62,19 @@ public class SearchIndexer {
   }
 
   private record Doc(String collection, String id) {}
+
+  /** This indexer as the queue's {@link SearchIndexing} port. */
+  public SearchIndexing asPort() {
+    return tasks -> {
+      Result r = index(tasks);
+      TypesenseException cause = r.cause();
+      return new SearchIndexing.Result(
+          r.backpressure(),
+          cause != null && cause.isBackpressure(),
+          cause == null ? null : cause.getMessage(),
+          r.failed());
+    };
+  }
 
   public Result index(List<IndexTask> tasks) {
     Map<Doc, Map<String, Object>> docs = new LinkedHashMap<>();

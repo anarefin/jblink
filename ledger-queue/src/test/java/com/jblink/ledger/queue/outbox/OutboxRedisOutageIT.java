@@ -6,7 +6,8 @@ import static org.awaitility.Awaitility.await;
 import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.tenant.TenantContext;
-import com.jblink.ledger.queue.producer.WebhookStream;
+import com.jblink.ledger.common.util.RedisKeys;
+import com.jblink.ledger.queue.webhook.WebhookStream;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.TenantService;
@@ -201,7 +202,8 @@ class OutboxRedisOutageIT {
         .untilAsserted(() ->
             assertThat(
                     redisson
-                        .<String, String>getStream(WebhookStream.STREAM, StringCodec.INSTANCE)
+                        .<String, String>getStream(
+                            RedisKeys.Global.webhookStream(), StringCodec.INSTANCE)
                         .range(
                             StreamRangeArgs.startId(StreamMessageId.MIN).endId(StreamMessageId.MAX))
                         .values())
