@@ -280,16 +280,24 @@ class TransactionServiceIT {
         "Balance with ID 'bln_missing' not found");
   }
 
-  // Ticket 20 brings holds; until then they are refused loudly (the queued path is ticket 13's
-  // QueuedTransactionServiceIT).
+  // IF-1, TE-3 (TestInflightTransactionFlowWithSkipQueue): a sync hold is stored INFLIGHT and
+  // moves only the inflight sums.
   @Test
-  void inflightTransactionsAreNotAvailableYet() {
+  void aSyncHoldIsStoredInflightAndMovesOnlyTheInflightSums() {
     String src = balance("USD", null);
     String dst = balance("USD", null);
-    assertCode(
-        () -> record(txn("1", src, dst).allowOverdraft().inflight().build()),
-        ErrorCode.TXN_VALIDATION_ERROR,
-        "inflight");
+
+    Transaction hold = record(txn("10", src, dst).allowOverdraft().inflight().build());
+
+    assertThat(hold.status()).isEqualTo(TransactionStatus.INFLIGHT);
+    assertThat(hold.inflight()).isTrue();
+    Balance source = get(src);
+    Balance destination = get(dst);
+    assertThat(source.inflightDebitBalance()).isEqualTo(BigInteger.valueOf(1000));
+    assertThat(source.inflightBalance()).isEqualTo(BigInteger.valueOf(-1000));
+    assertThat(source.balance()).isZero();
+    assertThat(destination.inflightCreditBalance()).isEqualTo(BigInteger.valueOf(1000));
+    assertThat(destination.balance()).isZero();
   }
 
   // 09 §2.
@@ -371,6 +379,8 @@ class TransactionServiceIT {
     private boolean skipQueue = true;
     private boolean inflight;
     private @Nullable Instant effectiveDate;
+    private @Nullable Instant inflightExpiryDate;
+    private @Nullable Instant inflightCommitDate;
 
     Builder(String amount, String source, String destination) {
       this.amount = amount;
@@ -408,6 +418,16 @@ class TransactionServiceIT {
       return this;
     }
 
+    Builder expiresAt(Instant value) {
+      inflightExpiryDate = value;
+      return this;
+    }
+
+    Builder commitsAt(Instant value) {
+      inflightCommitDate = value;
+      return this;
+    }
+
     NewTransaction build() {
       return new NewTransaction(
           new BigDecimal(amount),
@@ -425,8 +445,8 @@ class TransactionServiceIT {
           skipQueue,
           effectiveDate,
           null,
-          null,
-          null,
+          inflightExpiryDate,
+          inflightCommitDate,
           Map.of());
     }
   }
