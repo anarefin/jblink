@@ -5,6 +5,7 @@ import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.LineageMappingRow;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
+import com.jblink.ledger.persistence.repository.InflightRepository;
 import com.jblink.ledger.persistence.repository.LineageRepository;
 import com.jblink.ledger.persistence.repository.MetadataRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
@@ -50,13 +51,16 @@ public class LineageStore {
   private final LineageRepository lineage;
   private final MetadataRepository metadata;
   private final ApplicationEventPublisher events;
+  private final InflightRepository inflight;
 
   public LineageStore(
       TransactionRepository transactions,
       BalanceRepository balances,
       LineageRepository lineage,
       MetadataRepository metadata,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      InflightRepository inflight) {
+    this.inflight = inflight;
     this.transactions = transactions;
     this.balances = balances;
     this.lineage = lineage;
@@ -81,7 +85,11 @@ public class LineageStore {
                 b.getAllocationStrategy()));
   }
 
-  /** {@code debit_balance − credit_balance} of each shadow balance: what is still unspent. */
+  /**
+   * {@code debit_balance − credit_balance − inflight_credit_balance} of each shadow balance: what
+   * is still unspent and not held by an inflight release (ticket 38), so two holds never allocate
+   * the same funds.
+   */
   @Transactional(readOnly = true)
   public Map<String, BigInteger> available(Collection<String> shadowBalanceIds) {
     Map<String, BigInteger> result = new LinkedHashMap<>();
@@ -165,7 +173,95 @@ public class LineageStore {
   }
 
   private static BigInteger available(BalanceEntity shadow) {
-    return shadow.getDebitBalance().subtract(shadow.getCreditBalance());
+    return shadow
+        .getDebitBalance()
+        .subtract(shadow.getCreditBalance())
+        .subtract(shadow.getInflightCreditBalance());
+  }
+
+  /**
+   * An inflight shadow of a parent (ticket 38) as the shadow follower needs it.
+   *
+   * @param committedByOthers what children other than this action's own already committed
+   */
+  record InflightShadow(
+      String transactionId,
+      BigInteger preciseAmount,
+      String lineageType,
+      String provider,
+      String allocation,
+      boolean voided,
+      BigInteger committedByOthers) {
+
+    BigInteger remaining() {
+      return voided
+          ? BigInteger.ZERO
+          : preciseAmount.subtract(committedByOthers).max(BigInteger.ZERO);
+    }
+  }
+
+  /**
+   * The INFLIGHT shadows of {@code parentId} (found by {@code _shadow_for}), each with what it
+   * still holds apart from the child {@code actionId} gives it, so a repeat of one action computes
+   * the same shares.
+   */
+  @Transactional(readOnly = true)
+  public List<InflightShadow> inflightShadows(String parentId, String actionId) {
+    return lineage.inflightShadows(parentId).stream()
+        .map(t -> {
+          Map<String, Object> meta = t.getMetaData();
+          return new InflightShadow(
+              t.getTransactionId(),
+              t.getPreciseAmount(),
+              String.valueOf(meta.getOrDefault("_lineage_type", "")),
+              String.valueOf(meta.getOrDefault(Lineage.PROVIDER_META_KEY, "")),
+              String.valueOf(meta.getOrDefault("_allocation", "")),
+              inflight.voided(t.getTransactionId()),
+              lineage.committedExcept(
+                  t.getTransactionId(),
+                  Lineage.shadowActionReference(actionId, t.getTransactionId())));
+        })
+        .toList();
+  }
+
+  /**
+   * Whether the parent's own lineage event (dedup key = its id) is stored and not delivered yet:
+   * pending, processing, or parked {@code failed}. Its shadows may not exist yet.
+   */
+  @Transactional(readOnly = true)
+  public boolean lineageUndelivered(String transactionId) {
+    return lineage.eventStatus(transactionId).filter(s -> !"completed".equals(s)).isPresent();
+  }
+
+  /** The reference of a shadow's commit or void is held by a row that is not that child. */
+  static final class StepTaken extends IllegalStateException {
+    private static final long serialVersionUID = 1L;
+
+    StepTaken(String reference, String shadowId) {
+      super(
+          "reference "
+              + reference
+              + " is held by a transaction that is not a child of "
+              + shadowId);
+    }
+  }
+
+  /**
+   * Whether the commit or void of {@code shadowId} under {@code reference} was written; matched on
+   * the server-set {@code parent_transaction} only.
+   *
+   * @throws StepTaken another transaction holds the reference
+   */
+  @Transactional(readOnly = true)
+  public boolean shadowActionWritten(String reference, String shadowId) {
+    Optional<TransactionEntity> found = transactions.findByReference(reference);
+    if (found.isEmpty()) {
+      return false;
+    }
+    if (!shadowId.equals(found.get().getParentTransaction())) {
+      throw new StepTaken(reference, shadowId);
+    }
+    return true;
   }
 
   private static Original original(TransactionEntity t) {

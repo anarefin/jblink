@@ -1,0 +1,14 @@
+{
+  "balance_id": "bln_0b5a8b8c-6b8e-4c39-9a57-1c2b3d4e5f60",
+  "total_with_lineage": 10000,
+  "aggregate_balance_id": "bln_4f2d1a3b-2c1d-4e5f-8a9b-0c1d2e3f4a5b",
+  "providers": [
+    {
+      "provider": "stripe",
+      "amount": 10000,
+      "available": 10000,
+      "spent": 0,
+      "shadow_balance_id": "bln_7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928"
+    }
+  ]
+}

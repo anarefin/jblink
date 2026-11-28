@@ -86,6 +86,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapCoalescingAndHotLane(environment, mapped);
     mapBackpressure(environment, mapped);
     mapReconciliationUpload(environment, mapped);
+    mapReconciliationRun(environment, mapped);
     mapWebhook(environment, mapped);
     mapTokenization(environment, mapped);
     mapHashChain(environment, mapped);
@@ -241,6 +242,28 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
         throw new IllegalStateException(
             "BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL is not a duration: " + e.getMessage(), e);
       }
+    }
+  }
+
+  /** 09 §1.1 reconciliation run settings (ticket 36); the delay is whole seconds as in Blnk. */
+  private static void mapReconciliationRun(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String strategy = environment.getProperty("BLNK_RECONCILIATION_DEFAULT_STRATEGY");
+    if (strategy != null && !strategy.isBlank()) {
+      mapped.put("ledger.reconciliation.default-strategy", strategy.strip());
+    }
+    String interval = environment.getProperty("BLNK_RECONCILIATION_PROGRESS_INTERVAL");
+    if (interval != null && !interval.isBlank()) {
+      mapped.put("ledger.reconciliation.progress-interval", interval.strip());
+    }
+    String retries = environment.getProperty("BLNK_RECONCILIATION_MAX_RETRIES");
+    if (retries != null && !retries.isBlank()) {
+      mapped.put("ledger.reconciliation.max-retries", retries.strip());
+    }
+    String delay = environment.getProperty("BLNK_RECONCILIATION_RETRY_DELAY");
+    if (delay != null && !delay.isBlank()) {
+      String d = delay.strip();
+      mapped.put("ledger.reconciliation.retry-delay", d.matches("\\d+") ? d + "s" : d);
     }
   }
 

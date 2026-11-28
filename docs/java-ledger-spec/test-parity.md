@@ -558,6 +558,30 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
 | (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
 
+## `reconciliation_test.go`, `reconciliation_matching_test.go`, `reconciliation_engine_test.go`, `api/reconciliation_api_test.go` run cases (ticket 36)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestMatchingRules` (amount/date drift, partial description and reference, currency, multiple criteria, non-matching) | `ReconciliationMatcherTest.amountMatchingWithDrift`, `dateMatchingWithDrift`, `descriptionAndReferencePartialMatching`, `currencyExactMatching`, `multipleCriteriaMatching`, `nonMatchingRule` | Ported |
+| `TestRecon_MatchesGroupAmount_*`, `TestRecon_AmountDriftFractionSemantics`, `TestRecon_NegativeAmountsMatchWithinDrift` | `ReconciliationMatcherTest.amountEqualsBoundaries`, `amountGreaterAndLessThanAreStrictAndContainsNeverMatches` | Changed: drift scales the **external** amount (`|ext − int| ≤ drift × |ext|`, ticket 36), so the boundary rows are restated against the external side |
+| `TestRecon_MatchesGroupDate_*`, `TestRecon_DateDriftComparesFractionalSeconds`, `TestRecon_DateOperatorsAlignedWithValidation` | `ReconciliationMatcherTest.dateEqualsBoundaries`, `dateGreaterAndLessThanCompareTheExternalDateStrictly` | Ported (`after`/`before` are not valid operators here; `greater_than`/`less_than` are) |
+| `TestRecon_MatchesString_*`, `TestRecon_MatchesCurrency`, `TestRecon_DominantCurrency` | `ReconciliationMatcherTest.stringEqualsIsCaseInsensitiveAndMatchesAnyGroupPart`, `containsUsesContainmentThenLevenshteinSimilarity`, `currencyIsCaseInsensitiveAndAMixedGroupPasses` | Ported (Levenshtein over code points, not bytes) |
+| (new) `contains` on 64 KB statement fields stays bounded (first 255 code points, length-gap short cut, banded Levenshtein) | `ReconciliationMatcherTest.containsOnLargeFieldsStaysFast`, `levenshteinBandMatchesTheFullDistanceWithinTheBound` | New (review finding) |
+| `TestRecon_MatchesRules_EdgeCases`, `TestRecon_MatchesGroup_SumAndEarliestDate` | `ReconciliationMatcherTest.ruleSetEdgeCases`, `aGroupSumsAmountsTakesTheEarliestDateAndJoinsTexts` | Ported |
+| `TestRecon_CalculateMatchingBounds` | `ReconciliationMatcherTest.boundsWidenAcrossRulesAndAreDroppedWhenARuleHasNoSuchCriterion` | Changed: a bound is dropped when some rule lacks that criterion (Blnk would wrongly exclude that rule's matches) |
+| `TestRecon_OneToOne_ExactMatchAndQueryBounds`, `TestRecon_OneToOne_DriftBoundary`, `TestReconciliationEdgeCases` (no internal match) | `ReconciliationRunIT.oneToOneMatchesWithinDriftOnceEachAndStampsMetadata`, `aDriftOfZeroNeedsTheExactAmountAndCurrencyMustAgree` | Ported |
+| `TestOneToManyReconciliation`, `TestOneToManyReconciliationNoMatches`, `TestRecon_OneToManyReportsUnmatchedWhenNoGroupsExist`, `TestRecon_MatchSingleTransaction_ConsumesGroupAndOrientsIDs` | `ReconciliationRunIT.oneToManyMatchesAGroupBySummedAmount`, `oneToManyWithNoMatchingGroupLeavesTheExternalUnmatched` | Ported (`meta_data.<key>` grouping is new) |
+| `TestManyToOneReconciliationUsesUploadID`, `TestRecon_ProcessTransactions_UsesInternalSourceForManyToOne` | `ReconciliationRunIT.manyToOneMatchesAGroupOfExternalsToOneInternal` | Changed: external **groups** are the unit (08 §5.3), so misses are external ids |
+| `TestRecon_Process_DryRunSkipsPersistence`, `TestRecon_StartReconciliation_DryRunCompletes`, `TestRecon_FinalizeReconciliation_DryRun` | `ReconciliationRunIT.aDryRunCountsButLeavesTransactionMetadataUntouched` | Changed: a dry run still records matches and misses (counts, resume); only the metadata stamp is skipped |
+| `TestRecon_Process_RecordsMatchesUnmatchedAndMetadata`, `TestRecon_FinalizeReconciliation_NonDryRun` | `ReconciliationRunIT.oneToOneMatchesWithinDriftOnceEachAndStampsMetadata` | Ported |
+| `TestRecon_Process_SavesProgressAtInterval`, `TestRecon_LoadReconciliationProgress`, `TestRecon_InitializeReconciliationProgress` | `ReconciliationRunIT.aRunKilledMidWayResumesFromItsCheckpointWithoutDoubleCounting` | Ported; the checkpoint commits with its step, so a kill mid-step redoes only that step |
+| `TestRecon_StartReconciliation_ProcessFailureMarksFailed`, `TestRecon_ProcessReconciliation_TransactionFetchError` | `ReconciliationRunIT.aRunWhoseStepKeepsFailingIsMarkedFailedAfterTheRetries` | Ported (after `max-retries`) |
+| `TestRecon_ProcessReconciliation_RuleFetchError`, `TestStartReconciliation` (missing rules / unknown rule) | `ReconciliationRunIT.startValidatesItsRequest` | Changed: rules are loaded (and snapshotted) at start, so an unknown rule is 404 `RECON_RULE_NOT_FOUND` at once |
+| `TestInstantReconciliation` (empty list, missing rules), `TestRecon_StartInstantReconciliation_*` | `ReconciliationRunIT.startInstantValidatesItsRequestAndDefaultsTheStrategy`, `ReconciliationWorkerIT.anInstantRunIsReconciledAsynchronously` | Ported; an omitted strategy is `default-strategy` |
+| `TestGetReconciliation` | `ReconciliationRunIT.getIsTenantScoped` | Ported (`RECON_NOT_FOUND`, also for another tenant's id) |
+| `TestRecon_ProcessTransactionInBatches`-style worker run (10 §4 reconciliation-run E2E) | `ReconciliationWorkerIT.anUploadedStatementIsReconciledAsynchronously` | Ported as a full-stack Testcontainers IT (no compose E2E harness exists) |
+| `TestRecon_CreateReconciler_Dispatch`, `TestRecon_CreateTransactionProcessor`, `TestRecon_GetResults`, `TestRecon_Process_Record*ErrorPropagates`, `TestRecon_ProgressSaveErrorIsNonFatal` | — | Not applicable: mock-level internals; each step is one transaction, so any write error fails (and retries) the step |
+
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
 
 | Go scenario | Java test | Status |
@@ -633,6 +657,27 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
 
+## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCreateAccount` (core), `TestCreateAccount_Success` (database) | `AccountServiceIT.anAccountOnAnExistingBalanceTakesTheBalancesLedgerIdentityAndCurrency`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InBlnksShapeAndEmbedsOnRequest` | Ported; the balance's ledger, identity and currency override the request |
+| (new, D-7) no `balance_id` creates a balance in the same transaction | `AccountServiceIT.withoutABalanceIdANewBalanceIsCreatedAndAnnounced`, `aNumberIsUniqueInTheTenantAndADuplicateLeavesNoBalanceBehind`, `AccountsIT.withoutABalanceIdANewBalanceIsCreatedForTheAccount` | New (`balance.created` WEBHOOK row) |
+| `applyAccountName` | `AccountServiceIT.theNameDefaultsToTheOrganisationElseFirstAndLastName` | Ported (organisation name if set, else first + last name) |
+| `TestCreateAccountWithExternalGenerator` | `AccountServiceIT.aMissingNumberOrBankNameComesFromTheGeneratorOutsideTheTransaction`, `HttpAccountNumberGeneratorTest.aGetWithTheConfiguredHeadersReturnsTheNumberAndBankName`, `AccountsIT.aMissingNumberComesFromTheGeneratorWithItsAuthorizationHeader` | Ported; called only for a missing number or bank name, before the DB transaction |
+| (new) generator error, timeout, bad body | `HttpAccountNumberGeneratorTest.aNon2xxAnswerFailsWithoutEchoingTheBody`, `aSlowGeneratorTimesOut`, `anAnswerWithoutANumberOrBankNameFails`, `anUnreachableGeneratorFails`, `AccountServiceIT.aFailingGeneratorIsAccGenerationFailedAndCreatesNothing`, `AccountsIT.aFailingOrSlowGeneratorIs500AccGenerationFailedAndCreatesNothing` | New (500 `ACC_GENERATION_FAILED`, nothing stored, no body logged) |
+| (new) generation disabled and no number | `AccountServiceIT.withoutAGeneratorANumberAndBankNameAreRequired` | New (400 `GEN_VALIDATION_ERROR`; Blnk stores `""`) |
+| `TestCreateAccount_QueryError` | `AccountServiceIT.aNumberIsUniqueInTheTenantAndADuplicateLeavesNoBalanceBehind`, `AccountSchemaIT.aNumberIsUniqueWithinItsTenantOnly`, `AccountsIT.aNumberIsUniqueInTheTenantOnly` | Ported as 409 `ACC_DUPLICATE` (D-10: per tenant) |
+| api `TestCreateAccount` ("Missing required fields", "Both BalanceId and LedgerId provided"), `TestValidateCreateAccount`, `TestToAccount` | `AccountsIT.invalidRequestsAre400WithTheLegacyErrorsKey` | Ported (legacy `errors` key, Blnk's messages) |
+| (new) unknown balance, identity, ledger | `AccountServiceIT.unknownBalancesIdentitiesAndLedgersGiveTheirNotFoundCodes`, `AccountsIT.unknownBalancesIdentitiesAndLedgersGiveTheirNotFoundCodes` | New (`BAL_NOT_FOUND`, `IDT_NOT_FOUND`, `LGR_NOT_FOUND`) |
+| `TestGetAccountByID` (core), `TestGetAccountByID_Success`, `_NotFound`, api `TestGetAccount`, `TestGetAccountWithIncludes` | `AccountServiceIT.getEmbedsWhatIsAskedForAndOtherTenantsGet404`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InBlnksShapeAndEmbedsOnRequest` | Ported (`include=balance,identity,ledger`, comma-separated or repeated; 404 `ACC_NOT_FOUND`) |
+| `TestGetAllAccounts` (core, api), `TestGetAllAccounts_Success`, `_Empty`, api `TestFilterAccounts` | `AccountServiceIT.listFiltersPagesAndCounts`, `AccountsIT.listAndFilterUseTheAccountsWhitelist` | Ported (paged by 20; Blnk returns every row without filters) |
+| `TestGetAllAccounts_QueryError`, `TestUpdateAccount_*`, `TestDeleteAccount_*`, `TestGetAccountByNumber_*` | n/a | Not applicable (no update, delete or by-number endpoint; sqlmock error paths) |
+| api `TestGenerateMockAccount` | `AccountsIT.theMockedAccountIsATenDigitNumberAtBlnkBank` | Ported (10 digits; `accounts` scope) |
+| (new) RLS isolation of `accounts` (10 §6) | `AccountSchemaIT.accountsCarryTheRlsTemplate`, `tenantsCannotSeeOrFilterEachOthersAccounts`, `aTransactionWithoutATenantSeesNoAccounts`, `AccountServiceIT.anotherTenantsBalanceIdentityAndLedgerAreNotFound`, `AccountsIT.anotherTenantCannotSeeTheAccount` | New |
+| (new) an account blocks the deletion of its identity (08 §7) | `AccountSchemaIT.anAccountBlocksTheDeletionOfItsIdentity`, `AccountServiceIT.aBalanceWithoutAnIdentityKeepsTheRequestsIdentity`, `AccountsIT.anAccountBlocksTheDeletionOfItsIdentity` | New (409 `GEN_CONFLICT`) |
+| (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | New (security review) |
+
 ## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (ticket 37)
 
 | Go scenario | Java test | Status |
@@ -653,7 +698,15 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) RLS isolation of `lineage_mappings` (10 §6) | `LineageSchemaIT` | New |
 | `TestGetIdentityIdentifier` | Not applicable: indicators use the identity id, never the person's name | Changed (PII) |
 | `TestGetLineageProvider` | `LineageIT` (provider in `meta_data.BLNK_LINEAGE_PROVIDER`) | Ported |
-| Inflight hold/commit/void, `TestSplitShadowCommit`, `TestShadowCommit*`, `TestCommitShadowAmounts`, `TestLineageE2E_Get*Lineage_API` | Ticket 38 | Pending |
+| `TestSplitShadowCommit` | `ShadowCommitSplitTest` (Blnk literals) | Ported (ticket 38) |
+| `TestLineageInflightHold`, `TestLineageInflightCommit`, `TestLineageInflightVoid` | `LineageInflightIT.shadowsFollowAnInflightHoldThroughPartialCommitCommitAndVoid`, `aPartlyCommittedDebitHoldSpendsByTheStrategyAndAVoidReleasesTheRest` | Ported (ticket 38); shadow work always goes through the outbox (`shadow_commit`/`shadow_void` `LINEAGE` events written with the commit), never synchronously first |
+| `TestShadowCommitAmounts`, `TestCommitShadowAmounts`, `TestShadowCommitReference`, `TestProcessLineageFromOutbox_shadowCommitAmounts` | `LineageInflightIT.aRedeliveredShadowCommitAppliesOnce` | Ported; work id `<parent>_<commitId>_<type>` is the dedup key, child references `<commitId>_<shadowId>` matched on `parent_transaction`, shares computed without this commit's own children. Blnk's `owedShadowCommits` is not needed: a parent's lineage events are delivered in order |
+| `TestShadowCommitAmounts_queuedCommits`, `TestQueueShadowWork_eligibilityAndParentID` | `LineageInflightIT.aShadowCommitBeforeTheShadowExistsIsRetried` | Ported; the event fails (retried) while the parent's own lineage event is undelivered |
+| `TestInflightTransactionNeedsShadowWork` | `LineageInflightIT` (untracked holds write no shadow event; shadows never get nested shadow work) | Ported |
+| (new) an inflight release reserves shadow funds | `LineageInflightIT.shadowsFollowAnInflightHoldThroughPartialCommitCommitAndVoid` | New: allocation subtracts the shadow's `inflight_credit_balance`, so two holds never allocate the same funds |
+| `TestLineageE2E_GetBalanceLineage_API`, `api.TestGetBalanceLineage` | `LineageInflightIT.balanceLineageMatchesTheBlnkContract`, `unknownIdsAreNotFoundAndAnUntrackedBalanceIsABadRequest` | Ported (fixture `fixtures/blnk/lineage/balance-lineage-response.json`; untracked balance 400 `GEN_BAD_REQUEST`, unknown 404 `BAL_NOT_FOUND`) |
+| `TestLineageE2E_GetTransactionLineage_API`, `api.TestGetTransactionLineage` | `LineageInflightIT.transactionLineageMatchesTheBlnkContract`, `unknownIdsAreNotFoundAndAnUntrackedBalanceIsABadRequest` | Ported (fixture `transaction-lineage-response.json`; unknown 404 `TXN_NOT_FOUND`) |
+| (new) lineage endpoints: read scope per resource, tenant isolation (07 §5) | `LineageInflightIT.theEndpointsNeedReadScopeAndShowOnlyTheCallersTenant` | New |
 
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 
