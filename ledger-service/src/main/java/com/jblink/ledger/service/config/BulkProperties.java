@@ -11,17 +11,29 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param asyncMaxConcurrent async batches one node runs at once (BK-6: 100); beyond, 429
  * @param markTtl how long an atomic batch's failed and rolled-back marks are kept; it must outlast
  *     the batch's queued items, retries included (Blnk {@code atomicBatchMarkTTL}, 7 days)
+ * @param maxLegs legs one request may carry in all, a plain item counting one and a split item its
+ *     distributions; bounds the rows, locks and enqueues one request fans out to
  */
 @ConfigurationProperties("ledger.bulk")
 public record BulkProperties(
     @DefaultValue("10000") int maxItems,
     @DefaultValue("100") int asyncMaxConcurrent,
-    @DefaultValue("7d") Duration markTtl) {
+    @DefaultValue("7d") Duration markTtl,
+    @DefaultValue("10000") int maxLegs) {
 
   public BulkProperties {
-    if (maxItems < 1 || asyncMaxConcurrent < 1 || markTtl.isNegative() || markTtl.isZero()) {
+    if (maxItems < 1
+        || asyncMaxConcurrent < 1
+        || maxLegs < 1
+        || markTtl.isNegative()
+        || markTtl.isZero()) {
       throw new IllegalArgumentException(
-          "ledger.bulk.max-items and async-max-concurrent must be >= 1 and mark-ttl > 0");
+          "ledger.bulk.max-items, max-legs and async-max-concurrent must be >= 1 and mark-ttl > 0");
     }
+  }
+
+  /** The refusal of a batch whose split items fan out past {@link #maxLegs}. */
+  public String tooManyLegs() {
+    return "too many transaction legs (each split distribution is one); max is " + maxLegs;
   }
 }

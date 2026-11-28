@@ -3,6 +3,7 @@ package com.jblink.ledger.web.dto.request;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.web.validation.ValidRecordTransaction;
 import com.jblink.ledger.web.validation.ValidationEnvelope;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,16 @@ public record RecordTransactionRequest(
     @Nullable String inflightExpiryDate,
     @Nullable String inflightCommitDate,
     @Nullable Map<String, Object> metaData,
-    @Nullable List<DistributionRequest> sources,
-    @Nullable List<DistributionRequest> destinations,
-    @Nullable Boolean dryRun) {}
+    @Nullable
+        @Size(max = RecordTransactionRequest.MAX_DISTRIBUTIONS, message = DISTRIBUTIONS_MESSAGE)
+        List<DistributionRequest> sources,
+    @Nullable
+        @Size(max = RecordTransactionRequest.MAX_DISTRIBUTIONS, message = DISTRIBUTIONS_MESSAGE)
+        List<DistributionRequest> destinations,
+    @Nullable Boolean dryRun) {
+
+  /** The most entries one split side may carry: bounds the legs (rows, locks) of one request. */
+  public static final int MAX_DISTRIBUTIONS = 100;
+
+  static final String DISTRIBUTIONS_MESSAGE = "at most 100 distributions are allowed";
+}

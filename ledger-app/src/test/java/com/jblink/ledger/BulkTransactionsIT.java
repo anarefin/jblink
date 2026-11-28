@@ -37,7 +37,8 @@ import org.springframework.context.annotation.Import;
       "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=bulk-it",
-      "ledger.queue.worker.rebalance-interval=300ms"
+      "ledger.queue.worker.rebalance-interval=300ms",
+      "ledger.bulk.max-legs=50"
     })
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class BulkTransactionsIT {
@@ -134,6 +135,49 @@ class BulkTransactionsIT {
         .statusCode(400)
         .body("errors.'transactions[0].source'", containsString("not both"));
     balanceOf(dst).body("balance", equalTo(0));
+  }
+
+  // Resource caps: one request cannot fan out without bound. A split carries at most 100
+  // distributions (single endpoint and bulk items alike), and a batch at most
+  // ledger.bulk.max-legs legs in all (a plain item is one leg); nothing is written over either.
+  @Test
+  void splitFanOutIsBounded() {
+    Map<String, Object> wide = item(src, "", 10);
+    wide.remove("destination");
+    wide.put(
+        "destinations",
+        java.util.stream.IntStream.range(0, 101)
+            .mapToObj(i -> Map.of("identifier", "bln_" + i, "distribution", "1"))
+            .toList());
+    as().body(wide)
+        .post("/transactions")
+        .then()
+        .statusCode(400)
+        .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"))
+        .body("errors.destinations", containsString("at most 100"));
+    bulk(Map.of("skip_queue", true, "transactions", List.of(wide)))
+        .statusCode(400)
+        .body("error_detail.code", equalTo("TXN_BULK_LIMIT_EXCEEDED")); // 101 legs > 50
+
+    // 2 items, 30 + 30 legs > max-legs (50).
+    List<Map<String, Object>> splits = new java.util.ArrayList<>();
+    for (int n = 0; n < 2; n++) {
+      Map<String, Object> split = item(src, "", 60);
+      split.remove("destination");
+      split.put(
+          "destinations",
+          java.util.stream.IntStream.range(0, 30)
+              .mapToObj(i -> Map.of("identifier", dst, "distribution", "1"))
+              .toList());
+      splits.add(split);
+    }
+    bulk(Map.of("skip_queue", true, "transactions", splits))
+        .statusCode(400)
+        .body("error_detail.code", equalTo("TXN_BULK_LIMIT_EXCEEDED"))
+        .body("error", containsString("max is 50"));
+    bulk(Map.of("dry_run", true, "skip_queue", true, "transactions", splits)).statusCode(400);
+    balanceOf(dst).body("balance", equalTo(0));
+    balanceOf(src).body("balance", equalTo(10_000));
   }
 
   // Blnk QueueTransaction: a split item is recorded as one item per leg under the batch, sync and

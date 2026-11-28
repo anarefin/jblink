@@ -55,6 +55,7 @@ public class BulkTransactionController {
   private final DryRunService dryRuns;
   private final Validator validator;
   private final int maxItems;
+  private final BulkProperties properties;
 
   public BulkTransactionController(
       BulkTransactionService bulk,
@@ -65,6 +66,7 @@ public class BulkTransactionController {
     this.dryRuns = dryRuns;
     this.validator = validator;
     this.maxItems = properties.maxItems();
+    this.properties = properties;
   }
 
   /**
@@ -82,6 +84,15 @@ public class BulkTransactionController {
     if (items.size() > maxItems) {
       return error(
           ErrorCode.TXN_BULK_LIMIT_EXCEEDED, "too many transactions; max is " + maxItems, null);
+    }
+    // Counted from the request as sent, before any item is validated or mapped: each split entry
+    // is one leg, so one request cannot fan out past ledger.bulk.max-legs.
+    long legs = 0;
+    for (RecordTransactionRequest item : items) {
+      legs += item == null ? 1 : Math.max(1, size(item.sources()) + size(item.destinations()));
+    }
+    if (legs > properties.maxLegs()) {
+      return error(ErrorCode.TXN_BULK_LIMIT_EXCEEDED, properties.tooManyLegs(), null);
     }
     List<NewTransaction> transactions = new ArrayList<>(items.size());
     Map<Integer, NewSplitTransaction> splits = new HashMap<>();
@@ -198,6 +209,10 @@ public class BulkTransactionController {
     } catch (RuntimeException notHibernate) {
       return null;
     }
+  }
+
+  private static int size(@Nullable List<?> list) {
+    return list == null ? 0 : list.size();
   }
 
   private static String snakeCase(String name) {

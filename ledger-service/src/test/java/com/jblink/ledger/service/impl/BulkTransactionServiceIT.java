@@ -76,6 +76,7 @@ import org.springframework.context.annotation.Primary;
       "spring.flyway.enabled=false",
       "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.bulk.max-items=5",
+      "ledger.bulk.max-legs=6",
       "ledger.transaction.lock-wait-timeout=20s"
     })
 @Import({LedgerContainersConfiguration.class, BulkTransactionServiceIT.Clocks.class})
@@ -135,6 +136,24 @@ class BulkTransactionServiceIT {
         () -> submit(false, false, true, false, six),
         ErrorCode.TXN_BULK_LIMIT_EXCEEDED,
         "max is 5");
+    assertThat(balanceOf(dst)).isZero();
+
+    // 3 plain items and a 4-way split are 7 legs > ledger.bulk.max-legs (6).
+    NewSplitTransaction wide =
+        splitItem(
+            "4", src, true, dist(dst, "1"), dist(dst, "1"), dist(dst, "1"), dist(dst, "left"));
+    assertCode(
+        () ->
+            submitWithSplits(
+                false,
+                true,
+                pay("1", src, dst, true),
+                pay("1", src, dst, true),
+                pay("1", src, dst, true),
+                wide.transaction(),
+                wide),
+        ErrorCode.TXN_BULK_LIMIT_EXCEEDED,
+        "too many transaction legs");
     assertThat(balanceOf(dst)).isZero();
   }
 

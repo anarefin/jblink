@@ -46,6 +46,18 @@ public record NewBulkTransaction(
     this(transactions, inflight, atomic, runAsync, skipQueue, Map.of());
   }
 
+  /**
+   * The most legs the batch records: one per plain item, and for a split item one per entry on its
+   * split side (an upper bound: a zero sync leg is dropped).
+   */
+  public long legs() {
+    long legs = (long) transactions.size() - splits.size();
+    for (NewSplitTransaction split : splits.values()) {
+      legs += split.sources().size() + split.destinations().size();
+    }
+    return legs;
+  }
+
   /** The split item at {@code index}, if it is one. */
   public @Nullable NewSplitTransaction split(int index) {
     return splits.get(index);

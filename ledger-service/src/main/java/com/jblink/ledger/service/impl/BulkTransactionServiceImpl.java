@@ -113,6 +113,9 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
           ErrorCode.TXN_BULK_LIMIT_EXCEEDED,
           "too many transactions; max is " + properties.maxItems());
     }
+    if (request.legs() > properties.maxLegs()) {
+      throw new ValidationException(ErrorCode.TXN_BULK_LIMIT_EXCEEDED, properties.tooManyLegs());
+    }
     if (hasQueuedItem(request)) {
       // 04 §7, 07 §3: refused before anything is written or a background batch starts; each
       // queued item is admitted again as it is queued.

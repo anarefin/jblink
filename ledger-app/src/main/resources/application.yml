@@ -59,8 +59,10 @@ ledger:
   # 03 §11, 04 §9 (ticket 23): POST /transactions/bulk. max-items bounds one request (BK-1);
   # async-max-concurrent run_async batches per node, beyond that 429 (BK-6); mark-ttl keeps an
   # atomic batch's failed/rolled-back marks (ledger:{tenant}:atomic-batch*) past its queued items.
+  # max-legs bounds the legs of one request in all (a plain item is 1, a split item 1 per entry).
   bulk:
     max-items: 10000
+    max-legs: 10000
     async-max-concurrent: 100
     mark-ttl: 7d
     # 03 §7 IF-12, 04 §9 (ticket 24): POST /transactions/inflight/bulk/{commit,void} runs one
