@@ -305,6 +305,7 @@ CREATE INDEX ON ledger.reconciliations (upload_id);
 CREATE INDEX ON ledger.matches (reconciliation_id);
 ```
 Blnk uses `NUMERIC(12,2)` for `matches.amount`. This service uses unbounded `NUMERIC`.
+As built (ticket 35, `V35.1__reconciliation.sql`): every table has `tenant_id REFERENCES tenants` and the RLS template. `external_transactions.id` is the statement's own id (or a generated `ext_<uuidv7>`), so its key is `PRIMARY KEY (tenant_id, upload_id, id)` instead of a global `id`; a repeated id within one upload fails that upload. `reconciliations.status` has a CHECK on the four statuses.
 
 ### 2.14 lineage_mappings (`sql/1768746546.sql`, `1769343506.sql`)
 ```sql

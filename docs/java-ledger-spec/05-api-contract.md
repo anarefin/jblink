@@ -168,6 +168,9 @@ As built (ticket 11):
 | `POST /reconciliation/start-instant` | `{external_transactions*[] (≤10000), strategy, matching_rule_ids, grouping_criteria, dry_run}` | 200 `{reconciliation_id}` |
 | `GET /reconciliation/{id}` | — | 200 Reconciliation |
 
+- Upload (ticket 35): a multipart `file` wins over a `url` field. Neither gives 400 `RECON_UPLOAD_FAILED` "File upload failed". A missing column or an unreadable row (amount, date, field count) gives 400 `RECON_UPLOAD_FAILED` naming the row, and stores nothing. A URL body over the upload limit gives 413 `GEN_PAYLOAD_TOO_LARGE`; a non-2xx answer, a timeout or more than 5 redirects gives 500 `RECON_UPLOAD_PROCESSING_FAILED`.
+- MatchingRule: `{rule_id, created_at, updated_at, name, description, criteria:[{field, operator, value, pattern, allowable_drift}]}`; absent text is `""` and absent drift `0`. Scopes follow the method mapping (07 §5): upload and rule create/update need `reconciliation:write`, rule delete `reconciliation:delete`.
+
 ## 12. Hooks, API keys, admin
 | Method & path | Request | Success | Auth |
 |---|---|---|---|
