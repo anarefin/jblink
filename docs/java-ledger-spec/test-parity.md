@@ -366,9 +366,9 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestProcessStuckTransaction_RejectFailureRemainsRetryable` | `QueueRecoveryTest.testProcessStuckTransaction_RejectFailureRemainsRetryable` | Ported; no metadata write, the parent stays in the stuck set |
 | `TestQueueTransaction_RejectsZeroAmount` | `QueueRecoveryIT.testQueueTransaction_RejectsZeroAmount` | Ported (`TXN_INVALID_AMOUNT`, nothing persisted) |
 | `TestRecoverZeroAmountQueuedTransactionWritesRejectedChild` | `QueueRecoveryIT.testRecoverZeroAmountQueuedTransactionWritesRejectedChild`, `QueueRecoveryTest.aZeroAmountIsRejectedWithoutAReplay` | Ported |
-| `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay`, `_UsesHotLaneCoalescingWhenMarkedHot`, `_FallsBackToDirectReplayWhenBatchNotHandled` | — | Pending (ticket 19: coalescing and hot lane); recovery replays through `QueuedTransactionProcessor` |
+| `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay`, `_UsesHotLaneCoalescingWhenMarkedHot`, `_FallsBackToDirectReplayWhenBatchNotHandled` | `CoalescingRecoveryIT.recoveryReplaysStuckRowsAsOneBatch`, `recoveryFallsBackToTheSinglePathWhenNoBatchForms`, `HotLaneRecoveryIT.aLostHotLaneEntryIsRecoveredOnceAndALateRedeliveryHasNoEffect` | Ported (ticket 19); recovery replays through `QueuedTransactionProcessor`, which tries a batch (or the hot lane) before the single path |
 | `TestProcessStuckTransaction_MetadataUpdateFailureKeepsTxnRetryable` | `QueueRecoveryTest.attemptsAreCountedFromTheStoredMetadata` (attempt bookkeeping) | Partly: a failed metadata write is logged and the parent stays QUEUED |
-| Atomic batch rejection in recovery | — | Pending (ticket 23): `QueuedTransactionRecoveryImpl.AtomicBatchCheck` is the hook |
+| Atomic batch rejection in recovery | `BulkTransactionServiceIT.recoveryRejectsTheStuckItemsOfAFailedAtomicBatch`, `recoveryReplaysTheStuckItemsOfAHealthyAtomicBatch` | Ported (ticket 23, via `AtomicBatchCheck`) |
 | `TestParseRedisMemoryInfo` | `QueueBackpressureTest.testParseRedisMemoryInfo` | Ported |
 | `TestEvaluateBackpressureRejectsHighMemory`, `TestEvaluateBackpressureAllowsHealthyMemory` | `QueueBackpressureTest` (same names) | Ported on a stub memory probe |
 | `TestAssertEnqueueAllowedDisabled` | `QueueBackpressureTest.testAssertEnqueueAllowedDisabled` | Ported |
