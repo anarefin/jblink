@@ -208,6 +208,7 @@ As built (ticket 34):
 | `GET /admin/tenants/{id}` | — | 200 Tenant, or 404 `TENANT_NOT_FOUND` | Platform admin only |
 | `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `""` clears `webhook_url`/`webhook_secret` | 200 Tenant | Platform admin only |
 | `POST /admin/tenants/{id}/rotate-master-key` | — | 200 `{master_key}`; the old key stops working at once | Platform admin only |
+| `GET /admin/verify-chain?tenant=` | — | 200 `{verified, tenants: [{tenant_id, verified, last_seq, head_hash, broken_seq, broken_transaction_id, reason}]}`: every tenant's hash chain (03 §13), or only `tenant`'s; `broken_*` and `reason` name the first divergence and are null when intact. Unknown `tenant` → 404 `TENANT_NOT_FOUND` | Platform admin only (ticket 32; same report as `verify-chain`) |
 | `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
 | `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
 

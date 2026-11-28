@@ -757,3 +757,22 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) at most one snapshot per balance per UTC day, across batches and runs | `BalanceSnapshotServiceIT.atMostOneSnapshotPerBalancePerUtcDayAcrossBatches`, `BalanceSnapshotJobIT.aSecondRunTheSameDayWritesNothing` | New (10 §4) |
 | (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc`, `ofNodesTickingTogetherOneSnapshotsEveryTenant` | New (09 §5) |
 | (new) RLS isolation of `balance_snapshots` | `BalanceSnapshotServiceIT.snapshotsAreTenantIsolated`, `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New (10 §6) |
+
+## `model/chain_test.go`, `chain_worker_test.go` (ticket 32)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestComputeChainHash` (deterministic and 64-hex, prev hash changes the result, any field change, timezone-normalized) | `ChainHashTest.*` | Ported; expected hashes pinned from Blnk's algorithm run in Go, including a fractional `created_at` and a NULL column |
+| `TestChain_SealsTransactions` (sealed, then a second pass seals nothing) | `HashChainServiceIT.sealsEveryRowInApplyOrderAndASecondPassSealsNothing`, `eachLinkPointsAtThePreviousHeadAndTheStateAdvances` | Ported; per tenant |
+| `TestChainProcessor_ChainsAcrossTicks` | `HashChainJobIT.queuedRowsAppliedByTheWorkerAreSealedInApplyOrder` | Ported; queue copies applied by the partition worker are sealed in `id` order |
+| `TestChain_ConcurrentChainersSerialize` | `HashChainServiceIT.concurrentSealersNeverAssignTheSameSequenceOrForkTheChain`, `HashChainJobIT.nodesTickingTogetherNeverForkTheChain` | Ported |
+| `TestVerifyChain` (intact, tampered hash, non-contiguous seq) | `ChainReplayTest.*` | Ported; also a broken `chain_prev_hash`, a tampered column, and `chain_state` disagreeing with the rows |
+| (new) trailing delay and bounded batches | `HashChainServiceIT.sealsOnlyRowsOlderThanTheCutoffInBoundedBatches` | New (03 §13) |
+| (new) one chain per tenant from genesis; tenants seeded, a missing `chain_state` row created before sealing | `HashChainServiceIT.aNewTenantIsSeededAtGenesis`, `eachTenantHasItsOwnChainFromGenesis`, `aTenantWithoutChainStateGetsOneBeforeSealing`, `chainSequencesAreUniquePerTenantOnly` | New (02 §2.10, §4) |
+| (new) sealed rows stay immutable outside the chain columns | `HashChainServiceIT.aSealedRowStaysImmutableOutsideTheChainColumns` | New (02 §2.7) |
+| (new) a row tampered with through the admin role, or behind the trigger's back, is reported exactly | `HashChainServiceIT.aStoredHashTamperedThroughTheAdminRoleIsReportedAtThatRow`, `anAmountChangedBehindTheTriggersBackIsReportedAtThatRow` | New (10 §5) |
+| `cmd/verify_chain.go` (exit non-zero on a broken link) | `VerifyChainCommandIT.exitsZeroForIntactChainsAndNonZeroAtTheFirstDivergence` | Ported; per tenant, `--tenant=<id>` selects one |
+| (new) `GET /admin/verify-chain`, platform admin only | `AdminVerifyChainIT.*` | New (03 §13, 07 §1) |
+| (new) `ledger.chain.*` gauges, tenant tag only when enabled; sealer off by default | `ChainMetricsTest.*`, `HashChainJobIT.queuedRows…`, `HashChainDisabledIT.noSealingJobRunsByDefault` | New (09 §2) |
+| (new) RLS isolation of `chain_state` | `HashChainServiceIT.chainStateIsTenantIsolated` | New (10 §6) |
+| (new) verification after sealing 1M rows | `HashChainScaleIT.verificationPassesAfterSealingOneMillionRows` (`@Tag("slow")`, `./gradlew :ledger-service:slowTest`) | New (10 §5 phase 6 exit) |

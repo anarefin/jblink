@@ -89,6 +89,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapReconciliationRun(environment, mapped);
     mapWebhook(environment, mapped);
     mapTokenization(environment, mapped);
+    mapHashChain(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -98,6 +99,33 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source);
     } else {
       sources.addLast(source);
+    }
+  }
+
+  /** 09 §1.1: the transaction hash chain sealer (ticket 32, 03 §13). */
+  private static void mapHashChain(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    for (Map.Entry<String, String> e :
+        Map.of(
+                "BLNK_TRANSACTION_HASHCHAIN_ENABLED", "ledger.transaction.hashchain.enabled",
+                "BLNK_TRANSACTION_HASHCHAIN_BATCH_SIZE", "ledger.transaction.hashchain.batch-size")
+            .entrySet()) {
+      String value = environment.getProperty(e.getKey());
+      if (value != null && !value.isBlank()) {
+        mapped.put(e.getValue(), value.trim());
+      }
+    }
+    for (Map.Entry<String, String> e :
+        Map.of(
+                "BLNK_TRANSACTION_HASHCHAIN_POLL_INTERVAL",
+                    "ledger.transaction.hashchain.poll-interval",
+                "BLNK_TRANSACTION_HASHCHAIN_TRAILING_DELAY",
+                    "ledger.transaction.hashchain.trailing-delay")
+            .entrySet()) {
+      String value = environment.getProperty(e.getKey());
+      if (value != null && !value.isBlank()) {
+        mapped.put(e.getValue(), goDurationExact(e.getKey(), value.trim()).toMillis() + "ms");
+      }
     }
   }
 
@@ -271,6 +299,18 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
    * Like Blnk ({@code config.go:432}), a positive value below one second is taken as seconds.
    */
   static Duration goDuration(String name, String value) {
+    Duration duration = goDurationExact(name, value);
+    if (duration.isPositive() && duration.compareTo(Duration.ofSeconds(1)) < 0) {
+      duration = Duration.ofSeconds(duration.toNanos());
+    }
+    return duration;
+  }
+
+  /**
+   * A Go {@code time.Duration} string as written ({@code 500ms} stays 500 ms); a bare number is
+   * seconds.
+   */
+  static Duration goDurationExact(String name, String value) {
     BigDecimal nanos;
     if (value.matches("\\d+")) {
       nanos = new BigDecimal(value).movePointRight(9);
@@ -296,11 +336,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
             name + " must be a duration such as 3s, 500ms or 5m (got an unparseable value)");
       }
     }
-    Duration duration = Duration.ofNanos(nanos.longValue());
-    if (duration.isPositive() && duration.compareTo(Duration.ofSeconds(1)) < 0) {
-      duration = Duration.ofSeconds(duration.toNanos());
-    }
-    return duration;
+    return Duration.ofNanos(nanos.longValue());
   }
 
   private static void mapDataSource(String dsn, Map<String, Object> mapped) {

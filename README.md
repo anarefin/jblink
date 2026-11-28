@@ -97,6 +97,11 @@ uses those two to set the passwords of the roles it creates.
   creates a tenant and exits, writing the master key to the file (mode 600) or to stdout.
 - **Search reindex:** `java -jar ledger.jar --ledger.command=reindex [--tenant=<id>] [--batch-size=1000]`
   rebuilds the Typesense documents from Postgres and exits non-zero unless it completed.
+- **Hash chain:** with `ledger.transaction.hashchain.enabled=true` workers seal every transaction
+  into its tenant's SHA-256 chain. `java -jar ledger.jar --ledger.command=verify-chain
+  [--tenant=<id>]` replays each chain from genesis and exits 0, or 2 naming the tenant,
+  `chain_seq` and `transaction_id` of the first divergence; `GET /admin/verify-chain` returns the
+  same report to the platform admin.
 - `ledger.security.secure=false` (`BLNK_SERVER_SECURE`) opens the tenant API only under profile
   `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
 - Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).

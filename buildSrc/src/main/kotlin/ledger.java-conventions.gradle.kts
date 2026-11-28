@@ -51,7 +51,11 @@ tasks.named<JavaCompile>("compileTestJava") {
 }
 
 tasks.withType<Test>().configureEach {
-    useJUnitPlatform { includeEngines("junit-jupiter", "jqwik", "archunit") }
+    useJUnitPlatform {
+        includeEngines("junit-jupiter", "jqwik", "archunit")
+        // 10 §5 long-running tests are @Tag("slow"): only `slowTest` runs them, never `check`.
+        if (name == "slowTest") includeTags("slow") else excludeTags("slow")
+    }
     jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off")
     maxHeapSize = "1g"
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
@@ -71,6 +75,14 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
             }
         }
     }
+}
+
+tasks.register<Test>("slowTest") {
+    description = "Runs the @Tag(\"slow\") tests (10 §5 scale checks); not part of check."
+    group = "verification"
+    val test = sourceSets.named("test").get()
+    testClassesDirs = test.output.classesDirs
+    classpath = test.runtimeClasspath
 }
 
 tasks.named("check") { dependsOn(tasks.named("jacocoTestCoverageVerification")) }
