@@ -130,7 +130,7 @@ class SplitTransactionServiceIT {
   }
 
   @Test
-  void scheduledAndInflightSplitsAreNotAvailableYet() {
+  void scheduledSplitsAreNotAvailableYet() {
     NewTransaction queued = TransactionServiceIT.txn("1", "bln_a", "").skipQueue(false).build();
     NewTransaction scheduled =
         new NewTransaction(
@@ -152,8 +152,7 @@ class SplitTransactionServiceIT {
             null,
             null,
             queued.metaData());
-    for (NewTransaction base :
-        List.of(scheduled, TransactionServiceIT.txn("1", "bln_a", "").inflight().build())) {
+    for (NewTransaction base : List.of(scheduled)) {
       assertThatThrownBy(() ->
               as(() ->
                   splits.record(

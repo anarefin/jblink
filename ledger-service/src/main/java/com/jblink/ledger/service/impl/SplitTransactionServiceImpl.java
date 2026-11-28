@@ -82,9 +82,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     try {
       NewTransaction base = request.transaction();
       requireAvailableMode(base);
-      PreparedTransaction prepared =
-          preparer.prepare(
-              base, base.skipQueue() ? TransactionStatus.APPLIED : TransactionStatus.QUEUED);
+      PreparedTransaction prepared = preparer.prepare(base, initialStatus(base));
       // Queued: as in Blnk, the legs share the original's metadata, QUEUED_PARENT_TRANSACTION too.
       PreparedTransaction original =
           base.skipQueue() ? prepared : QueueCopies.markedAsQueuedParent(prepared);
@@ -225,16 +223,20 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         o.metaData());
   }
 
-  /** Scheduled splits arrive with ticket 18 and holds with ticket 20; refuse them until then. */
+  /** Scheduled splits arrive with ticket 18; refuse them until then. */
   private static void requireAvailableMode(NewTransaction request) {
     if (!request.skipQueue() && request.scheduledFor() != null) {
       throw new ValidationException(
           ErrorCode.TXN_VALIDATION_ERROR, "scheduled transactions are not available yet");
     }
-    if (request.inflight()) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR, "inflight transactions are not available yet");
+  }
+
+  /** Sync legs are APPLIED, or INFLIGHT for a hold (IF-1); queued legs are QUEUED. */
+  private static TransactionStatus initialStatus(NewTransaction request) {
+    if (!request.skipQueue()) {
+      return TransactionStatus.QUEUED;
     }
+    return request.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED;
   }
 
   private static String tenant() {
