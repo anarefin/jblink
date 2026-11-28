@@ -360,6 +360,38 @@ class FilterCompilerTest {
         .containsExactlyInAnyOrder("ledger_id", "name", "created_at", "meta_data");
   }
 
+  // TestGetValidFieldsForTable (balances)
+  @Test
+  void theBalanceWhitelistIsExactlyThatOf05Section13WithNumericAmounts() {
+    List<String> amounts =
+        List.of(
+            "balance",
+            "credit_balance",
+            "debit_balance",
+            "inflight_balance",
+            "inflight_credit_balance",
+            "inflight_debit_balance");
+    assertThat(FilterSchemas.BALANCES.fieldNames())
+        .containsExactlyInAnyOrder(
+            "balance_id",
+            "ledger_id",
+            "identity_id",
+            "indicator",
+            "currency",
+            "balance",
+            "credit_balance",
+            "debit_balance",
+            "inflight_balance",
+            "inflight_credit_balance",
+            "inflight_debit_balance",
+            "created_at",
+            "meta_data");
+    for (String amount : amounts) {
+      assertThat(FilterSchemas.BALANCES.field(amount).orElseThrow().type())
+          .isEqualTo(ColumnType.NUMERIC);
+    }
+  }
+
   private static CompiledFilter compile(FilterSchema schema, FilterCondition... filters) {
     return FilterCompiler.compile(
         schema,

@@ -39,6 +39,10 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 | `PUT /balances/{id}/identity` | `{identity_id*}` | 200 `{message:"Balance identity updated successfully"}` | |
 | `GET /balances/{id}/lineage` | — | 200 `{balance_id, total_with_lineage, aggregate_balance_id, providers:[{provider, amount, available, spent, shadow_balance_id}]}` | 08 §6 |
 
+`POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, an unknown `allocation_strategy`, `track_fund_lineage` without `identity_id`) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Blnk's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
+
+Balance response: Blnk's `model.Balance` fields in Blnk's order. `indicator`, `ledger`, `identity` and `allocation_strategy` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is Go's zero time `0001-01-01T00:00:00Z`, as Blnk sends it. `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
+
 ## 4. Balance monitors
 | Method & path | Request | Success |
 |---|---|---|
