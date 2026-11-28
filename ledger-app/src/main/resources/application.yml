@@ -47,7 +47,22 @@ ledger:
     # source's other pending queued debits. A tenant's settings.enable_queued_checks overrides it.
     # The skip_queue path always subtracts them, whatever this says (D-14).
     enable-queued-checks: false
+    # 04 §3.5 coalescing (BLNK_TRANSACTION_ENABLE_COALESCING, _BATCH_SIZE, honoured when off, D-6):
+    # a worker applies a leader's QUEUED siblings (same pair, else source, else destination) in one
+    # lock and one DB transaction, each with its own checks. batch-size above 10000 fails start-up.
+    enable-coalescing: true
+    batch-size: 1000
+    disable-batch-reference-check: false
   queue:
+    # 04 §3.6 hot-pair lane (ruling 8; BLNK_QUEUE_*HOT*): a pair with lock-contention-threshold
+    # lock failures within pair-ttl is promoted, once its partition backlog drained, to the one
+    # serialized consumer of queue-name. Keys ledger:{tenant}:hot:{state|activity|contention}:{pair}.
+    hot-lane:
+      enabled: false
+      queue-name: "ledger:q:txn:hot"
+      concurrency: 1
+      pair-ttl: 5m
+      lock-contention-threshold: 3
     # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
     number-of-queues: 20

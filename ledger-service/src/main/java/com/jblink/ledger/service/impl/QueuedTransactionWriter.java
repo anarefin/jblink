@@ -128,7 +128,7 @@ public class QueuedTransactionWriter {
             AGGREGATE_TYPE,
             parent.source(),
             task.transactionId(),
-            payload(task, parent.source(), parent.scheduledFor()),
+            withPair(payload(task, parent.source(), parent.scheduledFor()), parent),
             outboxProperties.maxAttempts());
     return new Written(TransactionRows.toModel(saved, false), eventId);
   }
@@ -139,6 +139,18 @@ public class QueuedTransactionWriter {
         .orElseThrow(() ->
             new NotFoundException(
                 ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId)));
+  }
+
+  /** Set on the ENQUEUE payload: the rest of the pair the hot-pair lane routes by (ticket 19). */
+  public static final String DESTINATION_BALANCE_ID = "destination_balance_id";
+
+  public static final String CURRENCY = "currency";
+
+  private static Map<String, Object> withPair(
+      Map<String, Object> payload, PreparedTransaction parent) {
+    payload.put(DESTINATION_BALANCE_ID, parent.destination());
+    payload.put(CURRENCY, parent.currency());
+    return payload;
   }
 
   /** The task's fields, typed for JSON, plus the partition key. */

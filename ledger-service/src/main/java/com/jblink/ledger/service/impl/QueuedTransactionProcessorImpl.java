@@ -42,11 +42,16 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
   private final QueuedTaskReader reader;
   private final TransactionApplier applier;
   private final MeterRegistry meters;
+  private final QueuedBatchApplier batches;
 
   public QueuedTransactionProcessorImpl(
-      QueuedTaskReader reader, TransactionApplier applier, ObjectProvider<MeterRegistry> meters) {
+      QueuedTaskReader reader,
+      TransactionApplier applier,
+      ObjectProvider<MeterRegistry> meters,
+      QueuedBatchApplier batches) {
     this.reader = reader;
     this.applier = applier;
+    this.batches = batches;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -81,6 +86,19 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
         // 03 §4 step 11: a validation failure, so the failure policy rejects it.
         return TaskOutcome.failed(
             new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, ZERO_AMOUNT));
+      }
+      // 04 §3.5 (ticket 19): with its siblings when it can; else, or on any batch failure, alone.
+      Optional<TaskOutcome> batched = batches.tryApply(task, work.get().parent());
+      if (batched.isPresent()) {
+        if (batched.get().kind() == TaskOutcome.Kind.APPLIED) {
+          LedgerMetrics.counter(
+                  meters,
+                  TransactionServiceImpl.TOTAL_METRIC,
+                  "status",
+                  TransactionStatus.APPLIED.name())
+              .increment();
+        }
+        return batched.get();
       }
       PreparedTransaction copy = QueueCopies.applied(parent, task.transactionId());
       Transaction applied = applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER);

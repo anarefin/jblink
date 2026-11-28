@@ -34,8 +34,14 @@ public class PartitionStream {
   private final String consumer;
 
   public PartitionStream(RedissonClient redisson, int partition, String group, String consumer) {
+    this(redisson, partition, Partitions.stream(partition), group, consumer);
+  }
+
+  /** The stream {@code name} consumed as {@code partition} (the hot lane, ticket 19). */
+  public PartitionStream(
+      RedissonClient redisson, int partition, String name, String group, String consumer) {
     this.partition = partition;
-    this.stream = redisson.getStream(Partitions.stream(partition), StringCodec.INSTANCE);
+    this.stream = redisson.getStream(name, StringCodec.INSTANCE);
     this.group = group;
     this.consumer = consumer;
   }
