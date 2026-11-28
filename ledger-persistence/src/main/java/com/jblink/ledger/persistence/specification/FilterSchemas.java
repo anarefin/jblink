@@ -74,5 +74,34 @@ public final class FilterSchemas {
           .tieBreaker("id")
           .build();
 
+  /**
+   * {@code ledger.identity} (05 §13.2, Blnk {@code validation.go:70}). A tokenized field compares
+   * against its stored token, never the plaintext.
+   */
+  public static final FilterSchema IDENTITIES =
+      FilterSchema.builder("identities")
+          .column("identity_id", ColumnType.TEXT)
+          .column("first_name", ColumnType.TEXT)
+          .column("last_name", ColumnType.TEXT)
+          .column("other_names", ColumnType.TEXT)
+          .column("gender", ColumnType.TEXT)
+          .column("dob", ColumnType.TIMESTAMP)
+          .column("email_address", ColumnType.TEXT)
+          .column("phone_number", ColumnType.TEXT)
+          .column("nationality", ColumnType.TEXT)
+          .column("street", ColumnType.TEXT)
+          .column("country", ColumnType.TEXT)
+          .column("state", ColumnType.TEXT)
+          .column("organization_name", ColumnType.TEXT)
+          .column("category", ColumnType.TEXT)
+          .column("identity_type", ColumnType.TEXT)
+          .column("post_code", ColumnType.TEXT)
+          .column("city", ColumnType.TEXT)
+          .column("created_at", ColumnType.TIMESTAMP)
+          .metaData("meta_data")
+          .defaultSort("created_at")
+          .tieBreaker("id")
+          .build();
+
   private FilterSchemas() {}
 }

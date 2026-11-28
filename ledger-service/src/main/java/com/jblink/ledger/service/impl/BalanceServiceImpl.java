@@ -11,6 +11,7 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceQueryRepository;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
+import com.jblink.ledger.persistence.repository.IdentityRepository;
 import com.jblink.ledger.persistence.repository.LedgerRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
@@ -45,6 +46,7 @@ public class BalanceServiceImpl implements BalanceService {
   private final BalanceRepository balances;
   private final BalanceQueryRepository queries;
   private final LedgerRepository ledgerRows;
+  private final IdentityRepository identityRows;
   private final LedgerService ledgers;
   private final IdGenerator ids;
   private final MeterRegistry meters;
@@ -53,12 +55,14 @@ public class BalanceServiceImpl implements BalanceService {
       BalanceRepository balances,
       BalanceQueryRepository queries,
       LedgerRepository ledgerRows,
+      IdentityRepository identityRows,
       LedgerService ledgers,
       IdGenerator ids,
       ObjectProvider<MeterRegistry> meters) {
     this.balances = balances;
     this.queries = queries;
     this.ledgerRows = ledgerRows;
+    this.identityRows = identityRows;
     this.ledgers = ledgers;
     this.ids = ids;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
@@ -77,6 +81,10 @@ public class BalanceServiceImpl implements BalanceService {
     // checks bypass row security.
     if (ledgerRows.findByLedgerId(storedLedger).isEmpty()) {
       throw new ValidationException(ErrorCode.GEN_BAD_REQUEST, "Invalid ledger ID");
+    }
+    // Same for the identity (ticket 29): its foreign key would accept another tenant's identity.
+    if (balance.identityId() != null && !identityRows.existsByIdentityId(balance.identityId())) {
+      throw new ValidationException(ErrorCode.GEN_BAD_REQUEST, "Invalid identity ID");
     }
 
     BalanceEntity entity = new BalanceEntity(ids.next("bln"), storedLedger, balance.currency());

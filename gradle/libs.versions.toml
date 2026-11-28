@@ -28,6 +28,7 @@ shedlock-spring = { module = "net.javacrumbs.shedlock:shedlock-spring", version.
 shedlock-redis = { module = "net.javacrumbs.shedlock:shedlock-provider-redis-spring", version.ref = "shedlock" }
 typesense = { module = "org.typesense:typesense-java", version.ref = "typesense" }
 awssdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "awssdk" }
+awssdk-kms = { module = "software.amazon.awssdk:kms" }
 awssdk-s3 = { module = "software.amazon.awssdk:s3" }
 archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }

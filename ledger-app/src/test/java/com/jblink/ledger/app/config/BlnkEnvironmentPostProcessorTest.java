@@ -310,6 +310,18 @@ class BlnkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.search.typesense.url")).isEqualTo("http://typesense:8108");
   }
 
+  // Ruling 7, 09 §1.1: the local key provider's 32-byte secret, kept byte for byte.
+  @Test
+  void mapsTheTokenizationSecret() {
+    StandardEnvironment env =
+        environment(Map.of("BLNK_TOKENIZATION_SECRET", "12345678901234567890123456789012"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.tokenization.local-secret"))
+        .isEqualTo("12345678901234567890123456789012");
+  }
+
   @Test
   void addsNothingWhenNoBlnkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());

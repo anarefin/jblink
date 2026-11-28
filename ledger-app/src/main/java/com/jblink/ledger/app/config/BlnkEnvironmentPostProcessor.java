@@ -85,6 +85,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapTransaction(environment, mapped);
     mapCoalescingAndHotLane(environment, mapped);
     mapBackpressure(environment, mapped);
+    mapTokenization(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -94,6 +95,18 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source);
     } else {
       sources.addLast(source);
+    }
+  }
+
+  /**
+   * Ruling 7, 09 §1.1: {@code BLNK_TOKENIZATION_SECRET} is the {@code local} key provider's 32-byte
+   * master key. It is not trimmed: Blnk uses the bytes as given.
+   */
+  private static void mapTokenization(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String secret = environment.getProperty("BLNK_TOKENIZATION_SECRET");
+    if (secret != null && !secret.isBlank()) {
+      mapped.put("ledger.tokenization.local-secret", secret);
     }
   }
 

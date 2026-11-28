@@ -109,6 +109,32 @@ public class TenantRepository {
   }
 
   /**
+   * The tenant's wrapped tokenization data key (02 §2.1, 07 §8), {@code <provider>:<wrapped>};
+   * empty when none was created yet or the tenant does not exist.
+   */
+  public Optional<String> findTokenizationKeyRef(String tenantId) {
+    return jdbc.sql("SELECT tokenization_key_ref FROM ledger.tenants WHERE tenant_id = ?")
+        .param(tenantId)
+        .query((rs, row) -> Optional.ofNullable(rs.getString(1)))
+        .optional()
+        .flatMap(ref -> ref);
+  }
+
+  /**
+   * Stores the wrapped data key unless the tenant already has one, so concurrent first uses keep a
+   * single key.
+   *
+   * @return 1 if this call stored it, 0 if a key was already there
+   */
+  public int setTokenizationKeyRefIfAbsent(String tenantId, String keyRef) {
+    return jdbc.sql(
+            "UPDATE ledger.tenants SET tokenization_key_ref = ?"
+                + " WHERE tenant_id = ? AND tokenization_key_ref IS NULL")
+        .params(keyRef, tenantId)
+        .update();
+  }
+
+  /**
    * Serialises first-start bootstrap across instances: a transaction-scoped advisory lock, released
    * at commit or rollback.
    */

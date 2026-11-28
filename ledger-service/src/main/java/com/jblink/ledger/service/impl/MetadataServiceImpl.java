@@ -41,6 +41,7 @@ public class MetadataServiceImpl implements MetadataService {
         switch (type) {
           case LEDGER -> found(metadata.mergeLedger(entityId, applied));
           case BALANCE -> found(metadata.mergeBalance(entityId, applied));
+          case IDENTITY -> found(metadata.mergeIdentity(entityId, applied));
           case TRANSACTION -> {
             Map<String, Map<String, Object>> rows = metadata.mergeTransaction(entityId, applied);
             if (rows.isEmpty()) {

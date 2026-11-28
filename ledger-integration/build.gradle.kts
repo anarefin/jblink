@@ -7,5 +7,7 @@ dependencies {
     api(libs.typesense)
     api(platform(libs.awssdk.bom))
     api(libs.awssdk.s3)
+    // aws-kms key provider for PII tokenization (07 §8)
+    implementation(libs.awssdk.kms)
     testImplementation(project(":ledger-test-support"))
 }
