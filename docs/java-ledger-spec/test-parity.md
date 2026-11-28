@@ -529,7 +529,8 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) scopes and tenancy | `ReconciliationUploadIT.uploadNeedsReconciliationWriteAndStaysInTheCallersTenant`, `MatchingRulesIT.ruleChangesNeedTheReconciliationScope`, `anotherTenantsRuleIsNotFound` | New (07 §5) |
 | Tenant isolation (RLS) | `ReconciliationSchemaIT` (all six reconciliation tables) | Covered (10 §6) |
 | (new) DNS rebinding: the connection is pinned to the guard-approved address, Host header kept | `StatementDownloaderTest.theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader`, `aChunkedBodyIsReadInFull` | New (07 §10) |
-| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4) and IPv4 embedded in IPv6 (NAT64, 6to4, Teredo) | `AddressPolicyTest` | New (07 §10) |
+| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4); IPv6 deny-by-default (2000::/3 minus 2001::/23, 2001:db8::/32, 2002::/16, 3fff::/20); IPv4 inside mapped and NAT64 addresses | `AddressPolicyTest` | New (07 §10) |
+| (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
 | (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
 
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)

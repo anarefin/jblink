@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -33,13 +34,20 @@ import org.jspecify.annotations.Nullable;
  * the caller re-checks each {@code Location} with {@link OutboundUrlGuard#checkRedirect}.
  *
  * <p>One request per connection ({@code Connection: close}), {@code identity} encoding, bodies
- * framed by {@code Content-Length}, {@code chunked} or end of stream. Status line and headers are
- * capped ({@value #MAX_LINE} bytes per line, {@value #MAX_HEADERS} headers).
+ * framed by {@code Content-Length}, {@code chunked} or end of stream.
+ *
+ * <p>One deadline bounds the whole exchange: connect, TLS handshake, response head and body. Before
+ * every read the socket timeout is set to the time left, and a read once it is gone fails. The head
+ * is capped: at most {@value #MAX_INTERIM} interim (1xx) responses, {@value #MAX_HEAD_BYTES} bytes
+ * in all (interim heads included), {@value #MAX_LINE} bytes per line, {@value #MAX_HEADERS}
+ * headers.
  */
 public final class PinnedHttpClient {
 
   static final int MAX_LINE = 8 * 1024;
   static final int MAX_HEADERS = 100;
+  static final int MAX_INTERIM = 5;
+  static final int MAX_HEAD_BYTES = 16 * 1024;
 
   private final Duration connectTimeout;
   private final SSLSocketFactory tls;
@@ -76,33 +84,35 @@ public final class PinnedHttpClient {
   /**
    * Sends {@code GET} to {@code target}, trying its approved addresses in order.
    *
-   * @param readTimeout the socket read timeout for every read, headers and body
+   * @param deadline a {@link System#nanoTime()} instant by which connect, TLS, head and body must
+   *     all be done; the returned body keeps enforcing it
+   * @throws SocketTimeoutException once the deadline has passed
    */
-  public Response get(Target target, Map<String, String> headers, Duration readTimeout)
+  public Response get(Target target, Map<String, String> headers, long deadline)
       throws IOException {
-    Socket socket = connect(target.addresses(), target.port());
+    Socket socket = connect(target.addresses(), target.port(), deadline);
     try {
-      socket.setSoTimeout(Math.toIntExact(Math.max(1, readTimeout.toMillis())));
       if (target.isHttps()) {
-        socket = startTls(socket, target);
+        socket = startTls(socket, target, deadline);
       }
       OutputStream out = socket.getOutputStream();
+      setTimeout(socket, deadline);
       out.write(request(target, headers).getBytes(StandardCharsets.ISO_8859_1));
       out.flush();
-      return read(socket);
+      return read(socket, deadline);
     } catch (IOException | RuntimeException e) {
       socket.close();
       throw e;
     }
   }
 
-  private Socket connect(List<InetAddress> addresses, int port) throws IOException {
+  private Socket connect(List<InetAddress> addresses, int port, long deadline) throws IOException {
     @Nullable IOException last = null;
-    int timeout = Math.toIntExact(Math.max(1, connectTimeout.toMillis()));
     for (InetAddress address : addresses) {
+      int timeout = Math.min(millisLeft(deadline), Math.toIntExact(connectTimeout.toMillis()));
       Socket socket = new Socket();
       try {
-        socket.connect(new InetSocketAddress(address, port), timeout);
+        socket.connect(new InetSocketAddress(address, port), Math.max(1, timeout));
         return socket;
       } catch (IOException e) {
         socket.close();
@@ -112,7 +122,11 @@ public final class PinnedHttpClient {
     throw last != null ? last : new IOException("no address to connect to");
   }
 
-  private SSLSocket startTls(Socket raw, Target target) throws IOException {
+  /**
+   * The handshake reads the socket directly, so besides the per-read timeout a watchdog closes the
+   * socket at the deadline: a server trickling handshake bytes cannot outlast it.
+   */
+  private SSLSocket startTls(Socket raw, Target target, long deadline) throws IOException {
     SSLSocket ssl = (SSLSocket) tls.createSocket(raw, target.host(), target.port(), true);
     SSLParameters params = ssl.getSSLParameters();
     params.setEndpointIdentificationAlgorithm("HTTPS");
@@ -120,7 +134,29 @@ public final class PinnedHttpClient {
       params.setServerNames(List.of(new SNIHostName(target.host())));
     }
     ssl.setSSLParameters(params);
-    ssl.startHandshake();
+    setTimeout(ssl, deadline);
+    Thread watchdog =
+        Thread.ofVirtual()
+            .start(() -> {
+              try {
+                Thread.sleep(Duration.ofNanos(Math.max(1, deadline - System.nanoTime())));
+                ssl.close();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              } catch (IOException ignored) {
+                // already closed
+              }
+            });
+    try {
+      ssl.startHandshake();
+    } catch (IOException e) {
+      if (System.nanoTime() - deadline >= 0) {
+        throw timedOut();
+      }
+      throw e;
+    } finally {
+      watchdog.interrupt();
+    }
     return ssl;
   }
 
@@ -149,10 +185,15 @@ public final class PinnedHttpClient {
     return b.toString();
   }
 
-  private static Response read(Socket socket) throws IOException {
-    InputStream in = new BufferedInputStream(socket.getInputStream());
-    while (true) {
-      String statusLine = line(in);
+  private static Response read(Socket socket, long deadline) throws IOException {
+    InputStream in =
+        new BufferedInputStream(new DeadlineInputStream(socket, socket.getInputStream(), deadline));
+    int[] headBudget = {MAX_HEAD_BYTES};
+    for (int interim = 0; ; interim++) {
+      if (interim > MAX_INTERIM) {
+        throw new IOException("more than " + MAX_INTERIM + " interim (1xx) responses");
+      }
+      String statusLine = line(in, headBudget);
       String[] parts = statusLine.split(" ", 3);
       if (parts.length < 2 || !parts[0].startsWith("HTTP/1.")) {
         throw new IOException("malformed HTTP status line");
@@ -163,7 +204,7 @@ public final class PinnedHttpClient {
       } catch (NumberFormatException e) {
         throw new IOException("malformed HTTP status code", e);
       }
-      Map<String, String> headers = headers(in);
+      Map<String, String> headers = headers(in, headBudget);
       if (status >= 100 && status < 200) {
         continue; // interim response (100 Continue): the real one follows
       }
@@ -171,10 +212,10 @@ public final class PinnedHttpClient {
     }
   }
 
-  private static Map<String, String> headers(InputStream in) throws IOException {
+  private static Map<String, String> headers(InputStream in, int[] headBudget) throws IOException {
     Map<String, String> headers = new LinkedHashMap<>();
     for (int i = 0; ; i++) {
-      String line = line(in);
+      String line = line(in, headBudget);
       if (line.isEmpty()) {
         return headers;
       }
@@ -213,11 +254,19 @@ public final class PinnedHttpClient {
 
   /** One CRLF- (or LF-) terminated line in ISO-8859-1, at most {@link #MAX_LINE} bytes. */
   static String line(InputStream in) throws IOException {
+    return line(in, new int[] {Integer.MAX_VALUE});
+  }
+
+  /** As {@link #line(InputStream)}, also spending {@code budget[0]} bytes of the head cap. */
+  static String line(InputStream in, int[] budget) throws IOException {
     ByteArrayOutputStream b = new ByteArrayOutputStream();
     while (true) {
       int c = in.read();
       if (c < 0) {
         throw new IOException("connection closed inside the HTTP head");
+      }
+      if (--budget[0] < 0) {
+        throw new IOException("HTTP response head larger than " + MAX_HEAD_BYTES + " bytes");
       }
       if (c == '\n') {
         byte[] bytes = b.toByteArray();
@@ -229,6 +278,47 @@ public final class PinnedHttpClient {
         throw new IOException("HTTP head line too long");
       }
       b.write(c);
+    }
+  }
+
+  private static int millisLeft(long deadline) throws SocketTimeoutException {
+    long nanos = deadline - System.nanoTime();
+    if (nanos <= 0) {
+      throw timedOut();
+    }
+    return Math.toIntExact(Math.max(1, Math.min(Integer.MAX_VALUE, nanos / 1_000_000)));
+  }
+
+  private static void setTimeout(Socket socket, long deadline) throws IOException {
+    socket.setSoTimeout(millisLeft(deadline));
+  }
+
+  private static SocketTimeoutException timedOut() {
+    return new SocketTimeoutException("deadline passed");
+  }
+
+  /** Sets the socket timeout to the time left before every read; fails once none is left. */
+  private static final class DeadlineInputStream extends FilterInputStream {
+
+    private final Socket socket;
+    private final long deadline;
+
+    DeadlineInputStream(Socket socket, InputStream in, long deadline) {
+      super(in);
+      this.socket = socket;
+      this.deadline = deadline;
+    }
+
+    @Override
+    public int read() throws IOException {
+      setTimeout(socket, deadline);
+      return super.read();
+    }
+
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+      setTimeout(socket, deadline);
+      return super.read(b, off, len);
     }
   }
 

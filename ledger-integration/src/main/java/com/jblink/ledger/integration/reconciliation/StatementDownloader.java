@@ -103,7 +103,8 @@ public final class StatementDownloader {
 
   private PinnedHttpClient.Response send(Target target, long deadline) {
     try {
-      return client.get(target, HEADERS, remaining(deadline));
+      remaining(deadline);
+      return client.get(target, HEADERS, deadline);
     } catch (IOException e) {
       throw failed("fetching the upload URL failed", e);
     }

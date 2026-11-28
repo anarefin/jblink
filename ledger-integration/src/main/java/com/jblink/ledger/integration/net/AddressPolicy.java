@@ -21,10 +21,11 @@ public interface AddressPolicy {
    * 172.16/12, 192.0.0/24 (IETF protocol assignments), 192.168/16, 198.18/15 (benchmarking), 224/4
    * (multicast) and 240/4 (reserved, incl. broadcast).
    *
-   * <p>IPv6 refused: unspecified, loopback, link-local, site-local, unique-local (fc00::/7),
-   * multicast, IPv4-mapped and IPv4-compatible forms, local-use NAT64 (64:ff9b:1::/48) and Teredo
-   * (2001:0::/32). The IPv4 address embedded in NAT64 (64:ff9b::/96) and 6to4 (2002::/16) addresses
-   * is extracted and judged by the IPv4 rules.
+   * <p>IPv6 is deny-by-default: only global unicast 2000::/3 is allowed, minus the IETF protocol
+   * block 2001::/23 (Teredo, benchmarking, ORCHID), documentation (2001:db8::/32, 3fff::/20) and
+   * 6to4 (2002::/16). The IPv4 address inside an IPv4-mapped (::ffff:0:0/96) or NAT64
+   * (64:ff9b::/96) address is judged by the IPv4 rules; everything else outside 2000::/3 (::/96,
+   * local-use NAT64, unique-local, link-local, multicast, …) is refused.
    */
   AddressPolicy PUBLIC_ONLY = AddressPolicy::isPublic;
 
@@ -62,29 +63,33 @@ public interface AddressPolicy {
         || a >= 224);
   }
 
+  /**
+   * Deny by default: only global unicast 2000::/3, minus the special ranges inside it. The IPv4
+   * inside ::ffff:0:0/96 (mapped) and 64:ff9b::/96 (NAT64) is judged by the IPv4 rules.
+   */
   private static boolean isPublicIpv6(byte[] b) {
     int w0 = word(b, 0);
     int w1 = word(b, 1);
-    if ((b[0] & 0xfe) == 0xfc) {
-      return false; // unique local fc00::/7
+    if (allZero(b, 0, 10) && (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff) {
+      return isPublicIpv4(slice(b, 12)); // IPv4-mapped ::ffff:a.b.c.d
     }
-    if (allZero(b, 0, 10)) {
-      return false; // ::/80 holds the IPv4-mapped (::ffff:a.b.c.d) and -compatible forms
+    if (w0 == 0x0064 && w1 == 0xff9b && allZero(b, 4, 12)) {
+      return isPublicIpv4(slice(b, 12)); // NAT64 well-known prefix 64:ff9b::/96
     }
-    if (w0 == 0x2001 && w1 == 0) {
-      return false; // Teredo 2001:0::/32
+    if ((b[0] & 0xe0) != 0x20) {
+      return false; // outside global unicast 2000::/3 (::/96, fc00::/7, fe80::/10, ff00::/8, …)
     }
-    if (w0 == 0x0064 && w1 == 0xff9b) {
-      if (word(b, 2) == 1) {
-        return false; // local-use NAT64 64:ff9b:1::/48
-      }
-      if (allZero(b, 4, 12)) {
-        return isPublicIpv4(slice(b, 12)); // NAT64 well-known prefix 64:ff9b::/96
-      }
-      return false; // anything else under 64:ff9b::/32 is not routable
+    if (w0 == 0x2001 && w1 < 0x0200) {
+      return false; // IETF protocol assignments 2001::/23: Teredo, benchmarking, ORCHID, …
+    }
+    if (w0 == 0x2001 && w1 == 0x0db8) {
+      return false; // documentation 2001:db8::/32
     }
     if (w0 == 0x2002) {
-      return isPublicIpv4(slice(b, 2)); // 6to4 2002:a.b.c.d::/48
+      return false; // 6to4 2002::/16
+    }
+    if (w0 == 0x3fff && (w1 & 0xf000) == 0) {
+      return false; // documentation 3fff::/20
     }
     return true;
   }
