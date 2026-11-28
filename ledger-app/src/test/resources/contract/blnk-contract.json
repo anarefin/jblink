@@ -91,6 +91,16 @@
         "200": "#TenantResponse"
       }
     },
+    "GET /admin/verify-chain": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "#ChainVerificationResponse"
+      }
+    },
     "GET /api-keys": {
       "success": [
         "200"
@@ -1031,6 +1041,16 @@
         "transaction_count"
       ]
     },
+    "ChainVerificationResponse": {
+      "properties": {
+        "tenants": "array<#TenantChain>",
+        "verified": "boolean"
+      },
+      "required": [
+        "tenants",
+        "verified"
+      ]
+    },
     "Condition": {
       "properties": {
         "field": "string",
@@ -1577,6 +1597,26 @@
         "upload_id": "string"
       },
       "required": []
+    },
+    "TenantChain": {
+      "properties": {
+        "broken_seq": "integer:int64",
+        "broken_transaction_id": "string",
+        "head_hash": "string",
+        "last_seq": "integer:int64",
+        "reason": "string",
+        "tenant_id": "string",
+        "verified": "boolean"
+      },
+      "required": [
+        "broken_seq",
+        "broken_transaction_id",
+        "head_hash",
+        "last_seq",
+        "reason",
+        "tenant_id",
+        "verified"
+      ]
     },
     "TenantResponse": {
       "properties": {
