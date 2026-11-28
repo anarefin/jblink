@@ -1,6 +1,7 @@
 package com.jblink.ledger.service.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.jblink.ledger.service.model.MatchingCriterion;
 import java.math.BigDecimal;
@@ -178,6 +179,33 @@ class ReconciliationMatcherTest {
     ReconItem ext = item("e", "2", BASE, "GBP", "", "");
     assertThat(ReconciliationMatcher.matches(ext, mixed, rule(c("currency", "equals", null))))
         .isTrue();
+  }
+
+  // Review finding: 64 KB statement fields must not make `contains` quadratic.
+  @Test
+  void containsOnLargeFieldsStaysFast() {
+    String a = "a".repeat(65_536) + "x";
+    String b = "b".repeat(65_536) + "y";
+    String near = "payment-12345" + "z".repeat(60_000);
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(2),
+        () -> {
+          for (int i = 0; i < 200; i++) {
+            assertThat(ref(a, b, "contains", "100")).isTrue(); // capped text, full drift
+            assertThat(ref(a, b, "contains", "50")).isFalse();
+            assertThat(ref(near, "payment-12399", "contains", "16")).isFalse();
+          }
+        });
+  }
+
+  @Test
+  void levenshteinBandMatchesTheFullDistanceWithinTheBound() {
+    int[] x = "kitten".codePoints().toArray();
+    int[] y = "sitting".codePoints().toArray();
+    assertThat(ReconciliationMatcher.boundedLevenshtein(x, y, 3)).isEqualTo(3);
+    assertThat(ReconciliationMatcher.boundedLevenshtein(x, y, 2)).isGreaterThan(2);
+    assertThat(ReconciliationMatcher.boundedLevenshtein(x, x, 0)).isZero();
+    assertThat(ReconciliationMatcher.boundedLevenshtein(new int[0], y, 7)).isEqualTo(7);
   }
 
   // --- TestRecon_MatchesRules_EdgeCases ---

@@ -93,35 +93,78 @@ public final class ReconciliationMatcher {
     };
   }
 
-  /** Blnk {@code partialMatch}: containment either way, else a bounded Levenshtein distance. */
+  /**
+   * The most code points of each text that {@code contains} compares (the width of the {@code
+   * reference} column): statement fields may be far longer, and comparing them in full would make
+   * every pair cost the product of their lengths.
+   */
+  static final int MAX_COMPARED = 255;
+
+  /**
+   * Blnk {@code partialMatch} over the first {@value #MAX_COMPARED} code points of each text:
+   * containment either way, else a Levenshtein distance of at most {@code floor(longer length ×
+   * drift / 100)}, computed only within that bound.
+   */
   static boolean similar(String a, String b, BigDecimal driftPercent) {
-    String x = a.toLowerCase(Locale.ROOT);
-    String y = b.toLowerCase(Locale.ROOT);
+    String x = clip(a).toLowerCase(Locale.ROOT);
+    String y = clip(b).toLowerCase(Locale.ROOT);
     if (x.contains(y) || y.contains(x)) {
       return true;
     }
     int[] p = x.codePoints().toArray();
     int[] q = y.codePoints().toArray();
-    long allowed =
+    int allowed =
         BigDecimal.valueOf(Math.max(p.length, q.length))
             .multiply(driftPercent)
             .divideToIntegralValue(HUNDRED)
-            .longValue();
-    return levenshtein(p, q) <= allowed;
+            .intValue();
+    if (Math.abs(p.length - q.length) > allowed) {
+      return false;
+    }
+    return boundedLevenshtein(p, q, allowed) <= allowed;
   }
 
-  /** Edit distance with insertions, deletions and substitutions of cost 1, over code points. */
-  static int levenshtein(int[] a, int[] b) {
+  private static String clip(String s) {
+    return s.codePointCount(0, s.length()) <= MAX_COMPARED
+        ? s
+        : s.substring(0, s.offsetByCodePoints(0, MAX_COMPARED));
+  }
+
+  /**
+   * The edit distance of {@code a} and {@code b} (insertions, deletions and substitutions of cost
+   * 1, over code points) when it is at most {@code bound}; otherwise some value above {@code
+   * bound}. Only the diagonal band of width {@code bound} is computed, and the scan stops as soon
+   * as a whole row exceeds it.
+   */
+  static int boundedLevenshtein(int[] a, int[] b, int bound) {
+    if (Math.abs(a.length - b.length) > bound) {
+      return bound + 1;
+    }
+    int over = bound + 1;
     int[] prev = new int[b.length + 1];
     int[] cur = new int[b.length + 1];
     for (int j = 0; j <= b.length; j++) {
-      prev[j] = j;
+      prev[j] = j <= bound ? j : over;
     }
     for (int i = 1; i <= a.length; i++) {
-      cur[0] = i;
-      for (int j = 1; j <= b.length; j++) {
+      int from = Math.max(1, i - bound);
+      int to = Math.min(b.length, i + bound);
+      cur[0] = i <= bound ? i : over;
+      if (from > 1) {
+        cur[from - 1] = over;
+      }
+      int rowMin = cur[0];
+      for (int j = from; j <= to; j++) {
         int cost = a[i - 1] == b[j - 1] ? 0 : 1;
-        cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+        int v = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+        cur[j] = Math.min(v, over);
+        rowMin = Math.min(rowMin, cur[j]);
+      }
+      if (to < b.length) {
+        cur[to + 1] = over;
+      }
+      if (rowMin > bound) {
+        return over;
       }
       int[] t = prev;
       prev = cur;
