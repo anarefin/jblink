@@ -1,0 +1,10 @@
+package com.jblink.ledger.web.dto.request;
+
+import com.jblink.ledger.web.validation.ValidationEnvelope;
+import jakarta.validation.constraints.NotBlank;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/** {@code POST /ledgers} (05 §2); failures use Blnk's legacy {@code errors} key (06 §1). */
+@ValidationEnvelope(legacyErrorsKey = true)
+public record CreateLedgerRequest(@NotBlank String name, @Nullable Map<String, Object> metaData) {}
