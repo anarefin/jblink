@@ -14,10 +14,10 @@ public interface SplitTransactionService {
    * applies each leg in order as a sync transaction under its own locks. Only the legs are stored;
    * a zero-amount leg is dropped. The original comes back APPLIED.
    *
-   * @throws com.jblink.ledger.common.exception.ValidationException {@code
-   *     TXN_INVALID_DISTRIBUTION} when the distributions cannot be allocated, or any error of
-   *     {@link TransactionService#record} for the first leg that fails; earlier legs stay applied
-   *     (atomic rollback is ticket 23)
+   * @throws com.jblink.ledger.common.exception.ValidationException {@code TXN_INVALID_DISTRIBUTION}
+   *     when the distributions cannot be allocated, or any error of {@link
+   *     TransactionService#record} for the first leg that fails; earlier legs stay applied (atomic
+   *     rollback is ticket 23)
    */
   SplitTransaction record(NewSplitTransaction transaction);
 }

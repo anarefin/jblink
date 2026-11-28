@@ -34,9 +34,9 @@ import org.springframework.stereotype.Service;
  * Sync splits (03 §3 step 7, §5): prepares the original like any transaction, allocates the legs
  * with {@link SplitAllocation}, then applies each leg in order exactly as {@link
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
- * precision and funds checks). Not {@code @Transactional}, for the same reason. A failing leg
- * stops the split with its own error; the legs before it stay applied, as in Blnk (ticket 23 adds
- * atomic rollback).
+ * precision and funds checks). Not {@code @Transactional}, for the same reason. A failing leg stops
+ * the split with its own error; the legs before it stay applied, as in Blnk (ticket 23 adds atomic
+ * rollback).
  */
 @Service
 public class SplitTransactionServiceImpl implements SplitTransactionService {
@@ -95,8 +95,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
           continue;
         }
         String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
-        String destination =
-            indicators.resolve(leg.destination(), leg.currency(), leg.precision());
+        String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
         if (source.equals(destination)) {
           throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
         }
@@ -128,9 +127,9 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
 
   /**
    * Blnk {@code SplitTransactionPrecise}: a copy of the original with a new id, the leg amount,
-   * {@code parent_transaction} = the original and the split side set to the identifier. As in
-   * Blnk, the hash is taken before the reference and the split side change. The reference is
-   * {@code <ref>_<n>} (03 §1).
+   * {@code parent_transaction} = the original and the split side set to the identifier. As in Blnk,
+   * the hash is taken before the reference and the split side change. The reference is {@code
+   * <ref>_<n>} (03 §1).
    */
   private PreparedTransaction leg(PreparedTransaction o, Leg leg, int n, boolean onSources) {
     BigDecimal amount = Money.amount(leg.amount(), o.precision());

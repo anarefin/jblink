@@ -2,6 +2,7 @@ package com.jblink.ledger.service.domain;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.Money;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -38,9 +39,6 @@ public final class SplitAllocation {
 
   private static final String LEFT = "left";
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-
-  /** Distributions beyond these bounds are not amounts anyone means; refuse before multiplying. */
-  private static final int MAX_DIGITS = 40;
 
   private SplitAllocation() {}
 
@@ -244,7 +242,7 @@ public final class SplitAllocation {
     return BigDecimal.ZERO;
   }
 
-  /** A bounded decimal, so later arithmetic on it stays small. */
+  /** A decimal within {@link Money#isBounded}, checked before any arithmetic reads its digits. */
   private static BigDecimal decimal(String value, String message) {
     BigDecimal parsed;
     try {
@@ -252,7 +250,7 @@ public final class SplitAllocation {
     } catch (NumberFormatException e) {
       throw invalid(message);
     }
-    if (Math.abs(parsed.scale()) > MAX_DIGITS || parsed.precision() > MAX_DIGITS) {
+    if (!Money.isBounded(parsed)) {
       throw invalid(message);
     }
     return parsed;

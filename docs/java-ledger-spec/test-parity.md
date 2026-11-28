@@ -189,7 +189,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestCanProcessTransaction`, `TestCanProcessTransaction_OverdraftBoundary` (all cases) | `FundsCheckTest.theFundsCheckFollows03Section6` | Ported; the "float-hostile overdraft limit" case passes (AM-8 decimal math). Queued debits (D-14) are subtracted on the sync path by ticket 16 |
 | `TestUpdateBalances`, `TestUpdateBalances_CreditEqualsDebit`, `TestUpdateBalances_Conservation` | `BalanceAmountsTest` (incl. the jqwik BAL-1/BAL-2 conservation property) | Ported |
 | `TestTransaction_Validate` | `TransactionsIT.anInvalidRequestIs400WithTheLegacyErrorsKey` (zero and negative amounts) | Ported |
-| `TestPrecisionBankersRound`, split and distribution tests | Ticket 10 | Pending |
+| `TestPrecisionBankersRound` | — | Not ported: the split allocation is exact decimal arithmetic and never rounds floats |
 
 ## `api/transaction_api_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` (ticket 08: sync path)
 
@@ -207,3 +207,18 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) currency and precision mismatch (D-1, D-15) | `TransactionsIT.currencyAndPrecisionMismatchesAreValidationErrors`, `TransactionServiceIT.aCurrencyMismatchIsRejectedAndNothingMoves`, `aPrecisionMismatchIsRejected` | New |
 | (new) immutability, journal, reference uniqueness, RLS (TXN-1, TXN-4, 02 §2.7-§2.8) | `TransactionSchemaIT` | New (10 §4, §6) |
 | (new) metrics (09 §2) | `TransactionServiceIT.appliedAndRejectedTransactionsAreCounted`, `aLockTimeoutIsResourceLockedAndPersistsNothing` | New |
+
+## `model/transaction_test.go`, `transaction_split_attribution_test.go`, `mutation_killers_test.go` (ticket 10)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCalculateDistributionsPrecise` (all cases) | `SplitAllocationTest.blnksDistributionCasesGiveBlnksAmounts` | Ported |
+| `TestSplitTransactionPrecise` | `SplitAllocationTest.aSplitGivesOneLegPerIdentifierInRequestOrder` | Ported |
+| `TestSplitTransactionPrecise_AttributesLegsToTheirOwnEntry`, `_DestinationsAttributedToTheirOwnEntry` | `SplitTransactionsIT.aDestinationSplitCreditsEachLegAndAnswersWithTheOriginal`, `aSourceSplitDebitsEachLegIncludingAnIndicator` | Ported over HTTP |
+| `TestSplitTransactionPrecise_ReferencesAreStable`, `_PreservesInputOrder` | `SplitAllocationTest.legsKeepTheCallersOrderOnEveryRun`, `SplitTransactionsIT.aDestinationSplitCreditsEachLegAndAnswersWithTheOriginal` (`<ref>_n` taken) | Ported; suffix `_n` per 03 §1 |
+| `TestSplitTransactionPrecise_RepeatedIdentifierEmitsOneLeg` | `SplitAllocationTest.aRepeatedIdentifierEmitsOneLegWithTheMergedAmount` | Ported |
+| `TestSplit_ExactlyHundredPercentAllowed`, `TestSplit_FixedAmountEqualToRemainingAllowed` | `SplitAllocationTest.exactlyOneHundredPercentIsAllowed`, `aFixedAmountEqualToTheTotalIsAllowed` | Ported |
+| `validateDistributionsNotNegative`, `splitOnOneSideValidation`, `sameBalanceValidation` (`api/model`) | `SplitTransactionsIT.anInvalidSplitIs400WithTheLegacyErrorsKey` | Ported |
+| (new) tie-breaking, zero leg, invalid allocations | `SplitAllocationTest.tiesForLargestGoToTheFirstInRequestOrder`, `anInvalidDistributionIsRefused`, `SplitTransactionsIT.aZeroLegIsNotPersisted`, `anImpossibleAllocationIs400InvalidDistribution` | New (03 §5) |
+| (new) SP-1, determinism, BAL-1/BAL-2 after split sequences | `SplitAllocationPropertiesTest` (jqwik) | New (10 §4) |
+| (new) sync split retry, failing leg | `SplitTransactionsIT.aRetriedSyncSplitIs409OnTheFirstLegsReference`, `aFailingLegReturnsItsError` | New (03 §3.1) |

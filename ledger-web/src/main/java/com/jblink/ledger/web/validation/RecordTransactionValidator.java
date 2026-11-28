@@ -2,6 +2,7 @@ package com.jblink.ledger.web.validation;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.util.Money;
+import com.jblink.ledger.web.dto.request.DistributionRequest;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -18,8 +19,9 @@ import org.jspecify.annotations.Nullable;
  * Checks {@link ValidRecordTransaction} with Blnk's messages ({@code api/model/model.go:227}). The
  * response code follows the most specific failure (Blnk {@code
  * handleRecordTransactionValidationError}, ticket 08): {@code TXN_PRECISION_NOT_INTEGER}, then
- * {@code TXN_INVALID_AMOUNT} (AM-3, AM-6, AM-7), else {@code TXN_VALIDATION_ERROR}. The chosen code
- * travels as the violations' dynamic payload, which {@code LedgerExceptionHandler} reads.
+ * {@code TXN_INVALID_AMOUNT} (AM-3, AM-6, AM-7), then {@code TXN_INVALID_DISTRIBUTION} (a negative
+ * split entry, ticket 10), else {@code TXN_VALIDATION_ERROR}. The chosen code travels as the
+ * violations' dynamic payload, which {@code LedgerExceptionHandler} reads.
  */
 public class RecordTransactionValidator
     implements ConstraintValidator<ValidRecordTransaction, RecordTransactionRequest> {
@@ -143,30 +145,101 @@ public class RecordTransactionValidator
     }
   }
 
-  /** TXN-2, and source xor sources (splits arrive with ticket 10). */
+  /**
+   * TXN-2, SP-2 and SP-3 (Blnk {@code sourceOrSourcesValidation}, {@code splitOnOneSideValidation},
+   * {@code sameBalanceValidation}): source xor sources, destination xor destinations, one split
+   * side only, and no balance on both sides, compared as sent.
+   */
   private static void endpoints(RecordTransactionRequest request, List<Violation> violations) {
     String source = request.source();
     String destination = request.destination();
-    if (isBlank(source)) {
+    List<DistributionRequest> sources = orEmpty(request.sources());
+    List<DistributionRequest> destinations = orEmpty(request.destinations());
+    if (isBlank(source) == sources.isEmpty()) {
       violations.add(
           new Violation(
               "source",
               "either source or sources is required, not both",
               ErrorCode.TXN_VALIDATION_ERROR));
+    } else if (!sources.isEmpty() && !destinations.isEmpty()) {
+      violations.add(
+          new Violation(
+              "source",
+              "a transaction can split either sources or destinations, not both",
+              ErrorCode.TXN_VALIDATION_ERROR));
     }
-    if (destination == null || destination.isBlank()) {
+    if (isBlank(destination) == destinations.isEmpty()) {
       violations.add(
           new Violation(
               "destination",
               "either destination or destinations is required, not both",
               ErrorCode.TXN_VALIDATION_ERROR));
-    } else if (destination.equals(source)) {
+    } else if (sameBalance(source, destination, sources, destinations)) {
       violations.add(
           new Violation(
               "destination",
               "source and destination cannot be the same balance",
               ErrorCode.TXN_VALIDATION_ERROR));
     }
+    notNegative("sources", sources, violations);
+    notNegative("destinations", destinations, violations);
+  }
+
+  private static boolean sameBalance(
+      @Nullable String source,
+      @Nullable String destination,
+      List<DistributionRequest> sources,
+      List<DistributionRequest> destinations) {
+    if (source != null && !source.isBlank()) {
+      if (source.equals(destination)) {
+        return true;
+      }
+      if (destinations.stream().anyMatch(d -> source.equals(d.identifier()))) {
+        return true;
+      }
+    }
+    return destination != null
+        && !destination.isBlank()
+        && sources.stream().anyMatch(d -> destination.equals(d.identifier()));
+  }
+
+  /**
+   * Blnk {@code validateDistributionsNotNegative}: only the sign is read, so no digits are
+   * expanded; values that do not parse are left to the allocation's format checks (03 §5).
+   */
+  private static void notNegative(
+      String field, List<DistributionRequest> distributions, List<Violation> violations) {
+    for (int i = 0; i < distributions.size(); i++) {
+      DistributionRequest d = distributions.get(i);
+      String distribution = d.distribution();
+      String precise = d.preciseDistribution();
+      String message = null;
+      if (distribution != null && isNegative(withoutPercent(distribution))) {
+        message = "distribution at index " + i + " cannot be negative";
+      } else if (precise != null && isNegative(precise)) {
+        message = "precise_distribution at index " + i + " cannot be negative";
+      }
+      if (message != null) {
+        violations.add(new Violation(field, message, ErrorCode.TXN_INVALID_DISTRIBUTION));
+        return;
+      }
+    }
+  }
+
+  private static String withoutPercent(String value) {
+    return value.endsWith("%") ? value.substring(0, value.length() - 1) : value;
+  }
+
+  private static boolean isNegative(String value) {
+    try {
+      return new BigDecimal(value).signum() < 0;
+    } catch (NumberFormatException e) {
+      return false;
+    }
+  }
+
+  private static List<DistributionRequest> orEmpty(@Nullable List<DistributionRequest> list) {
+    return list == null ? List.of() : list;
   }
 
   private static void required(String field, @Nullable String value, List<Violation> violations) {
@@ -192,7 +265,10 @@ public class RecordTransactionValidator
 
   private static ErrorCode responseCode(List<Violation> violations) {
     for (ErrorCode code :
-        List.of(ErrorCode.TXN_PRECISION_NOT_INTEGER, ErrorCode.TXN_INVALID_AMOUNT)) {
+        List.of(
+            ErrorCode.TXN_PRECISION_NOT_INTEGER,
+            ErrorCode.TXN_INVALID_AMOUNT,
+            ErrorCode.TXN_INVALID_DISTRIBUTION)) {
       if (violations.stream().anyMatch(v -> v.code() == code)) {
         return code;
       }

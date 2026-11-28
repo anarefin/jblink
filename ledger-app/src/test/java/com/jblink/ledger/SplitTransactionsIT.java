@@ -179,7 +179,9 @@ class SplitTransactionsIT {
         .body("destinations[1].transaction_id", matchesPattern(TXN_ID));
     balanceOf(a).body("credit_balance", equalTo(50));
     balanceOf(b).body("credit_balance", equalTo(0)).body("version", equalTo(1));
-    as(master).body(single(src, a, reference + "_2")).post("/transactions").then().statusCode(201);
+    Map<String, Object> probe = single(src, a, reference + "_2");
+    probe.put("precision", 1);
+    as(master).body(probe).post("/transactions").then().statusCode(201);
   }
 
   // 03 §3.1: replay does not cover sync splits; the retry fails on the first leg's reference.
@@ -300,8 +302,8 @@ class SplitTransactionsIT {
 
   private void fund(String balance, long minor) {
     Map<String, Object> body = single("@World", balance, "ref_" + UUID.randomUUID());
+    body.remove("amount");
     body.put("precise_amount", minor);
-    body.put("allow_overdraft", true);
     as(master).body(body).post("/transactions").then().statusCode(201);
   }
 
