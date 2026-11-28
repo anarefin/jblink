@@ -47,6 +47,47 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `BLNK_SERVER_SECURE=false` skips auth | `SecureModeTest`, `InsecureLocalModeIT` | Ported, restricted to profile `local` (07 §4.1) |
 | Tenant isolation (RLS) | `TenantIsolationIT` | New (07 §2, 10 §4) |
 
+## `api/middleware/auth_test.go`, API-key branch, and `scope.go` (ticket 04)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetResourceFromPath` (all cases) | `ScopeMatrixTest.mapsThePathToItsResource`, `unknownSegmentsMapToNoResource` | Ported; adds `balances-snapshots` (07 §5) |
+| `TestAuthMiddleware_ReadScopedKeysCanPOSTQueryRoutes` | `ScopeMatrixTest.readScopedKeysCanPostQueryRoutes`, `ScopeMatrixApiTest.readOnlyPostQueriesNeedOnlyRead` | Ported |
+| `Valid API key with read permission`, `Insufficient permissions`, `Comprehensive key for …` | `ScopeMatrixApiTest.eachResourceAndActionNeedsItsOwnScope` (every resource × method) | Ported |
+| `Comprehensive key for POST /hooks` | `ScopeMatrixApiTest.hooksNeedTheMasterKeyOrAHooksWildcardScope` | Changed: hooks need the master key or `hooks:*` (07 §5), so per-action hook scopes get `AUTH_MASTER_KEY_REQUIRED` |
+| `Comprehensive key for POST /refund-transaction`, `GET /multi-search` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
+| `Unknown resource type` | `ScopeMatrixApiTest.anUnknownResourceIsRefused`, `ApiKeysIT.badKeysGetBlnkStyleAuthErrors` | Ported |
+| `metadata:write scoped key allows POST /:id/metadata` and the wildcard variants | `ScopeMatrixTest.metadataWritersMayPostEntityMetadata`, `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
+| `scoped key without metadata:write gets insufficient permissions not unknown resource` | `ScopeMatrixTest.scopedKeyWithoutMetadataWriteGetsInsufficientPermissionsNotUnknownResource` | Ported |
+| `Invalid API key`, `Expired API key`, `Revoked API key`, `Missing API key` | `ScopeMatrixApiTest.invalidAndExpiredKeysAreUnauthorized`, `ApiKeysIT.badKeysGetBlnkStyleAuthErrors`, `ApiKeysIT.aRevokedKeyStopsWorkingImmediately` | Ported; a revoked key is `AUTH_INVALID_API_KEY` (ticket 04), not Blnk's expired code |
+| `Valid master key`, `Near-miss master key is rejected` | `TenantAdminAndAuthIT` (ticket 03) | Per-tenant master key (A-14) |
+| `TestInjectAPIKeyToMetadata` | `ScopeMatrixApiTest.postBodiesFromAnApiKeyAreStampedWithTheKeyId`, `aMissingOrNonObjectMetaDataIsReplaced`, `masterKeyBodiesAndNonJsonBodiesAreLeftAlone` | Ported (API-11); the JWT `sub` variant is ticket 12 |
+| `HasPermission`, `ScopeCovers`, `CanGrantScopes` | `ScopesTest` | Ported |
+
+## `api/apikeys_test.go`, `api/apikeys_http_test.go` (ticket 04)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestResolveAPIKeyOwner` (all cases) | `ApiKeyServiceIT.theMasterKeyMustNameAnOwner`, `anApiKeyManagesItsOwnOwnerByDefault`, `anApiKeyCannotManageAnotherOwner` | Ported |
+| `API key principal is required` | `ApiKeyController.required` (401 `AUTH_MISSING_PRINCIPAL`) | Ported |
+| `TestValidateGrantedScopes` (all cases) | `ScopesTest`, `ApiKeyServiceIT.anApiKeyCannotGrantScopesBroaderThanItsOwn`, `theMasterKeyCanGrantAnyValidScopeButNotUnknownOnes` | Ported; unknown scopes from the master key are 400 `APIKEY_INVALID` |
+| `TestCreateAPIKeyHTTP` | `ApiKeysIT.theMasterKeyCreatesAKeyAndSeesItsPlaintextOnlyOnce`, `missingRequiredFieldsAre400`, `anApiKeyCannotGrantBroaderScopes`, `anApiKeyCannotManageAnotherOwnersKeys` | Ported |
+| `TestListAPIKeysHTTP` | `ApiKeysIT.theMasterKeyCreatesAKeyAndSeesItsPlaintextOnlyOnce`, `theMasterKeyMustNameAnOwner`, `anApiKeyAuthenticatesBindsItsTenantAndManagesItsOwnOwner`, `anApiKeyCannotManageAnotherOwnersKeys` | Ported |
+| `TestRevokeAPIKeyHTTP` | `ApiKeysIT.aRevokedKeyStopsWorkingImmediately`, `anUnknownKeyIdIs404`, `anApiKeyCannotManageAnotherOwnersKeys` | Ported; another owner's key is 403 `AUTH_CROSS_OWNER_ACCESS` |
+
+## `database/api_key_test.go` (ticket 04)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCreateAPIKey_Success` | `ApiKeyServiceIT.createReturnsThePlaintextOnceAndStoresOnlyItsPrefixAndBcryptHash` | Ported |
+| `TestGetAPIKey_Success` | `ApiKeyServiceIT.verifyFindsTheKeyAndItsTenantBeforeTheTenantIsKnown`, `ApiKeyIsolationIT.theDefinerLookupFindsKeysBeforeTheTenantIsKnown` | Ported (SECURITY DEFINER lookup) |
+| `TestGetAPIKey_NotFound` | `ApiKeyServiceIT.unknownOrWrongKeysAreInvalid` | Ported |
+| `TestRevokeAPIKey_Success`, `TestRevokeAPIKey_NotFound` | `ApiKeyServiceIT.revokeMarksTheKeyAndAnnouncesItsPrefix` | Ported |
+| `TestUpdateLastUsed_Success` | `ApiKeyServiceIT.recordUseStampsLastUsedAt`, `ApiKeysIT.theCacheHoldsNoSecretAndUseIsRecorded`, `ScopeMatrixApiTest.lastUsedIsRecordedAtMostOncePerMinute` | Ported |
+| `TestListAPIKeys_Success`, `TestListAPIKeys_EmptyResult` | `ApiKeyServiceIT.listReturnsTheOwnersKeysNewestFirst` | Ported |
+| `*_DatabaseError`, `TestListAPIKeys_ScanError` | Not applicable: sqlmock driver failures; real PostgreSQL is used | — |
+| Tenant isolation (RLS) | `ApiKeyIsolationIT` | New (10 §6) |
+
 ## `api/middleware/metrics_security_test.go` (ticket 05)
 
 | Go scenario | Java test | Status |

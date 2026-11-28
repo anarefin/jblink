@@ -1,7 +1,7 @@
 package com.jblink.ledger.web.filter;
 
+import static com.jblink.ledger.web.TestCallers.user;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.jblink.ledger.security.config.SecurityConfiguration;
 import com.jblink.ledger.web.config.WebHttpConfiguration;
@@ -26,6 +26,8 @@ class HttpHardeningTest {
 
   /** The security filter chain authenticates master keys through it. */
   @MockitoBean com.jblink.ledger.service.TenantService tenantService;
+
+  @MockitoBean com.jblink.ledger.service.ApiKeyService apiKeyService;
 
   private static final int LIMIT = 1024;
 

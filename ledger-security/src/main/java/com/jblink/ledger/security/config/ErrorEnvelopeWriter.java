@@ -3,10 +3,12 @@ package com.jblink.ledger.security.config;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
+import com.jblink.ledger.security.service.ScopeAuthorizationManager;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,10 +33,17 @@ public final class ErrorEnvelopeWriter {
         reject(request, response, ErrorCode.AUTH_MISSING_API_KEY, AUTHENTICATION_REQUIRED);
   }
 
+  /** A scope-table refusal (07 §5) keeps its own code and message. */
   AccessDeniedHandler accessDeniedHandler() {
-    return (request, response, e) ->
+    return (request, response, e) -> {
+      if (e instanceof AuthorizationDeniedException denied
+          && denied.getAuthorizationResult() instanceof ScopeAuthorizationManager.ScopeDenied s) {
+        reject(request, response, s.code(), s.message());
+      } else {
         reject(
             request, response, ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, INSUFFICIENT_PERMISSIONS);
+      }
+    };
   }
 
   /** Audits the failure (never the credential) and writes the envelope. */

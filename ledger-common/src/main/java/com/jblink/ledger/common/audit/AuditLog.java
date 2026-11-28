@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventBuilder;
 
 /**
@@ -49,12 +50,19 @@ public final class AuditLog {
     emit(log.atWarn());
   }
 
+  /**
+   * A field already in the MDC (such as the request's {@code tenant_id}) stays in the message but
+   * is not attached again as a key-value: structured encoders refuse duplicate keys and would drop
+   * the whole event.
+   */
   private void emit(LoggingEventBuilder builder) {
     StringBuilder line = new StringBuilder("audit event=").append(event);
     builder = builder.addKeyValue("event", event);
     for (Map.Entry<String, String> field : fields.entrySet()) {
       line.append(' ').append(field.getKey()).append('=').append(field.getValue());
-      builder = builder.addKeyValue(field.getKey(), field.getValue());
+      if (MDC.get(field.getKey()) == null) {
+        builder = builder.addKeyValue(field.getKey(), field.getValue());
+      }
     }
     builder.log(line.toString());
   }

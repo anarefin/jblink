@@ -1,0 +1,132 @@
+package com.jblink.ledger.security.service;
+
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.service.domain.Scopes;
+import com.jblink.ledger.service.model.Caller;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The one central authorization table (07 §5), a port of Blnk {@code api/middleware/auth.go}
+ * ({@code getResourceFromPath}, {@code isReadQueryPath}) and {@code scope.go} ({@code
+ * methodToAction}). Every authenticated tenant request is decided here; there are no scattered
+ * annotations.
+ */
+public final class ScopeMatrix {
+
+  /** Path segments that are not resource names themselves (07 §5). */
+  private static final Map<String, String> ALIASES =
+      Map.of(
+          "mocked-account", "accounts",
+          "multi-search", "search",
+          "refund-transaction", "transactions",
+          "balances-snapshots", "balances");
+
+  private static final Map<String, String> METHOD_TO_ACTION =
+      Map.of(
+          "GET", Scopes.READ,
+          "HEAD", Scopes.READ,
+          "POST", Scopes.WRITE,
+          "PUT", Scopes.WRITE,
+          "PATCH", Scopes.WRITE,
+          "DELETE", Scopes.DELETE);
+
+  /** POST endpoints that only read: {@code :read} or {@code :write} both suffice (Blnk). */
+  private static final Set<String> READ_QUERY_PATHS =
+      Set.of(
+          "/ledgers/filter",
+          "/balances/filter",
+          "/accounts/filter",
+          "/identities/filter",
+          "/transactions/filter",
+          "/multi-search");
+
+  private static final String HOOKS = "hooks";
+  private static final String HOOKS_ALL = "hooks:*";
+
+  private ScopeMatrix() {}
+
+  /**
+   * The outcome for one request.
+   *
+   * @param code why it was refused; {@code null} when granted
+   */
+  public record Decision(boolean granted, @Nullable ErrorCode code, String message) {
+
+    static final Decision GRANTED = new Decision(true, null, "");
+
+    static Decision deny(ErrorCode code, String message) {
+      return new Decision(false, code, message);
+    }
+  }
+
+  /** Decides {@code method path} for {@code caller}; the master key may do anything. */
+  public static Decision decide(Caller caller, String method, String path) {
+    if (!(caller instanceof Caller.ApiKey key)) {
+      return Decision.GRANTED;
+    }
+    Optional<String> resource = resourceFor(path);
+    if (resource.isEmpty()) {
+      return Decision.deny(ErrorCode.AUTH_UNKNOWN_RESOURCE, "Unknown resource type");
+    }
+    if (resource.get().equals(HOOKS)) {
+      return key.scopes().stream().anyMatch(s -> Scopes.covers(s, HOOKS_ALL))
+          ? Decision.GRANTED
+          : Decision.deny(
+              ErrorCode.AUTH_MASTER_KEY_REQUIRED,
+              "this endpoint requires the master key or the hooks:* scope");
+    }
+    Optional<String> action = actionFor(method, path);
+    boolean allowed =
+        action.isPresent() && Scopes.permits(key.scopes(), resource.get(), action.get());
+    if (!allowed && "POST".equals(method) && isReadQueryPath(path)) {
+      allowed = Scopes.permits(key.scopes(), resource.get(), Scopes.WRITE);
+    }
+    if (allowed) {
+      return Decision.GRANTED;
+    }
+    return Decision.deny(
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+        "Insufficient permissions for " + resource.get() + ":" + action.orElse(method));
+  }
+
+  /** The resource of the first path segment, with the 07 §5 special cases. */
+  public static Optional<String> resourceFor(String path) {
+    List<String> parts = List.of(stripLeadingSlash(path).split("/", -1));
+    String first = parts.getFirst();
+    String alias = ALIASES.get(first);
+    if (alias != null) {
+      return Optional.of(alias);
+    }
+    if (parts.getLast().equals("metadata")) {
+      return Optional.of("metadata");
+    }
+    return Scopes.RESOURCES.contains(first) ? Optional.of(first) : Optional.empty();
+  }
+
+  /** {@code read}, {@code write} or {@code delete}; read-only POST queries need only read. */
+  public static Optional<String> actionFor(String method, String path) {
+    if ("POST".equals(method) && isReadQueryPath(path)) {
+      return Optional.of(Scopes.READ);
+    }
+    return Optional.ofNullable(METHOD_TO_ACTION.get(method));
+  }
+
+  private static boolean isReadQueryPath(String path) {
+    if (READ_QUERY_PATHS.contains(path)) {
+      return true;
+    }
+    if (!path.startsWith("/search/")) {
+      return false;
+    }
+    String collection = path.substring("/search/".length());
+    return !collection.isEmpty() && !collection.equals("reindex") && !collection.contains("/");
+  }
+
+  private static String stripLeadingSlash(String path) {
+    return path.startsWith("/") ? path.substring(1) : path;
+  }
+}

@@ -2,10 +2,17 @@ package com.jblink.ledger.security.config;
 
 import com.jblink.ledger.security.context.LedgerAuthentication;
 import com.jblink.ledger.security.filter.CredentialAuthenticationFilter;
+import com.jblink.ledger.security.filter.GeneratedByFilter;
 import com.jblink.ledger.security.filter.TenantBindingFilter;
+import com.jblink.ledger.security.service.ApiKeyAuthenticator;
+import com.jblink.ledger.security.service.ApiKeyCache;
+import com.jblink.ledger.security.service.ScopeAuthorizationManager;
+import com.jblink.ledger.service.ApiKeyService;
 import com.jblink.ledger.service.TenantService;
+import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +32,9 @@ import tools.jackson.databind.json.JsonMapper;
  * The 07 §4.1 filter chain: credentials ({@code X-Platform-Key}, {@code X-Blnk-Key} master keys),
  * then tenant binding, then authorization. {@code /}, {@code /health} and {@code
  * /actuator/health/**} are public; {@code /admin/**} needs the platform admin; everything else a
- * tenant. 401 and 403 are written in the Blnk error envelope (06 §2) and audited (07 §11).
+ * tenant credential allowed by the central scope table ({@link ScopeAuthorizationManager}, 07 §5).
+ * POST bodies sent with an API key are then stamped with {@code BLNK_GENERATED_BY} (API-11). 401
+ * and 403 are written in the Blnk error envelope (06 §2) and audited (07 §11).
  *
  * <p>{@code ledger.security.secure=false} opens the tenant API only under profile {@code local}
  * (with a start-up warning); under {@code prod} start-up fails, and under any other profile the
@@ -42,11 +51,26 @@ public class SecurityConfiguration {
 
   private static final Logger log = LoggerFactory.getLogger(SecurityConfiguration.class);
 
+  /** API-key verification (07 §4.3); without a Redis-backed cache every request hits the DB. */
+  @Bean
+  ApiKeyAuthenticator apiKeyAuthenticator(
+      ApiKeyService apiKeys,
+      TenantService tenants,
+      ObjectProvider<ApiKeyCache> cache,
+      ObjectProvider<Clock> clock) {
+    return new ApiKeyAuthenticator(
+        apiKeys,
+        tenants,
+        cache.getIfAvailable(ApiKeyCache::none),
+        clock.getIfAvailable(Clock::systemUTC));
+  }
+
   @Bean
   SecurityFilterChain ledgerSecurityFilterChain(
       HttpSecurity http,
       JsonMapper json,
       TenantService tenants,
+      ApiKeyAuthenticator apiKeys,
       LedgerSecurityProperties properties,
       Environment environment) {
     boolean secure = enforceAuthentication(properties, environment);
@@ -60,9 +84,11 @@ public class SecurityConfiguration {
         .requestCache(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .addFilterBefore(
-            new CredentialAuthenticationFilter(tenants, errors, properties.platformAdminKey()),
+            new CredentialAuthenticationFilter(
+                tenants, apiKeys, errors, properties.platformAdminKey()),
             AnonymousAuthenticationFilter.class)
         .addFilterBefore(new TenantBindingFilter(errors), AuthorizationFilter.class)
+        .addFilterAfter(new GeneratedByFilter(), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> {
           auth.requestMatchers(HttpMethod.GET, "/", "/health", "/actuator/health/**")
               .permitAll()
@@ -71,7 +97,7 @@ public class SecurityConfiguration {
               .requestMatchers("/admin", "/admin/**")
               .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
           if (secure) {
-            auth.anyRequest().authenticated();
+            auth.anyRequest().access(new ScopeAuthorizationManager());
           } else {
             auth.anyRequest().permitAll();
           }

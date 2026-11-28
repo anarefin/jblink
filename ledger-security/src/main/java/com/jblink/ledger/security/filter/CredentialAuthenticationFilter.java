@@ -4,7 +4,10 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.security.config.ErrorEnvelopeWriter;
 import com.jblink.ledger.security.context.LedgerAuthentication;
+import com.jblink.ledger.security.service.ApiKeyAuthenticator;
 import com.jblink.ledger.service.TenantService;
+import com.jblink.ledger.service.domain.MasterKey;
+import com.jblink.ledger.service.model.VerifiedApiKey;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,8 +25,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Authenticates {@code X-Platform-Key} (the bootstrap platform-admin key, 07 §1) and {@code
  * X-Blnk-Key} master keys {@code mk_<tenant_id>_<secret>} (A-14, 07 §4.3). A request with neither
  * header passes on unauthenticated and the entry point answers 401 {@code AUTH_MISSING_API_KEY}
- * where credentials are required. A bad credential is refused here, in the 06 §1 envelope. Ticket
- * 04 adds API keys to the {@code X-Blnk-Key} branch.
+ * where credentials are required. A bad credential is refused here, in the 06 §1 envelope. Any
+ * other {@code X-Blnk-Key} value is an API key (07 §4.3), which binds the key's tenant.
  */
 public final class CredentialAuthenticationFilter extends OncePerRequestFilter {
 
@@ -33,12 +36,17 @@ public final class CredentialAuthenticationFilter extends OncePerRequestFilter {
   static final String INVALID_KEY = "invalid API key";
 
   private final TenantService tenants;
+  private final ApiKeyAuthenticator apiKeys;
   private final ErrorEnvelopeWriter errors;
   private final byte @Nullable [] platformKeyDigest;
 
   public CredentialAuthenticationFilter(
-      TenantService tenants, ErrorEnvelopeWriter errors, @Nullable String platformAdminKey) {
+      TenantService tenants,
+      ApiKeyAuthenticator apiKeys,
+      ErrorEnvelopeWriter errors,
+      @Nullable String platformAdminKey) {
     this.tenants = tenants;
+    this.apiKeys = apiKeys;
     this.errors = errors;
     this.platformKeyDigest =
         platformAdminKey == null || platformAdminKey.isBlank() ? null : sha256(platformAdminKey);
@@ -58,13 +66,22 @@ public final class CredentialAuthenticationFilter extends OncePerRequestFilter {
       authenticate(LedgerAuthentication.platformAdmin());
     } else if (apiKey != null) {
       try {
-        authenticate(LedgerAuthentication.masterKey(tenants.authenticateMasterKey(apiKey)));
+        authenticate(tenantCredential(apiKey));
       } catch (LedgerException e) {
         errors.reject(request, response, e.code(), e.getMessage());
         return;
       }
     }
     chain.doFilter(request, response);
+  }
+
+  /** A master key {@code mk_<tenant>_<secret>} (A-14), else an API key (07 §4.3). */
+  private LedgerAuthentication tenantCredential(String key) {
+    if (MasterKey.parse(key).isPresent()) {
+      return LedgerAuthentication.masterKey(tenants.authenticateMasterKey(key));
+    }
+    VerifiedApiKey verified = apiKeys.authenticate(key);
+    return LedgerAuthentication.apiKey(verified.tenantId(), verified.caller());
   }
 
   /** Public paths (07 §4.1) ignore credentials, so a stale key never breaks a health probe. */
