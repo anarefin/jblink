@@ -528,6 +528,9 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) 1000+ row file, batches of 1000, all-or-nothing | `ReconciliationUploadIT.aLargeFileIsStoredInFullAcrossSeveralBatches`, `ReconciliationSchemaIT.anUploadsRowsAreStoredInBatchesAndSeenOnlyByItsTenant` | New (08 §5.1) |
 | (new) scopes and tenancy | `ReconciliationUploadIT.uploadNeedsReconciliationWriteAndStaysInTheCallersTenant`, `MatchingRulesIT.ruleChangesNeedTheReconciliationScope`, `anotherTenantsRuleIsNotFound` | New (07 §5) |
 | Tenant isolation (RLS) | `ReconciliationSchemaIT` (all six reconciliation tables) | Covered (10 §6) |
+| (new) DNS rebinding: the connection is pinned to the guard-approved address, Host header kept | `StatementDownloaderTest.theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader`, `aChunkedBodyIsReadInFull` | New (07 §10) |
+| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4) and IPv4 embedded in IPv6 (NAT64, 6to4, Teredo) | `AddressPolicyTest` | New (07 §10) |
+| (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
 
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
 

@@ -110,6 +110,49 @@ class StatementParserTest {
         "d.csv", "amount,currency,reference,description,date\n" + parts[0] + "\n", parts[1]);
   }
 
+  // A field or a record cannot grow without bound (a 256 MB quoted field would be held in memory).
+  @Test
+  void anOversizedFieldIsRefused() {
+    String header = "amount,currency,reference,description,date\n";
+    String atLimit = "x".repeat(StatementParser.MAX_FIELD_CHARS);
+    assertThat(parse("d.csv", header + "1,USD,r," + atLimit + ",2024-01-01\n")).hasSize(1);
+    assertFails(
+        "d.csv",
+        header + "1,USD,r," + atLimit + "y,2024-01-01\n",
+        "row 1: a field is longer than 65536 characters");
+    assertFails(
+        "d.csv",
+        header + "1,USD,r,\"" + "q".repeat(StatementParser.MAX_FIELD_CHARS + 1),
+        "row 1: a field is longer than 65536 characters");
+    assertFails(
+        "d.csv",
+        "amount,currency,reference,description,date," + "h".repeat(70_000) + "\n",
+        "header: a field is longer than 65536 characters");
+  }
+
+  @Test
+  void aRecordWithTooManyFieldsIsRefused() {
+    String manyColumns = ",x".repeat(StatementParser.MAX_FIELDS);
+    assertFails(
+        "d.csv",
+        "amount,currency,reference,description,date" + manyColumns + "\n",
+        "header: more than 1024 fields");
+    assertFails(
+        "d.csv",
+        "amount,currency,reference,description,date\n1,USD,r,d,2024-01-01" + manyColumns + "\n",
+        "row 1: more than 1024 fields");
+  }
+
+  @Test
+  void anOversizedJsonStringIsRefused() {
+    assertFails(
+        "d.json",
+        "[{\"amount\": 1, \"date\": \"2024-01-01\", \"description\": \""
+            + "x".repeat(StatementParser.MAX_FIELD_CHARS + 1)
+            + "\"}]",
+        "the file is not valid JSON");
+  }
+
   @Test
   void aJsonArrayStatementYieldsOneRecordPerObject() {
     List<ExternalRecord> rows =

@@ -27,6 +27,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
+import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
 
 /**
@@ -46,8 +47,12 @@ import tools.jackson.core.json.JsonFactory;
  *       yyyy-MM-dd} (midnight UTC).
  * </ul>
  *
- * Unlike Blnk, which stores 0 or the zero time for a value it cannot read, any unreadable row fails
- * the whole statement with {@code RECON_UPLOAD_FAILED}; the message names the row, never its
+ * A CSV field may hold at most {@value #MAX_FIELD_CHARS} characters and a record at most {@value
+ * #MAX_FIELDS} fields, and a JSON string at most {@value #MAX_FIELD_CHARS} characters, so one
+ * record never holds more than a bounded amount of memory.
+ *
+ * <p>Unlike Blnk, which stores 0 or the zero time for a value it cannot read, any unreadable row
+ * fails the whole statement with {@code RECON_UPLOAD_FAILED}; the message names the row, never its
  * values.
  */
 public final class StatementParser {
@@ -59,7 +64,21 @@ public final class StatementParser {
   private static final int MAX_SCALE = 18;
   private static final int MAX_INTEGER_DIGITS = 30;
   private static final char BOM = '﻿';
-  private static final JsonFactory JSON = new JsonFactory();
+
+  /** The longest CSV field or JSON string accepted, in characters. */
+  static final int MAX_FIELD_CHARS = 64 * 1024;
+
+  /** The most fields one CSV record (the header included) may have. */
+  static final int MAX_FIELDS = 1024;
+
+  private static final JsonFactory JSON =
+      JsonFactory.builder()
+          .streamReadConstraints(
+              StreamReadConstraints.builder()
+                  .maxStringLength(MAX_FIELD_CHARS)
+                  .maxNameLength(MAX_FIELD_CHARS)
+                  .build())
+          .build();
 
   private StatementParser() {}
 
@@ -182,6 +201,7 @@ public final class StatementParser {
       if (eof) {
         return null;
       }
+      String where = row == 0 ? "header" : "row " + row;
       List<String> fields = new ArrayList<>();
       StringBuilder field = new StringBuilder();
       boolean quoted = false;
@@ -191,12 +211,12 @@ public final class StatementParser {
         if (c < 0) {
           eof = true;
           if (quoted) {
-            throw failed("row " + row + ": unterminated quoted field");
+            throw failed(where + ": unterminated quoted field");
           }
           if (!any && fields.isEmpty() && field.isEmpty()) {
             return null;
           }
-          fields.add(field.toString());
+          add(fields, field, where);
           return fields;
         }
         any = true;
@@ -205,7 +225,7 @@ public final class StatementParser {
             in.mark(1);
             int n = in.read();
             if (n == '"') {
-              field.append('"');
+              append(field, '"', where);
             } else {
               quoted = false;
               if (n >= 0) {
@@ -213,7 +233,7 @@ public final class StatementParser {
               }
             }
           } else {
-            field.append((char) c);
+            append(field, (char) c, where);
           }
           continue;
         }
@@ -222,11 +242,11 @@ public final class StatementParser {
             if (field.isEmpty()) {
               quoted = true;
             } else {
-              field.append('"');
+              append(field, '"', where);
             }
           }
           case ',' -> {
-            fields.add(field.toString());
+            add(fields, field, where);
             field.setLength(0);
           }
           case '\r' -> {
@@ -234,16 +254,30 @@ public final class StatementParser {
             if (in.read() != '\n') {
               in.reset();
             }
-            fields.add(field.toString());
+            add(fields, field, where);
             return fields;
           }
           case '\n' -> {
-            fields.add(field.toString());
+            add(fields, field, where);
             return fields;
           }
-          default -> field.append((char) c);
+          default -> append(field, (char) c, where);
         }
       }
+    }
+
+    private static void append(StringBuilder field, char c, String where) {
+      if (field.length() >= MAX_FIELD_CHARS) {
+        throw failed(where + ": a field is longer than " + MAX_FIELD_CHARS + " characters");
+      }
+      field.append(c);
+    }
+
+    private static void add(List<String> fields, StringBuilder field, String where) {
+      if (fields.size() >= MAX_FIELDS) {
+        throw failed(where + ": more than " + MAX_FIELDS + " fields");
+      }
+      fields.add(field.toString());
     }
   }
 

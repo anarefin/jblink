@@ -1,4 +1,4 @@
-package com.jblink.ledger.integration.reconciliation;
+package com.jblink.ledger.integration.net;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;

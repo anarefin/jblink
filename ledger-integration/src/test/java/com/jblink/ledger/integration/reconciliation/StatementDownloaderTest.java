@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
+import com.jblink.ledger.integration.net.AddressPolicy;
+import com.jblink.ledger.integration.net.HostResolver;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -30,11 +32,14 @@ import org.junit.jupiter.api.Test;
 class StatementDownloaderTest {
 
   static HttpServer server;
+  static final java.util.concurrent.atomic.AtomicReference<String> lastHost =
+      new java.util.concurrent.atomic.AtomicReference<>();
 
   static final HostResolver DNS =
       host ->
           switch (host) {
-            case "localhost" -> new InetAddress[] {InetAddress.getByName("127.0.0.1")};
+            case "localhost", "statements.test" ->
+                new InetAddress[] {InetAddress.getByName("127.0.0.1")};
             case "internal.test" -> new InetAddress[] {InetAddress.getByName("10.0.0.5")};
             default -> throw new UnknownHostException(host);
           };
@@ -46,6 +51,22 @@ class StatementDownloaderTest {
   static void start() throws IOException {
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext("/data.csv", e -> reply(e, 200, "amount\n1\n"));
+    server.createContext(
+        "/host",
+        e -> {
+          lastHost.set(e.getRequestHeaders().getFirst("Host"));
+          reply(e, 200, "ok");
+        });
+    server.createContext(
+        "/chunked",
+        e -> {
+          e.sendResponseHeaders(200, 0);
+          try (OutputStream out = e.getResponseBody()) {
+            out.write("amount\n".getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            out.write("1\n".getBytes(StandardCharsets.UTF_8));
+          }
+        });
     server.createContext("/big", e -> reply(e, 200, "x".repeat(10_000)));
     server.createContext("/error", e -> reply(e, 503, "down"));
     server.createContext("/to-internal", e -> redirect(e, "http://internal.test/data.csv"));
@@ -89,6 +110,26 @@ class StatementDownloaderTest {
       assertThat(Files.readString(file)).isEqualTo("amount\n1\n");
     }
     assertThat(file).doesNotExist();
+  }
+
+  // DNS rebinding: the connection goes to the address the guard approved. statements.test exists
+  // only in the guard's resolver, so a client that resolved the name again could not connect.
+  @Test
+  void theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader() throws IOException {
+    String url = "http://statements.test:" + server.getAddress().getPort() + "/host";
+    try (StatementDownloader.Download d =
+        downloader(List.of("statements.test"), Duration.ofSeconds(5), 1_000).download(url)) {
+      assertThat(Files.readString(d.file())).isEqualTo("ok");
+    }
+    assertThat(lastHost.get()).isEqualTo("statements.test:" + server.getAddress().getPort());
+  }
+
+  @Test
+  void aChunkedBodyIsReadInFull() throws IOException {
+    try (StatementDownloader.Download d =
+        downloader(List.of("localhost"), Duration.ofSeconds(5), 1_000).download(url("/chunked"))) {
+      assertThat(Files.readString(d.file())).isEqualTo("amount\n1\n");
+    }
   }
 
   @Test

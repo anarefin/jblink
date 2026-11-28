@@ -6,7 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.matchesPattern;
 
-import com.jblink.ledger.integration.reconciliation.AddressPolicy;
+import com.jblink.ledger.integration.net.AddressPolicy;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import com.sun.net.httpserver.HttpServer;
