@@ -128,7 +128,21 @@ public final class FilterCompiler {
     return switch (field.get()) {
       case FilterSchema.Column c -> columnCondition(c, f);
       case FilterSchema.AnyOf a -> anyOfCondition(a, f);
+      case FilterSchema.Lookup l -> lookupCondition(l, f);
     };
+  }
+
+  /** {@code (col IN (SELECT b.key FROM table b WHERE b.column <op> …) OR …)}, bound once. */
+  private @Nullable String lookupCondition(FilterSchema.Lookup l, FilterCondition f) {
+    String inner =
+        columnCondition(new FilterSchema.Column(l.name(), "b." + l.column(), l.type()), f);
+    if (inner == null) {
+      return null;
+    }
+    String subquery = "SELECT b." + l.key() + " FROM " + l.table() + " b WHERE " + inner;
+    List<String> parts =
+        l.columns().stream().map(column -> column + " IN (" + subquery + ")").toList();
+    return "(" + String.join(" OR ", parts) + ")";
   }
 
   /** Blnk {@code Validate}: malformed operands are an error, never a silently dropped filter. */
