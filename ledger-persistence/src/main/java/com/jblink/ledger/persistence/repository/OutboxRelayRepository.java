@@ -135,6 +135,16 @@ public class OutboxRelayRepository {
         .update();
   }
 
+  /** Makes the event due again after {@code backoff} without counting an attempt (a deferral). */
+  public int defer(long id, String reason, Duration backoff) {
+    return jdbc.sql(
+            "UPDATE ledger.outbox_events SET status = 'pending',"
+                + " next_attempt_at = now() + ? * interval '1 millisecond', locked_until = NULL,"
+                + " last_error = ? WHERE id = ? AND status = 'processing'")
+        .params(backoff.toMillis(), reason, id)
+        .update();
+  }
+
   /** Counts a failed attempt and makes the event due again after {@code backoff}. */
   public int retryLater(long id, String error, Duration backoff) {
     return jdbc.sql(

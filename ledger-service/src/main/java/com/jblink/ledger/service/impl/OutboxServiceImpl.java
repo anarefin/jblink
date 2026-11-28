@@ -49,6 +49,11 @@ public class OutboxServiceImpl implements OutboxService {
   }
 
   @Override
+  public void defer(long id, String reason, Duration backoff) {
+    outbox.defer(id, reason, backoff);
+  }
+
+  @Override
   public void retryLater(long id, String error, Duration backoff) {
     outbox.retryLater(id, error, backoff);
   }

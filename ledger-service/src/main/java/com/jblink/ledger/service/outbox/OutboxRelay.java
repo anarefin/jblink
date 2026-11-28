@@ -35,7 +35,8 @@ import org.springframework.stereotype.Component;
  * dispatched in {@code id} order; once one of them fails the rest of that aggregate is handed back
  * for the next poll, so they never overtake it. A failure counts an attempt and backs off; the
  * {@code max_attempts}-th failure parks the event as {@code failed}, counts {@value #FAILED_METRIC}
- * and logs an error for alerting.
+ * and logs an error for alerting. An {@link OutboxDeferral} (the event must wait, nothing failed)
+ * makes it due again after the first backoff step without counting an attempt.
  */
 @Component
 public class OutboxRelay {
@@ -164,6 +165,10 @@ public class OutboxRelay {
                     dispatcher.dispatch(event);
                     return null;
                   }));
+    } catch (OutboxDeferral e) {
+      outbox.defer(event.id(), describe(e), properties.backoff(1));
+      log.debug("outbox event {} ({}) deferred: {}", event.id(), event.type(), e.getMessage());
+      return false;
     } catch (Exception e) {
       recordFailure(event, e);
       return false;

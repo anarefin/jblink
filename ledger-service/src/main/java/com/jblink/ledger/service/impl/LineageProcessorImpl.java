@@ -13,6 +13,7 @@ import com.jblink.ledger.service.domain.Lineage;
 import com.jblink.ledger.service.domain.LineageAllocation;
 import com.jblink.ledger.service.lock.BalanceLocker;
 import com.jblink.ledger.service.model.NewTransaction;
+import com.jblink.ledger.service.outbox.OutboxDeferral;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -33,8 +34,9 @@ import org.springframework.stereotype.Service;
  * processLineageCredit} and {@code processLineageDebit}.
  *
  * <ol>
- *   <li>Waits (by failing the attempt) while an older lineage event of the same tracked balance is
- *       undelivered, so credits are mirrored before the debits that spend them.
+ *   <li>Waits (by deferring the event, which spends no attempt) while an older lineage event of the
+ *       same tracked balance is undelivered, so credits are mirrored before the debits that spend
+ *       them.
  *   <li>Holds the lineage lock of every identity involved, so two debits never allocate the same
  *       shadow funds.
  *   <li>Credit (a provider named, the destination tracked and the source not): ensures
@@ -58,8 +60,12 @@ public class LineageProcessorImpl implements LineageProcessor {
 
   private static final Logger log = LoggerFactory.getLogger(LineageProcessorImpl.class);
 
-  /** An older lineage event of the same balance has not been delivered yet. */
-  static final class EarlierLineagePending extends RuntimeException {
+  /**
+   * An older lineage event of the same balance has not been delivered yet. A deferral: waiting
+   * spends no attempt, and an older event that is parked ({@code failed}) no longer blocks (item
+   * 14).
+   */
+  static final class EarlierLineagePending extends OutboxDeferral {
     private static final long serialVersionUID = 1L;
 
     EarlierLineagePending(String transactionId) {

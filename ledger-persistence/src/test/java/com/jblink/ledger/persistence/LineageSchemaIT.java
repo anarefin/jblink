@@ -157,6 +157,11 @@ class LineageSchemaIT {
     assertThat(inTenant(tenantB, () -> lineage.hasEarlierUnfinished(debit, balance))).isFalse();
     execAsSuperuser("UPDATE ledger.outbox_events SET status = 'completed' WHERE id = " + credit);
     assertThat(inTenant(tenantA, () -> lineage.hasEarlierUnfinished(debit, balance))).isFalse();
+    // Item 14: a parked (failed) older event never blocks the balance's later lineage.
+    execAsSuperuser("UPDATE ledger.outbox_events SET status = 'failed' WHERE id = " + credit);
+    assertThat(inTenant(tenantA, () -> lineage.hasEarlierUnfinished(debit, balance))).isFalse();
+    execAsSuperuser("UPDATE ledger.outbox_events SET status = 'processing' WHERE id = " + credit);
+    assertThat(inTenant(tenantA, () -> lineage.hasEarlierUnfinished(debit, balance))).isTrue();
   }
 
   private <T> T inTenant(String tenant, Supplier<T> work) {

@@ -73,6 +73,7 @@ class OutboxRelayIT {
   /** Fails the events matching {@link #failWhen}; records the order and tenant of the rest. */
   static final class ScriptedDispatcher implements OutboxDispatcher {
     volatile Predicate<OutboxEvent> failWhen = e -> false;
+    volatile Predicate<OutboxEvent> deferWhen = e -> false;
     final List<String> deliveredKeys = new CopyOnWriteArrayList<>();
     final Map<String, String> boundTenant = new ConcurrentHashMap<>();
 
@@ -83,6 +84,9 @@ class OutboxRelayIT {
 
     @Override
     public void dispatch(OutboxEvent event) {
+      if (deferWhen.test(event)) {
+        throw new OutboxDeferral("an earlier event is still pending");
+      }
       if (failWhen.test(event)) {
         throw new IllegalStateException("redis unavailable");
       }
@@ -100,6 +104,7 @@ class OutboxRelayIT {
   void tenant() {
     tenant = tenants.create(NewTenant.named("outbox", null)).tenant().tenantId();
     dispatcher.failWhen = e -> false;
+    dispatcher.deferWhen = e -> false;
     dispatcher.deliveredKeys.clear();
   }
 
@@ -140,6 +145,27 @@ class OutboxRelayIT {
     relay.relayOnce();
     assertThat(status(id)).isEqualTo("completed");
     assertThat(dispatcher.deliveredKeys).containsOnlyOnce("k-retry");
+  }
+
+  // Item 14: an event that must wait (a lineage event behind an older one of its balance) is due
+  // again later but spends no attempt, so waiting never parks it.
+  @Test
+  void aDeferredEventWaitsWithoutSpendingAnAttempt() {
+    long id = insert("agg", "k-defer", 2);
+    dispatcher.deferWhen = e -> id == e.id();
+
+    for (int i = 0; i < 4; i++) {
+      relay.relayOnce();
+      assertThat(row(id))
+          .containsEntry("status", "pending")
+          .containsEntry("attempts", 0)
+          .containsEntry("due_later", true);
+      makeDue(id);
+    }
+
+    dispatcher.deferWhen = e -> false;
+    relay.relayOnce();
+    assertThat(status(id)).isEqualTo("completed");
   }
 
   // 04 §8: at max_attempts the event is failed, counted and logged.
