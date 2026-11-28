@@ -7,6 +7,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.time.Duration;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -17,14 +19,16 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Pre-authentication limit on refused credentials per client address (07 §4.1, §6), against
  * credential brute force and bcrypt exhaustion. It runs ahead of the bearer-token and credential
- * filters: an address whose bucket {@code ledger:ratelimit:authfail:<remote addr>} is empty gets
- * 429 {@code GEN_RATE_LIMITED} with {@code Retry-After} before any credential is checked, and each
- * request answered 401 (a credential filter's refusal or an entry point) takes one token.
- * Successful requests are not counted; the per-caller limit after authentication ({@link
+ * filters: a client whose bucket ({@link #bucketKey}) is empty gets 429 {@code GEN_RATE_LIMITED}
+ * with {@code Retry-After} before any credential is checked. Each request takes a token atomically
+ * before the credential is checked and gets it back unless it is answered 401 (a credential
+ * filter's refusal or an entry point), so concurrent requests cannot all pass on the last token and
+ * successful requests are not counted. The per-caller limit after authentication ({@link
  * RateLimitFilter}) is unchanged.
  *
- * <p>The address is {@link HttpServletRequest#getRemoteAddr()}; forwarded headers are not trusted.
- * Public paths and health probes are exempt. If Redis cannot answer, the request proceeds.
+ * <p>The client is {@link HttpServletRequest#getRemoteAddr()}, an IPv6 address by its /64;
+ * forwarded headers are not trusted, so clients sharing an address share its bucket. Public paths
+ * and health probes are exempt. If Redis cannot answer, the request proceeds.
  */
 public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
 
@@ -51,33 +55,94 @@ public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    String key = KEY_PREFIX + request.getRemoteAddr();
-    Optional<Duration> wait = peek(key);
+    String key = bucketKey(request.getRemoteAddr());
+    // Take the token before the credential is checked, so concurrent requests cannot all pass on
+    // the last one; it is refunded below unless the request is answered 401.
+    Optional<Duration> wait;
+    try {
+      wait = limiter.tryAcquire(key, limit);
+    } catch (RuntimeException e) {
+      log.warn(
+          "auth failure limit check failed, request allowed: {}", e.getClass().getSimpleName());
+      chain.doFilter(request, response);
+      return;
+    }
     if (wait.isPresent()) {
       RateLimitFilter.reject(json, response, wait.get());
       return;
     }
-    chain.doFilter(request, response);
-    if (response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED) {
-      record(key);
+    boolean refused = false;
+    try {
+      chain.doFilter(request, response);
+      refused = response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED;
+    } finally {
+      if (!refused) {
+        refund(key);
+      }
     }
   }
 
-  private Optional<Duration> peek(String key) {
+  /**
+   * {@code ledger:ratelimit:authfail:<client>}: an IPv4 address as is (an IPv4-mapped IPv6 address
+   * is keyed as its IPv4 address), an IPv6 address by its /64 prefix in RFC 5952 form (e.g. {@code
+   * 2001:db8:1:2::/64}), so a client rotating through its /64 shares one bucket. A remote address
+   * that is not an IP literal is used verbatim; it is never resolved.
+   */
+  static String bucketKey(String remoteAddr) {
+    InetAddress address;
     try {
-      return limiter.peek(key, limit);
-    } catch (RuntimeException e) {
-      log.warn(
-          "auth failure limit check failed, request allowed: {}", e.getClass().getSimpleName());
-      return Optional.empty();
+      address = InetAddress.ofLiteral(remoteAddr);
+    } catch (IllegalArgumentException e) {
+      return KEY_PREFIX + remoteAddr;
     }
+    if (address instanceof Inet6Address) {
+      return KEY_PREFIX + slash64(address.getAddress());
+    }
+    return KEY_PREFIX + address.getHostAddress();
   }
 
-  private void record(String key) {
+  /** The first four groups, the longest run (of two or more) of zero groups shortened to ::. */
+  private static String slash64(byte[] bytes) {
+    int[] groups = new int[8];
+    for (int i = 0; i < 4; i++) {
+      groups[i] = ((bytes[2 * i] & 0xff) << 8) | (bytes[2 * i + 1] & 0xff);
+    }
+    int runStart = -1;
+    int runLength = 0;
+    for (int i = 0; i < groups.length; ) {
+      if (groups[i] != 0) {
+        i++;
+        continue;
+      }
+      int start = i;
+      while (i < groups.length && groups[i] == 0) {
+        i++;
+      }
+      if (i - start > runLength) {
+        runStart = start;
+        runLength = i - start;
+      }
+    }
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < groups.length; i++) {
+      if (i == runStart) {
+        out.append("::");
+        i += runLength - 1;
+        continue;
+      }
+      if (out.length() > 0 && out.charAt(out.length() - 1) != ':') {
+        out.append(':');
+      }
+      out.append(Integer.toHexString(groups[i]));
+    }
+    return out.append("/64").toString();
+  }
+
+  private void refund(String key) {
     try {
-      limiter.tryAcquire(key, limit);
+      limiter.refund(key, limit);
     } catch (RuntimeException e) {
-      log.warn("auth failure not recorded: {}", e.getClass().getSimpleName());
+      log.warn("auth failure reservation not refunded: {}", e.getClass().getSimpleName());
     }
   }
 }
