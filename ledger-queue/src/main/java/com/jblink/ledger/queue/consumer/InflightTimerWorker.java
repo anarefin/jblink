@@ -133,6 +133,9 @@ public class InflightTimerWorker implements SmartLifecycle {
         }
       } catch (RuntimeException e) {
         log.warn("inflight timer consumer {} failed: {}", consumer, e.toString());
+        if (String.valueOf(e.getMessage()).contains("NOGROUP")) {
+          groupReady = false; // Redis lost the stream (flush, restart): create the group again
+        }
         sleep();
       }
     }

@@ -35,6 +35,9 @@ ledger:
     # bootstrap.master-key (BLNK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
     # at-rest-encryption-key (base64, 32 bytes) seals tenant webhook secrets.
     master-key-bcrypt-cost: 10
+    # 07 §3: a tenant whose QUEUED rows without a child reach this gets 503 QUEUE_BACKPRESSURE for
+    # further queued requests (0 = off).
+    max-pending-per-tenant: 0
   transaction:
     # 04 §2 balance locks (BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT, BLNK_TRANSACTION_LOCK_DURATION):
     # a skip_queue request waits this long for its locks, then answers 423 with Retry-After: 1.
@@ -79,6 +82,16 @@ ledger:
     # 04 §5, ADR 0001: scheduled_for tasks wait in the ZSET ledger:q:delayed (scored by due
     # epoch-ms); with the worker on, a mover leader-elected per tick (ledger:lock:delayed-mover:*)
     # moves due entries to their partition streams every move-interval, batch-size per script call.
+    # 04 §7 (BLNK_QUEUE_ENABLE_BACKPRESSURE, ..._MEMORY_PERCENT, ..._MAX_PENDING_TASKS,
+    # ..._CHECK_INTERVAL): a queued POST /transactions is refused with 503 QUEUE_BACKPRESSURE before
+    # anything is written once Redis used_memory/maxmemory reaches memory-percent, or (when
+    # max-pending-tasks > 0) the entries waiting across the transaction queues reach it. The verdict
+    # is reused for check-interval; a failing check lets the request through.
+    backpressure:
+      enabled: true
+      memory-percent: 85
+      max-pending-tasks: 0
+      check-interval: 500ms
     delayed:
       move-interval: 500ms
       batch-size: 500
@@ -93,6 +106,26 @@ ledger:
     max-attempts: 5
     retention: 7d
     relay-enabled: true
+    # 09 §2 readiness: DOWN once an event took longer than this from commit to delivery.
+    lag-threshold: 5m
+  recovery:
+    # 04 §6 stuck-transaction recovery, leader-elected on worker instances (ledger:lock:job:recovery):
+    # every interval, per tenant, up to batch-size QUEUED rows older than stuck-threshold with no
+    # child are replayed through the worker executor (zero amount, max-attempts or an exceeded
+    # overdraft limit is rejected). POST /transactions/recover?threshold= runs it for one tenant
+    # (minimum-threshold at least).
+    # 04 §5 sweeper (ledger:lock:job:sweeper): every sweep-interval, SCHEDULED rows overdue by more
+    # than scheduled-grace with no child are re-enqueued, each at most once per reenqueue-cooldown.
+    enabled: true
+    interval: 30m
+    stuck-threshold: 2h
+    batch-size: 100
+    max-attempts: 3
+    minimum-threshold: 2m
+    sweep-interval: 1m
+    scheduled-grace: 2m
+    sweep-batch-size: 100
+    reenqueue-cooldown: 10m
 
 server:
   port: 5001
@@ -155,8 +188,9 @@ management:
         liveness:
           include: livenessState
         readiness:
-          # typesense joins when ledger.search.typesense.url is set; an outboxLag check is not wired yet (ledger.outbox.lag is a metric).
-          include: readinessState,db,redis
+          # typesense joins when ledger.search.typesense.url is set. outboxLag is DOWN while the
+          # ledger.outbox.lag timer's recent maximum exceeds ledger.outbox.lag-threshold.
+          include: readinessState,db,redis,outboxLag
           # Probes are anonymous: they see only the aggregate status, never component names.
           show-components: never
           show-details: never
