@@ -65,6 +65,13 @@ public class TenantRepository {
         .update();
   }
 
+  /** Seeds the tenant's hash chain at genesis (02 §2.10, §4) in the caller's transaction. */
+  public void insertChainState(String tenantId) {
+    jdbc.sql("INSERT INTO ledger.chain_state (tenant_id) VALUES (?) ON CONFLICT DO NOTHING")
+        .param(tenantId)
+        .update();
+  }
+
   public Optional<TenantRow> findById(String tenantId) {
     return jdbc.sql("SELECT " + COLUMNS + " FROM ledger.tenants WHERE tenant_id = ?")
         .param(tenantId)
