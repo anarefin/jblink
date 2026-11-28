@@ -1,7 +1,9 @@
 package com.jblink.ledger.web.controller;
 
+import com.jblink.ledger.service.SplitTransactionService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.RecordedTransaction;
+import com.jblink.ledger.service.model.SplitTransaction;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
 import com.jblink.ledger.web.dto.response.TransactionResponse;
 import com.jblink.ledger.web.mapper.TransactionMapper;
@@ -27,22 +29,32 @@ public class TransactionController {
   public static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
   private final TransactionService transactions;
+  private final SplitTransactionService splits;
 
-  public TransactionController(TransactionService transactions) {
+  public TransactionController(TransactionService transactions, SplitTransactionService splits) {
     this.transactions = transactions;
+    this.splits = splits;
   }
 
   /**
-   * 201 with the stored row (03 §3 step 5, TE-3); a lock timeout is 423 with Retry-After. A resend
-   * of an earlier request under its reference is 200 with that row and {@value #REPLAYED_HEADER}
-   * {@code : true} (03 §3.1).
+   * 201 with the stored row (03 §3 step 5, TE-3), or for a split the original with each leg's id
+   * (03 §5); a lock timeout is 423 with Retry-After. A resend of an earlier request under its
+   * reference is 200 with that row and {@value #REPLAYED_HEADER} {@code : true} (03 §3.1).
    */
   @PostMapping
   public ResponseEntity<TransactionResponse> record(
       @Valid @RequestBody RecordTransactionRequest request) {
+    if (TransactionMapper.isSplit(request)) {
+      SplitTransaction split = splits.record(TransactionMapper.toSplitModel(request));
+      return respond(TransactionMapper.toResponse(split), split.replayed());
+    }
     RecordedTransaction recorded = transactions.submit(TransactionMapper.toModel(request));
-    TransactionResponse body = TransactionMapper.toResponse(recorded.transaction());
-    if (recorded.replayed()) {
+    return respond(TransactionMapper.toResponse(recorded.transaction()), recorded.replayed());
+  }
+
+  private static ResponseEntity<TransactionResponse> respond(
+      TransactionResponse body, boolean replayed) {
+    if (replayed) {
       return ResponseEntity.ok().header(REPLAYED_HEADER, "true").body(body);
     }
     return ResponseEntity.status(HttpStatus.CREATED).body(body);

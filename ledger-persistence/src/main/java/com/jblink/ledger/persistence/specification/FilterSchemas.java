@@ -1,8 +1,8 @@
 package com.jblink.ledger.persistence.specification;
 
 /**
- * The registered entity whitelists (05 §13.2). Balances, transactions, identities and accounts add
- * theirs here with their tickets.
+ * The registered entity whitelists (05 §13.2). Identities and accounts add theirs here with their
+ * tickets.
  */
 public final class FilterSchemas {
 
@@ -35,6 +35,40 @@ public final class FilterSchemas {
           .column("inflight_credit_balance", ColumnType.NUMERIC)
           .column("inflight_debit_balance", ColumnType.NUMERIC)
           .column("created_at", ColumnType.TIMESTAMP)
+          .metaData("meta_data")
+          .defaultSort("created_at")
+          .tieBreaker("id")
+          .build();
+
+  /**
+   * {@code ledger.transactions} (Blnk {@code validation.go:70}): the virtual {@code balance_id}
+   * ({@code source} or {@code destination}) and {@code indicator} (the indicator of either side's
+   * balance); {@code amount} is in major units.
+   */
+  public static final FilterSchema TRANSACTIONS =
+      FilterSchema.builder("transactions")
+          .column("transaction_id", ColumnType.TEXT)
+          .column("parent_transaction", ColumnType.TEXT)
+          .column("amount", ColumnType.NUMERIC)
+          .column("currency", ColumnType.TEXT)
+          .column("source", ColumnType.TEXT)
+          .column("destination", ColumnType.TEXT)
+          .anyOf("balance_id", ColumnType.TEXT, "source", "destination")
+          .column("reference", ColumnType.TEXT)
+          .column("status", ColumnType.TEXT)
+          .column("created_at", ColumnType.TIMESTAMP)
+          .column("effective_date", ColumnType.TIMESTAMP)
+          .lookup(
+              "indicator",
+              ColumnType.TEXT,
+              "ledger",
+              "balances",
+              "balance_id",
+              "indicator",
+              "source",
+              "destination")
+          .column("description", ColumnType.TEXT)
+          .column("precision", ColumnType.NUMERIC)
           .metaData("meta_data")
           .defaultSort("created_at")
           .tieBreaker("id")

@@ -189,7 +189,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestCanProcessTransaction`, `TestCanProcessTransaction_OverdraftBoundary` (all cases) | `FundsCheckTest.theFundsCheckFollows03Section6` | Ported; the "float-hostile overdraft limit" case passes (AM-8 decimal math). Queued debits (D-14) are subtracted on the sync path by ticket 16 |
 | `TestUpdateBalances`, `TestUpdateBalances_CreditEqualsDebit`, `TestUpdateBalances_Conservation` | `BalanceAmountsTest` (incl. the jqwik BAL-1/BAL-2 conservation property) | Ported |
 | `TestTransaction_Validate` | `TransactionsIT.anInvalidRequestIs400WithTheLegacyErrorsKey` (zero and negative amounts) | Ported |
-| `TestPrecisionBankersRound`, split and distribution tests | Ticket 10 | Pending |
+| `TestPrecisionBankersRound` | — | Not ported: the split allocation is exact decimal arithmetic and never rounds floats |
 
 ## `api/transaction_queue_durability_test.go`, `queue_test.go`, `queue_recovery_test.go` (ticket 13: queued accept and outbox)
 
@@ -223,3 +223,44 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) currency and precision mismatch (D-1, D-15) | `TransactionsIT.currencyAndPrecisionMismatchesAreValidationErrors`, `TransactionServiceIT.aCurrencyMismatchIsRejectedAndNothingMoves`, `aPrecisionMismatchIsRejected` | New |
 | (new) immutability, journal, reference uniqueness, RLS (TXN-1, TXN-4, 02 §2.7-§2.8) | `TransactionSchemaIT` | New (10 §4, §6) |
 | (new) metrics (09 §2) | `TransactionServiceIT.appliedAndRejectedTransactionsAreCounted`, `aLockTimeoutIsResourceLockedAndPersistsNothing` | New |
+
+## `model/transaction_test.go`, `transaction_split_attribution_test.go`, `mutation_killers_test.go` (ticket 10)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCalculateDistributionsPrecise` (all cases) | `SplitAllocationTest.blnksDistributionCasesGiveBlnksAmounts` | Ported |
+| `TestSplitTransactionPrecise` | `SplitAllocationTest.aSplitGivesOneLegPerIdentifierInRequestOrder` | Ported |
+| `TestSplitTransactionPrecise_AttributesLegsToTheirOwnEntry`, `_DestinationsAttributedToTheirOwnEntry` | `SplitTransactionsIT.aDestinationSplitCreditsEachLegAndAnswersWithTheOriginal`, `aSourceSplitDebitsEachLegIncludingAnIndicator` | Ported over HTTP |
+| `TestSplitTransactionPrecise_ReferencesAreStable`, `_PreservesInputOrder` | `SplitAllocationTest.legsKeepTheCallersOrderOnEveryRun`, `SplitTransactionsIT.aDestinationSplitCreditsEachLegAndAnswersWithTheOriginal` (`<ref>_n` taken) | Ported; suffix `_n` per 03 §1 |
+| `TestSplitTransactionPrecise_RepeatedIdentifierEmitsOneLeg` | `SplitAllocationTest.aRepeatedIdentifierEmitsOneLegWithTheMergedAmount` | Ported |
+| `TestSplit_ExactlyHundredPercentAllowed`, `TestSplit_FixedAmountEqualToRemainingAllowed` | `SplitAllocationTest.exactlyOneHundredPercentIsAllowed`, `aFixedAmountEqualToTheTotalIsAllowed` | Ported |
+| `validateDistributionsNotNegative`, `splitOnOneSideValidation`, `sameBalanceValidation` (`api/model`) | `SplitTransactionsIT.anInvalidSplitIs400WithTheLegacyErrorsKey` | Ported |
+| (new) tie-breaking, zero leg, invalid allocations | `SplitAllocationTest.tiesForLargestGoToTheFirstInRequestOrder`, `anInvalidDistributionIsRefused`, `SplitTransactionsIT.aZeroLegIsNotPersisted`, `anImpossibleAllocationIs400InvalidDistribution` | New (03 §5) |
+| (new) SP-1, determinism, BAL-1/BAL-2 after split sequences | `SplitAllocationPropertiesTest` (jqwik) | New (10 §4) |
+| (new) sync split retry, failing leg | `SplitTransactionsIT.aRetriedSyncSplitIs409OnTheFirstLegsReference`, `aFailingLegReturnsItsError` | New (03 §3.1) |
+
+## `api/transaction_query_api_test.go`, `database/transactions_test.go` get/filter cases (ticket 11)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetAllTransactionsAPI` (default pagination, bad limit coerced, query param filter, malformed filter) | `TransactionQueriesIT.theListPagesByTwentyWithQueryFilters` | Ported; a limit above 100 is clamped to 100 |
+| `TestGetTransactionByID` (existing, nonexistent) | `TransactionQueriesIT.aTransactionIsReadBackById`, `anInflightFlagInMetaDataIsLiftedToTheTopLevel` | Ported |
+| `TestGetTransactionByReference` (existing, unknown) | `TransactionQueriesIT.aTransactionIsReadBackByItsExactReference` | Ported; adds the `<ref>_q` queue-copy lookup (11 §6) |
+| `TestFilterTransactions` (reference eq, include count, malformed body, invalid operator) | `TransactionQueriesIT.theFilterAppliesTheTransactionWhitelist` | Ported |
+| `TestGetTransaction_NullParentDoesNotFailScan`, `TestGetTransactionByRef_NullParentDoesNotFailScan`, `TestGetAllTransactions_NullParentDoesNotFailScan` | `TransactionQueriesIT.aTransactionIsReadBackById`, `theListPagesByTwentyWithQueryFilters` | Ported (`parent_transaction` is `""`) |
+| `TestGetAllTransactionsWithFilterAndOptions_ReturnsPrecision`, `_IncludeCountReturnsPrecision`, `_ReturnsParentTransaction` | `TransactionQueriesIT.theFilterAppliesTheTransactionWhitelist`, `theListPagesByTwentyWithQueryFilters` | Ported |
+| `TestBuildBalanceIdCondition`, `buildIndicatorCondition` | `TransactionFilterSchemaTest`, `TransactionQueriesIT.theIndicatorFieldMatchesEitherSidesBalance` | Ported |
+| (new) RLS on reads and metadata, scopes (07 §5), bounded numeric filter operands | `TransactionQueriesIT.anotherTenantSeesNoneOfIt`, `scopesGateTheReadsAndTheMetadataPath`, `TransactionFilterSchemaTest.numbersOutsideTheBoundedWindowAreRefused` | New |
+
+## `metadata_test.go`, `api/metadata_test.go`, `database/metadata_test.go` (ticket 11)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetEntityTypeFromID` | `MetadataEntitiesTest.theEntityComesFromThePrefix`, `anUnknownOrUnwiredPrefixIsUnsupported`, `aMalformedIdIsInvalid` | Ported; `idt_`/`bulk_` are `META_UNSUPPORTED_ENTITY` until tickets 29 and 23; an unknown prefix is `META_UNSUPPORTED_ENTITY` (05 §9), not Blnk's message-classified `META_INVALID_ENTITY_ID` |
+| `TestMergeMetadata`, `TestMergeMetadataDoesNotMutateInputs` | `MetadataServiceIT.aLedgerPatchIsMergedOverTheStoredKeys`, `aBalancePatchIsMergedShallowly`, `thePatchIsNotModified`, `MetadataEntitiesTest.transactionPatchesLoseTheServerOwnedFlagsWithoutMutatingTheInput` | Ported (the merge runs in SQL) |
+| `TestUpdateMetadata_TransactionIgnoresOverdraftLimit`, `TestUpdateTransactionMetadata_ExecutionFlagsStay_RealDB` | `MetadataServiceIT.aTransactionPatchCannotChangeTheServerOwnedFlags`, `TransactionQueriesIT.metadataIsMergedOverTheStoredKeys` | Ported |
+| `TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit`, `TestUpdateLedgerMetadata_ConcurrentKeys_RealDB`, `TestUpdateMetadata_SequentialUpdatesPreserveEachCommit` | `MetadataServiceIT.concurrentUpdatesOfOneEntityKeepEveryKey` | Ported (ledger, balance, transaction) |
+| `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
+| api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
+| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated` | Pending (tickets 26, 33) |
+| Identity scenarios | Ticket 29 | Pending |
