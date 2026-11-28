@@ -1,0 +1,2194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jblink Run Guide</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --sunken: #f3f1ec; --ink: #1d1f23; --muted: #5d636e; --line: #e3e0d8;
+    --accent: #1f5fbf; --accent-soft: #e8f0fc; --ok: #1d7a4c; --ok-soft: #e4f4ec; --warn: #9a5b00; --warn-soft: #fbf0dc;
+    --get: #1d7a4c; --post: #1f5fbf; --put: #8a4fbf; --patch: #9a5b00; --del: #b42d2d;
+    --code-bg: #f6f5f1; --code-ink: #24292f;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--sans); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, .code { font-family: var(--mono); font-size: 13px; }
+  :not(pre) > code, .code { background: var(--sunken); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+  .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 18px 40px; border-right: 1px solid var(--line); background: var(--surface); }
+  nav.toc .brand { font-weight: 700; font-size: 17px; margin-bottom: 2px; }
+  nav.toc .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 18px; }
+  nav.toc h4 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; }
+  nav.toc a { display: block; padding: 3px 8px; border-radius: 5px; color: var(--ink); font-size: 13.5px; }
+  nav.toc a:hover { background: var(--accent-soft); text-decoration: none; }
+  nav.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  main { padding: 32px 48px 96px; min-width: 0; }
+  header.hero { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 8px; }
+  header.hero h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.01em; }
+  header.hero p { color: var(--muted); margin: 0; max-width: 72ch; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 13px; color: var(--muted); }
+  .stat b { color: var(--ink); font-size: 16px; margin-right: 4px; }
+  h2 { font-size: 22px; margin: 44px 0 12px; padding-top: 8px; letter-spacing: -.005em; }
+  h2 .step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; margin-right: 10px; vertical-align: 3px; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p, ul, ol { max-width: 80ch; }
+  li { margin: 3px 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 14px 0; }
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; max-width: 86ch; }
+  .callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+  .callout.ok { border-color: var(--ok); background: var(--ok-soft); }
+  .callout p { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--sunken); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .tablewrap { overflow-x: auto; }
+  pre { position: relative; background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.5; margin: 10px 0; }
+  pre .copy { position: absolute; top: 8px; right: 8px; font: 12px var(--sans); border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 3px 9px; cursor: pointer; opacity: .85; }
+  pre .copy:hover { opacity: 1; color: var(--ink); }
+  pre .copy.done { color: var(--ok); border-color: var(--ok); }
+  .tabs { display: flex; gap: 6px; margin-top: 12px; }
+  .tabs button { font: 600 13px var(--sans); border: 1px solid var(--line); background: var(--surface); padding: 6px 14px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tabpanel[hidden] { display: none; }
+  .area { margin-top: 30px; }
+  .area h3 { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .area h3 .num { font-family: var(--mono); color: var(--muted); font-weight: 500; margin-right: 6px; }
+  details.ep { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
+  details.ep[open] { box-shadow: 0 1px 4px rgba(20, 20, 30, .06); }
+  details.ep summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; }
+  details.ep summary::-webkit-details-marker { display: none; }
+  details.ep summary::before { content: "▸"; color: var(--muted); font-size: 12px; width: 10px; transition: transform .15s; }
+  details.ep[open] summary::before { transform: rotate(90deg); }
+  .m { font: 700 11.5px var(--mono); min-width: 54px; text-align: center; padding: 2px 6px; border-radius: 4px; color: #fff; }
+  .m.get { background: var(--get); } .m.post { background: var(--post); } .m.put { background: var(--put); }
+  .m.patch { background: var(--patch); } .m.del { background: var(--del); }
+  code.p { background: none; border: 0; padding: 0; font-size: 13px; white-space: normal; word-break: break-all; }
+  .n { color: var(--muted); font-size: 13.5px; }
+  .chips { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; border-radius: 10px; padding: 1px 8px; border: 1px solid var(--line); background: var(--sunken); color: var(--muted); white-space: nowrap; }
+  .chip.s { background: var(--ok-soft); border-color: #bfe3cf; color: var(--ok); font-family: var(--mono); }
+  .epb { padding: 0 14px 10px 34px; border-top: 1px solid var(--line); }
+  .epb p { margin: 10px 0 4px; font-size: 14px; }
+  .checks span { display: inline-block; background: var(--sunken); border-radius: 4px; padding: 0 6px; margin: 1px 0; font-size: 13px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .toolbar input { flex: 1 1 260px; font: 14px var(--sans); padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+  .toolbar button { font: 13px var(--sans); padding: 7px 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; cursor: pointer; color: var(--ink); }
+  ol.steps { counter-reset: s; list-style: none; padding-left: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 36px; margin: 14px 0; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--sunken); border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .menu-btn { display: none; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: fixed; inset: 0 30% 0 0; z-index: 10; transform: translateX(-105%); transition: transform .2s; box-shadow: 4px 0 24px rgba(0,0,0,.12); }
+    nav.toc.open { transform: none; }
+    main { padding: 20px 16px 80px; overflow-wrap: anywhere; }
+    :not(pre) > code, .code { white-space: normal; }
+    th, td { padding: 7px 8px; }
+    .stat { flex: 1 1 auto; }
+    .menu-btn { display: inline-block; position: fixed; right: 16px; bottom: 16px; z-index: 11; font: 600 14px var(--sans); background: var(--accent); color: #fff; border: 0; border-radius: 22px; padding: 10px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+    .chips { margin-left: 0; }
+    header.hero h1 { font-size: 24px; }
+    .epb { padding-left: 14px; }
+  }
+  @media print { nav.toc, .menu-btn, .copy, .toolbar { display: none !important; } .layout { display: block; } details.ep { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" id="toc">
+  <div class="brand">Jblink Ledger</div>
+  <div class="sub">Run &amp; test guide</div>
+  <h4>Get running</h4>
+  <a href="#overview">1. Overview</a>
+  <a href="#prereqs">2. Prerequisites</a>
+  <a href="#docker">3. Run with Docker</a>
+  <a href="#local">4. Run with a local JDK</a>
+  <a href="#creds">5. Credentials &amp; tenant</a>
+  <a href="#build">6. Build &amp; unit tests</a>
+  <h4>Seed &amp; test</h4>
+  <a href="#postman">7. Seed with Postman</a>
+  <a href="#seeddata">8. What gets seeded</a>
+  <a href="#shell">9. Test with curl</a>
+  <a href="#concepts">10. Key concepts</a>
+  <h4>API reference</h4>
+  <a href="#api-00">Health &amp; public</a>
+<a href="#api-01">Bootstrap: default tenant &amp; master key</a>
+<a href="#api-02">Ledgers</a>
+<a href="#api-03">Identities</a>
+<a href="#api-04">Balances</a>
+<a href="#api-05">Transactions</a>
+<a href="#api-06">Transaction queries</a>
+<a href="#api-07">Inflight (holds)</a>
+<a href="#api-08">Bulk, refunds</a>
+<a href="#api-09">Fund lineage</a>
+<a href="#api-10">Balance history &amp; snapshots</a>
+<a href="#api-11">Balance monitors</a>
+<a href="#api-12">Accounts</a>
+<a href="#api-13">Metadata</a>
+<a href="#api-14">API keys &amp; scopes</a>
+<a href="#api-15">Hooks</a>
+<a href="#api-16">Reconciliation</a>
+<a href="#api-17">Search (optional: --profile search)</a>
+<a href="#api-18">Platform admin</a>
+<a href="#api-19">Cleanup (deletes)</a>
+  <h4>Help</h4>
+  <a href="#errors">Errors</a>
+  <a href="#trouble">Troubleshooting</a>
+</nav>
+<button class="menu-btn" id="menuBtn" aria-controls="toc" aria-expanded="false">Contents</button>
+
+<main>
+<header class="hero">
+  <h1>Run Jblink locally and test every API</h1>
+  <p>A step-by-step guide to starting the Java/Spring Boot ledger on your laptop (fully in Docker, or with a local JDK), seeding it
+  with realistic data from the bundled Postman collection, and calling each endpoint by hand.</p>
+  <div class="stats">
+    <div class="stat"><b>117</b>requests in the collection</div>
+    <div class="stat"><b>20</b>API areas</div>
+    <div class="stat"><b>port 5001</b></div>
+    <div class="stat">Verified with Newman against a fresh <code>docker compose up</code></div>
+  </div>
+</header>
+
+<h2 id="overview"><span class="step">1</span>Overview</h2>
+<p>Jblink is a Java 25 / Spring Boot 4 port of the Blnk ledger. A single app image serves the REST API and runs the queue workers,
+backed by PostgreSQL (row-level security per tenant) and Redis (queues, rate limits). The tenant API takes snake_case JSON.
+Paths have no version prefix, for example <code>/ledgers</code>.</p>
+<div class="tablewrap"><table>
+  <tr><th>Service</th><th>Port (host)</th><th>Purpose</th></tr>
+  <tr><td><code>ledger</code></td><td>5001 (all interfaces)</td><td>API plus workers (<code>SPRING_PROFILES_ACTIVE=api,worker</code>)</td></tr>
+  <tr><td><code>ledger-migrate</code></td><td>–</td><td>One-shot Flyway migration as <code>ledger_owner</code>, then exits. The app waits for it.</td></tr>
+  <tr><td><code>postgres</code></td><td>127.0.0.1:5432</td><td>PostgreSQL 18.7, database <code>ledger</code></td></tr>
+  <tr><td><code>redis</code></td><td>127.0.0.1:6379</td><td>Redis 8.12 with AOF, for queues and rate limits</td></tr>
+  <tr><td><code>minio</code></td><td>127.0.0.1:9000 / 9001</td><td>S3-compatible store for <code>GET /backup-s3</code> (console on 9001)</td></tr>
+  <tr><td><code>typesense</code></td><td>127.0.0.1:8108</td><td>Search, profile <code>search</code> only</td></tr>
+  <tr><td>Jaeger / Prometheus / Grafana</td><td>16686 / 9090 / 3000</td><td>Profiles <code>tracing</code> and <code>monitoring</code></td></tr>
+</table></div>
+<p>Source layout: <code>ledger-app</code> (boot, config), <code>ledger-web</code> (controllers, DTOs), <code>ledger-service</code> (domain),
+<code>ledger-persistence</code> (JPA, Flyway migrations), <code>ledger-queue</code>, <code>ledger-security</code>, <code>ledger-integration</code>,
+<code>ledger-common</code>, <code>ledger-test-support</code>. The full specification is in <a href="java-ledger-spec/00-index.md">docs/java-ledger-spec</a>.</p>
+
+<h2 id="prereqs"><span class="step">2</span>Prerequisites</h2>
+<div class="tablewrap"><table>
+  <tr><th>Tool</th><th>Needed for</th><th>Check</th></tr>
+  <tr><td>Docker with Compose v2</td><td>Everything (infra, and the Testcontainers tests)</td><td><code>docker compose version</code></td></tr>
+  <tr><td>JDK 25</td><td>Path B only (local app). Gradle provisions the toolchain from <code>buildSrc</code>.</td><td><code>java -version</code></td></tr>
+  <tr><td>Postman <em>or</em> Node.js (for Newman)</td><td>Seeding and API tests</td><td><code>npx newman --version</code></td></tr>
+  <tr><td><code>curl</code> + <code>jq</code></td><td>The shell walkthrough in step 9</td><td><code>jq --version</code></td></tr>
+</table></div>
+<div class="callout warn"><p>Every credential in <code>docker-compose.yaml</code> and in this guide is a <strong>laptop-only default</strong>.
+Never use them anywhere else. Override them through environment variables or a git-ignored <code>.env</code>.</p></div>
+
+<h2 id="docker"><span class="step">3</span>Path A: run everything in Docker</h2>
+<p>No local JDK is needed: the image builds the jar.</p>
+<ol class="steps">
+  <li><strong>Start the stack</strong> from the repository root:
+<pre><code>docker compose up --build -d
+docker compose ps        # ledger-migrate shows "Exited (0)"; ledger shows "Up"</code></pre></li>
+  <li><strong>Wait for health</strong>:
+<pre><code>until curl -s localhost:5001/health | grep -q UP; do sleep 2; done
+curl localhost:5001/                         # "server running..."
+curl localhost:5001/health                   # {"status":"UP"}
+curl localhost:5001/actuator/health/readiness</code></pre></li>
+  <li><strong>Find the default tenant</strong> in the start-up log. It is printed only on the very first start:
+<pre><code>docker compose logs ledger | grep "Created the default tenant"</code></pre>
+  You can also skip this step: the Postman collection and step 9 look the tenant up through the admin API.</li>
+  <li><strong>Optional profiles</strong>:
+<pre><code># search (Typesense): the app only indexes when BLNK_TYPESENSE_DNS is set
+BLNK_TYPESENSE_DNS=http://typesense:8108 docker compose --profile search up -d
+
+# tracing (Jaeger UI on :16686) and monitoring (Prometheus :9090, Grafana :3000)
+BLNK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d
+docker compose --profile monitoring up -d
+
+# metrics scrape
+curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics</code></pre></li>
+  <li><strong>Stop or reset</strong>:
+<pre><code>docker compose down       # keep data
+docker compose down -v    # delete volumes (fresh DB, new default tenant id)</code></pre></li>
+</ol>
+
+<h2 id="local"><span class="step">4</span>Path B: run the app with a local JDK</h2>
+<p>This path runs the infrastructure in Docker and the app as a plain Java process, which suits debugging from an IDE.</p>
+<ol class="steps">
+  <li><strong>Start only the infrastructure</strong>:
+<pre><code>docker compose up -d postgres redis minio
+# optional search: docker compose --profile search up -d typesense</code></pre>
+  The Postgres init script creates the <code>ledger_owner</code> role (password <code>ledger_owner_dev</code>) on the first start of an empty volume.</li>
+  <li><strong>Build the jar</strong>. <code>-x test</code> skips the Testcontainers suite:
+<pre><code>./gradlew :ledger-app:bootJar -x test
+ls ledger-app/build/libs/ledger.jar</code></pre></li>
+  <li><strong>Export the shared environment</strong>. These are the compose defaults:
+<pre><code>export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/ledger
+export SPRING_DATASOURCE_USERNAME=ledger_app
+export SPRING_DATASOURCE_PASSWORD=ledger_app_dev
+export SPRING_DATA_REDIS_URL=redis://localhost:6379      # required, even for migrate
+export LEDGER_DB_APP_PASSWORD=ledger_app_dev
+export LEDGER_DB_ADMIN_PASSWORD=ledger_admin_dev</code></pre></li>
+  <li><strong>Run the migrations</strong> as <code>ledger_owner</code>. This starts no web server and no workers, and exits when done:
+<pre><code>SPRING_FLYWAY_USER=ledger_owner SPRING_FLYWAY_PASSWORD=ledger_owner_dev \
+  java -jar ledger-app/build/libs/ledger.jar --ledger.command=migrate
+# logs: "Applied N migration(s); schema version is now X"</code></pre>
+  Flyway never runs at API start-up, so repeat this step after pulling new migrations.</li>
+  <li><strong>Start the API and workers</strong>:
+<pre><code>export SPRING_PROFILES_ACTIVE=api,worker,local            # "local" = plain-text logs instead of ECS JSON
+export LEDGER_SECURITY_PLATFORM_ADMIN_KEY=ledger_platform_dev_key
+export BLNK_SERVER_SECRET_KEY=ledger_default_tenant_dev_key
+export LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY=bGVkZ2VyLWxhcHRvcC1vbmx5LWRldi1rZXktMzJieXQ=
+export BLNK_METRICS_BEARER_TOKEN=ledger_metrics_dev_token
+
+# optional extras
+export BLNK_BACKUP_DIR=$PWD/build/backups                 # GET /backup (needs pg_dump 18 on PATH)
+export BLNK_S3_ENDPOINT=http://localhost:9000 BLNK_S3_BUCKET_NAME=ledger-backups BLNK_S3_REGION=us-east-1 \
+       BLNK_AWS_ACCESS_KEY_ID=ledger BLNK_AWS_SECRET_ACCESS_KEY=ledger_minio_dev LEDGER_BACKUP_S3_CREATE_BUCKET=true
+export BLNK_TYPESENSE_DNS=http://localhost:8108 BLNK_TYPESENSE_KEY=ledger_typesense_dev
+export BLNK_TOKENIZATION_SECRET=$(openssl rand -base64 32) # enables identity PII tokenization
+
+java -jar ledger-app/build/libs/ledger.jar
+# or, with the same environment:
+./gradlew :ledger-app:bootRun</code></pre></li>
+  <li><strong>Check it</strong>: <code>curl localhost:5001/health</code>. The default tenant is created on the first start only.</li>
+</ol>
+<div class="callout"><p><strong>Do not run both paths at once.</strong> The Docker <code>ledger</code> service also binds port 5001. Stop it with
+<code>docker compose stop ledger</code> before starting the local jar.</p></div>
+
+<h2 id="creds"><span class="step">5</span>Credentials and the default tenant</h2>
+<div class="tablewrap"><table>
+  <tr><th>Header</th><th>Who</th><th>Value (compose default)</th><th>Used for</th></tr>
+  <tr><td><code>X-Platform-Key</code></td><td>Platform admin</td><td><code>ledger_platform_dev_key</code></td><td><code>/admin/**</code>, <code>/backup</code>, <code>/backup-s3</code>, optional reindex</td></tr>
+  <tr><td><code>X-Blnk-Key</code></td><td>Tenant master key</td><td><code>mk_&lt;tenant_id&gt;_ledger_default_tenant_dev_key</code></td><td>Every tenant API, all scopes</td></tr>
+  <tr><td><code>X-Blnk-Key</code></td><td>Scoped API key</td><td>returned once by <code>POST /api-keys</code></td><td>Only its <code>resource:action</code> scopes</td></tr>
+  <tr><td><code>Authorization: Bearer</code></td><td>Metrics / JWT</td><td><code>ledger_metrics_dev_token</code></td><td><code>/metrics</code>; JWT is off unless an issuer is configured</td></tr>
+</table></div>
+<pre><code>PK=ledger_platform_dev_key
+TENANT_ID=$(curl -s "localhost:5001/admin/tenants?limit=100" -H "X-Platform-Key: $PK" \
+  | jq -r '.[] | select(.name=="default") | .tenant_id')
+MK="mk_${TENANT_ID}_ledger_default_tenant_dev_key"
+curl -s localhost:5001/ledgers -H "X-Blnk-Key: $MK" | jq .</code></pre>
+<p>Ways to create another tenant:</p>
+<ul>
+  <li>Use <code>POST /admin/tenants</code>. Its response is the only place the new master key is shown.</li>
+  <li>Use the CLI: <code>java -jar ledger.jar --ledger.command=create-tenant --name=Acme --master-key-out=key.txt</code>.</li>
+</ul>
+<div class="callout warn"><p><strong>Brute-force guard:</strong> after 20 refused credentials (401) from one address in one minute, every request
+from that address gets <span class="code">429 GEN_RATE_LIMITED</span> for about a minute, even with a good key. If a run suddenly
+answers 429 everywhere, fix the key and wait a minute.</p></div>
+
+<h2 id="build"><span class="step">6</span>Build and unit/integration tests</h2>
+<pre><code>./gradlew check</code></pre>
+<p><code>check</code> runs these steps. Docker must be running for the Testcontainers step.</p>
+<ul>
+  <li>Spotless (google-java-format)</li>
+  <li>javac with <code>-Werror</code>, and Error Prone with NullAway</li>
+  <li>unit tests, and the Testcontainers integration tests (Postgres 18, Redis 8)</li>
+  <li>the ArchUnit rules</li>
+  <li>the JaCoCo coverage gate (85 % line coverage on <code>service.domain</code> and <code>service.impl</code>)</li>
+</ul>
+<pre><code>./gradlew :ledger-service:test                       # one module
+./gradlew :ledger-web:test --tests '*TransactionController*'
+./gradlew spotlessApply                              # fix formatting</code></pre>
+
+<h2 id="postman"><span class="step">7</span>Seed and test with Postman</h2>
+<p>The collection runs top to bottom. It looks up the default tenant, builds the master key, creates a full
+data set, chains every id into collection variables, and asserts each response. Each run stamps a <code>{{run}}</code> suffix on
+references and names, so you can run it again and again against the same database.</p>
+<div class="tablewrap"><table>
+  <tr><th>File</th><th>What</th></tr>
+  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 20 folders, 117 requests</td></tr>
+  <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code>, <code>platform_key</code>, <code>default_secret</code>, <code>metrics_token</code></td></tr>
+  <tr><td><a href="postman/recon-statement.csv">docs/postman/recon-statement.csv</a></td><td>Bank statement used by the reconciliation upload</td></tr>
+</table></div>
+
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="tab-app">Postman app</button>
+  <button role="tab" aria-selected="false" data-tab="tab-newman">Newman (CLI)</button>
+</div>
+<div class="tabpanel card" id="tab-app">
+  <ol class="steps">
+    <li>In Postman choose <strong>Import</strong>, then drop in both JSON files from <code>docs/postman/</code>.</li>
+    <li>Select the environment <strong>Jblink local (docker compose)</strong> in the top-right selector. If you changed the compose
+      defaults, update <code>platform_key</code> and <code>default_secret</code> there.</li>
+    <li>Allow the CSV upload: go to <em>Settings → General → Working directory</em>, set it to <code>docs/postman</code> and enable
+      <em>Allow reading files outside working directory</em>. Alternatively, re-pick the file on
+      <em>16 Reconciliation → Upload CSV statement → Body → file</em>.</li>
+    <li>Right-click the collection, then choose <strong>Run collection</strong> and <strong>Run</strong>. Keep the order as it is. The
+      "Poll queued copy" request re-runs itself until the worker has applied the transaction.</li>
+    <li>To explore afterwards, open any request. Its ids, such as <code>{{bal_alice}}</code>, are filled in from the run.</li>
+  </ol>
+</div>
+<div class="tabpanel card" id="tab-newman" hidden>
+<pre><code>npx -y newman@6.2.1 run docs/postman/jblink.postman_collection.json \
+  -e docs/postman/jblink-local.postman_environment.json \
+  --working-dir docs/postman
+
+# one area only (01 Bootstrap is needed first for the master key):
+npx -y newman@6.2.1 run docs/postman/jblink.postman_collection.json \
+  -e docs/postman/jblink-local.postman_environment.json --working-dir docs/postman \
+  --folder "00 Health & public" --folder "01 Bootstrap: default tenant & master key" --folder "05 Transactions"</code></pre>
+<p>Expected summary on a default stack: <strong>117 requests, 162 assertions, 0 failed</strong> in about 10–15 s. Search
+returns 503 unless the <code>search</code> profile is on, and the assertions accept that.</p>
+</div>
+
+<h2 id="seeddata"><span class="step">8</span>What the run seeds</h2>
+<div class="tablewrap"><table>
+  <tr><th>Object</th><th>Variable</th><th>Details</th></tr>
+  <tr><td>Ledger "Seed Ledger &lt;run&gt; (renamed)"</td><td><code>ledger_id</code></td><td><code>meta_data: {env: local, seed: true, region: us}</code></td></tr>
+  <tr><td>Identity Jane Doe (individual)</td><td><code>identity_id</code></td><td>Email, phone, dob 1990-05-01, tier gold. Linked to Alice and the lineage balance.</td></tr>
+  <tr><td>Identity Acme Corp (organization)</td><td><code>identity_org_id</code></td><td>Used by Bob's account</td></tr>
+  <tr><td>Balance Alice, USD, precision 100</td><td><code>bal_alice</code></td><td>Funded 1000.00 from <code>@World</code>. Ends around <strong>735.00</strong> after transfers, a split, holds and bulk.</td></tr>
+  <tr><td>Balance Bob, USD, precision 100</td><td><code>bal_bob</code></td><td>Receives the transfers, bulk, refund leg and lineage spend</td></tr>
+  <tr><td>Lineage balance (FIFO, tracks providers)</td><td><code>bal_lineage</code></td><td>300.00 in from provider <code>stripe</code>, 120.00 spent, 180.00 available</td></tr>
+  <tr><td>General-ledger balance <code>@cash_&lt;run&gt;</code></td><td><code>bal_cash</code></td><td>The "left" leg of the split. <code>@World</code> is auto-created.</td></tr>
+  <tr><td>Transactions</td><td><code>txn_fund</code>, <code>txn_queued</code>, <code>hold_1..3</code>, <code>batch_id</code>…</td><td>Covers sync, queued, replay, dry-run, split, scheduled (2030), inflight commit/void, bulk commit/void, atomic and async bulk, refund, lineage</td></tr>
+  <tr><td>Accounts</td><td><code>account_id</code></td><td>One opening a new balance, one on Bob's balance</td></tr>
+  <tr><td>Balance monitor</td><td><code>monitor_id</code></td><td>Alice <code>balance &gt; 2500</code>, edge trigger. Deleted in cleanup.</td></tr>
+  <tr><td>API key "seed-reader"</td><td><code>api_key</code></td><td>Scopes <code>ledgers:read</code> and <code>balances:read</code>, owner <code>seed-user</code>. Revoked in cleanup.</td></tr>
+  <tr><td>Hook (inactive), matching rule</td><td><code>hook_id</code>, <code>rule_id</code></td><td>Deleted in cleanup</td></tr>
+  <tr><td>Reconciliations</td><td><code>recon_id</code>, <code>recon_instant_id</code></td><td>CSV run: 3 unmatched. Instant run: 1 matched (the funding).</td></tr>
+  <tr><td>Tenant "Acme &lt;run&gt;"</td><td><code>new_tenant_id</code></td><td>Webhook settings and rate-limit settings. Suspended, key rotated.</td></tr>
+  <tr><td>Backups</td><td>–</td><td>The <code>ledger-backups</code> volume, and the MinIO bucket <code>ledger-backups</code></td></tr>
+</table></div>
+
+<h2 id="shell"><span class="step">9</span>Test each API with curl</h2>
+<p>Each endpoint in the reference below has a ready-to-paste curl command. Variables use shell syntax
+(<code>${BAL_ALICE}</code>), and commands that create something capture the new id into a variable for the next steps.
+Start each shell session with:</p>
+<pre><code>export BASE=http://localhost:5001
+export PK=ledger_platform_dev_key
+export DEFAULT_SECRET=ledger_default_tenant_dev_key
+export METRICS_TOKEN=ledger_metrics_dev_token
+export RUN=$(date +%s)                              # unique suffix for references
+export NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+TENANT_ID=$(curl -s "${BASE}/admin/tenants?limit=100" -H "X-Platform-Key: ${PK}" \
+  | jq -r '.[] | select(.name=="default") | .tenant_id')
+export MK="mk_${TENANT_ID}_${DEFAULT_SECRET}"</code></pre>
+<p>Then work through the areas <strong>in order</strong>, because later calls use ids captured earlier. Each row shows the
+method and path, the credential it needs, and the status codes the collection accepts. Expand a row for its checks and the
+curl command.</p>
+
+<h2 id="concepts"><span class="step">10</span>Key concepts in one place</h2>
+<div class="card">
+<ul>
+  <li><strong>JSON naming:</strong> snake_case everywhere. Timestamps are RFC 3339 UTC; an unset time is <code>0001-01-01T00:00:00Z</code>.</li>
+  <li><strong>Ids:</strong> <code>ldg_</code>, <code>bln_</code>, <code>idt_</code>, <code>acc_</code>, <code>txn_</code>, <code>bulk_</code>, <code>mon_</code>,
+    <code>hook_</code>, <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, <code>api_key_</code>, <code>tnt_</code>, each followed by a UUIDv7.</li>
+  <li><strong>Money:</strong> balances and <code>precise_amount</code> are integers in minor units. <code>amount</code> is major units × <code>precision</code>.</li>
+  <li><strong>Transaction statuses:</strong> <code>QUEUED</code>, <code>SCHEDULED</code>, <code>APPLIED</code>, <code>INFLIGHT</code>, <code>VOID</code>, <code>REJECTED</code>.</li>
+  <li><strong>Scopes:</strong> the resource is the first path segment and the action comes from the method (GET read, POST/PUT/PATCH write,
+    DELETE delete). <code>…/filter</code> needs read. Only API keys are restricted; the master key passes everything.</li>
+  <li><strong>Lists:</strong> GET lists return a bare array. Filter endpoints return <code>{data, total_count}</code> with <code>include_count</code>.</li>
+  <li><strong>Outbound URLs</strong> (tenant webhook, hooks, monitor callbacks) must resolve to public addresses. Use a public
+    receiver such as webhook.site, or a tunnel, to watch deliveries.</li>
+</ul>
+</div>
+
+<h2 id="api">API reference</h2>
+<div class="toolbar">
+  <input id="filter" type="search" placeholder="Filter endpoints by path, method or name, e.g. inflight, DELETE, /balances">
+  <button id="expandAll">Expand all</button><button id="collapseAll">Collapse all</button>
+</div>
+
+    <section id="api-00" class="area">
+      <h3><span class="num">00</span> Health &amp; public</h3>
+      <p>Public endpoints need no credential. <code>/metrics</code> needs the bearer token
+      <code>BLNK_METRICS_BEARER_TOKEN</code> (compose: <code>ledger_metrics_dev_token</code>). The OpenAPI 3.1
+      document is served at <code>/v3/api-docs</code>; Swagger UI is turned off.</p>
+      
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/</code>
+            <span class="n">Root</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p>Also stamps {{run}}, the suffix that keeps references and names unique per run.</p><p class="checks">Checks: <span>server running</span></p><pre><code>curl -s -X GET &quot;${BASE}/&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/health</code>
+            <span class="n">Health</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>UP</span></p><pre><code>curl -s -X GET &quot;${BASE}/health&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/actuator/health/readiness</code>
+            <span class="n">Readiness</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/actuator/health/readiness&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/v3/api-docs</code>
+            <span class="n">OpenAPI document</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>has paths</span></p><pre><code>curl -s -X GET &quot;${BASE}/v3/api-docs&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/metrics</code>
+            <span class="n">Metrics (bearer token)</span><span class="chips"><span class="chip a">Bearer token</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>prometheus text</span></p><pre><code>curl -s -X GET &quot;${BASE}/metrics&quot; \
+  -H &quot;Authorization: Bearer ${METRICS_TOKEN}&quot; | head -20</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/ledgers</code>
+            <span class="n">No credential is rejected</span><span class="chips"><span class="chip a">Public</span><span class="chip s">401</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>AUTH_MISSING_API_KEY</span></p><pre><code>curl -s -X GET &quot;${BASE}/ledgers&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-01" class="area">
+      <h3><span class="num">01</span> Bootstrap: default tenant &amp; master key</h3>
+      <p>Compose creates the tenant <code>default</code> on first start. Its master key is
+      <code>mk_&lt;tenant_id&gt;_&lt;BLNK_SERVER_SECRET_KEY&gt;</code>. This step finds the id with the platform key and
+      builds the key that every later tenant request sends as <code>X-Blnk-Key</code>.</p>
+      
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/admin/tenants?limit=100</code>
+            <span class="n">Find default tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p>Builds master_key = mk_&lt;tenant_id&gt;_&lt;BLNK_SERVER_SECRET_KEY&gt;. Every tenant request uses it.</p><p class="checks">Checks: <span>default tenant exists (set BLNK_SERVER_SECRET_KEY)</span></p><pre><code>TENANT_ID=$(curl -s &quot;${BASE}/admin/tenants?limit=100&quot; -H &quot;X-Platform-Key: ${PK}&quot; \
+  | jq -r &#x27;.[] | select(.name==&quot;default&quot;) | .tenant_id&#x27;)
+MK=&quot;mk_${TENANT_ID}_${DEFAULT_SECRET}&quot;; echo &quot;$MK&quot;</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/ledgers?limit=1</code>
+            <span class="n">Master key works</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-02" class="area">
+      <h3><span class="num">02</span> Ledgers</h3>
+      <p>A ledger groups balances. Every tenant also has a built-in <strong>General Ledger</strong> whose id is
+      the literal <code>general_ledger_id</code>; <code>@indicator</code> balances live there.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/ledgers</code>
+            <span class="n">Create ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>ldg_ id</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/ledgers&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;name&quot;: &quot;Seed Ledger ${RUN}&quot;,
+  &quot;meta_data&quot;: {
+    &quot;env&quot;: &quot;local&quot;,
+    &quot;seed&quot;: true
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export LEDGER_ID=$(echo &quot;$RESP&quot; | jq -r .ledger_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/ledgers/{{ledger_id}}</code>
+            <span class="n">Get ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>same id</span></p><pre><code>curl -s -X GET &quot;${BASE}/ledgers/${LEDGER_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/ledgers/{{ledger_id}}</code>
+            <span class="n">Rename ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>renamed</span></p><pre><code>curl -s -X PUT &quot;${BASE}/ledgers/${LEDGER_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;name&quot;: &quot;Seed Ledger ${RUN} (renamed)&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/ledgers?limit=10&amp;offset=0</code>
+            <span class="n">List ledgers</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>array</span></p><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=10&amp;offset=0&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/ledgers/filter</code>
+            <span class="n">Filter ledgers</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>one match</span></p><pre><code>curl -s -X POST &quot;${BASE}/ledgers/filter&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;filters&quot;: [
+    {
+      &quot;field&quot;: &quot;name&quot;,
+      &quot;operator&quot;: &quot;ilike&quot;,
+      &quot;value&quot;: &quot;%${RUN}%&quot;
+    }
+  ],
+  &quot;limit&quot;: 20,
+  &quot;include_count&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-03" class="area">
+      <h3><span class="num">03</span> Identities</h3>
+      <p>Identities are the people or organisations behind balances. Every field is optional; <code>dob</code>
+      takes <code>YYYY-MM-DD</code>. PII tokenization needs a tenant key: without
+      <code>BLNK_TOKENIZATION_SECRET</code> (32 bytes, or base64 of 32 bytes) the tokenize calls answer
+      <span class="code">403 IDT_TOKENIZATION_DISABLED</span>, which the collection accepts. Detokenize needs
+      <code>identities:write</code>, even the GET.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/identities</code>
+            <span class="n">Create identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/identities&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;identity_type&quot;: &quot;individual&quot;,
+  &quot;first_name&quot;: &quot;Jane&quot;,
+  &quot;last_name&quot;: &quot;Doe&quot;,
+  &quot;email_address&quot;: &quot;jane.doe@example.com&quot;,
+  &quot;phone_number&quot;: &quot;+15550100&quot;,
+  &quot;gender&quot;: &quot;female&quot;,
+  &quot;nationality&quot;: &quot;US&quot;,
+  &quot;dob&quot;: &quot;1990-05-01&quot;,
+  &quot;country&quot;: &quot;US&quot;,
+  &quot;city&quot;: &quot;Austin&quot;,
+  &quot;meta_data&quot;: {
+    &quot;customer_tier&quot;: &quot;gold&quot;
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export IDENTITY_ID=$(echo &quot;$RESP&quot; | jq -r .identity_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/identities</code>
+            <span class="n">Create identity (organization)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/identities&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;identity_type&quot;: &quot;organization&quot;,
+  &quot;organization_name&quot;: &quot;Acme Corp ${RUN}&quot;,
+  &quot;category&quot;: &quot;merchant&quot;,
+  &quot;email_address&quot;: &quot;ops@acme.example&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export IDENTITY_ORG_ID=$(echo &quot;$RESP&quot; | jq -r .identity_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/identities/{{identity_id}}</code>
+            <span class="n">Get identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>Jane</span></p><pre><code>curl -s -X GET &quot;${BASE}/identities/${IDENTITY_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/identities/{{identity_id}}</code>
+            <span class="n">Update identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>message</span></p><pre><code>curl -s -X PUT &quot;${BASE}/identities/${IDENTITY_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;phone_number&quot;: &quot;+15550199&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/identities?limit=20</code>
+            <span class="n">List identities</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/identities?limit=20&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/identities/filter</code>
+            <span class="n">Filter identities</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/identities/filter&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;filters&quot;: [
+    {
+      &quot;field&quot;: &quot;first_name&quot;,
+      &quot;operator&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;Jane&quot;
+    }
+  ],
+  &quot;limit&quot;: 5
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/identities/{{identity_id}}/tokenized-fields</code>
+            <span class="n">Tokenized fields</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/identities/${IDENTITY_ID}/tokenized-fields&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/identities/{{identity_id}}/tokenize/email_address?mode=format_preserving</code>
+            <span class="n">Tokenize one field</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><p>403 IDT_TOKENIZATION_DISABLED unless BLNK_TOKENIZATION_SECRET is set.</p><pre><code>curl -s -X POST &quot;${BASE}/identities/${IDENTITY_ID}/tokenize/email_address?mode=format_preserving&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/identities/{{identity_id}}/tokenize?mode=standard</code>
+            <span class="n">Tokenize fields</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/identities/${IDENTITY_ID}/tokenize?mode=standard&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;fields&quot;: [
+    &quot;first_name&quot;
+  ]
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/identities/{{identity_id}}/detokenize/email_address</code>
+            <span class="n">Detokenize one field</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">400</span></span></summary>
+          <div class="epb"><p>400 IDT_FIELD_NOT_TOKENIZED when tokenization is off (nothing was tokenized).</p><pre><code>curl -s -X GET &quot;${BASE}/identities/${IDENTITY_ID}/detokenize/email_address&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/identities/{{identity_id}}/detokenize</code>
+            <span class="n">Detokenize all</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/identities/${IDENTITY_ID}/detokenize&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;fields&quot;: []
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-04" class="area">
+      <h3><span class="num">04</span> Balances</h3>
+      <p><code>precision</code> is the minor-unit factor (100 = cents). <code>indicator</code> (e.g. <code>@cash</code>) is only
+      allowed with <code>ledger_id: general_ledger_id</code>; the pair (indicator, currency) is unique.
+      <code>track_fund_lineage</code> requires <code>identity_id</code>. Balance amounts in responses are
+      <strong>minor units</strong>.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balances</code>
+            <span class="n">Create balance: Alice USD</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;ledger_id&quot;: &quot;${LEDGER_ID}&quot;,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;precision&quot;: 100,
+  &quot;meta_data&quot;: {
+    &quot;owner&quot;: &quot;alice&quot;
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export BAL_ALICE=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balances</code>
+            <span class="n">Create balance: Bob USD</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;ledger_id&quot;: &quot;${LEDGER_ID}&quot;,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;precision&quot;: 100,
+  &quot;meta_data&quot;: {
+    &quot;owner&quot;: &quot;bob&quot;
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export BAL_BOB=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balances</code>
+            <span class="n">Create balance: lineage-tracked</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;ledger_id&quot;: &quot;${LEDGER_ID}&quot;,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;precision&quot;: 100,
+  &quot;identity_id&quot;: &quot;${IDENTITY_ID}&quot;,
+  &quot;track_fund_lineage&quot;: true,
+  &quot;allocation_strategy&quot;: &quot;FIFO&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export BAL_LINEAGE=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balances</code>
+            <span class="n">Create balance: @cash_{{run}} (general ledger)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;ledger_id&quot;: &quot;general_ledger_id&quot;,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;precision&quot;: 100,
+  &quot;indicator&quot;: &quot;@cash_${RUN}&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export BAL_CASH=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}?include=ledger&amp;with_queued=true</code>
+            <span class="n">Get balance (include ledger, with queued)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>embeds ledger</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}?include=ledger&amp;with_queued=true&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances/indicator/@cash_{{run}}/currency/USD</code>
+            <span class="n">Get balance by indicator</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>same balance</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/indicator/@cash_${RUN}/currency/USD&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/balances/{{bal_alice}}/identity</code>
+            <span class="n">Link balance to identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/balances/${BAL_ALICE}/identity&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;identity_id&quot;: &quot;${IDENTITY_ID}&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances?ledger_id_eq={{ledger_id}}&amp;limit=10</code>
+            <span class="n">List balances</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances?ledger_id_eq=${LEDGER_ID}&amp;limit=10&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balances/filter</code>
+            <span class="n">Filter balances</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>3 balances in seed ledger</span></p><pre><code>curl -s -X POST &quot;${BASE}/balances/filter&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;filters&quot;: [
+    {
+      &quot;field&quot;: &quot;ledger_id&quot;,
+      &quot;operator&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;${LEDGER_ID}&quot;
+    }
+  ],
+  &quot;sort_by&quot;: &quot;created_at&quot;,
+  &quot;sort_order&quot;: &quot;asc&quot;,
+  &quot;include_count&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-05" class="area">
+      <h3><span class="num">05</span> Transactions</h3>
+      <ul>
+      <li><strong>Queued (default):</strong> the response is <code>QUEUED</code>. A worker writes a separate copy with reference
+      <code>&lt;reference&gt;_q</code> whose status is <code>APPLIED</code>, <code>INFLIGHT</code> or <code>REJECTED</code>. Poll
+      <code>GET /transactions/reference/&lt;ref&gt;_q</code> for the outcome.</li>
+      <li><strong><code>skip_queue: true</code>:</strong> applied synchronously and answers <code>APPLIED</code>; insufficient funds is a
+      <span class="code">400 TXN_INSUFFICIENT_FUNDS</span>.</li>
+      <li><strong>Amounts:</strong> send <code>amount</code> (major units) <em>or</em> <code>precise_amount</code> (minor units). <code>1000.00</code>
+      with <code>precision: 100</code> is stored as <code>100000</code>.</li>
+      <li><strong>Idempotency:</strong> resending an identical request with the same <code>reference</code> returns 200 with header
+      <code>Idempotent-Replayed: true</code>; a different body is <code>TXN_IDEMPOTENCY_MISMATCH</code>.</li>
+      <li><strong><code>@World</code></strong> (any <code>@</code> source/destination) is auto-created in the General Ledger. Use
+      <code>allow_overdraft: true</code> when funding from it.</li>
+      <li><code>dry_run: true</code> previews the result and writes nothing. <code>destinations[]</code> splits by <code>"60%"</code>, a fixed amount, or
+      <code>"left"</code>.</li></ul>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Fund Alice from @World (sync)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>APPLIED</span>, <span>minor units</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 1000.0,
+  &quot;reference&quot;: &quot;seed-fund-${RUN}&quot;,
+  &quot;description&quot;: &quot;Initial funding&quot;,
+  &quot;source&quot;: &quot;@World&quot;,
+  &quot;destination&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;allow_overdraft&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;meta_data&quot;: {
+    &quot;channel&quot;: &quot;seed&quot;
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export TXN_FUND=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Replay same request (idempotent)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>Idempotent-Replayed header</span>, <span>same txn</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 1000.0,
+  &quot;reference&quot;: &quot;seed-fund-${RUN}&quot;,
+  &quot;description&quot;: &quot;Initial funding&quot;,
+  &quot;source&quot;: &quot;@World&quot;,
+  &quot;destination&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;allow_overdraft&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;meta_data&quot;: {
+    &quot;channel&quot;: &quot;seed&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Transfer Alice -&gt; Bob (queued)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>QUEUED</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 100.0,
+  &quot;reference&quot;: &quot;seed-transfer-${RUN}&quot;,
+  &quot;description&quot;: &quot;Alice pays Bob&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export TXN_QUEUED=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/transactions/reference/seed-transfer-{{run}}_q</code>
+            <span class="n">Poll queued copy &lt;ref&gt;_q</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">404</span></span></summary>
+          <div class="epb"><p>The worker writes a copy with reference &lt;ref&gt;_q. Retries up to 15 times (needs the collection runner / Newman).</p><p class="checks">Checks: <span>worker applied the copy</span>, <span>parent link</span></p><pre><code>curl -s -X GET &quot;${BASE}/transactions/reference/seed-transfer-${RUN}_q&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Dry run (preview only)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>would apply</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 50.0,
+  &quot;reference&quot;: &quot;seed-dryrun-${RUN}&quot;,
+  &quot;description&quot;: &quot;Preview&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;dry_run&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Split: Alice -&gt; Bob 60% / @cash rest</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>two legs</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 100.0,
+  &quot;reference&quot;: &quot;seed-split-${RUN}&quot;,
+  &quot;description&quot;: &quot;Split payout&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;skip_queue&quot;: true,
+  &quot;destinations&quot;: [
+    {
+      &quot;identifier&quot;: &quot;${BAL_BOB}&quot;,
+      &quot;distribution&quot;: &quot;60%&quot;
+    },
+    {
+      &quot;identifier&quot;: &quot;@cash_${RUN}&quot;,
+      &quot;distribution&quot;: &quot;left&quot;
+    }
+  ]
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Overdraft is rejected (sync)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">400</span></span></summary>
+          <div class="epb"><p>With skip_queue the funds check is synchronous. A queued request would instead produce a REJECTED &lt;ref&gt;_q copy.</p><p class="checks">Checks: <span>TXN_INSUFFICIENT_FUNDS</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 999999.0,
+  &quot;reference&quot;: &quot;seed-overdraft-${RUN}&quot;,
+  &quot;description&quot;: &quot;Too much&quot;,
+  &quot;source&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;destination&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;skip_queue&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Scheduled transaction</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>SCHEDULED</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 5.0,
+  &quot;reference&quot;: &quot;seed-scheduled-${RUN}&quot;,
+  &quot;description&quot;: &quot;Pay later&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;scheduled_for&quot;: &quot;2030-01-01T00:00:00Z&quot;
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-06" class="area">
+      <h3><span class="num">06</span> Transaction queries</h3>
+      <p>GET lists take <code>limit</code> (1–100), <code>offset</code> and filters written as
+      <code>&lt;field&gt;_&lt;op&gt;=value</code> (eq, ne, gt, gte, lt, lte, in, between <code>a|b</code>, like, ilike, isnull, isnotnull).
+      <code>POST …/filter</code> takes <code>{filters:[{field, operator, value|values}], logical_operator, sort_by, sort_order,
+      include_count}</code> and returns <code>{data, total_count}</code> when <code>include_count</code> is true. Filter fields include
+      <code>balance_id</code> (either side) and <code>meta_data.&lt;key&gt;</code>. <code>/transactions/recover</code> re-drives QUEUED rows older
+      than <code>threshold</code> (minimum <code>2m</code>).</p>
+      
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/transactions/{{txn_fund}}</code>
+            <span class="n">Get by id</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions/${TXN_FUND}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/transactions/reference/seed-fund-{{run}}</code>
+            <span class="n">Get by reference</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions/reference/seed-fund-${RUN}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;limit=10</code>
+            <span class="n">List (query filters)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;limit=10&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/filter</code>
+            <span class="n">Filter by balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions/filter&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;filters&quot;: [
+    {
+      &quot;field&quot;: &quot;balance_id&quot;,
+      &quot;operator&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;${BAL_ALICE}&quot;
+    },
+    {
+      &quot;field&quot;: &quot;status&quot;,
+      &quot;operator&quot;: &quot;in&quot;,
+      &quot;values&quot;: [
+        &quot;APPLIED&quot;,
+        &quot;INFLIGHT&quot;
+      ]
+    }
+  ],
+  &quot;logical_operator&quot;: &quot;and&quot;,
+  &quot;sort_by&quot;: &quot;created_at&quot;,
+  &quot;sort_order&quot;: &quot;desc&quot;,
+  &quot;include_count&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/filter</code>
+            <span class="n">Filter by metadata</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions/filter&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;filters&quot;: [
+    {
+      &quot;field&quot;: &quot;meta_data.channel&quot;,
+      &quot;operator&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;seed&quot;
+    }
+  ],
+  &quot;limit&quot;: 5
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/recover?threshold=5m</code>
+            <span class="n">Recover stuck queued rows</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>threshold echoed</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions/recover?threshold=5m&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-07" class="area">
+      <h3><span class="num">07</span> Inflight (holds)</h3>
+      <p>A transaction with <code>inflight: true</code> holds funds. <code>PUT /transactions/inflight/&lt;id&gt;</code> with
+      <code>status: commit</code> (optionally a partial <code>amount</code>) or <code>void</code> (releases the remainder). Without
+      <code>skip_queue</code> the action is queued and the hold is returned with <code>"queued": true</code>. Bulk variants take 1–100 ids.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Create hold 1 (200.00)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>INFLIGHT</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 200.0,
+  &quot;reference&quot;: &quot;seed-hold1-${RUN}&quot;,
+  &quot;description&quot;: &quot;Hold 1&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;inflight&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;inflight_expiry_date&quot;: &quot;2030-01-01T00:00:00Z&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export HOLD_1=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/transactions/inflight/{{hold_1}}</code>
+            <span class="n">Partial commit 50.00</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/transactions/inflight/${HOLD_1}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;status&quot;: &quot;commit&quot;,
+  &quot;amount&quot;: 50.0,
+  &quot;skip_queue&quot;: true,
+  &quot;reference&quot;: &quot;seed-hold1-commit-${RUN}&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/transactions/inflight/{{hold_1}}</code>
+            <span class="n">Void the remainder</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>VOID</span></p><pre><code>curl -s -X PUT &quot;${BASE}/transactions/inflight/${HOLD_1}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;status&quot;: &quot;void&quot;,
+  &quot;skip_queue&quot;: true,
+  &quot;reference&quot;: &quot;seed-hold1-void-${RUN}&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Create hold 2 (30.00)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 30.0,
+  &quot;reference&quot;: &quot;seed-hold2-${RUN}&quot;,
+  &quot;description&quot;: &quot;Hold 2&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;inflight&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;inflight_expiry_date&quot;: &quot;2030-01-01T00:00:00Z&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export HOLD_2=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Create hold 3 (20.00)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 20.0,
+  &quot;reference&quot;: &quot;seed-hold3-${RUN}&quot;,
+  &quot;description&quot;: &quot;Hold 3&quot;,
+  &quot;source&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;inflight&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;inflight_expiry_date&quot;: &quot;2030-01-01T00:00:00Z&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export HOLD_3=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/inflight/bulk/commit</code>
+            <span class="n">Bulk commit</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>1 succeeded</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions/inflight/bulk/commit&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;transactions&quot;: [
+    {
+      &quot;transaction_id&quot;: &quot;${HOLD_2}&quot;
+    }
+  ],
+  &quot;skip_queue&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/inflight/bulk/void</code>
+            <span class="n">Bulk void</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>1 succeeded</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions/inflight/bulk/void&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;transaction_ids&quot;: [
+    &quot;${HOLD_3}&quot;
+  ],
+  &quot;skip_queue&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-08" class="area">
+      <h3><span class="num">08</span> Bulk, refunds</h3>
+      <p><code>/transactions/bulk</code> takes up to 10 000 items. <code>atomic</code> rolls back the whole batch on the
+      first failure, and <code>run_async</code> answers 202 at once. A refund moves the full amount back, gets reference
+      <code>&lt;original_id&gt;_refund</code> and works only once (<span class="code">409 TXN_ALREADY_REFUNDED</span>).</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/bulk</code>
+            <span class="n">Bulk (atomic, sync)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>2 txns</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions/bulk&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;atomic&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;transactions&quot;: [
+    {
+      &quot;precision&quot;: 100,
+      &quot;currency&quot;: &quot;USD&quot;,
+      &quot;amount&quot;: 40.0,
+      &quot;reference&quot;: &quot;seed-bulk1-${RUN}&quot;,
+      &quot;description&quot;: &quot;Bulk 1&quot;,
+      &quot;source&quot;: &quot;@World&quot;,
+      &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+      &quot;allow_overdraft&quot;: true
+    },
+    {
+      &quot;precision&quot;: 100,
+      &quot;currency&quot;: &quot;USD&quot;,
+      &quot;amount&quot;: 15.0,
+      &quot;reference&quot;: &quot;seed-bulk2-${RUN}&quot;,
+      &quot;description&quot;: &quot;Bulk 2&quot;,
+      &quot;source&quot;: &quot;${BAL_BOB}&quot;,
+      &quot;destination&quot;: &quot;${BAL_ALICE}&quot;
+    }
+  ]
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export BATCH_ID=$(echo &quot;$RESP&quot; | jq -r .batch_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions/bulk</code>
+            <span class="n">Bulk (async)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">202</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions/bulk&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;run_async&quot;: true,
+  &quot;transactions&quot;: [
+    {
+      &quot;precision&quot;: 100,
+      &quot;currency&quot;: &quot;USD&quot;,
+      &quot;amount&quot;: 1.0,
+      &quot;reference&quot;: &quot;seed-bulk-async-${RUN}&quot;,
+      &quot;description&quot;: &quot;Async bulk&quot;,
+      &quot;source&quot;: &quot;@World&quot;,
+      &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+      &quot;allow_overdraft&quot;: true
+    }
+  ]
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Refundable payment @World -&gt; Bob</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 25.0,
+  &quot;reference&quot;: &quot;seed-refundable-${RUN}&quot;,
+  &quot;description&quot;: &quot;Card payment&quot;,
+  &quot;source&quot;: &quot;@World&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;allow_overdraft&quot;: true,
+  &quot;skip_queue&quot;: true
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export TXN_REFUNDABLE=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/refund-transaction/{{txn_refundable}}</code>
+            <span class="n">Refund it</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>reference &lt;id&gt;_refund</span></p><pre><code>curl -s -X POST &quot;${BASE}/refund-transaction/${TXN_REFUNDABLE}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;skip_queue&quot;: true,
+  &quot;description&quot;: &quot;Customer refund&quot;,
+  &quot;meta_data&quot;: {
+    &quot;reason&quot;: &quot;dispute&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/refund-transaction/{{txn_refundable}}</code>
+            <span class="n">Refund again is refused</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">409</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/refund-transaction/${TXN_REFUNDABLE}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;skip_queue&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-09" class="area">
+      <h3><span class="num">09</span> Fund lineage</h3>
+      <p>To track where funds came from, credit a <code>track_fund_lineage</code> balance with
+      <code>meta_data.BLNK_LINEAGE_PROVIDER</code>. Debits are allocated per provider (FIFO/LIFO/PROPORTIONAL) and recorded in
+      <code>meta_data.BLNK_FUND_ALLOCATION</code>.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Credit lineage balance (provider stripe)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 300.0,
+  &quot;reference&quot;: &quot;seed-lineage-in-${RUN}&quot;,
+  &quot;description&quot;: &quot;Stripe payout&quot;,
+  &quot;source&quot;: &quot;@World&quot;,
+  &quot;destination&quot;: &quot;${BAL_LINEAGE}&quot;,
+  &quot;allow_overdraft&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;meta_data&quot;: {
+    &quot;BLNK_LINEAGE_PROVIDER&quot;: &quot;stripe&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Debit lineage balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 120.0,
+  &quot;reference&quot;: &quot;seed-lineage-out-${RUN}&quot;,
+  &quot;description&quot;: &quot;Spend&quot;,
+  &quot;source&quot;: &quot;${BAL_LINEAGE}&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;skip_queue&quot;: true
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export TXN_LINEAGE_OUT=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances/{{bal_lineage}}/lineage</code>
+            <span class="n">Balance lineage</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_LINEAGE}/lineage&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/transactions/{{txn_lineage_out}}/lineage</code>
+            <span class="n">Transaction lineage</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions/${TXN_LINEAGE_OUT}/lineage&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-10" class="area">
+      <h3><span class="num">10</span> Balance history &amp; snapshots</h3>
+      <p><code>/balances/&lt;id&gt;/at?timestamp=</code> needs an RFC 3339 timestamp; <code>from_source=true</code> replays the
+      transactions instead of using snapshots. <code>/balances-snapshots</code> starts snapshotting asynchronously.</p>
+      
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}</code>
+            <span class="n">Balance now</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>Alice has money</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}/at?timestamp={{now}}</code>
+            <span class="n">Balance at timestamp</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}/at?timestamp=${NOW}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}/at?timestamp={{now}}&amp;from_source=true</code>
+            <span class="n">Balance at timestamp (from source)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}/at?timestamp=${NOW}&amp;from_source=true&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balances-snapshots?batch_size=500</code>
+            <span class="n">Trigger snapshots</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/balances-snapshots?batch_size=500&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-11" class="area">
+      <h3><span class="num">11</span> Balance monitors</h3>
+      <p>A monitor watches one balance field (<code>balance</code>, <code>credit_balance</code>, <code>inflight_balance</code>…)
+      with <code>&gt; &lt; &gt;= &lt;= = !=</code>; <code>precision</code> is required. <code>trigger</code> is <code>edge</code> (fires on
+      crossing) or <code>level</code>. Events go to the tenant webhook.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/balance-monitors</code>
+            <span class="n">Create monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balance-monitors&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;balance_id&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;description&quot;: &quot;Alice above 5000&quot;,
+  &quot;condition&quot;: {
+    &quot;field&quot;: &quot;balance&quot;,
+    &quot;operator&quot;: &quot;&gt;&quot;,
+    &quot;value&quot;: 5000,
+    &quot;precision&quot;: 100
+  },
+  &quot;call_back_url&quot;: &quot;https://example.com/monitor&quot;,
+  &quot;trigger&quot;: &quot;edge&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export MONITOR_ID=$(echo &quot;$RESP&quot; | jq -r .monitor_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balance-monitors/{{monitor_id}}</code>
+            <span class="n">Get monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balance-monitors</code>
+            <span class="n">List monitors</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balance-monitors&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/balance-monitors/balances/{{bal_alice}}</code>
+            <span class="n">Monitors for balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balance-monitors/balances/${BAL_ALICE}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/balance-monitors/{{monitor_id}}</code>
+            <span class="n">Update monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;description&quot;: &quot;Alice above 2500&quot;,
+  &quot;condition&quot;: {
+    &quot;value&quot;: 2500,
+    &quot;precision&quot;: 100
+  }
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-12" class="area">
+      <h3><span class="num">12</span> Accounts</h3>
+      <p>Two forms: <strong>new balance</strong> (send <code>ledger_id</code> + <code>identity_id</code> + <code>currency</code>) or
+      <strong>existing balance</strong> (send <code>balance_id</code>, never <code>ledger_id</code>/<code>currency</code>). Account-number
+      auto-generation is off by default, so send <code>number</code> and <code>bank_name</code>;
+      <code>/mocked-account</code> hands out a random one.</p>
+      
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/mocked-account</code>
+            <span class="n">Mocked account number</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X GET &quot;${BASE}/mocked-account&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot;)
+echo &quot;$RESP&quot; | jq .
+export ACCT_NO=$(echo &quot;$RESP&quot; | jq -r .account_number)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/accounts</code>
+            <span class="n">Create account (new balance)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/accounts&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;ledger_id&quot;: &quot;${LEDGER_ID}&quot;,
+  &quot;identity_id&quot;: &quot;${IDENTITY_ID}&quot;,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;bank_name&quot;: &quot;Blnk Bank&quot;,
+  &quot;number&quot;: &quot;${ACCT_NO}&quot;,
+  &quot;meta_data&quot;: {
+    &quot;purpose&quot;: &quot;savings&quot;
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export ACCOUNT_ID=$(echo &quot;$RESP&quot; | jq -r .account_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/accounts</code>
+            <span class="n">Create account (existing balance)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/accounts&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;balance_id&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;identity_id&quot;: &quot;${IDENTITY_ORG_ID}&quot;,
+  &quot;name&quot;: &quot;Bob operating&quot;,
+  &quot;bank_name&quot;: &quot;Blnk Bank&quot;,
+  &quot;number&quot;: &quot;9${RUN}&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/accounts/{{account_id}}?include=balance,identity,ledger</code>
+            <span class="n">Get account (include all)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>balance embedded</span></p><pre><code>curl -s -X GET &quot;${BASE}/accounts/${ACCOUNT_ID}?include=balance,identity,ledger&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/accounts?limit=10</code>
+            <span class="n">List accounts</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/accounts?limit=10&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/accounts/filter</code>
+            <span class="n">Filter accounts</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/accounts/filter&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;filters&quot;: [
+    {
+      &quot;field&quot;: &quot;ledger_id&quot;,
+      &quot;operator&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;${LEDGER_ID}&quot;
+    }
+  ],
+  &quot;include_count&quot;: true
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-13" class="area">
+      <h3><span class="num">13</span> Metadata</h3>
+      <p><code>POST /&lt;entity_id&gt;/metadata</code> <strong>merges</strong> into the existing metadata of a
+      <code>txn_</code>, <code>ldg_</code>, <code>bln_</code> or <code>idt_</code> entity. Server-owned keys (overdraft and inflight flags,
+      lineage keys, <code>tokenized_fields</code>) are stripped.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/{{bal_alice}}/metadata</code>
+            <span class="n">Merge metadata on balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>merged</span></p><pre><code>curl -s -X POST &quot;${BASE}/${BAL_ALICE}/metadata&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;meta_data&quot;: {
+    &quot;tier&quot;: &quot;gold&quot;,
+    &quot;kyc&quot;: &quot;passed&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/{{txn_fund}}/metadata</code>
+            <span class="n">Merge metadata on transaction</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/${TXN_FUND}/metadata&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;meta_data&quot;: {
+    &quot;note&quot;: &quot;seeded&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/{{ledger_id}}/metadata</code>
+            <span class="n">Merge metadata on ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/${LEDGER_ID}/metadata&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;meta_data&quot;: {
+    &quot;region&quot;: &quot;us&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/{{identity_id}}/metadata</code>
+            <span class="n">Merge metadata on identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/${IDENTITY_ID}/metadata&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;meta_data&quot;: {
+    &quot;segment&quot;: &quot;retail&quot;
+  }
+}
+JSON</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-14" class="area">
+      <h3><span class="num">14</span> API keys &amp; scopes</h3>
+      <p>Scoped keys are <code>resource:action</code> (actions read/write/delete, <code>*</code> wildcard). With the master
+      key, <code>owner</code> is required. <code>expires_at</code> must be in the future. The plaintext <code>key</code> is returned
+      <strong>once</strong>. A key can never mint broader scopes than its own.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/api-keys</code>
+            <span class="n">Create read-only key</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>plaintext key returned once</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/api-keys&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;name&quot;: &quot;seed-reader-${RUN}&quot;,
+  &quot;owner&quot;: &quot;seed-user&quot;,
+  &quot;scopes&quot;: [
+    &quot;ledgers:read&quot;,
+    &quot;balances:read&quot;
+  ],
+  &quot;expires_at&quot;: &quot;2030-01-01T00:00:00Z&quot;
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export API_KEY=$(echo &quot;$RESP&quot; | jq -r .key)
+export API_KEY_ID=$(echo &quot;$RESP&quot; | jq -r .api_key_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/ledgers?limit=1</code>
+            <span class="n">Read with key: allowed</span><span class="chips"><span class="chip a">API key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
+  -H &quot;X-Blnk-Key: ${API_KEY}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/ledgers</code>
+            <span class="n">Write with key: forbidden</span><span class="chips"><span class="chip a">API key</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>AUTH_INSUFFICIENT_PERMISSIONS</span></p><pre><code>curl -s -X POST &quot;${BASE}/ledgers&quot; \
+  -H &quot;X-Blnk-Key: ${API_KEY}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;name&quot;: &quot;should fail&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/api-keys</code>
+            <span class="n">Key without api-keys scope cannot mint keys</span><span class="chips"><span class="chip a">API key</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/api-keys&quot; \
+  -H &quot;X-Blnk-Key: ${API_KEY}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;name&quot;: &quot;escalate&quot;,
+  &quot;scopes&quot;: [
+    &quot;*:*&quot;
+  ],
+  &quot;expires_at&quot;: &quot;2029-01-01T00:00:00Z&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/api-keys?owner=seed-user</code>
+            <span class="n">List keys for owner</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/api-keys?owner=seed-user&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-15" class="area">
+      <h3><span class="num">15</span> Hooks</h3>
+      <p>Hooks are called on <code>PRE_TRANSACTION</code> or <code>POST_TRANSACTION</code> (they do not block the
+      transaction). They need the master key or a <code>hooks:*</code> scope. The URL must resolve to a <strong>public</strong>
+      address, so localhost and private IPs are refused. The seed hooks are inactive.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/hooks</code>
+            <span class="n">Create hook (inactive)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/hooks&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;name&quot;: &quot;fraud-check-${RUN}&quot;,
+  &quot;url&quot;: &quot;https://example.com/hooks/pre&quot;,
+  &quot;type&quot;: &quot;PRE_TRANSACTION&quot;,
+  &quot;active&quot;: false,
+  &quot;timeout&quot;: 10,
+  &quot;retry_count&quot;: 3
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export HOOK_ID=$(echo &quot;$RESP&quot; | jq -r .id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/hooks/{{hook_id}}</code>
+            <span class="n">Get hook</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/hooks/${HOOK_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/hooks/{{hook_id}}</code>
+            <span class="n">Update hook</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/hooks/${HOOK_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;name&quot;: &quot;fraud-check-${RUN}&quot;,
+  &quot;url&quot;: &quot;https://example.com/hooks/post&quot;,
+  &quot;type&quot;: &quot;POST_TRANSACTION&quot;,
+  &quot;active&quot;: false,
+  &quot;timeout&quot;: 15,
+  &quot;retry_count&quot;: 2
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/hooks?type=POST_TRANSACTION</code>
+            <span class="n">List hooks by type</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/hooks?type=POST_TRANSACTION&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-16" class="area">
+      <h3><span class="num">16</span> Reconciliation</h3>
+      <p>Flow: create a matching rule, provide external records (CSV upload or inline
+      <code>start-instant</code>), start, then poll <code>GET /reconciliation/&lt;id&gt;</code> until <code>completed</code>. The CSV
+      header must include <code>amount,currency,reference,description,date</code> (<code>id</code> optional); see
+      <a href="postman/recon-statement.csv">postman/recon-statement.csv</a>. Its references are static, so they come out
+      <em>unmatched</em>. The instant run uses the seeded funding reference and finds <strong>1 match</strong>. URL uploads are
+      blocked until <code>ledger.reconciliation.upload-domain-whitelist</code> is set.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/reconciliation/matching-rules</code>
+            <span class="n">Create matching rule</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/matching-rules&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;name&quot;: &quot;Amount + reference ${RUN}&quot;,
+  &quot;description&quot;: &quot;1% amount drift, exact reference&quot;,
+  &quot;criteria&quot;: [
+    {
+      &quot;field&quot;: &quot;amount&quot;,
+      &quot;operator&quot;: &quot;equals&quot;,
+      &quot;allowable_drift&quot;: 0.01
+    },
+    {
+      &quot;field&quot;: &quot;reference&quot;,
+      &quot;operator&quot;: &quot;equals&quot;
+    }
+  ]
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export RULE_ID=$(echo &quot;$RESP&quot; | jq -r .rule_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m put">PUT</span><code class="p">/reconciliation/matching-rules/{{rule_id}}</code>
+            <span class="n">Update matching rule</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/reconciliation/matching-rules/${RULE_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;name&quot;: &quot;Amount + reference ${RUN}&quot;,
+  &quot;description&quot;: &quot;exact amount, exact reference&quot;,
+  &quot;criteria&quot;: [
+    {
+      &quot;field&quot;: &quot;amount&quot;,
+      &quot;operator&quot;: &quot;equals&quot;,
+      &quot;allowable_drift&quot;: 0
+    },
+    {
+      &quot;field&quot;: &quot;reference&quot;,
+      &quot;operator&quot;: &quot;equals&quot;
+    }
+  ]
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/reconciliation/upload</code>
+            <span class="n">Upload CSV statement</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p>In the Postman app, re-select docs/postman/recon-statement.csv for the file field if it shows as missing.</p><p class="checks">Checks: <span>3 records</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/upload&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -F &quot;file=@docs/postman/recon-statement.csv&quot; \
+  -F &quot;source=bank-statement&quot;)
+echo &quot;$RESP&quot; | jq .
+export UPLOAD_ID=$(echo &quot;$RESP&quot; | jq -r .upload_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/reconciliation/start</code>
+            <span class="n">Start reconciliation (upload)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/start&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;upload_id&quot;: &quot;${UPLOAD_ID}&quot;,
+  &quot;strategy&quot;: &quot;one_to_one&quot;,
+  &quot;matching_rule_ids&quot;: [
+    &quot;${RULE_ID}&quot;
+  ],
+  &quot;dry_run&quot;: false
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export RECON_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/reconciliation/start-instant</code>
+            <span class="n">Start instant reconciliation</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/start-instant&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;strategy&quot;: &quot;one_to_one&quot;,
+  &quot;matching_rule_ids&quot;: [
+    &quot;${RULE_ID}&quot;
+  ],
+  &quot;external_transactions&quot;: [
+    {
+      &quot;id&quot;: &quot;ext-fund-${RUN}&quot;,
+      &quot;amount&quot;: 1000.0,
+      &quot;currency&quot;: &quot;USD&quot;,
+      &quot;reference&quot;: &quot;seed-fund-${RUN}&quot;,
+      &quot;description&quot;: &quot;Initial funding&quot;,
+      &quot;date&quot;: &quot;${NOW}&quot;,
+      &quot;source&quot;: &quot;bank&quot;
+    }
+  ]
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export RECON_INSTANT_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/reconciliation/{{recon_instant_id}}</code>
+            <span class="n">Get reconciliation</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>completed with 1 match</span></p><pre><code>curl -s -X GET &quot;${BASE}/reconciliation/${RECON_INSTANT_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/reconciliation/{{recon_id}}</code>
+            <span class="n">Get upload reconciliation</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/reconciliation/${RECON_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-17" class="area">
+      <h3><span class="num">17</span> Search (optional: --profile search)</h3>
+      <p>Needs Typesense: <code>BLNK_TYPESENSE_DNS=http://typesense:8108 docker compose --profile search up -d</code>.
+      Otherwise these calls answer <span class="code">503 SRCH_FAILED</span>, which the collection accepts. Collections:
+      <code>ledgers</code>, <code>balances</code>, <code>identities</code>, <code>transactions</code>, <code>reconciliations</code>. The body
+      is passed straight to Typesense (<code>q</code>, <code>query_by</code>, <code>filter_by</code>…).</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/search/transactions</code>
+            <span class="n">Search transactions</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span><span class="chip s">503</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/search/transactions&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;q&quot;: &quot;seed&quot;,
+  &quot;query_by&quot;: &quot;reference,description&quot;,
+  &quot;per_page&quot;: 5
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/multi-search</code>
+            <span class="n">Multi-search</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">503</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/multi-search&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;searches&quot;: [
+    {
+      &quot;collection&quot;: &quot;balances&quot;,
+      &quot;q&quot;: &quot;*&quot;,
+      &quot;query_by&quot;: &quot;currency&quot;
+    },
+    {
+      &quot;collection&quot;: &quot;ledgers&quot;,
+      &quot;q&quot;: &quot;Seed&quot;,
+      &quot;query_by&quot;: &quot;name&quot;
+    }
+  ]
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/search/reindex</code>
+            <span class="n">Start reindex</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">202</span><span class="chip s">409</span><span class="chip s">503</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/search/reindex&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;batch_size&quot;: 500
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/search/reindex</code>
+            <span class="n">Reindex progress</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">404</span><span class="chip s">503</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/search/reindex&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-18" class="area">
+      <h3><span class="num">18</span> Platform admin</h3>
+      <p>The platform admin key (<code>X-Platform-Key</code>) manages tenants and runs backups and the hash-chain
+      check. A tenant key on <code>/admin/**</code> gets 403. A tenant <code>webhook_url</code> must be public; the
+      <code>webhook_secret</code> is encrypted at rest. Chain rows exist only with
+      <code>BLNK_TRANSACTION_HASHCHAIN_ENABLED=true</code>.</p>
+      
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/admin/tenants</code>
+            <span class="n">Create tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>master key shown once</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/admin/tenants&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;name&quot;: &quot;Acme ${RUN}&quot;,
+  &quot;webhook_url&quot;: &quot;https://example.com/webhooks/ledger&quot;,
+  &quot;webhook_secret&quot;: &quot;whsec_dev_only&quot;,
+  &quot;webhook_headers&quot;: {
+    &quot;X-Env&quot;: &quot;local&quot;
+  },
+  &quot;settings&quot;: {
+    &quot;rate_limit&quot;: {
+      &quot;rps&quot;: 50,
+      &quot;burst&quot;: 100
+    }
+  }
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export NEW_TENANT_ID=$(echo &quot;$RESP&quot; | jq -r .tenant_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/admin/tenants?limit=20&amp;offset=0</code>
+            <span class="n">List tenants</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants?limit=20&amp;offset=0&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/admin/tenants/{{new_tenant_id}}</code>
+            <span class="n">Get tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>secret stored, not shown</span></p><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants/${NEW_TENANT_ID}&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m patch">PATCH</span><code class="p">/admin/tenants/{{new_tenant_id}}</code>
+            <span class="n">Suspend tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>SUSPENDED</span></p><pre><code>curl -s -X PATCH &quot;${BASE}/admin/tenants/${NEW_TENANT_ID}&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
+{
+  &quot;status&quot;: &quot;SUSPENDED&quot;
+}
+JSON</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/admin/tenants/{{new_tenant_id}}/rotate-master-key</code>
+            <span class="n">Rotate master key</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/admin/tenants/${NEW_TENANT_ID}/rotate-master-key&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/admin/verify-chain</code>
+            <span class="n">Verify hash chain</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>verified flag</span></p><pre><code>curl -s -X GET &quot;${BASE}/admin/verify-chain&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/admin/tenants</code>
+            <span class="n">Tenant key on /admin is refused</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/backup</code>
+            <span class="n">Backup to disk</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/backup&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/backup-s3</code>
+            <span class="n">Backup to S3 (MinIO)</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/backup-s3&quot; \
+  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+    <section id="api-19" class="area">
+      <h3><span class="num">19</span> Cleanup (deletes)</h3>
+      <p>Deletes the throwaway objects. Ledgers, balances and transactions are append-only and stay as seed data.
+      Reset everything with <code>docker compose down -v</code>.</p>
+      
+        <details class="ep">
+          <summary><span class="m del">DELETE</span><code class="p">/balance-monitors/{{monitor_id}}</code>
+            <span class="n">Delete monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m del">DELETE</span><code class="p">/hooks/{{hook_id}}</code>
+            <span class="n">Delete hook</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/hooks/${HOOK_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m del">DELETE</span><code class="p">/reconciliation/matching-rules/{{rule_id}}</code>
+            <span class="n">Delete matching rule</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/reconciliation/matching-rules/${RULE_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m del">DELETE</span><code class="p">/identities/{{identity_id}}</code>
+            <span class="n">Delete identity in use is refused</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">409</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/identities/${IDENTITY_ID}&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m del">DELETE</span><code class="p">/api-keys/{{api_key_id}}?owner=seed-user</code>
+            <span class="n">Revoke API key</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">204</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/api-keys/${API_KEY_ID}?owner=seed-user&quot; \
+  -H &quot;X-Blnk-Key: ${MK}&quot;</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m get">GET</span><code class="p">/ledgers?limit=1</code>
+            <span class="n">Revoked key is rejected</span><span class="chips"><span class="chip a">API key</span><span class="chip s">401</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
+  -H &quot;X-Blnk-Key: ${API_KEY}&quot; | jq .</code></pre></div>
+        </details>
+    </section>
+
+<h2 id="errors">Error format</h2>
+<p>Most errors use the standard envelope:</p>
+<pre><code>{"error": "insufficient funds in source balance",
+ "error_detail": {"code": "TXN_INSUFFICIENT_FUNDS", "message": "insufficient funds in source balance", "details": null}}</code></pre>
+<p>Bean-validation failures on create ledger, balance, monitor, account and transaction, and on filters, use the legacy shape,
+which adds a field map:</p>
+<pre><code>{"errors": {"ledger_id": "cannot be blank"},
+ "error_detail": {"code": "BAL_VALIDATION_ERROR", "message": "ledger_id: cannot be blank.", "details": {"ledger_id": "cannot be blank"}}}</code></pre>
+<div class="tablewrap"><table>
+  <tr><th>Status</th><th>Typical codes</th><th>Meaning</th></tr>
+  <tr><td>400</td><td><code>GEN_VALIDATION_ERROR</code>, <code>GEN_MALFORMED_REQUEST</code>, <code>GEN_BAD_REQUEST</code>, <code>TXN_INSUFFICIENT_FUNDS</code></td><td>Bad input</td></tr>
+  <tr><td>401</td><td><code>AUTH_MISSING_API_KEY</code>, <code>AUTH_INVALID_API_KEY</code>, <code>AUTH_EXPIRED_API_KEY</code></td><td>No or bad credential</td></tr>
+  <tr><td>403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code>, <code>AUTH_SCOPE_ESCALATION</code>, <code>IDT_TOKENIZATION_DISABLED</code></td><td>Credential lacks the scope, or the feature is off</td></tr>
+  <tr><td>404</td><td><code>GEN_NOT_FOUND</code>, <code>LGR_NOT_FOUND</code>, <code>BAL_NOT_FOUND</code>…</td><td>Unknown id (also unknown method on a known path)</td></tr>
+  <tr><td>409</td><td><code>GEN_CONFLICT</code>, <code>TXN_ALREADY_REFUNDED</code>, <code>TXN_IDEMPOTENCY_MISMATCH</code></td><td>State conflict</td></tr>
+  <tr><td>423</td><td><code>GEN_RESOURCE_LOCKED</code> (+ <code>Retry-After</code>)</td><td>Balance lock timeout on a sync transaction; retry</td></tr>
+  <tr><td>429</td><td><code>GEN_RATE_LIMITED</code> (+ <code>Retry-After</code>)</td><td>Tenant rate limit, or the auth-failure guard</td></tr>
+  <tr><td>503</td><td><code>QUEUE_BACKPRESSURE</code>, <code>SRCH_FAILED</code></td><td>Queue backlog too deep, or search not enabled</td></tr>
+</table></div>
+<p>Every response carries an <code>X-Request-Id</code> header. Search the logs for it with <code>docker compose logs ledger | grep &lt;id&gt;</code>.</p>
+
+<h2 id="trouble">Troubleshooting</h2>
+<div class="tablewrap"><table>
+  <tr><th>Symptom</th><th>Cause and fix</th></tr>
+  <tr><td><code>ledger</code> never starts</td><td><code>ledger-migrate</code> failed. Run <code>docker compose logs ledger-migrate</code>. After changing <code>LEDGER_OWNER_PASSWORD</code>, run <code>docker compose down -v</code>, because the init script only runs on an empty volume.</td></tr>
+  <tr><td>"Find default tenant" fails</td><td><code>BLNK_SERVER_SECRET_KEY</code> was unset on the first start, or another tenant already existed. Create one with <code>POST /admin/tenants</code> and set <code>master_key</code> by hand.</td></tr>
+  <tr><td>Every request returns 429</td><td>The auth-failure guard tripped (20 × 401 per minute). Fix the key or secret and wait about 60 s.</td></tr>
+  <tr><td>401 with the right-looking key</td><td><code>default_secret</code> must equal the <code>BLNK_SERVER_SECRET_KEY</code> used on the <em>first</em> start. The key format is <code>mk_tnt_…_&lt;secret&gt;</code>.</td></tr>
+  <tr><td>Queued transaction stays <code>QUEUED</code></td><td>No worker is running: the app needs profile <code>worker</code>. Use <code>POST /transactions/recover</code> for stale rows.</td></tr>
+  <tr><td>400 when saving a webhook or hook URL</td><td>The URL is localhost or a private address. Use a public receiver.</td></tr>
+  <tr><td>Reconciliation upload "File upload failed"</td><td>The file field is empty in Postman (see step 7.3), or a URL upload was sent while the allow-list is empty.</td></tr>
+  <tr><td>Search returns 503</td><td>Start <code>--profile search</code> <em>and</em> set <code>BLNK_TYPESENSE_DNS</code>. Then run <code>POST /search/reindex</code> to index existing data.</td></tr>
+  <tr><td><code>/backup</code> returns 500 locally (Path B)</td><td><code>pg_dump</code> 18 is not on PATH, or <code>BLNK_BACKUP_DIR</code> is not writable.</td></tr>
+  <tr><td>Port 5001 already in use</td><td>Both paths are running. Run <code>docker compose stop ledger</code>.</td></tr>
+</table></div>
+<p style="color:var(--muted);font-size:13px;margin-top:40px">Generated from <code>docs/postman/jblink.postman_collection.json</code>. The API reference
+mirrors the collection one to one.</p>
+</main>
+</div>
+<script>
+(function () {
+  // copy buttons
+  document.querySelectorAll('pre').forEach(function (pre) {
+    var b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      var text = pre.querySelector('code').innerText;
+      var done = function () { b.textContent = 'Copied'; b.classList.add('done'); setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('done'); }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+      function fallback() { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} t.remove(); }
+    });
+    pre.appendChild(b);
+  });
+  // tabs
+  document.querySelectorAll('.tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tabs button').forEach(function (o) { o.setAttribute('aria-selected', o === btn); document.getElementById(o.dataset.tab).hidden = o !== btn; });
+    });
+  });
+  // filter
+  var eps = Array.prototype.slice.call(document.querySelectorAll('details.ep'));
+  document.getElementById('filter').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    eps.forEach(function (d) { d.style.display = !q || d.querySelector('summary').textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; });
+    document.querySelectorAll('section.area').forEach(function (s) {
+      var any = Array.prototype.some.call(s.querySelectorAll('details.ep'), function (d) { return d.style.display !== 'none'; });
+      s.style.display = any ? '' : 'none';
+    });
+  });
+  document.getElementById('expandAll').onclick = function () { eps.forEach(function (d) { if (d.style.display !== 'none') d.open = true; }); };
+  document.getElementById('collapseAll').onclick = function () { eps.forEach(function (d) { d.open = false; }); };
+  // mobile menu
+  var toc = document.getElementById('toc'), mb = document.getElementById('menuBtn');
+  mb.onclick = function () { var o = toc.classList.toggle('open'); mb.setAttribute('aria-expanded', o); };
+  toc.addEventListener('click', function (e) { if (e.target.tagName === 'A') { toc.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); } });
+  // scrollspy
+  var links = Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]'));
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { links.forEach(function (l) { l.classList.toggle('active', l.getAttribute('href') === '#' + en.target.id); }); }
+      });
+    }, { rootMargin: '0px 0px -75% 0px' });
+    targets.forEach(function (t) { if (t) io.observe(t); });
+  }
+})();
+</script>
+</body>
+</html>

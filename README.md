@@ -6,6 +6,9 @@ and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 
 ## Run it on a laptop
 
+Step-by-step guide with a seeding Postman collection for every endpoint:
+[`docs/run-and-test-guide.html`](docs/run-and-test-guide.html) (collection in [`docs/postman/`](docs/postman/)).
+
 Prerequisites: Docker with Compose v2. No local JDK is needed, because the image builds the jar.
 
 ```sh
