@@ -62,6 +62,7 @@ public class InflightActionWriter {
   private final OutboxProperties outboxProperties;
   private final IdGenerator ids;
   private final Clock clock;
+  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
   public InflightActionWriter(
@@ -73,6 +74,7 @@ public class InflightActionWriter {
       OutboxProperties outboxProperties,
       IdGenerator ids,
       Clock clock,
+      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
@@ -83,6 +85,7 @@ public class InflightActionWriter {
     this.outboxProperties = outboxProperties;
     this.ids = ids;
     this.clock = clock;
+    this.searchIndex = searchIndex;
   }
 
   /** 03 §1: a commit is stored APPLIED, a void VOID. */
@@ -173,6 +176,7 @@ public class InflightActionWriter {
       throw e;
     }
     events(child, action);
+    searchIndex.transactionWritten(child.transactionId(), child.source(), child.destination());
     // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
     ledgerEvents.monitorEvaluations(
         child.transactionId(),
@@ -181,6 +185,8 @@ public class InflightActionWriter {
                 BalanceSnapshot.of(
                     w.balance().getBalanceId(), w.balance().getVersion() + 1, w.amounts()))
             .toList());
+    // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
+    ledgerEvents.postTransactionHooks(List.of(child));
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 

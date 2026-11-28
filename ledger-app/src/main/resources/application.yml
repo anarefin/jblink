@@ -147,6 +147,15 @@ ledger:
     max-attempts: 10
     backoff-base: 1s
     backoff-max: 1h
+  hooks:
+    # 08 §2 (ticket 27): consumers of ledger:q:hook per worker; a failed call is retried up to the
+    # hook's own retry_count after backoff-base doubling to backoff-max. visibility-timeout stays
+    # above the 60 s maximum hook timeout. pre-blocking=true (D-12) is not supported yet.
+    concurrency: 10
+    backoff-base: 1s
+    backoff-max: 1m
+    visibility-timeout: 90s
+    pre-blocking: false
   outbox:
     # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
     # lease; max-attempts failures park an event as failed. Completed events are kept retention.
@@ -159,6 +168,29 @@ ledger:
     relay-enabled: true
     # 09 §2 readiness: DOWN once an event took longer than this from commit to delivery.
     lag-threshold: 5m
+  search:
+    # 08 §4 Typesense (BLNK_TYPESENSE_DNS, BLNK_TYPESENSE_KEY). An empty url turns search off:
+    # INDEX outbox events then complete without indexing and /search, /multi-search answer 503.
+    # Otherwise the leader (ledger:lock:job:search-schema) creates or patches the collections at
+    # start-up (schema-attempts tries, backoff doubling from schema-retry-backoff), and worker
+    # instances consume ledger:q:index, re-reading each document from Postgres under its tenant
+    # and importing index-batch-size tasks at a time with action=upsert. A Typesense 503 or
+    # OUT_OF_MEMORY is retried every backpressure-retry-interval without counting an attempt
+    # (BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL); other failures are retried up to
+    # index-max-attempts. Metadata refreshes are deduplicated per tenant, collection and id
+    # (ledger:{tenant}:index:refresh:*, refresh-dedup-ttl).
+    typesense:
+      url: ""
+      api-key: ""
+    backpressure-retry-interval: 5s
+    request-timeout: 5s
+    index-batch-size: 100
+    index-max-attempts: 5
+    index-consumers: 1
+    visibility-timeout: 30s
+    schema-attempts: 5
+    schema-retry-backoff: 2s
+    refresh-dedup-ttl: 1h
   recovery:
     # 04 §6 stuck-transaction recovery, leader-elected on worker instances (ledger:lock:job:recovery):
     # every interval, per tenant, up to batch-size QUEUED rows older than stuck-threshold with no

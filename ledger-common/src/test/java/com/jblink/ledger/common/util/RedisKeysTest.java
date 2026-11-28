@@ -48,5 +48,7 @@ class RedisKeysTest {
     assertThat(RedisKeys.sweeperClaim("t", "i")).isEqualTo("ledger:t:sweeper:i");
     assertThat(RedisKeys.rateLimit("t", "p")).isEqualTo("ledger:t:ratelimit:p");
     assertThat(RedisKeys.apiKeysSuspended("t")).isEqualTo("ledger:t:apikeys-suspended");
+    assertThat(RedisKeys.activeHooks("t", "PRE_TRANSACTION"))
+        .isEqualTo("ledger:t:hooks:active:PRE_TRANSACTION");
   }
 }

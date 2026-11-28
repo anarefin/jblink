@@ -524,7 +524,9 @@ class IdentityServiceIT {
   private List<String> outbox(String identityId) {
     return query(
         "SELECT event_type || ' ' || aggregate_type || ' ' || payload::text"
-            + " FROM ledger.outbox_events WHERE tenant_id = ? AND aggregate_id = ?",
+            + " FROM ledger.outbox_events WHERE tenant_id = ? AND aggregate_id = ?"
+            // Search-index events (ticket 33) are covered by SearchIndexEventsIT.
+            + " AND event_type <> 'INDEX'",
         tenant,
         identityId);
   }
