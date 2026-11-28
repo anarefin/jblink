@@ -2,6 +2,7 @@ package com.jblink.ledger.web.advice;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
+import com.jblink.ledger.common.exception.FilterValidationException;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.PayloadTooLargeException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
@@ -69,6 +70,13 @@ public class LedgerExceptionHandler {
       response.header(HttpHeaders.RETRY_AFTER, "1");
     }
     return response.body(ErrorEnvelope.of(e));
+  }
+
+  /** 05 §13.1: the filter problems go in both the legacy {@code errors} key and {@code details}. */
+  @ExceptionHandler(FilterValidationException.class)
+  ResponseEntity<Map<String, Object>> invalidFilter(FilterValidationException e) {
+    return ResponseEntity.status(e.code().status())
+        .body(ErrorEnvelope.legacyErrors(e.code(), e.getMessage(), e.problems(), e.problems()));
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
