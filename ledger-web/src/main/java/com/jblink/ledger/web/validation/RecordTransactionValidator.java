@@ -29,6 +29,8 @@ public class RecordTransactionValidator
       "please format the scheduled date as 'YYYY-MM-DDTHH:MM:SS+00:00'"
           + " (e.g., 2024-04-22T15:28:03+00:00)";
 
+  static final String OUT_OF_RANGE = " is outside the accepted range";
+
   private static final BigDecimal MAX_PRECISION = BigDecimal.valueOf(Long.MAX_VALUE);
 
   private record Violation(String field, String message, ErrorCode code) {}
@@ -42,6 +44,7 @@ public class RecordTransactionValidator
     List<Violation> violations = new ArrayList<>();
     amount(request, violations);
     precision(request.precision(), violations);
+    overdraftLimit(request.overdraftLimit(), violations);
     required("currency", request.currency(), violations);
     required("reference", request.reference(), violations);
     required("description", request.description(), violations);
@@ -67,13 +70,22 @@ public class RecordTransactionValidator
     return false;
   }
 
-  /** Blnk treats {@code amount: 0} as absent, as Go's zero value. */
+  /**
+   * Blnk treats {@code amount: 0} as absent, as Go's zero value. Both decimals pass {@link
+   * Money#isBounded} before anything reads their digits. With at most 15 significant digits an
+   * amount has at most 15 whole digits, so {@code amount * precision} always fits {@code
+   * precise_amount}.
+   */
   private static void amount(RecordTransactionRequest request, List<Violation> violations) {
     BigDecimal amount = request.amount();
     boolean hasAmount = amount != null && amount.signum() != 0;
     BigDecimal precise = request.preciseAmount();
     String message = null;
-    if (hasAmount && precise != null) {
+    if (amount != null && !Money.isBounded(amount)) {
+      message = "amount" + OUT_OF_RANGE;
+    } else if (precise != null && !Money.isBounded(precise)) {
+      message = "precise_amount" + OUT_OF_RANGE;
+    } else if (hasAmount && precise != null) {
       message = "either amount or precise_amount should be provided, not both";
     } else if (!hasAmount && precise == null) {
       message = "either amount or precise_amount is required";
@@ -103,7 +115,11 @@ public class RecordTransactionValidator
     if (precision == null) {
       return;
     }
-    if (!isInteger(precision)) {
+    if (!Money.isBounded(precision)) {
+      violations.add(
+          new Violation(
+              "precision", "precision" + OUT_OF_RANGE, ErrorCode.TXN_PRECISION_NOT_INTEGER));
+    } else if (!isInteger(precision)) {
       violations.add(
           new Violation(
               "precision",
@@ -116,6 +132,14 @@ public class RecordTransactionValidator
     } else if (precision.compareTo(MAX_PRECISION) > 0) {
       violations.add(
           new Violation("precision", "precision is too large", ErrorCode.TXN_VALIDATION_ERROR));
+    }
+  }
+
+  private static void overdraftLimit(@Nullable BigDecimal limit, List<Violation> violations) {
+    if (limit != null && !Money.isBounded(limit)) {
+      violations.add(
+          new Violation(
+              "overdraftLimit", "overdraft_limit" + OUT_OF_RANGE, ErrorCode.TXN_VALIDATION_ERROR));
     }
   }
 
