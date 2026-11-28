@@ -223,6 +223,19 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) `/actuator/queues`, worker metrics, consume span continues `traceparent` | `QueuedWorkerIT.operatorsSeeThePartitionsAndTheWorkerMetrics`, `theWorkerSettlesAQueuedTransferInTheRequestsTrace` | New (09 §2) |
 | (new) worker status mapping | `QueueCopiesTest.theWorkerMapsQueuedToAppliedOrInflight` | New (03 §2) |
 
+## `queue_test.go`, `queue_enqueue_test.go` (ticket 18: scheduled transactions)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestEnqueueScheduledTransaction` | `ScheduledEnqueueIT.testEnqueueScheduledTransaction` | Ported; the parent is SCHEDULED and its task waits in the ZSET `ledger:q:delayed` carrying `tenant_id` (ADR 0001) |
+| `TestEnqueue_ScheduledTransactionIsScheduledAtScheduledFor` | `ScheduledEnqueueIT.testEnqueue_ScheduledTransactionIsScheduledAtScheduledFor`, `ScheduledTransactionsIT.aScheduledForInThePastIsDueOnTheNextTick` | Ported; score = `scheduled_for` in epoch-ms, nothing on the partition stream until due; a past time is due on the mover's next tick |
+| (new) not applied before its time, applied shortly after, on an injected `Clock` | `ScheduledTransactionsIT.aScheduledTransferIsAppliedOnlyOnceItsTimeArrives`, `DelayedMoverIT.anEntryIsNotMovedBeforeItsTimeAndIsMovedOnTheFirstTickAfter` | New (10 §3); `<ref>_q` APPLIED, the parent stays SCHEDULED (03 §2) |
+| (new) two mover instances never double-move | `DelayedMoverIT.twoMoverInstancesNeverMoveAnEntryTwice` | New (04 §3.1, §2): leader lock plus an atomic ZREM + XADD script |
+| (new) replay with `scheduled_for` in the fingerprint | `ScheduledTransactionsIT.aRepeatedScheduledRequestReplaysAndADifferentScheduleIsAMismatch` | New (03 §3.1, D-13) |
+| (new) scheduled split legs | `ScheduledTransactionsIT.aScheduledSplitAppliesEachLegOnceDue` | New (03 §3 step 7) |
+| (new) delayed depth and mover lag metrics | `DelayedMoverIT.depthAndLagAreExported`, `ScheduledTransactionsIT.theDelayedDepthAndMoverLagAreExported` | New (09 §2) |
+| (new) flush Redis, the scheduled transaction still applies | — | Not yet: needs ticket 17's sweeper; whichever of 17 and 18 lands second adds it (04 §5) |
+
 ## `api/transaction_api_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` (ticket 08: sync path)
 
 | Go scenario | Java test | Status |

@@ -13,6 +13,7 @@ import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
 import com.jblink.ledger.service.outbox.OutboxEventType;
 import com.jblink.ledger.service.outbox.OutboxEventsWritten;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,9 @@ public class QueuedTransactionWriter {
   static final String AGGREGATE_TYPE = "balance";
 
   static final String SOURCE_BALANCE_ID = "source_balance_id";
+
+  /** Set on the ENQUEUE payload of a SCHEDULED task: when the task becomes due. */
+  public static final String SCHEDULED_FOR = "scheduled_for";
 
   private final TransactionRepository transactions;
   private final BalanceRepository balances;
@@ -124,7 +128,7 @@ public class QueuedTransactionWriter {
             AGGREGATE_TYPE,
             parent.source(),
             task.transactionId(),
-            payload(task, parent.source()),
+            payload(task, parent.source(), parent.scheduledFor()),
             outboxProperties.maxAttempts());
     return new Written(TransactionRows.toModel(saved, false), eventId);
   }
@@ -142,6 +146,19 @@ public class QueuedTransactionWriter {
     Map<String, Object> payload = new LinkedHashMap<>(task.toFields());
     payload.put(TransactionTask.ATTEMPT, task.attempt());
     payload.put(SOURCE_BALANCE_ID, sourceBalanceId);
+    return payload;
+  }
+
+  /**
+   * {@link #payload(TransactionTask, String)} plus, for a SCHEDULED parent, {@code scheduled_for}
+   * (RFC 3339 UTC): the relay then delays the task until that time (04 §5; ticket 18).
+   */
+  static Map<String, Object> payload(
+      TransactionTask task, String sourceBalanceId, @Nullable Instant scheduledFor) {
+    Map<String, Object> payload = payload(task, sourceBalanceId);
+    if (scheduledFor != null) {
+      payload.put(SCHEDULED_FOR, scheduledFor.toString());
+    }
     return payload;
   }
 }

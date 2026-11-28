@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.domain.RequestFingerprint;
 import com.jblink.ledger.service.model.NewTransaction;
@@ -73,11 +72,7 @@ public class QueuedTransactionAcceptor {
    */
   public RecordedTransaction accept(
       String tenantId, NewTransaction request, boolean idempotentReplay) {
-    if (request.scheduledFor() != null) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR, "scheduled transactions are not available yet");
-    }
-    PreparedTransaction prepared = preparer.prepare(request, TransactionStatus.QUEUED);
+    PreparedTransaction prepared = preparer.prepare(request, queuedStatus(request));
     byte[] fingerprint =
         RequestFingerprint.of(request, prepared.preciseAmount(), prepared.precision());
     if (idempotentReplay) {
@@ -132,6 +127,15 @@ public class QueuedTransactionAcceptor {
                     traceparent()))
             .toList();
     return writer.persistLegs(legs, tasks);
+  }
+
+  /**
+   * 03 §3 step 6 (Blnk {@code setTransactionStatus}): SCHEDULED when {@code scheduled_for} is set,
+   * past or future, else QUEUED. The ENQUEUE event then carries {@code scheduled_for} and the relay
+   * parks the task in the delay ZSET until then (ticket 18).
+   */
+  public static TransactionStatus queuedStatus(NewTransaction request) {
+    return request.scheduledFor() == null ? TransactionStatus.QUEUED : TransactionStatus.SCHEDULED;
   }
 
   /** The W3C {@code traceparent} of the current span, from the logging MDC (09 §2), if any. */

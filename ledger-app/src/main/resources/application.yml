@@ -58,6 +58,13 @@ ledger:
       rebalance-interval: 5s
       heartbeat-ttl: 15s
       shutdown-timeout: 25s
+    # 04 §5, ADR 0001: scheduled_for tasks wait in the ZSET ledger:q:delayed (scored by due
+    # epoch-ms); with the worker on, a mover leader-elected per tick (ledger:lock:delayed-mover:*)
+    # moves due entries to their partition streams every move-interval, batch-size per script call.
+    delayed:
+      move-interval: 500ms
+      batch-size: 500
+      leader-lease: 10s
   outbox:
     # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
     # lease; max-attempts failures park an event as failed. Completed events are kept retention.
