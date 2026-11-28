@@ -74,6 +74,25 @@ public class InflightLegs {
   }
 
   /**
+   * The ids a manual action could have named to reach {@code leg} (ticket 21): the leg, its parent
+   * (a queued hold, a sync split) and, for the queue copy of a queued split's leg, the split. A
+   * pending queued action under any of them is the hold's pending marker.
+   */
+  public List<String> actionTargets(PreparedTransaction leg) {
+    List<String> targets = new java.util.ArrayList<>(3);
+    targets.add(leg.transactionId());
+    String parent = leg.parentTransaction();
+    if (parent != null) {
+      targets.add(parent);
+      transactions
+          .findByTransactionId(parent)
+          .map(TransactionEntity::getParentTransaction)
+          .ifPresent(targets::add);
+    }
+    return targets;
+  }
+
+  /**
    * The earlier child under {@code childReference}, if any, when it is the same action on {@code
    * leg} (Blnk {@code findInflightActionByRef}): same parent, status APPLIED for a commit or VOID
    * for a void, and for a commit with an amount, the same amount.

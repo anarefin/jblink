@@ -107,7 +107,7 @@ Port of `internal/hotpairs/`. Each (source, destination) pair has a Redis state 
 
 ## 5. Scheduled and delayed tasks
 - **`scheduled_for`:** added to the delay ZSET (ADR 0001) with score = `scheduled_for`, then moved to the target partition stream when due.
-- **Inflight auto-expiry and auto-commit:** delayed tasks on `ledger:q:inflight-expiry`, with task ID `<txnId>` (auto-commit) or `<txnId>:expiry`. They are deduped with an `RSetCache` holding the task ID until it fires.
+- **Inflight auto-expiry and auto-commit:** delayed tasks on `ledger:q:inflight-expiry`, with task ID `<txnId>` (auto-commit) or `<txnId>:expiry`. They are deduped with an `RSetCache` holding the task ID until it fires. Implementation (ticket 21): each INFLIGHT row with a date writes an `INFLIGHT_TIMER` outbox event in its own transaction; the relay puts the timer on its own delay ZSET `ledger:q:inflight-delayed` (mover `inflight-delayed`), deduped by the RSetCache `ledger:q:inflight-expiry:scheduled`. A fired timer settles the remainder through the manual commit/void path (action lock, deterministic child reference `<leg>_<void|commit>_timer`) and steps back while a queued manual action is pending. The sweeper rebuilds lost timers with `InflightTimerRecovery`.
 - **Durability:** delayed tasks are also recorded in Postgres (`scheduled_for` or `inflight_*_date` columns). A **sweeper** job runs every 1 m and re-enqueues anything overdue by more than `scheduled-grace` (2 m) that has no child. Redis loss therefore never drops a scheduled action.
 
 ## 6. Stuck-transaction recovery

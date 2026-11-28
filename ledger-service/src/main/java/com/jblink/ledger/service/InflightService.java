@@ -3,6 +3,7 @@ package com.jblink.ledger.service;
 import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.InflightActionResult;
 import com.jblink.ledger.service.model.InflightActionTask;
+import com.jblink.ledger.service.model.InflightTimer;
 import com.jblink.ledger.service.model.TaskOutcome;
 
 /**
@@ -35,4 +36,15 @@ public interface InflightService {
    * is {@link TaskOutcome.Kind#FAILED} only for a transient failure worth redelivering.
    */
   TaskOutcome runQueued(InflightActionTask task);
+
+  /**
+   * Fires an auto-void or auto-commit timer for its tenant (IF-11; ticket 21): the remainder of
+   * every INFLIGHT leg the timer names is voided or committed exactly as a manual action does,
+   * under the same {@code inflight-action} lock and with a deterministic child reference ({@link
+   * InflightTimer#childReference}), so a redelivered timer, or one racing a manual action, has one
+   * effect. A hold already settled, voided, not inflight or unknown is {@link
+   * TaskOutcome.Kind#ALREADY_PROCESSED}; {@link TaskOutcome.Kind#FAILED} means retry later (lock
+   * contention, or a manual queued action still pending on the hold).
+   */
+  TaskOutcome runTimer(InflightTimer timer);
 }
