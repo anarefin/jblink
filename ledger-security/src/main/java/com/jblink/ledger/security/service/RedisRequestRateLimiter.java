@@ -52,6 +52,11 @@ public class RedisRequestRateLimiter implements RequestRateLimiter {
         : Optional.of(Duration.ofNanos(probe.getNanosToWaitForRefill()));
   }
 
+  @Override
+  public void refund(String key, RateLimit limit) {
+    bucket(key, limit).addTokens(1);
+  }
+
   private BucketProxy bucket(String key, RateLimit limit) {
     return buckets
         .builder()

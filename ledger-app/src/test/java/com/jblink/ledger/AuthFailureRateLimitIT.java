@@ -15,9 +15,15 @@ import io.restassured.specification.RequestSpecification;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,6 +105,35 @@ class AuthFailureRateLimitIT {
     assertThat(call(ipv6(), r -> r.header("X-Blnk-Key", t.masterKey())).statusCode())
         .isEqualTo(200);
     assertThat(call(ipv6(), badCredentials.get(0)).statusCode()).isEqualTo(401);
+  }
+
+  @Test
+  void concurrentBadCredentialsCannotExceedTheLimit() throws Exception {
+    int callers = LIMIT * 3;
+    ExecutorService pool = Executors.newFixedThreadPool(callers);
+    try {
+      CountDownLatch start = new CountDownLatch(1);
+      List<Future<Integer>> statuses = new ArrayList<>();
+      for (int i = 0; i < callers; i++) {
+        statuses.add(
+            pool.submit(() -> {
+              start.await();
+              return call(ipv4(), r -> r.header("X-Blnk-Key", "bad-" + UUID.randomUUID()))
+                  .statusCode();
+            }));
+      }
+      start.countDown();
+      List<Integer> results = new ArrayList<>();
+      for (Future<Integer> status : statuses) {
+        results.add(status.get(30, TimeUnit.SECONDS));
+      }
+
+      assertThat(results).filteredOn(s -> s == 401).hasSizeLessThanOrEqualTo(LIMIT);
+      assertThat(results).filteredOn(s -> s == 429).hasSizeGreaterThanOrEqualTo(callers - LIMIT);
+      assertThat(results).containsOnly(401, 429);
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   @Test
