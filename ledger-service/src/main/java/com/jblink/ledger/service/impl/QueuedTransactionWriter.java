@@ -13,12 +13,9 @@ import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
 import com.jblink.ledger.service.outbox.OutboxEventType;
 import com.jblink.ledger.service.outbox.OutboxEventsWritten;
-import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -39,26 +36,6 @@ public class QueuedTransactionWriter {
   static final String AGGREGATE_TYPE = "balance";
 
   static final String SOURCE_BALANCE_ID = "source_balance_id";
-
-  /** A stored row with the fingerprint it was accepted with ({@code null} before D-13). */
-  static final class Stored {
-    private final Transaction transaction;
-    private final byte @Nullable [] fingerprint;
-
-    Stored(Transaction transaction, byte @Nullable [] fingerprint) {
-      this.transaction = transaction;
-      this.fingerprint = fingerprint == null ? null : fingerprint.clone();
-    }
-
-    Transaction transaction() {
-      return transaction;
-    }
-
-    /** Whether the row was accepted with exactly {@code candidate}. */
-    boolean matches(byte[] candidate) {
-      return fingerprint != null && MessageDigest.isEqual(fingerprint, candidate);
-    }
-  }
 
   private final TransactionRepository transactions;
   private final BalanceRepository balances;
@@ -117,14 +94,6 @@ public class QueuedTransactionWriter {
             outboxProperties.maxAttempts());
     events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
     return TransactionRows.toModel(saved, false);
-  }
-
-  /** The stored row carrying {@code reference}, if any (the replay lookup, 03 §3.1). */
-  @Transactional(readOnly = true)
-  public Optional<Stored> findByReference(String reference) {
-    return transactions
-        .findByReference(reference)
-        .map(e -> new Stored(TransactionRows.toModel(e, false), e.getRequestFingerprint()));
   }
 
   private BalanceEntity load(String balanceId) {

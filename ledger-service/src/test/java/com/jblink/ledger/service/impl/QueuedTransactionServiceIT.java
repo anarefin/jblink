@@ -300,7 +300,7 @@ class QueuedTransactionServiceIT {
   }
 
   private RecordedTransaction queue(NewTransaction t) {
-    return as(() -> transactions.recordOrReplay(t));
+    return as(() -> transactions.submit(t));
   }
 
   private Balance get(String id) {

@@ -24,16 +24,18 @@ public interface TransactionService {
    * @throws com.jblink.ledger.common.exception.ResourceLockedException {@code GEN_RESOURCE_LOCKED}
    *     when the balance locks were not acquired in time; nothing was persisted
    */
-  Transaction record(NewTransaction transaction);
+  default Transaction record(NewTransaction transaction) {
+    return submit(transaction).transaction();
+  }
 
   /**
-   * {@link #record}, telling a new row from an idempotent replay (D-13). Without {@code skip_queue}
-   * the QUEUED parent and its ENQUEUE outbox event are committed together before this returns, and
-   * a worker applies the transfer later (03 §3 step 6, TE-1). A repeated reference with the same
-   * request fingerprint returns the stored row, replayed, and writes nothing.
+   * {@link #record}, telling a fresh write from an idempotent replay (03 §3.1, D-13). With {@code
+   * ledger.transaction.idempotent-replay} on, a request whose reference is already stored with the
+   * same fingerprint returns that row as it is now, {@link RecordedTransaction#replayed()}, and
+   * writes nothing.
    *
    * @throws com.jblink.ledger.common.exception.IdempotencyMismatchException {@code
-   *     TXN_IDEMPOTENCY_MISMATCH} when the reference is stored with a different fingerprint
+   *     TXN_IDEMPOTENCY_MISMATCH} when the stored row's fingerprint differs or is missing
    */
-  RecordedTransaction recordOrReplay(NewTransaction transaction);
+  RecordedTransaction submit(NewTransaction transaction);
 }

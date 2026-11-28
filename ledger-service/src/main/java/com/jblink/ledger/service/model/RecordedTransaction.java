@@ -1,10 +1,8 @@
 package com.jblink.ledger.service.model;
 
 /**
- * The outcome of {@code POST /transactions}.
- *
- * @param replayed the reference was already stored with the same request fingerprint, and {@code
- *     transaction} is that stored row as it is now; nothing was written (TE-2a, D-13)
+ * The answer to {@code POST /transactions}: the stored row, and whether it was written by an
+ * earlier request with the same reference and fingerprint (03 §3.1, TE-2a). A replay wrote nothing.
  */
 public record RecordedTransaction(Transaction transaction, boolean replayed) {
 

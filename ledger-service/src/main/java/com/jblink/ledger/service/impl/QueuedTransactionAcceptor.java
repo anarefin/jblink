@@ -3,22 +3,17 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.IdempotencyMismatchException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.domain.RequestFingerprint;
-import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.service.model.TransactionTask;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Metrics;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,7 +35,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class QueuedTransactionAcceptor {
 
-  static final String REPLAY_METRIC = "ledger.transaction.idempotent_replay.total";
   static final String MDC_TRACE_ID = "trace_id";
   static final String MDC_SPAN_ID = "span_id";
 
@@ -50,35 +44,46 @@ public class QueuedTransactionAcceptor {
   private final TransactionPreparer preparer;
   private final IndicatorResolver indicators;
   private final QueuedTransactionWriter writer;
+  private final TransactionReplays replays;
   private final IdGenerator ids;
   private final Clock clock;
-  private final MeterRegistry meters;
 
   public QueuedTransactionAcceptor(
       TransactionPreparer preparer,
       IndicatorResolver indicators,
       QueuedTransactionWriter writer,
+      TransactionReplays replays,
       IdGenerator ids,
-      Clock clock,
-      ObjectProvider<MeterRegistry> meters) {
+      Clock clock) {
     this.preparer = preparer;
     this.indicators = indicators;
     this.writer = writer;
+    this.replays = replays;
     this.ids = ids;
     this.clock = clock;
-    this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
-  public RecordedTransaction accept(String tenantId, NewTransaction request) {
+  /**
+   * Accepts {@code request} for {@code tenantId}, or answers a repeated reference.
+   *
+   * @param idempotentReplay {@code ledger.transaction.idempotent-replay}; when off, a repeated
+   *     reference is {@code TXN_DUPLICATE_REFERENCE} as in Blnk
+   */
+  public RecordedTransaction accept(
+      String tenantId, NewTransaction request, boolean idempotentReplay) {
     if (request.scheduledFor() != null) {
       throw new ValidationException(
           ErrorCode.TXN_VALIDATION_ERROR, "scheduled transactions are not available yet");
     }
     PreparedTransaction prepared = preparer.prepare(request, TransactionStatus.QUEUED);
-    byte[] fingerprint = RequestFingerprint.of(request, prepared.preciseAmount());
-    Optional<RecordedTransaction> replay = replay(request.reference(), fingerprint);
-    if (replay.isPresent()) {
-      return replay.get();
+    byte[] fingerprint =
+        RequestFingerprint.of(request, prepared.preciseAmount(), prepared.precision());
+    if (idempotentReplay) {
+      Optional<RecordedTransaction> replayed =
+          replays.find(request.reference(), fingerprint, false);
+      if (replayed.isPresent()) {
+        return replayed.get();
+      }
     }
 
     PreparedTransaction parent =
@@ -99,26 +104,12 @@ public class QueuedTransactionAcceptor {
     try {
       return RecordedTransaction.created(writer.persist(parent, fingerprint, task));
     } catch (ConflictException e) {
-      // TE-2c: a concurrent request with the same reference won the insert.
-      if (e.code() == ErrorCode.TXN_DUPLICATE_REFERENCE) {
-        return replay(request.reference(), fingerprint).orElseThrow(() -> e);
+      // TE-2c: a concurrent request took the reference first; nothing of ours was written.
+      if (idempotentReplay && e.code() == ErrorCode.TXN_DUPLICATE_REFERENCE) {
+        return replays.find(request.reference(), fingerprint, false).orElseThrow(() -> e);
       }
       throw e;
     }
-  }
-
-  private Optional<RecordedTransaction> replay(String reference, byte[] fingerprint) {
-    Optional<QueuedTransactionWriter.Stored> stored = writer.findByReference(reference);
-    if (stored.isEmpty()) {
-      return Optional.empty();
-    }
-    QueuedTransactionWriter.Stored row = stored.get();
-    if (!row.matches(fingerprint)) {
-      LedgerMetrics.counter(meters, REPLAY_METRIC, "outcome", "mismatch").increment();
-      throw new IdempotencyMismatchException(row.transaction().transactionId(), reference);
-    }
-    LedgerMetrics.counter(meters, REPLAY_METRIC, "outcome", "replayed").increment();
-    return Optional.of(RecordedTransaction.replayed(row.transaction()));
   }
 
   /** The W3C {@code traceparent} of the current span, from the logging MDC (09 §2), if any. */
