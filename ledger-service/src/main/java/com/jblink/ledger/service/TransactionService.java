@@ -1,6 +1,7 @@
 package com.jblink.ledger.service;
 
 import com.jblink.ledger.service.model.NewTransaction;
+import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.service.model.Transaction;
 
 /**
@@ -24,4 +25,15 @@ public interface TransactionService {
    *     when the balance locks were not acquired in time; nothing was persisted
    */
   Transaction record(NewTransaction transaction);
+
+  /**
+   * {@link #record}, telling a new row from an idempotent replay (D-13). Without {@code skip_queue}
+   * the QUEUED parent and its ENQUEUE outbox event are committed together before this returns, and
+   * a worker applies the transfer later (03 §3 step 6, TE-1). A repeated reference with the same
+   * request fingerprint returns the stored row, replayed, and writes nothing.
+   *
+   * @throws com.jblink.ledger.common.exception.IdempotencyMismatchException {@code
+   *     TXN_IDEMPOTENCY_MISMATCH} when the reference is stored with a different fingerprint
+   */
+  RecordedTransaction recordOrReplay(NewTransaction transaction);
 }

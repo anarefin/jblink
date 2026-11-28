@@ -279,15 +279,12 @@ class TransactionServiceIT {
         "Balance with ID 'bln_missing' not found");
   }
 
-  // Ticket 13 brings the queued path and ticket 20 holds; until then they are refused loudly.
+  // Ticket 20 brings holds; until then they are refused loudly (the queued path is ticket 13's
+  // QueuedTransactionServiceIT).
   @Test
-  void queuedAndInflightTransactionsAreNotAvailableYet() {
+  void inflightTransactionsAreNotAvailableYet() {
     String src = balance("USD", null);
     String dst = balance("USD", null);
-    assertCode(
-        () -> record(txn("1", src, dst).allowOverdraft().skipQueue(false).build()),
-        ErrorCode.TXN_VALIDATION_ERROR,
-        "skip_queue");
     assertCode(
         () -> record(txn("1", src, dst).allowOverdraft().inflight().build()),
         ErrorCode.TXN_VALIDATION_ERROR,
