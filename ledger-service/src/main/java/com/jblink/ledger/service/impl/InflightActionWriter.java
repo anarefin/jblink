@@ -62,6 +62,7 @@ public class InflightActionWriter {
   private final OutboxProperties outboxProperties;
   private final IdGenerator ids;
   private final Clock clock;
+  private final SearchIndexEvents searchIndex;
 
   public InflightActionWriter(
       TransactionRepository transactions,
@@ -71,7 +72,8 @@ public class InflightActionWriter {
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
       IdGenerator ids,
-      Clock clock) {
+      Clock clock,
+      SearchIndexEvents searchIndex) {
     this.transactions = transactions;
     this.inflight = inflight;
     this.balances = balances;
@@ -80,6 +82,7 @@ public class InflightActionWriter {
     this.outboxProperties = outboxProperties;
     this.ids = ids;
     this.clock = clock;
+    this.searchIndex = searchIndex;
   }
 
   /** 03 §1: a commit is stored APPLIED, a void VOID. */
@@ -169,6 +172,7 @@ public class InflightActionWriter {
       throw e;
     }
     events(child, action);
+    searchIndex.transactionWritten(child.transactionId(), child.source(), child.destination());
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 

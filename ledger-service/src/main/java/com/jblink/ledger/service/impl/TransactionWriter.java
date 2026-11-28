@@ -38,18 +38,21 @@ public class TransactionWriter {
   private final BalanceWriteRepository balanceWrites;
   private final QueuedDebits queuedDebits;
   private final InflightTimerRecorder inflightTimers;
+  private final SearchIndexEvents searchIndex;
 
   public TransactionWriter(
       TransactionRepository transactions,
       BalanceRepository balances,
       BalanceWriteRepository balanceWrites,
       QueuedDebits queuedDebits,
-      InflightTimerRecorder inflightTimers) {
+      InflightTimerRecorder inflightTimers,
+      SearchIndexEvents searchIndex) {
     this.transactions = transactions;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
     this.queuedDebits = queuedDebits;
     this.inflightTimers = inflightTimers;
+    this.searchIndex = searchIndex;
   }
 
   /** Applies {@code t} (source and destination already resolved to balance ids). */
@@ -106,6 +109,8 @@ public class TransactionWriter {
     }
     // Ticket 21: a hold's auto-void / auto-commit timers commit with it.
     inflightTimers.record(t);
+    // Ticket 33: the row and both balances are re-indexed once this commits.
+    searchIndex.transactionWritten(t.transactionId(), t.source(), t.destination());
     return TransactionRows.toModel(saved, t.skipQueue());
   }
 

@@ -1,0 +1,188 @@
+package com.jblink.ledger.integration.search;
+
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.InternalErrorException;
+import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.service.SearchService;
+import com.jblink.ledger.service.domain.SearchCollections;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@link SearchService} over Typesense (05 §10, 07 §3). Each query is bound to the caller's tenant
+ * twice: its {@code filter_by} becomes {@code tenant_id:=`<tenant>` && (<client filter>)} ({@link
+ * TenantFilter}), and it is sent with a scoped search key embedding {@code tenant_id:=`<tenant>`},
+ * which Typesense ANDs with any filter the request carries. Client parameters naming an API key
+ * ({@code x-typesense-*}) are dropped. Typesense's answer is passed through as it came.
+ */
+public class TypesenseSearchService implements SearchService {
+
+  private static final Logger log = LoggerFactory.getLogger(TypesenseSearchService.class);
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
+  static final String FILTER_BY = "filter_by";
+  static final String GENERATED_BY_STAMP = "meta_data";
+
+  private final @Nullable TypesenseClient client;
+  private final String parentKey;
+  private volatile boolean keyEnsured;
+
+  /** {@code client} is {@code null} when search is disabled. */
+  public TypesenseSearchService(@Nullable TypesenseClient client, String adminKey) {
+    this.client = client;
+    this.parentKey = ScopedSearchKeys.searchKeyValue(adminKey);
+  }
+
+  @Override
+  public boolean enabled() {
+    return client != null;
+  }
+
+  @Override
+  public String search(String collection, Map<String, Object> parameters) {
+    TypesenseClient c = requireClient();
+    requireKnown(collection);
+    String tenant = TenantContext.require();
+    Map<String, String> query = new LinkedHashMap<>();
+    parameters.forEach((k, v) -> {
+      // meta_data is the API-11 stamp on every POST body; Blnk's binding drops it too.
+      if (!isKeyParameter(k) && !GENERATED_BY_STAMP.equals(k)) {
+        query.put(k, scalar(k, v));
+      }
+    });
+    query.put(FILTER_BY, TenantFilter.combine(tenant, query.get(FILTER_BY)));
+    return call(() -> c.search(collection, query, ScopedSearchKeys.forTenant(parentKey, tenant)));
+  }
+
+  @Override
+  public String multiSearch(Map<String, Object> body) {
+    TypesenseClient c = requireClient();
+    String tenant = TenantContext.require();
+    if (!(body.get("searches") instanceof List<?> searches) || searches.isEmpty()) {
+      throw invalid("searches must be a non-empty list");
+    }
+    List<Map<String, Object>> scoped = new ArrayList<>();
+    for (Object s : searches) {
+      if (!(s instanceof Map<?, ?> search)) {
+        throw invalid("each search must be an object");
+      }
+      Map<String, Object> copy = new LinkedHashMap<>();
+      search.forEach((k, v) -> {
+        String key = String.valueOf(k);
+        if (!isKeyParameter(key)) {
+          copy.put(key, v);
+        }
+      });
+      Object collection = copy.get("collection");
+      if (!(collection instanceof String name)) {
+        throw invalid("each search must name its collection");
+      }
+      requireKnown(name);
+      Object filter = copy.get(FILTER_BY);
+      if (filter != null && !(filter instanceof String)) {
+        throw invalid("filter_by must be a string");
+      }
+      copy.put(FILTER_BY, TenantFilter.combine(tenant, (String) filter));
+      scoped.add(copy);
+    }
+    return call(() ->
+        c.multiSearch(Map.of("searches", scoped), ScopedSearchKeys.forTenant(parentKey, tenant)));
+  }
+
+  private interface Call {
+    String run();
+  }
+
+  private String call(Call call) {
+    TypesenseClient c = requireClient();
+    if (!keyEnsured) {
+      ensureKey(c);
+    }
+    try {
+      return call.run();
+    } catch (TypesenseException e) {
+      if (e.status() == 401 || e.status() == 403) {
+        // The search key may not exist yet (another instance, or Typesense was reset).
+        ensureKey(c);
+        try {
+          return call.run();
+        } catch (TypesenseException retry) {
+          throw translate(retry);
+        }
+      }
+      throw translate(e);
+    }
+  }
+
+  private void ensureKey(TypesenseClient c) {
+    try {
+      c.ensureSearchKey(parentKey);
+      keyEnsured = true;
+    } catch (TypesenseException e) {
+      log.warn("could not ensure the typesense search key: {}", e.getMessage());
+    }
+  }
+
+  private static RuntimeException translate(TypesenseException e) {
+    String message = message(e.body());
+    // Typesense answers 404 both for a missing collection (not migrated yet: a failure) and for a
+    // field the parameters name that the schema lacks (an invalid query).
+    boolean missingCollection =
+        e.status() == 404
+            && (message == null || message.toLowerCase(Locale.ROOT).startsWith("not found"));
+    if (e.status() == 400 || e.status() == 422 || (e.status() == 404 && !missingCollection)) {
+      return invalid(message == null ? "invalid search parameters" : message);
+    }
+    return new InternalErrorException(ErrorCode.SRCH_FAILED, "search failed", null, e);
+  }
+
+  private static @Nullable String message(String body) {
+    try {
+      Object m = JSON.readValue(body, MAP).get("message");
+      return m == null ? null : m.toString();
+    } catch (RuntimeException notJson) {
+      return null;
+    }
+  }
+
+  private TypesenseClient requireClient() {
+    if (client == null) {
+      throw new InternalErrorException(ErrorCode.SRCH_FAILED, "search is not enabled");
+    }
+    return client;
+  }
+
+  private static void requireKnown(String collection) {
+    if (!SearchCollections.isKnown(collection)) {
+      throw invalid("unknown collection: " + collection);
+    }
+  }
+
+  private static boolean isKeyParameter(String name) {
+    return name.toLowerCase(Locale.ROOT).startsWith("x-typesense");
+  }
+
+  private static String scalar(String name, @Nullable Object value) {
+    return switch (value) {
+      case String s -> s;
+      case BigDecimal d -> d.toPlainString();
+      case Number n -> n.toString();
+      case Boolean b -> b.toString();
+      case null, default -> throw invalid(name + " must be a string, number or boolean");
+    };
+  }
+
+  private static ValidationException invalid(String message) {
+    return new ValidationException(ErrorCode.SRCH_QUERY_INVALID, message);
+  }
+}

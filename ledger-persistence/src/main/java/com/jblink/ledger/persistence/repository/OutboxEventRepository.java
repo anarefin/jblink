@@ -51,4 +51,40 @@ public class OutboxEventRepository {
             .getSingleResult();
     return ((Number) id).longValue();
   }
+
+  static final String INSERT_UNLESS_PENDING =
+      """
+      INSERT INTO ledger.outbox_events
+        (event_type, aggregate_type, aggregate_id, dedup_key, payload, max_attempts)
+      VALUES (:eventType, :aggregateType, :aggregateId, :dedupKey, CAST(:payload AS jsonb),
+        :maxAttempts)
+      ON CONFLICT (tenant_id, event_type, dedup_key)
+        WHERE dedup_key IS NOT NULL AND status <> 'completed'
+        DO NOTHING
+      RETURNING id
+      """;
+
+  /**
+   * Inserts a {@code pending} event unless an undelivered event of this tenant and type already has
+   * {@code dedupKey}; returns its id, or {@code null} when the existing event covers it.
+   */
+  public @Nullable Long insertUnlessPending(
+      String eventType,
+      String aggregateType,
+      String aggregateId,
+      String dedupKey,
+      Map<String, Object> payload,
+      int maxAttempts) {
+    java.util.List<?> ids =
+        entityManager
+            .createNativeQuery(INSERT_UNLESS_PENDING)
+            .setParameter("eventType", eventType)
+            .setParameter("aggregateType", aggregateType)
+            .setParameter("aggregateId", aggregateId)
+            .setParameter("dedupKey", dedupKey)
+            .setParameter("payload", JSON.writeValueAsString(payload))
+            .setParameter("maxAttempts", maxAttempts)
+            .getResultList();
+    return ids.isEmpty() ? null : ((Number) ids.getFirst()).longValue();
+  }
 }

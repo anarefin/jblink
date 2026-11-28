@@ -90,6 +90,14 @@ public final class RedisKeys {
     return tenant(tenantId, "apikeys-suspended");
   }
 
+  /**
+   * Marks a queued search-index refresh of one document (08 §4, ticket 33), so metadata updates in
+   * a row enqueue it once; the indexer clears it before re-reading the row.
+   */
+  public static String searchIndexRefresh(String tenantId, String collection, String documentId) {
+    return tenant(tenantId, "index:refresh:" + collection + ":" + documentId);
+  }
+
   /** Keys that are not per tenant (ruling 9): {@code ledger:} without a tenant. */
   public static final class Global {
 

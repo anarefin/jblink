@@ -48,6 +48,7 @@ public class BalanceServiceImpl implements BalanceService {
   private final LedgerService ledgers;
   private final IdGenerator ids;
   private final MeterRegistry meters;
+  private final SearchIndexEvents searchIndex;
 
   public BalanceServiceImpl(
       BalanceRepository balances,
@@ -55,13 +56,15 @@ public class BalanceServiceImpl implements BalanceService {
       LedgerRepository ledgerRows,
       LedgerService ledgers,
       IdGenerator ids,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      SearchIndexEvents searchIndex) {
     this.balances = balances;
     this.queries = queries;
     this.ledgerRows = ledgerRows;
     this.ledgers = ledgers;
     this.ids = ids;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
+    this.searchIndex = searchIndex;
   }
 
   @Override
@@ -101,6 +104,7 @@ public class BalanceServiceImpl implements BalanceService {
       throw e;
     }
     LedgerMetrics.counter(meters, CREATED_METRIC).increment();
+    searchIndex.balanceChanged(saved.getBalanceId());
     AuditLog.event("balance_created")
         .with("tenant_id", tenant)
         .with("balance_id", saved.getBalanceId())

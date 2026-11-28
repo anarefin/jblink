@@ -327,7 +327,9 @@ class QueuedTransactionServiceIT {
   private List<Map<String, Object>> outboxRows() {
     return query(
         "SELECT event_type, aggregate_type, aggregate_id, dedup_key, payload::text AS payload,"
-            + " status, attempts FROM ledger.outbox_events WHERE tenant_id = ? ORDER BY id");
+            + " status, attempts FROM ledger.outbox_events WHERE tenant_id = ?"
+            // Search-index events (ticket 33) are covered by SearchIndexEventsIT.
+            + " AND event_type <> 'INDEX' ORDER BY id");
   }
 
   private List<Map<String, Object>> query(String sql) {

@@ -39,16 +39,19 @@ public class QueuedRejectionWriter {
   private final OutboxEventRepository outbox;
   private final OutboxProperties outboxProperties;
   private final ApplicationEventPublisher events;
+  private final SearchIndexEvents searchIndex;
 
   public QueuedRejectionWriter(
       TransactionRepository transactions,
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      SearchIndexEvents searchIndex) {
     this.transactions = transactions;
     this.outbox = outbox;
     this.outboxProperties = outboxProperties;
     this.events = events;
+    this.searchIndex = searchIndex;
   }
 
   /**
@@ -98,6 +101,7 @@ public class QueuedRejectionWriter {
             payload,
             outboxProperties.maxAttempts());
     events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
+    searchIndex.transactionWritten(copy.transactionId(), copy.source(), copy.destination());
     return RejectionOutcome.rejected(TransactionRows.toModel(saved, false));
   }
 }

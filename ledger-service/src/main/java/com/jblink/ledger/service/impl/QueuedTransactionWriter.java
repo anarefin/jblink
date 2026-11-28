@@ -48,18 +48,21 @@ public class QueuedTransactionWriter {
   private final OutboxEventRepository outbox;
   private final OutboxProperties outboxProperties;
   private final ApplicationEventPublisher events;
+  private final SearchIndexEvents searchIndex;
 
   public QueuedTransactionWriter(
       TransactionRepository transactions,
       BalanceRepository balances,
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      SearchIndexEvents searchIndex) {
     this.transactions = transactions;
     this.balances = balances;
     this.outbox = outbox;
     this.outboxProperties = outboxProperties;
     this.events = events;
+    this.searchIndex = searchIndex;
   }
 
   /**
@@ -145,6 +148,7 @@ public class QueuedTransactionWriter {
             task.transactionId(),
             withPair(payload(task, partitionBalanceId, parent.scheduledFor()), parent),
             outboxProperties.maxAttempts());
+    searchIndex.transactionWritten(parent.transactionId(), parent.source(), parent.destination());
     return new Written(TransactionRows.toModel(saved, false), eventId);
   }
 
