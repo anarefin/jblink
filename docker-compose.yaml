@@ -11,6 +11,7 @@ x-ledger-env: &ledger-env
   SPRING_DATASOURCE_USERNAME: ledger_app
   SPRING_DATASOURCE_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
   SPRING_DATA_REDIS_URL: redis://redis:6379
+  LEDGER_DB_ADMIN_PASSWORD: ${LEDGER_DB_ADMIN_PASSWORD:-ledger_admin_dev}
 
 services:
   postgres:
@@ -78,7 +79,6 @@ services:
       SPRING_FLYWAY_USER: ledger_owner
       SPRING_FLYWAY_PASSWORD: ${LEDGER_OWNER_PASSWORD:-ledger_owner_dev}
       LEDGER_DB_APP_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
-      LEDGER_DB_ADMIN_PASSWORD: ${LEDGER_DB_ADMIN_PASSWORD:-ledger_admin_dev}
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +92,11 @@ services:
     environment:
       <<: *ledger-env
       SPRING_PROFILES_ACTIVE: api,worker
+      # X-Platform-Key for /admin/tenants, and the default tenant's master-key secret.
+      LEDGER_SECURITY_PLATFORM_ADMIN_KEY: ${LEDGER_SECURITY_PLATFORM_ADMIN_KEY:-ledger_platform_dev_key}
+      BLNK_SERVER_SECRET_KEY: ${BLNK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
+      # base64 32-byte AES key sealing webhook secrets at rest (laptop-only default).
+      LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY: ${LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY:-bGVkZ2VyLWxhcHRvcC1vbmx5LWRldi1rZXktMzJieXQ=}
     ports:
       - "5001:5001"
     depends_on:

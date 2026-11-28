@@ -27,10 +27,13 @@ public final class LedgerContainers {
   public static final String OWNER_PASSWORD = "owner-test-secret";
   public static final String APP_USER = "ledger_app";
   public static final String APP_PASSWORD = "app-test-secret";
+  public static final String ADMIN_USER = "ledger_admin";
   public static final String ADMIN_PASSWORD = "admin-test-secret";
 
   private static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer("postgres:18").withDatabaseName(DATABASE);
+      new PostgreSQLContainer("postgres:18")
+          .withDatabaseName(DATABASE)
+          .withCommand("postgres", "-c", "max_connections=300");
 
   private static final GenericContainer<?> REDIS =
       new GenericContainer<>("redis:8").withExposedPorts(6379);
@@ -55,6 +58,13 @@ public final class LedgerContainers {
     startAndMigrate();
     execute("CREATE DATABASE " + name + " OWNER " + OWNER_USER);
     return jdbcUrl(name);
+  }
+
+  /** Creates a database owned by {@code ledger_owner} with every migration applied, and no rows. */
+  public static String createMigratedDatabase(String name) {
+    String url = createEmptyDatabase(name);
+    flyway(url).migrate();
+    return url;
   }
 
   public static String jdbcUrl() {

@@ -74,9 +74,9 @@ class BaselineMigrationIT {
   }
 
   @Test
-  void baselineCreatesNoBusinessTables() throws SQLException {
+  void flywayHistoryLivesInTheLedgerSchema() throws SQLException {
     assertThat(queryAll("SELECT tablename FROM pg_tables WHERE schemaname = 'ledger'"))
-        .containsExactly("flyway_schema_history");
+        .contains("flyway_schema_history");
   }
 
   private static String querySingle(String sql) throws SQLException {

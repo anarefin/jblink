@@ -22,6 +22,12 @@ public class LedgerContainersConfiguration {
       registry.add("spring.datasource.url", LedgerContainers::jdbcUrl);
       registry.add("spring.datasource.username", () -> LedgerContainers.APP_USER);
       registry.add("spring.datasource.password", () -> LedgerContainers.APP_PASSWORD);
+      // Many cached test contexts share one PostgreSQL: keep each pool small.
+      registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
+      registry.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
+      registry.add("ledger.datasource.admin.maximum-pool-size", () -> "2");
+      registry.add("ledger.datasource.admin.username", () -> LedgerContainers.ADMIN_USER);
+      registry.add("ledger.datasource.admin.password", () -> LedgerContainers.ADMIN_PASSWORD);
       registry.add("spring.data.redis.url", LedgerContainers::redisUrl);
       registry.add("spring.flyway.user", () -> LedgerContainers.OWNER_USER);
       registry.add("spring.flyway.password", () -> LedgerContainers.OWNER_PASSWORD);

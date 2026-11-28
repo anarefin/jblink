@@ -16,6 +16,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
@@ -26,6 +27,9 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @Import({SecurityConfiguration.class, WebHttpConfiguration.class})
 @ExtendWith(OutputCaptureExtension.class)
 class LedgerExceptionHandlerTest {
+
+  /** The security filter chain authenticates master keys through it. */
+  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
 
   @Autowired MockMvcTester mvc;
 

@@ -1,7 +1,9 @@
 package com.jblink.ledger.security.config;
 
+import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.MediaType;
@@ -10,33 +12,41 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes 401 and 403 in the Blnk error envelope (06 §2), for the entry point and the access-denied
- * handler. Ticket 03/04 refine the codes (invalid or expired key, bearer token) once the
- * authentication filters exist.
+ * Writes security failures in the Blnk error envelope (06 §1, §2) and records each one in the audit
+ * log (07 §11), for the entry point, the access-denied handler and the authentication filters.
  */
-final class ErrorEnvelopeWriter {
+public final class ErrorEnvelopeWriter {
 
-  static final String AUTHENTICATION_REQUIRED = "authentication required";
-  static final String INSUFFICIENT_PERMISSIONS = "insufficient permissions";
+  public static final String AUTHENTICATION_REQUIRED = "authentication required";
+  public static final String INSUFFICIENT_PERMISSIONS = "insufficient permissions";
 
   private final JsonMapper json;
 
-  ErrorEnvelopeWriter(JsonMapper json) {
+  public ErrorEnvelopeWriter(JsonMapper json) {
     this.json = json;
   }
 
   AuthenticationEntryPoint entryPoint() {
     return (request, response, e) ->
-        write(response, ErrorCode.AUTH_MISSING_API_KEY, AUTHENTICATION_REQUIRED);
+        reject(request, response, ErrorCode.AUTH_MISSING_API_KEY, AUTHENTICATION_REQUIRED);
   }
 
   AccessDeniedHandler accessDeniedHandler() {
     return (request, response, e) ->
-        write(response, ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, INSUFFICIENT_PERMISSIONS);
+        reject(
+            request, response, ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, INSUFFICIENT_PERMISSIONS);
   }
 
-  private void write(HttpServletResponse response, ErrorCode code, String message)
+  /** Audits the failure (never the credential) and writes the envelope. */
+  public void reject(
+      HttpServletRequest request, HttpServletResponse response, ErrorCode code, String message)
       throws IOException {
+    AuditLog.event("auth_failure")
+        .with("code", code.name())
+        .with("method", request.getMethod())
+        .with("path", request.getRequestURI())
+        .with("remote_addr", request.getRemoteAddr())
+        .warn();
     response.setStatus(code.status());
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     json.writeValue(response.getOutputStream(), ErrorEnvelope.standard(code, message, null));

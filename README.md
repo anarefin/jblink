@@ -63,6 +63,28 @@ Migration-only settings for the migrate job: `SPRING_FLYWAY_USER` / `SPRING_FLYW
 (`ledger_owner`), plus `LEDGER_DB_APP_PASSWORD` and `LEDGER_DB_ADMIN_PASSWORD`. The V1 baseline
 uses those two to set the passwords of the roles it creates.
 
+## Tenants and authentication (07 §1, §4)
+
+- **Platform admin:** `X-Platform-Key: <ledger.security.platform-admin-key>`
+  (`LEDGER_SECURITY_PLATFORM_ADMIN_KEY`) manages tenants under `/admin/tenants` (05 §12). It runs
+  as `ledger_admin` (`ledger.datasource.admin.*`; the password is `LEDGER_DB_ADMIN_PASSWORD`).
+- **Tenant master key:** `X-Blnk-Key: mk_<tenant_id>_<secret>`. Only a bcrypt hash of the secret is
+  stored. Every Spring transaction then runs `set_config('app.tenant_id', <tenant>, true)` first,
+  and row-level security shows that tenant's rows only (no tenant bound: no rows).
+- **Default tenant:** with `BLNK_SERVER_SECRET_KEY` (`ledger.tenancy.bootstrap.master-key`) set and
+  no tenant yet, the first start-up creates tenant `default`; the log names its id, and its key is
+  `mk_<tenant_id>_<BLNK_SERVER_SECRET_KEY>`.
+- **CLI:** `java -jar ledger.jar --ledger.command=create-tenant --name=Acme [--master-key-out=key.txt]`
+  creates a tenant and exits, writing the master key to the file (mode 600) or to stdout.
+- `ledger.security.secure=false` (`BLNK_SERVER_SECURE`) opens the tenant API only under profile
+  `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
+- Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).
+- Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
+  never with keys or secrets.
+
+Compose sets laptop-only defaults for the platform key, the default tenant's secret and the
+encryption key.
+
 ## Database roles (02 §3)
 
 | Role | Created by | Used for |
