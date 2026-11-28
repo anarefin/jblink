@@ -1,11 +1,13 @@
 package com.jblink.ledger.web.mapper;
 
+import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
 import com.jblink.ledger.web.dto.response.TransactionResponse;
 import com.jblink.ledger.web.validation.RecordTransactionValidator;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -29,7 +31,7 @@ public final class TransactionMapper {
     return new NewTransaction(
         // Go's zero value: amount 0 means "not sent".
         amount == null || amount.signum() == 0 ? null : amount,
-        precise == null ? null : precise.toBigIntegerExact(),
+        precise == null ? null : preciseAmount(precise),
         precision == null ? 0 : precision.longValueExact(),
         Objects.requireNonNull(r.reference()),
         Objects.requireNonNull(r.description()),
@@ -37,7 +39,7 @@ public final class TransactionMapper {
         Objects.requireNonNull(r.source()),
         Objects.requireNonNull(r.destination()),
         Boolean.TRUE.equals(r.allowOverdraft()),
-        overdraftLimit == null ? BigDecimal.ZERO : overdraftLimit,
+        overdraftLimit == null || overdraftLimit.signum() == 0 ? BigDecimal.ZERO : overdraftLimit,
         Boolean.TRUE.equals(r.inflight()),
         Boolean.TRUE.equals(r.atomic()),
         Boolean.TRUE.equals(r.skipQueue()),
@@ -65,7 +67,7 @@ public final class TransactionMapper {
         t.amount(),
         t.amountString(),
         t.precision(),
-        overdraftLimit == null ? BigDecimal.ZERO : overdraftLimit,
+        overdraftLimit == null || overdraftLimit.signum() == 0 ? BigDecimal.ZERO : overdraftLimit,
         t.transactionId(),
         orEmpty(t.parentTransaction()),
         t.source(),
@@ -85,6 +87,19 @@ public final class TransactionMapper {
         t.inflightExpiryDate(),
         t.inflightCommitDate(),
         meta.isEmpty() ? null : meta);
+  }
+
+  /**
+   * At most {@link Money#MAX_INTEGER_DIGITS} digits ({@code NUMERIC(78,0)}), checked before the
+   * {@link BigInteger} is built so an unvalidated {@code 1e999999999} cannot expand.
+   */
+  private static BigInteger preciseAmount(BigDecimal precise) {
+    if (!Money.isBounded(precise) || Money.integerDigits(precise) > Money.MAX_INTEGER_DIGITS) {
+      throw new IllegalArgumentException("unvalidated precise_amount");
+    }
+    return precise.signum() == 0
+        ? BigInteger.ZERO
+        : precise.stripTrailingZeros().toBigIntegerExact();
   }
 
   private static @Nullable Instant instant(@Nullable String value) {

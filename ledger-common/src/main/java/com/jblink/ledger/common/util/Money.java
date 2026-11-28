@@ -15,7 +15,49 @@ public final class Money {
   /** AM-6: Blnk's float64 input limit. */
   public static final int MAX_SIGNIFICANT_DIGITS = 15;
 
+  /** The finest fraction a request decimal may carry, as {@code |scale|} after trimming zeros. */
+  public static final int MAX_SCALE = 100;
+
+  /**
+   * {@code precise_amount} is {@code NUMERIC(78,0)}: no request decimal needs more whole digits.
+   */
+  public static final int MAX_INTEGER_DIGITS = 78;
+
   private Money() {}
+
+  /**
+   * The guard every request decimal passes before any expansion ({@code toPlainString}, {@code
+   * toBigInteger*}, arithmetic): a short JSON number such as {@code 1e999999999} or {@code
+   * 1e-999999999} would otherwise become a billion-digit string or {@link BigInteger}. Bounded
+   * means at most {@link #MAX_SCALE} fractional digits and {@link #MAX_INTEGER_DIGITS} whole digits
+   * once trailing zeros are trimmed. Only {@code precision()} and {@code scale()} are read; {@code
+   * stripTrailingZeros} costs the length of the unscaled digits, which the request size cap bounds.
+   */
+  public static boolean isBounded(BigDecimal value) {
+    if (value.signum() == 0) {
+      return true;
+    }
+    BigDecimal trimmed;
+    try {
+      trimmed = value.stripTrailingZeros();
+    } catch (ArithmeticException scaleOverflow) {
+      return false;
+    }
+    long scale = trimmed.scale();
+    return Math.abs(scale) <= MAX_SCALE && trimmed.precision() - scale <= MAX_INTEGER_DIGITS;
+  }
+
+  /**
+   * The digits left of the point in the plain form (at least 1, as in {@code "0.5"}); bounded input
+   * only.
+   */
+  public static int integerDigits(BigDecimal value) {
+    if (bounded(value).signum() == 0) {
+      return 1;
+    }
+    BigDecimal trimmed = value.stripTrailingZeros();
+    return (int) Math.max(1L, (long) trimmed.precision() - trimmed.scale());
+  }
 
   /** AM-2: a missing or 0 precision means 1. */
   public static long normalizePrecision(long precision) {
@@ -26,7 +68,7 @@ public final class Money {
    * AM-4 and AM-8: {@code round_half_away_from_zero(amount × precision)} ({@code model.go:429}).
    */
   public static BigInteger preciseAmount(BigDecimal amount, long precision) {
-    return amount
+    return bounded(amount)
         .multiply(BigDecimal.valueOf(positive(precision)))
         .setScale(0, RoundingMode.HALF_UP)
         .toBigIntegerExact();
@@ -60,15 +102,23 @@ public final class Money {
 
   /**
    * AM-6, as Blnk counts them ({@code api/model/model.go:312}): the digits of the plain decimal
-   * without its point and leading zeros, so an integer's trailing zeros count.
+   * without its point and leading zeros, so an integer's trailing zeros count. Computed from {@code
+   * precision} and {@code scale}, never the plain string; bounded input only.
    */
   public static int significantDigits(BigDecimal amount) {
-    String digits = plain(amount.abs()).replace(".", "");
-    int start = 0;
-    while (start < digits.length() && digits.charAt(start) == '0') {
-      start++;
+    if (bounded(amount).signum() == 0) {
+      return 0;
     }
-    return digits.length() - start;
+    BigDecimal trimmed = amount.stripTrailingZeros();
+    int scale = trimmed.scale();
+    return scale < 0 ? trimmed.precision() - scale : trimmed.precision();
+  }
+
+  private static BigDecimal bounded(BigDecimal value) {
+    if (!isBounded(value)) {
+      throw new IllegalArgumentException("decimal outside the accepted magnitude window");
+    }
+    return value;
   }
 
   private static long positive(long precision) {
