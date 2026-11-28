@@ -236,6 +236,11 @@ public class QueuedBatchWriter {
     appliedRows.add(leaderCopy);
     appliedRows.addAll(appliedCopies);
     ledgerEvents.transactions(appliedRows);
+    // Ticket 37: the lineage work of every applied copy that touches a tracked balance (08 §6).
+    for (PreparedTransaction row : appliedRows) {
+      ledgerEvents.lineage(
+          row, balances.balance(row.source()), balances.balance(row.destination()));
+    }
     // Ticket 28: one monitor evaluation per balance the batch wrote, as of the batch's write.
     ledgerEvents.monitorEvaluations(
         null,
