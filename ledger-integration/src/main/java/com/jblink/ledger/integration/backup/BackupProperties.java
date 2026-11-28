@@ -121,6 +121,10 @@ public record BackupProperties(
     return new BackupProperties(dir, value, timeout, s3);
   }
 
+  BackupProperties withTimeout(Duration value) {
+    return new BackupProperties(dir, pgDumpCommand, value, s3);
+  }
+
   BackupProperties withS3(S3 value) {
     return new BackupProperties(dir, pgDumpCommand, timeout, value);
   }

@@ -25,7 +25,7 @@ RUN apt-get update \
     && ln -sf /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump \
     && pg_dump --version | grep -q ' 18\.'
 RUN groupadd --system ledger && useradd --system --gid ledger --home /app ledger \
-    && install -d -o ledger -g ledger /var/lib/ledger/backups
+    && install -d -m 700 -o ledger -g ledger /var/lib/ledger/backups
 WORKDIR /app
 COPY --from=build /src/ledger-app/build/libs/ledger.jar /app/ledger.jar
 USER ledger

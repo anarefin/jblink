@@ -80,6 +80,40 @@ class S3StreamUploaderIT {
     assertThat(s3.listObjectsV2(r -> r.bucket(bucket)).keyCount()).isZero();
   }
 
+  // A hung pg_dump blocks the stream read; the timeout kills it and the upload is aborted.
+  @Test
+  void aHungDumpIsKilledAtTheTimeoutAndTheUploadAborted() throws java.io.IOException {
+    String bucket = "hung-" + UUID.randomUUID();
+    s3.createBucket(r -> r.bucket(bucket));
+    java.nio.file.Path script = java.nio.file.Files.createTempFile("pg_dump-hung", ".sh");
+    java.nio.file.Files.writeString(script, "#!/bin/sh\necho start\nsleep 60\necho never\n");
+    java.nio.file.Files.setPosixFilePermissions(
+        script, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    BackupProperties properties =
+        BackupProperties.defaults()
+            .withPgDumpCommand(java.util.List.of(script.toString()))
+            .withTimeout(java.time.Duration.ofSeconds(1));
+    PgConnection db = PgConnection.fromJdbcUrl("jdbc:postgresql://h/ledger", "u", "p");
+    PgDumpBackupService service =
+        new PgDumpBackupService(
+            properties,
+            db,
+            new S3StreamUploader(s3, bucket, PART, false),
+            java.time.Clock.systemUTC());
+    long started = System.nanoTime();
+
+    assertThatThrownBy(
+            () -> service.backup(com.jblink.ledger.service.BackupService.Target.S3, "admin"))
+        .hasMessage("error creating backup")
+        .rootCause()
+        .hasMessageContaining("pg_dump did not finish within PT1S");
+
+    assertThat(java.time.Duration.ofNanos(System.nanoTime() - started))
+        .isLessThan(java.time.Duration.ofSeconds(20));
+    assertThat(s3.listMultipartUploads(r -> r.bucket(bucket)).uploads()).isEmpty();
+    assertThat(s3.listObjectsV2(r -> r.bucket(bucket)).keyCount()).isZero();
+  }
+
   @Test
   void aMissingBucketIsAFailureWhenNotAskedToCreateIt() {
     assertThatThrownBy(() ->

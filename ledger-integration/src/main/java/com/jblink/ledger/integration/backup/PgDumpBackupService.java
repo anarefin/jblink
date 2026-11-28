@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -28,6 +30,8 @@ import org.slf4j.LoggerFactory;
 final class PgDumpBackupService implements BackupService, AutoCloseable {
 
   static final String FAILED = "error creating backup";
+  static final String OWNER_ONLY_DIR = "rwx------";
+  static final String OWNER_ONLY_FILE = "rw-------";
 
   private static final Logger log = LoggerFactory.getLogger(PgDumpBackupService.class);
   private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -76,7 +80,7 @@ final class PgDumpBackupService implements BackupService, AutoCloseable {
     Path file = properties.dir().resolve(name);
     Path partial = file.resolveSibling("." + file.getFileName() + ".partial");
     try {
-      Files.createDirectories(file.getParent());
+      Files.createDirectories(file.getParent(), ownerOnly(file, OWNER_ONLY_DIR));
     } catch (IOException e) {
       throw BackupFailure.of("the backup directory could not be created", e);
     }
@@ -84,6 +88,9 @@ final class PgDumpBackupService implements BackupService, AutoCloseable {
       throw new BackupFailure("the backup directory is not writable");
     }
     try {
+      // A full dump is private: create it rw------- before pg_dump writes into it.
+      Files.deleteIfExists(partial);
+      Files.createFile(partial, ownerOnly(partial, OWNER_ONLY_FILE));
       try (PgDump dump = start(ProcessBuilder.Redirect.to(partial.toFile()))) {
         dump.awaitSuccess();
       }
@@ -96,6 +103,16 @@ final class PgDumpBackupService implements BackupService, AutoCloseable {
     } finally {
       deleteQuietly(partial);
     }
+  }
+
+  /** The permissions to create {@code path} with: {@code permissions} where POSIX, else none. */
+  private static FileAttribute<?>[] ownerOnly(Path path, String permissions) {
+    if (!path.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      return new FileAttribute<?>[0];
+    }
+    return new FileAttribute<?>[] {
+      PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(permissions))
+    };
   }
 
   private void toS3(String name) {

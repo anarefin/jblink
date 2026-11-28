@@ -26,10 +26,22 @@ final class PgDump implements AutoCloseable {
   private final StderrTail stderr = new StderrTail();
   private final Duration timeout;
 
+  private volatile boolean timedOut;
+
   private PgDump(Process process, Duration timeout) {
     this.process = process;
     this.timeout = timeout;
     this.stderrReader = Thread.ofVirtual().name("pg_dump-stderr").start(this::drainStderr);
+    // The watchdog: a reader blocked on the dump's output never reaches awaitSuccess, so the
+    // timeout is enforced from here. Killing the process tree closes its output and ends the read.
+    process
+        .onExit()
+        .orTimeout(timeout.toMillis(), TimeUnit.MILLISECONDS)
+        .exceptionally(e -> {
+          timedOut = true;
+          kill();
+          return process;
+        });
   }
 
   /**
@@ -66,15 +78,20 @@ final class PgDump implements AutoCloseable {
    */
   void awaitSuccess() {
     try {
-      if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-        process.destroyForcibly();
-        throw new BackupFailure("pg_dump did not finish within " + timeout);
+      // The watchdog kills the dump at the timeout; the extra margin only guards against a
+      // process that survives being killed.
+      if (!process.waitFor(timeout.toMillis() + 30_000, TimeUnit.MILLISECONDS)) {
+        timedOut = true;
+        kill();
       }
       stderrReader.join(Duration.ofSeconds(5));
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      process.destroyForcibly();
+      kill();
       throw new BackupFailure("interrupted while waiting for pg_dump", e);
+    }
+    if (timedOut) {
+      throw new BackupFailure("pg_dump did not finish within " + timeout);
     }
     int exit = process.exitValue();
     if (exit != 0) {
@@ -85,6 +102,12 @@ final class PgDump implements AutoCloseable {
   /** Kills a dump that is still running (after a failed upload, for example). */
   @Override
   public void close() {
+    kill();
+  }
+
+  /** Kills the dump and anything it started (a wrapper's child would keep its output open). */
+  private void kill() {
+    process.descendants().forEach(ProcessHandle::destroyForcibly);
     if (process.isAlive()) {
       process.destroyForcibly();
     }

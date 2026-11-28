@@ -89,6 +89,49 @@ class PgDumpBackupServiceTest {
         .contains("duration_ms=");
   }
 
+  // A full dump is private to the service user: rwx------ directories, rw------- files.
+  @Test
+  void theDumpAndItsDirectoriesAreOwnerOnly() throws IOException {
+    Path script = script("echo dump");
+    Path dir = tmp.resolve("private").resolve("backups");
+
+    service(script, dir).backup(BackupService.Target.DISK, "platform_admin");
+
+    Path day = dir.resolve("2026-11-28");
+    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)))
+        .isEqualTo("rwx------");
+    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(day)))
+        .isEqualTo("rwx------");
+    assertThat(
+            PosixFilePermissions.toString(
+                Files.getPosixFilePermissions(day.resolve("ledger-091530.sql"))))
+        .isEqualTo("rw-------");
+  }
+
+  // A hung pg_dump (and anything it started) is killed at ledger.backup.timeout.
+  @Test
+  void aHungDumpIsKilledAtTheTimeout(CapturedOutput output) throws IOException {
+    Path script = script("echo start; sleep 60; echo never");
+    Path dir = tmp.resolve("backups");
+    BackupProperties properties =
+        BackupProperties.defaults()
+            .withDir(dir)
+            .withPgDumpCommand(List.of(script.toString()))
+            .withTimeout(java.time.Duration.ofSeconds(1));
+    long started = System.nanoTime();
+
+    assertBackupFailed(() ->
+        new PgDumpBackupService(properties, DB, null, CLOCK)
+            .backup(BackupService.Target.DISK, "admin"));
+
+    assertThat(java.time.Duration.ofNanos(System.nanoTime() - started))
+        .isLessThan(java.time.Duration.ofSeconds(20));
+    assertThat(output).contains("pg_dump did not finish within PT1S");
+    try (Stream<Path> files = Files.walk(dir)) {
+      assertThat(files.filter(Files::isRegularFile)).isEmpty();
+    }
+  }
+
   // Blnk TestBackupToDisk_NoFileProduced: pg_dump "succeeding" without a dump is a failure.
   @Test
   void anEmptyDumpIsAdminBackupFailed() throws IOException {
