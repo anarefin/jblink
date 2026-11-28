@@ -27,9 +27,18 @@ final class ScopedSearchKeys {
 
   /** The scoped key restricting searches to {@code tenantId}. */
   static String forTenant(String parentKey, String tenantId) {
-    return generate(
-        parentKey,
-        JSON.writeValueAsString(java.util.Map.of("filter_by", TenantFilter.of(tenantId))));
+    return generate(parentKey, JSON.writeValueAsString(embedded(tenantId)));
+  }
+
+  /**
+   * The embedded parameters: the tenant filter, and {@code filter_curated_hits=true} so a pinned
+   * (curated) hit is filtered too. Embedded values override the request's own.
+   */
+  private static java.util.Map<String, Object> embedded(String tenantId) {
+    java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
+    params.put("filter_by", TenantFilter.of(tenantId));
+    params.put("filter_curated_hits", true);
+    return params;
   }
 
   static String generate(String parentKey, String paramsJson) {

@@ -82,6 +82,24 @@ class TypesenseScopedSearchIT {
                     Map.of("q", "*", "filter_by", "ledger_id:=general_ledger_id"),
                     bKey)))
         .containsExactly("general_ledger_id:tnt_b");
+    // A pinned (curated) hit skips filter_by unless filter_curated_hits is on; the key embeds it,
+    // so even a request that turns it off cannot pin tenant A's document.
+    assertThat(
+            ids(
+                client.search(
+                    "ledgers",
+                    Map.of(
+                        "q",
+                        name,
+                        "query_by",
+                        "name",
+                        "pinned_hits",
+                        "ldg_a_" + name + ":1",
+                        "filter_curated_hits",
+                        "false"),
+                    bKey)))
+        .doesNotContain("ldg_a_" + name)
+        .containsExactly("ldg_b_" + name);
   }
 
   private static List<String> ids(String response) {

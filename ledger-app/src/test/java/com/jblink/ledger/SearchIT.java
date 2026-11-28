@@ -318,6 +318,10 @@ class SearchIT {
             Map.of("q", "*", "filter_by", "$ledgers(tenant_id:=" + tenant + ")"),
             Map.of("q", "*", "sort_by", "$ledgers(created_at:desc)"),
             Map.of("q", "*", "preset", "anything"),
+            Map.of("q", "*", "pinned_hits", aLedger + ":1"),
+            Map.of("q", "*", "pinned_hits", aSrc + ":1", "filter_curated_hits", "false"),
+            Map.of("q", "*", "hidden_hits", aSrc),
+            Map.of("q", "*", "enable_overrides", "true"),
             Map.of("q", "*", "x-typesense-api-key", TypesenseTestContainer.API_KEY))) {
       for (String collection : List.of("ledgers", "balances", "transactions")) {
         invalid(as(bMaster).body(params).post("/search/" + collection));

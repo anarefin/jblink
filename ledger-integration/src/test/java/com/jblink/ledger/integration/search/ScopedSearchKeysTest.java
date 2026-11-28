@@ -24,7 +24,8 @@ class ScopedSearchKeysTest {
   void theTenantKeyEmbedsTheTenantFilter() {
     String scoped = ScopedSearchKeys.forTenant("parentkey-0123456789", "tnt_b");
     String decoded = new String(Base64.getDecoder().decode(scoped), StandardCharsets.UTF_8);
-    assertThat(decoded).endsWith("pare{\"filter_by\":\"tenant_id:=`tnt_b`\"}");
+    assertThat(decoded)
+        .endsWith("pare{\"filter_by\":\"tenant_id:=`tnt_b`\",\"filter_curated_hits\":true}");
   }
 
   @Test

@@ -63,7 +63,25 @@ class TypesenseSearchServiceTest {
     assertThat(sent.getFirst())
         .containsEntry("q", "x")
         .containsEntry("per_page", "10")
-        .containsEntry("filter_by", "tenant_id:=`tnt_b`");
+        .containsEntry("filter_by", "tenant_id:=`tnt_b`")
+        .containsEntry("filter_curated_hits", "true");
+  }
+
+  // Typesense applies filter_by to pinned (curated) hits only with filter_curated_hits=true, so a
+  // pinned id of another tenant's document would otherwise be returned.
+  @Test
+  void curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered() {
+    for (String p :
+        List.of("pinned_hits", "hidden_hits", "enable_overrides", "filter_curated_hits")) {
+      refused(() -> search(Map.of("q", "*", p, "bln_a:1")));
+      refused(() -> multi(Map.of("collection", "balances", "q", "*", p, "false")));
+    }
+    assertThat(sent).isEmpty();
+    multi(Map.of("collection", "balances", "q", "*"));
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> searches =
+        (List<Map<String, Object>>) sent.getFirst().get("searches");
+    assertThat(searches.getFirst()).containsEntry("filter_curated_hits", true);
   }
 
   @Test

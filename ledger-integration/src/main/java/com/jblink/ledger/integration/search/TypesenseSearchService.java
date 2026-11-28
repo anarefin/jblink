@@ -36,6 +36,9 @@ public class TypesenseSearchService implements SearchService {
   static final String GENERATED_BY_STAMP = "meta_data";
   static final String COLLECTION = "collection";
 
+  /** Curated (pinned) hits skip filter_by unless this is on, so it is always on (07 §3). */
+  static final String FILTER_CURATED_HITS = "filter_curated_hits";
+
   /** Typesense search parameters a client may send (05 §10); {@code collection} in multi-search. */
   static final Set<String> ALLOWED =
       Set.of(
@@ -86,9 +89,6 @@ public class TypesenseSearchService implements SearchService {
           "exhaustive_search",
           "search_cutoff_ms",
           "max_candidates",
-          "pinned_hits",
-          "hidden_hits",
-          "enable_overrides",
           "use_cache",
           "cache_ttl");
 
@@ -120,6 +120,7 @@ public class TypesenseSearchService implements SearchService {
       }
     });
     query.put(FILTER_BY, TenantFilter.combine(tenant, query.get(FILTER_BY)));
+    query.put(FILTER_CURATED_HITS, "true");
     return call(() -> c.search(collection, query, ScopedSearchKeys.forTenant(parentKey, tenant)));
   }
 
@@ -152,6 +153,7 @@ public class TypesenseSearchService implements SearchService {
         throw invalid("filter_by must be a string");
       }
       copy.put(FILTER_BY, TenantFilter.combine(tenant, (String) filter));
+      copy.put(FILTER_CURATED_HITS, true);
       scoped.add(copy);
     }
     return call(() ->
