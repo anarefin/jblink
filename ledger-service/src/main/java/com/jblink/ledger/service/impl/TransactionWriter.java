@@ -12,7 +12,6 @@ import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
-import java.math.BigInteger;
 import java.util.Comparator;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -37,14 +36,17 @@ public class TransactionWriter {
   private final TransactionRepository transactions;
   private final BalanceRepository balances;
   private final BalanceWriteRepository balanceWrites;
+  private final QueuedDebits queuedDebits;
 
   public TransactionWriter(
       TransactionRepository transactions,
       BalanceRepository balances,
-      BalanceWriteRepository balanceWrites) {
+      BalanceWriteRepository balanceWrites,
+      QueuedDebits queuedDebits) {
     this.transactions = transactions;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
+    this.queuedDebits = queuedDebits;
   }
 
   /** Applies {@code t} (source and destination already resolved to balance ids). */
@@ -56,6 +58,15 @@ public class TransactionWriter {
    * {@link #write(PreparedTransaction)}, storing {@code requestFingerprint} on the row (03 §3.1).
    */
   public Transaction write(PreparedTransaction t, byte @Nullable [] requestFingerprint) {
+    return write(t, requestFingerprint, TransactionApplier.Path.SYNC);
+  }
+
+  /**
+   * {@link #write(PreparedTransaction, byte[])} on {@code path}, which decides whether the funds
+   * check subtracts the source's queued debits (03 §6, D-14; {@link QueuedDebits}).
+   */
+  public Transaction write(
+      PreparedTransaction t, byte @Nullable [] requestFingerprint, TransactionApplier.Path path) {
     if (transactions.existsByReference(t.reference())) {
       throw duplicateReference(t.reference(), null);
     }
@@ -66,7 +77,7 @@ public class TransactionWriter {
     FundsCheck.check(
         source.getBalance(),
         source.getInflightDebitBalance(),
-        BigInteger.ZERO,
+        queuedDebits.forFundsCheck(t, path),
         t.preciseAmount(),
         t.allowOverdraft(),
         t.overdraftLimit(),
