@@ -36,6 +36,7 @@ RequestIdFilter → RequestSizeLimitFilter → RateLimitFilter (Bucket4j) → Se
  → TenantBindingFilter → AuthorizationFilter (scope check)
 ```
 - Public paths: `/`, `/health`, `/actuator/health/**`. `/metrics` needs a bearer token (§7).
+  - *As built (ticket 40, confirmed in the 26–40 final review):* `/v3/api-docs/**` is also public while `springdoc.api-docs.enabled` is true, and off under profile `prod` (404; `OpenApiPublishingIT$DisabledInProd`). Accepted: the document carries only route and schema shapes (the same as 05 and Blnk's public routes), never data, and no credential reaches it; production deployments run with `prod`.
 - `ledger.security.secure=false` disables auth **only** with profile `local`, and logs a warning at start-up (as Blnk does). **It MUST NOT be allowed with profile `prod`**; start-up fails if it is.
 
 ### 4.2 JWT
