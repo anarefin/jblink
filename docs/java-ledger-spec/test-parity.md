@@ -742,3 +742,18 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) at most one snapshot per balance per UTC day, across batches and runs | `BalanceSnapshotServiceIT.atMostOneSnapshotPerBalancePerUtcDayAcrossBatches`, `BalanceSnapshotJobIT.aSecondRunTheSameDayWritesNothing` | New (10 §4) |
 | (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc`, `ofNodesTickingTogetherOneSnapshotsEveryTenant` | New (09 §5) |
 | (new) RLS isolation of `balance_snapshots` | `BalanceSnapshotServiceIT.snapshotsAreTenantIsolated`, `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New (10 §6) |
+
+## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestBackupToDisk_Success` | `PgDumpBackupServiceTest.aDiskBackupWritesTheDumpUnderTheDayDirectory`, `BackupIT.aPlatformAdminBackupWritesANonEmptyDumpFile` | Ported; files are `<UTC day>/<db>-<HHmmss>.sql` |
+| `TestBackupToDisk_PgDumpFails`, `TestBackupToDisk_UnreachableDatabase`, `TestBackupManager_BackupToDisk_UnreachableDB` | `PgDumpBackupServiceTest.aNonZeroExitIsAdminBackupFailedAndLeavesNoFile`, `BackupIT.aFailingPgDumpIsAdminBackupFailedAndLeavesNoFile` | Ported; 500 `ADMIN_BACKUP_FAILED`, no partial file |
+| `TestBackupToDisk_NoFileProduced` | `PgDumpBackupServiceTest.anEmptyDumpIsAdminBackupFailed` | Ported |
+| `TestBackupManager_BackupToDisk_InvalidDSN` | `PgDumpBackupServiceTest.aNonPostgresUrlIsRefusedWithoutEchoingIt` | Changed: refused at start-up (the admin JDBC URL) |
+| `TestBackupManager_BackupToS3_FailsOnBackup` | `BackupIT.aFailingS3BackupAbortsTheMultipartUpload`, `S3StreamUploaderIT.aFailureBeforeCompletionAbortsTheUpload` | Ported; the multipart upload is aborted |
+| `TestBackupManager_Struct`, `TestBackupManager_BackupToDisk_ContextCancellation` | n/a | Not applicable (Go struct shape; a dump is bounded by `ledger.backup.timeout` instead) |
+| (new) `/backup-s3` restores into a fresh database with matching row counts | `BackupIT.anS3BackupRestoresIntoAFreshDatabaseWithMatchingRowCounts` | New (ticket 39) |
+| (new) streamed in parts, no staging; missing bucket created on request | `S3StreamUploaderIT.aDumpLargerThanAPartArrivesIntactInAFreshlyCreatedBucket`, `aMissingBucketIsAFailureWhenNotAskedToCreateIt` | New (08 §9) |
+| (new) tenant master key, API keys (`*:*`, `backup:*`) and tenant JWTs get 403; no dump runs | `BackupIT.tenantCallersAreRefusedWith403AndNoDumpRuns` | New (05 §12, 07 §1) |
+| (new) the password only in the child's environment; audit per attempt | `PgDumpBackupServiceTest.theConnectionReachesPgDumpThroughItsEnvironmentAndNeverItsArguments`, `aSuccessfulBackupIsAudited` | New (07 §11) |

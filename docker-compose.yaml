@@ -114,6 +114,18 @@ services:
       # BLNK_TYPESENSE_DNS=http://typesense:8108 to index into and search the typesense service.
       BLNK_TYPESENSE_DNS: ${BLNK_TYPESENSE_DNS:-}
       BLNK_TYPESENSE_KEY: ${TYPESENSE_API_KEY:-ledger_typesense_dev}
+      # 08 §9 backups: GET /backup writes to the ledger-backups volume, GET /backup-s3 streams to
+      # the MinIO bucket below, which the app creates on first use (the Chainguard MinIO image
+      # has no shell or mc for an init job). Laptop-only credentials, the MinIO root user.
+      BLNK_BACKUP_DIR: /var/lib/ledger/backups
+      BLNK_S3_ENDPOINT: http://minio:9000
+      BLNK_S3_BUCKET_NAME: ${LEDGER_BACKUP_BUCKET:-ledger-backups}
+      BLNK_S3_REGION: us-east-1
+      BLNK_AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-ledger}
+      BLNK_AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
+      LEDGER_BACKUP_S3_CREATE_BUCKET: "true"
+    volumes:
+      - ledger-backups:/var/lib/ledger/backups
     ports:
       - "5001:5001"
     depends_on:
@@ -178,3 +190,4 @@ volumes:
   redis-data:
   minio-data:
   typesense-data:
+  ledger-backups:

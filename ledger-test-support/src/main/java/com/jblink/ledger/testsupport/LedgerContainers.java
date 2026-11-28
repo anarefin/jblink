@@ -93,6 +93,15 @@ public final class LedgerContainers {
     return DriverManager.getConnection(jdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
   }
 
+  /**
+   * The running PostgreSQL container, for tests that need its own tools ({@code pg_dump}, {@code
+   * psql}) through {@code docker exec}.
+   */
+  public static PostgreSQLContainer postgres() {
+    startAndMigrate();
+    return POSTGRES;
+  }
+
   private static Flyway flyway(String url) {
     return Flyway.configure()
         .dataSource(url, OWNER_USER, OWNER_PASSWORD)

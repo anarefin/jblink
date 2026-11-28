@@ -72,7 +72,7 @@
 | BLNK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS | `ledger.queue.backpressure.max-pending-tasks` | 0 (off) |
 | BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL | `ledger.queue.backpressure.check-interval` | 500ms |
 | BLNK_BACKUP_DIR | `ledger.backup.dir` | /var/lib/ledger/backups |
-| BLNK_S3_ENDPOINT / BLNK_S3_BUCKET_NAME / BLNK_S3_REGION, BLNK_AWS_ACCESS_KEY_ID / BLNK_AWS_SECRET_ACCESS_KEY | `ledger.backup.s3.*` (standard AWS credential chain preferred) | — |
+| BLNK_S3_ENDPOINT / BLNK_S3_BUCKET_NAME / BLNK_S3_REGION, BLNK_AWS_ACCESS_KEY_ID / BLNK_AWS_SECRET_ACCESS_KEY | `ledger.backup.s3.endpoint` (also sets `path-style=true`, as Blnk) / `.bucket` / `.region`, `.access-key-id` / `.secret-access-key` (standard AWS credential chain when unset) | — |
 | BLNK_TOKENIZATION_SECRET | `ledger.tokenization.local-secret` (32 bytes; `local` KeyProvider) | — |
 | BLNK_ENABLE_OBSERVABILITY | `management.tracing.enabled` / OTLP export | false |
 | BLNK_ENABLE_TELEMETRY | **Not ported.** There is no phone-home telemetry | — |

@@ -265,6 +265,24 @@ ledger:
       timeout: 10s
       # headers:
       #   Authorization: Bearer <token>
+  backup:
+    # 08 §9 (ticket 39): GET /backup and /backup-s3, platform admin only. pg_dump 18 runs as
+    # ledger_admin (ledger.datasource.admin.*); the password reaches it in PGPASSWORD only.
+    # Production should rely on managed PostgreSQL point-in-time recovery instead.
+    dir: /var/lib/ledger/backups # BLNK_BACKUP_DIR; one sub-directory per UTC day
+    pg-dump-command: pg_dump
+    timeout: 1h
+    s3:
+      # BLNK_S3_ENDPOINT / BLNK_S3_BUCKET_NAME / BLNK_S3_REGION. An empty bucket turns
+      # /backup-s3 off (500 ADMIN_BACKUP_FAILED). Credentials come from the AWS default chain, or
+      # from BLNK_AWS_ACCESS_KEY_ID / BLNK_AWS_SECRET_ACCESS_KEY: never put them in this file.
+      endpoint: ""
+      bucket: ""
+      region: ""
+      path-style: false
+      prefix: ""
+      part-size: 8MB
+      create-bucket: false
 
 server:
   port: 5001
