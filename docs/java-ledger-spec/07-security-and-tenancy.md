@@ -1,0 +1,105 @@
+# 07: Security and Multi-Tenancy
+
+## 1. Tenancy model (A-5, D-8)
+- A **tenant** is an isolated customer. Every business row carries `tenant_id`, and PostgreSQL RLS enforces isolation (02 §3).
+- **Tenant resolution, in order:**
+  1. JWT claim `ledger.tenant_id`, which can be configured as `ledger.security.jwt.tenant-claim`.
+  2. The API key record's `tenant_id`.
+  3. The tenant master key: `X-Blnk-Key` may carry `<tenant_id>.<secret>`, or a separate `X-Tenant-Id` header together with a master secret. **Decided (A-14): `mk_<tenant_id>_<secret>`**, routed without a lookup and verified against `tenants.master_key_hash`.
+- There is no default tenant. Requests that resolve no tenant → 401 `AUTH_MISSING_PRINCIPAL`.
+- A suspended tenant → 403 `TENANT_SUSPENDED`.
+- **Tenant admin API (new, non-Blnk):** `POST /admin/tenants` `{name, master_key?, webhook_url?, webhook_secret?, webhook_headers?, settings?}` → 201 `{tenant_id, name, status, master_key (plaintext, only here), created_at}`; `GET /admin/tenants`; `GET /admin/tenants/{id}`; `PATCH /admin/tenants/{id}` `{status?, webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `POST /admin/tenants/{id}/rotate-master-key` → 200 `{master_key}`. Unknown tenant → 404 `TENANT_NOT_FOUND`.
+- **Platform admin:** a JWT carrying role `platform_admin`, or the bootstrap platform key `ledger.security.platform-admin-key` sent as `X-Platform-Key` (local profile convenience). Only this role can use the tenant-management API (`/admin/tenants`, a **new** non-Blnk path) and the backup endpoints. It runs with the `ledger_admin` DB role.
+
+## 2. Propagating the tenant to the database (RLS)
+- `TenantContext` is a `ScopedValue<String>` (Java 25). The auth filter binds it once per request, and every queue consumer and outbox handler binds it once per task.
+- **DB binding:** a `DataSource` decorator or jOOQ `ExecuteListener` runs `SELECT set_config('app.tenant_id', ?, true)` at the start of **every** Spring-managed transaction. Implement it as a `TransactionSynchronization` registered by an aspect on `@Transactional`, or with `TransactionTemplate` callbacks.
+- Code paths that touch tenant tables without a transaction are **forbidden**. An ArchUnit rule enforces this, and RLS fails closed in any case.
+- **Tests:** an integration test proves that tenant A cannot read, update or count tenant B's rows through any repository method.
+
+## 3. Isolation beyond Postgres
+| Store | Isolation |
+|---|---|
+| Redis keys | Every key is prefixed `ledger:{tenantId}:` or embeds `{tenantId}`. Locks, caches, queues (payload carries `tenant_id`), hot-pair state and atomic-batch markers are all covered |
+| Typesense | One shared collection per entity type, with a `tenant_id` facet field. The server always injects `tenant_id:=<t>` into `filter_by`, and **scoped search keys** (Typesense `generateScopedSearchKey` with an embedded `filter_by`) enforce it as well |
+| Webhooks | URL, headers and secret are configured per tenant |
+| Rate limits | Buckets are keyed per tenant and per API key |
+| Queue fairness | Partition queues are shared, but a per-tenant enqueue quota (`ledger.tenancy.max-pending-per-tenant`) stops a noisy tenant from starving the others |
+
+## 4. Authentication
+
+### 4.1 Spring Security filter chain
+```
+RequestIdFilter → RequestSizeLimitFilter → RateLimitFilter (Bucket4j) → SecurityHeadersFilter
+ → BearerTokenAuthenticationFilter (oauth2ResourceServer.jwt)
+ → ApiKeyAuthenticationFilter (X-Blnk-Key)
+ → TenantBindingFilter → AuthorizationFilter (scope check)
+```
+- Public paths: `/`, `/health`, `/actuator/health/**`. `/metrics` needs a bearer token (§7).
+- `ledger.security.secure=false` disables auth **only** with profile `local`, and logs a warning at start-up (as Blnk does). **It MUST NOT be allowed with profile `prod`**; start-up fails if it is.
+
+### 4.2 JWT
+- Spring Boot `spring.security.oauth2.resourceserver.jwt.issuer-uri` or `jwk-set-uri`.
+- Scopes are read from `scope`/`scp`, with values of the form `ledger:<resource>:<action>`, or from a configurable claim holding a list of Blnk-style `resource:action` scopes.
+- A JWT with role `tenant_admin` is equivalent to the tenant master key.
+
+### 4.3 API keys
+Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
+- **Generation:** 32 random bytes from `SecureRandom`, base64url-encoded. The stored record holds `key_prefix` (the first 16 characters) and `key_hash` (bcrypt cost 10–12). The plaintext is returned only at creation.
+- **Lookup:** find candidates by `key_prefix` using the SECURITY DEFINER function, then run `BCrypt.matches`. Check `is_revoked` and `expires_at`. Cache the verified key under `apikey:{prefix}` for 5 minutes (Redisson `RMapCache`). Evict the cache on revoke.
+- `last_used_at` is updated asynchronously, batched or debounced to at most once a minute per key.
+- **Master key** (per tenant): compared in constant time (`MessageDigest.isEqual`) against the bcrypt hash or an HMAC of the secret. It grants all scopes in its tenant.
+- **Key management rules:**
+  - A non-master caller can list, create and revoke only keys whose `owner_id` matches its own. Otherwise → `AUTH_CROSS_OWNER_ACCESS`.
+  - The master key must send `owner`. Otherwise → `APIKEY_OWNER_REQUIRED`.
+  - A key cannot create a key with broader scopes than its own. Otherwise → `AUTH_SCOPE_ESCALATION` (`CanGrantScopes`).
+
+## 5. Authorization (scope model)
+Port of `api/middleware/scope.go`.
+- A scope is `resource:action`.
+  - **Resources:** `ledgers, balances, accounts, identities, transactions, balance-monitors, hooks, api-keys, search, reconciliation, metadata, backup, *`.
+  - **Actions:** `read, write, delete, *`.
+- **Mapping a request to a resource:** the first path segment, with these special cases: `refund-transaction` → transactions, `mocked-account` → accounts, `balances-snapshots` → balances, `multi-search` → search, `/{id}/metadata` → metadata. An unknown segment → `AUTH_UNKNOWN_RESOURCE`.
+- **Mapping a request to an action:** GET and HEAD → read; POST, PUT and PATCH → write; DELETE → delete.
+  - **Exceptions:** `POST /*/filter`, `POST /multi-search` and `POST /search/{collection}` need only read.
+- **Implementation:** a custom `AuthorizationManager<RequestAuthorizationContext>` that evaluates these rules. Scopes become `GrantedAuthority` values. Do not scatter `@PreAuthorize` annotations; one central table keeps parity with Blnk.
+- **Hooks:** need the master key, `tenant_admin`, or the `hooks:*` scope. Otherwise → `AUTH_MASTER_KEY_REQUIRED`.
+
+## 6. Transport and HTTP hardening
+- **TLS:** terminated at the ingress or load balancer in production. Blnk's built-in ACME (CertMagic) is replaced. Spring Boot SSL bundles MAY be used for direct TLS.
+- **Security headers** on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store`, and HSTS (`max-age=31536000; includeSubDomains`) when the request is HTTPS or has `X-Forwarded-Proto=https`.
+- **Rate limiting:** Bucket4j with Redisson-backed distributed buckets.
+  - Key: `tenant:apiKey`, falling back to the client IP.
+  - Config: `ledger.rate-limit.rps` and `burst`. Blnk defaults to effectively unlimited (5M rps and 10M burst when unset). If only `burst` is set, rps = burst/2; if only `rps` is set, burst = 2×rps.
+  - 429 `GEN_RATE_LIMITED`, with a `Retry-After` header.
+- **Request size:** `server.tomcat.max-swallow-size` together with a filter that enforces `max-request-body-size`. Multipart is exempt and limited by `spring.servlet.multipart.max-file-size`.
+- **CORS:** disabled by default.
+
+## 7. Metrics endpoint
+`/metrics` (aliased to `/actuator/prometheus`) requires `Authorization: Bearer <ledger.security.metrics-bearer-token>`.
+- Missing token → 401 `AUTH_METRICS_TOKEN_REQUIRED`.
+- Wrong token → 401 `AUTH_INVALID_BEARER_TOKEN`.
+- Secure mode with no token configured → 403 `AUTH_METRICS_DISABLED`.
+
+## 8. PII tokenization
+Port of `internal/tokenization/tokenization.go`.
+- **Algorithm:** AES-256-GCM with a 12-byte random nonce, output as base64(`nonce || ciphertext || tag`). Uses the JCA `Cipher.getInstance("AES/GCM/NoPadding")`.
+- **Format-preserving mode:** `FPT:<visible>:<std-token>`, where `visible` keeps a partial value as Blnk does, for example the last 4 digits of a phone number. Port the exact masking rules from `tokenization.go`.
+- **Keys:** a per-tenant 32-byte data key, encrypted with a master KEK (envelope encryption) from a `KeyProvider` SPI. Implementations: a `local` provider that reads `ledger.tokenization.secret` (32 bytes, as `BLNK_TOKENIZATION_SECRET` does) and an `aws-kms` provider. With no key → 403 `IDT_TOKENIZATION_DISABLED`.
+- **Tokenizable fields:** `first_name, last_name, other_names, email_address, phone_number, street, post_code`. Any other field → `IDT_FIELD_NOT_TOKENIZABLE`. Tokenizing an already-tokenized field → `IDT_FIELD_ALREADY_TOKENIZED`.
+- Detokenize calls are audit-logged with tenant, principal, identity and fields, but never the values.
+
+## 9. Webhook signing
+Port of `webhooks.go:76-129`, with D-11.
+- Headers: `X-Blnk-Signature = hex(HMAC_SHA256(tenant.webhook_secret, timestamp + "." + body))` and `X-Blnk-Timestamp = <unix seconds>`, plus the tenant's custom headers.
+- Hooks also send `X-Hook-ID` and `X-Hook-Type`.
+
+## 10. SSRF protection (reconciliation URL upload)
+- The host must match `ledger.reconciliation.upload-domain-whitelist`. An empty list denies everything.
+- The check is repeated on every redirect.
+- Hosts that resolve to private, loopback or link-local addresses are rejected.
+- Timeout `upload-url-timeout` (30 s).
+
+## 11. Secrets and audit
+- Secrets (master KEK, DB, Redis, Typesense key, webhook secrets) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.
+- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for auth failures, key create and revoke, hook changes, detokenize calls, tenant admin actions and backups.

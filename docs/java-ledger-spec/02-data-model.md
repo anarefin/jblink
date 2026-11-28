@@ -1,0 +1,366 @@
+# 02: Data Model (PostgreSQL 18)
+
+This is the final-state schema. It ports Blnk's 41 migrations in `sql/` to a single Flyway baseline (`V1__baseline.sql`), with every change after that as a new numbered migration. The schema is `ledger`. Every table carries `tenant_id` (decision A-5).
+
+## 1. Conventions
+- **Numbers:** monetary columns use `NUMERIC(78,0)` (minor units, up to 256-bit). Blnk uses unbounded `NUMERIC` (`sql/1741885443.sql`).
+- **Timestamps:** `TIMESTAMPTZ`, always written in UTC. Blnk uses `TIMESTAMP` holding UTC wall-clock time (`database/balance.go:1766` comment). The API serializes them as RFC 3339 with an offset, so clients see the same values.
+- **Keys:** an internal `id BIGINT GENERATED ALWAYS AS IDENTITY` primary key. Public IDs are `TEXT UNIQUE`. Public IDs are globally unique UUIDs, so foreign keys reference the public ID column alone.
+- **Business uniqueness is tenant-scoped (D-10):** `(tenant_id, reference)`, `(tenant_id, indicator, currency)`, `(tenant_id, number)`.
+- **JSON:** `meta_data` is `JSONB NOT NULL DEFAULT '{}'`.
+
+## 2. Tables
+
+### 2.1 tenants (new)
+```sql
+CREATE TABLE ledger.tenants (
+  tenant_id        TEXT PRIMARY KEY,                -- tnt_<uuid>
+  name             TEXT NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
+  master_key_hash  TEXT,                            -- bcrypt; per-tenant master key (D-8)
+  webhook_url      TEXT,
+  webhook_secret   TEXT,                            -- encrypted at rest (D-11)
+  webhook_headers  JSONB NOT NULL DEFAULT '{}',
+  tokenization_key_ref TEXT,                        -- KMS key id or encrypted DEK
+  settings         JSONB NOT NULL DEFAULT '{}',     -- per-tenant overrides (e.g. enable_queued_checks)
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+This table is **not** under RLS. Only the platform-admin role can access it.
+
+### 2.2 ledgers (`sql/1708676327.sql`)
+```sql
+CREATE TABLE ledger.ledgers (
+  id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id  TEXT NOT NULL REFERENCES ledger.tenants,
+  ledger_id  TEXT NOT NULL UNIQUE,
+  name       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  meta_data  JSONB NOT NULL DEFAULT '{}'
+);
+CREATE INDEX ON ledger.ledgers (tenant_id, created_at DESC);
+```
+`general_ledger_id` is a reserved ledger. Because `ledger_id` is globally unique, the stored value is `general_ledger_id` only for the one-off seed. **Resolution rule:** the API value `general_ledger_id` maps to the tenant's general ledger row, stored as `ledger_id = 'general_ledger_id:' || tenant_id`. The API layer translates it in both directions, so clients only ever see `general_ledger_id`. A tenant's general ledger is created when the tenant is created.
+
+### 2.3 identity
+```sql
+CREATE TABLE ledger.identity (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  identity_id TEXT NOT NULL UNIQUE,
+  identity_type TEXT, first_name TEXT, last_name TEXT, other_names TEXT, gender TEXT,
+  dob DATE, email_address TEXT, phone_number TEXT, nationality TEXT, organization_name TEXT,
+  category TEXT, street TEXT, country TEXT, state TEXT, post_code TEXT, city TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  meta_data JSONB NOT NULL DEFAULT '{}'
+);
+CREATE INDEX ON ledger.identity (tenant_id, created_at DESC);
+CREATE INDEX ON ledger.identity (tenant_id, country, created_at DESC);
+```
+Blnk declares `first_name` and `last_name` NOT NULL but never validates them on the API, so this schema makes them nullable to allow organisation identities. Tokenized values are stored in the same columns as `TEXT`.
+
+### 2.4 balances
+```sql
+CREATE TABLE ledger.balances (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  balance_id TEXT NOT NULL UNIQUE,
+  ledger_id TEXT NOT NULL REFERENCES ledger.ledgers(ledger_id),
+  identity_id TEXT REFERENCES ledger.identity(identity_id),
+  indicator TEXT,
+  currency TEXT NOT NULL,
+  precision BIGINT CHECK (precision >= 1),               -- D-15; NULL until fixed by creation or first transaction
+  balance                 NUMERIC(78,0) NOT NULL DEFAULT 0,
+  credit_balance          NUMERIC(78,0) NOT NULL DEFAULT 0 CHECK (credit_balance >= 0),
+  debit_balance           NUMERIC(78,0) NOT NULL DEFAULT 0 CHECK (debit_balance >= 0),
+  inflight_balance        NUMERIC(78,0) NOT NULL DEFAULT 0,
+  inflight_credit_balance NUMERIC(78,0) NOT NULL DEFAULT 0 CHECK (inflight_credit_balance >= 0),
+  inflight_debit_balance  NUMERIC(78,0) NOT NULL DEFAULT 0 CHECK (inflight_debit_balance >= 0),
+  version BIGINT NOT NULL DEFAULT 1,
+  track_fund_lineage BOOLEAN NOT NULL DEFAULT FALSE,
+  allocation_strategy TEXT NOT NULL DEFAULT 'FIFO' CHECK (allocation_strategy IN ('FIFO','LIFO','PROPORTIONAL')),
+  inflight_expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  meta_data JSONB NOT NULL DEFAULT '{}',
+  CONSTRAINT bal_eq    CHECK (balance = credit_balance - debit_balance),
+  CONSTRAINT bal_if_eq CHECK (inflight_balance = inflight_credit_balance - inflight_debit_balance),
+  CONSTRAINT uq_indicator_currency UNIQUE (tenant_id, indicator, currency)
+);
+CREATE INDEX ON ledger.balances (tenant_id, created_at DESC);
+CREATE INDEX ON ledger.balances (identity_id);
+CREATE INDEX ON ledger.balances (ledger_id);
+CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
+```
+- The `bal_eq` and `bal_if_eq` CHECK constraints are new, and enforce BAL-1 and BAL-2 in the database.
+- **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'BLNK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.BLNK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
+
+### 2.5 accounts
+```sql
+CREATE TABLE ledger.accounts (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  account_id TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL, number TEXT NOT NULL, bank_name TEXT NOT NULL, currency TEXT NOT NULL,
+  ledger_id TEXT NOT NULL REFERENCES ledger.ledgers(ledger_id),
+  identity_id TEXT NOT NULL REFERENCES ledger.identity(identity_id),
+  balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  meta_data JSONB NOT NULL DEFAULT '{}',
+  UNIQUE (tenant_id, number)
+);
+```
+
+### 2.6 balance_monitors (`sql/1713790634.sql`, `1715045770`, `1788542465`, `1788542466`)
+```sql
+CREATE TABLE ledger.balance_monitors (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  monitor_id TEXT NOT NULL UNIQUE,
+  balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id),
+  field TEXT NOT NULL CHECK (field IN ('debit_balance','credit_balance','balance',
+        'inflight_debit_balance','inflight_credit_balance','inflight_balance')),
+  operator TEXT NOT NULL CHECK (operator IN ('>','<','>=','<=','=','!=')),
+  value NUMERIC NOT NULL,                       -- Blnk: DOUBLE PRECISION
+  precision BIGINT NOT NULL DEFAULT 1,
+  precise_value NUMERIC(78,0) NOT NULL,
+  description TEXT,
+  call_back_url TEXT,
+  trigger_type TEXT NOT NULL DEFAULT 'edge' CHECK (trigger_type IN ('edge','level')),
+  condition_state BOOLEAN NOT NULL DEFAULT FALSE,
+  state_version BIGINT NOT NULL DEFAULT 0,
+  state_changed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ON ledger.balance_monitors (balance_id);
+```
+
+### 2.7 transactions
+```sql
+CREATE TABLE ledger.transactions (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,           -- apply order (ID-5)
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  transaction_id TEXT NOT NULL UNIQUE,
+  parent_transaction TEXT,                                      -- no FK (Blnk parity; may reference bulk_ ids)
+  source TEXT REFERENCES ledger.balances(balance_id),
+  destination TEXT REFERENCES ledger.balances(balance_id),
+  reference TEXT NOT NULL,
+  amount NUMERIC NOT NULL,
+  precise_amount NUMERIC(78,0) NOT NULL,
+  precision BIGINT NOT NULL DEFAULT 1,
+  currency TEXT NOT NULL,
+  description TEXT,
+  status TEXT NOT NULL CHECK (status IN ('QUEUED','SCHEDULED','APPLIED','INFLIGHT','VOID','REJECTED')),
+  hash TEXT,
+  allow_overdraft BOOLEAN NOT NULL DEFAULT FALSE,               -- D-9
+  overdraft_limit NUMERIC,                                      -- D-9
+  inflight BOOLEAN NOT NULL DEFAULT FALSE,                      -- D-9
+  atomic BOOLEAN NOT NULL DEFAULT FALSE,                        -- D-9
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  effective_date TIMESTAMPTZ NOT NULL,
+  scheduled_for TIMESTAMPTZ,
+  inflight_expiry_date TIMESTAMPTZ,
+  inflight_commit_date TIMESTAMPTZ,
+  meta_data JSONB NOT NULL DEFAULT '{}',
+  chain_seq BIGINT, chain_prev_hash CHAR(64), chain_hash CHAR(64),
+  request_fingerprint BYTEA,                                    -- D-13; SHA-256 of the request (03 §3.1). Null on derived rows and rows created before the migration
+  CONSTRAINT uq_txn_reference UNIQUE (tenant_id, reference),
+  CONSTRAINT src_ne_dst CHECK (source IS DISTINCT FROM destination)
+);
+```
+Indexes (ported from `sql/1768315575.sql`, `1780963200`, `1781162329`, `1770611011`):
+```sql
+CREATE INDEX ON ledger.transactions (parent_transaction, status);
+CREATE INDEX ON ledger.transactions (parent_transaction, created_at DESC);
+CREATE INDEX ON ledger.transactions (tenant_id, status);
+CREATE INDEX ON ledger.transactions (source, created_at);
+CREATE INDEX ON ledger.transactions (destination, created_at);
+CREATE INDEX ON ledger.transactions (tenant_id, currency, created_at DESC) INCLUDE (precision);
+CREATE INDEX ON ledger.transactions (tenant_id, created_at DESC) WHERE status <> 'QUEUED';
+CREATE INDEX ON ledger.transactions (created_at) WHERE status = 'QUEUED';
+CREATE INDEX ON ledger.transactions (source, currency, created_at) WHERE status = 'QUEUED';
+CREATE INDEX ON ledger.transactions (destination, currency, created_at) WHERE status = 'QUEUED';
+CREATE INDEX ON ledger.transactions (source, id) WHERE status = 'APPLIED';       -- balance replay
+CREATE INDEX ON ledger.transactions (destination, id) WHERE status = 'APPLIED';  -- balance replay
+CREATE INDEX ON ledger.transactions USING GIN (meta_data jsonb_path_ops);
+CREATE INDEX ON ledger.transactions ((meta_data->>'QUEUED_PARENT_TRANSACTION'));
+CREATE INDEX ON ledger.transactions ((meta_data->>'_shadow_for'));
+CREATE UNIQUE INDEX ON ledger.transactions (chain_seq) WHERE chain_seq IS NOT NULL;
+CREATE INDEX ON ledger.transactions (id) WHERE chain_seq IS NULL;
+```
+**Immutability trigger** (port of `prevent_transaction_update`, `sql/1781162328.sql`): `BEFORE UPDATE`, which raises `check_violation` if any column other than `meta_data`, `chain_seq`, `chain_prev_hash` or `chain_hash` changes (using `IS DISTINCT FROM`). `BEFORE DELETE` always raises.
+
+### 2.8 transaction_journal (audit; `sql/1742100059.sql`)
+```sql
+CREATE TABLE ledger.transaction_journal (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  transaction_id TEXT NOT NULL,
+  action_type TEXT NOT NULL CHECK (action_type IN ('INSERT','UPDATE','DELETE')),
+  client_addr INET, backend_pid INT,
+  timestamp TIMESTAMPTZ NOT NULL DEFAULT now(),
+  old_data JSONB, new_data JSONB, succeeded BOOLEAN
+);
+```
+This table is filled by an `AFTER INSERT OR UPDATE` trigger on `transactions`.
+
+### 2.9 balance_snapshots (`sql/1740373196.sql`, `1793212597.sql`)
+```sql
+CREATE TABLE ledger.balance_snapshots (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id),
+  ledger_id TEXT NOT NULL REFERENCES ledger.ledgers(ledger_id),
+  balance NUMERIC(78,0) NOT NULL, credit_balance NUMERIC(78,0) NOT NULL, debit_balance NUMERIC(78,0) NOT NULL,
+  inflight_balance NUMERIC(78,0) NOT NULL, inflight_credit_balance NUMERIC(78,0) NOT NULL, inflight_debit_balance NUMERIC(78,0) NOT NULL,
+  currency TEXT NOT NULL,
+  snapshot_time TIMESTAMPTZ NOT NULL,
+  last_tx_id TEXT, last_tx_seq BIGINT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  meta_data JSONB NOT NULL DEFAULT '{}'
+);
+CREATE UNIQUE INDEX uq_snapshot_balance_day ON ledger.balance_snapshots (balance_id, ((snapshot_time AT TIME ZONE 'UTC')::date));  -- one per balance per UTC day
+CREATE INDEX ON ledger.balance_snapshots (balance_id, snapshot_time DESC);
+CREATE INDEX ON ledger.balance_snapshots (ledger_id, snapshot_time);
+```
+- An immutability trigger allows only `meta_data` to change.
+- The snapshot routine (port of `take_daily_balance_snapshots_batched(batch_size)`) is implemented in Java (03 §11). It MAY stay a SQL function.
+
+### 2.10 chain_state (`sql/1781162328.sql`)
+```sql
+CREATE TABLE ledger.chain_state (
+  tenant_id TEXT NOT NULL,
+  chain_key TEXT NOT NULL DEFAULT 'global',
+  last_seq BIGINT NOT NULL DEFAULT 0,
+  head_hash CHAR(64) NOT NULL DEFAULT repeat('0',64),
+  genesis_hash CHAR(64) NOT NULL DEFAULT repeat('0',64),
+  genesis_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, chain_key)
+);
+```
+There is one chain per tenant. Blnk has one global chain.
+
+### 2.11 api_keys (`sql/1741695343.sql`, `1770461873.sql`)
+```sql
+CREATE TABLE ledger.api_keys (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  api_key_id TEXT NOT NULL UNIQUE,
+  key_hash TEXT NOT NULL UNIQUE,            -- bcrypt
+  key_prefix VARCHAR(16) NOT NULL,
+  name TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  scopes TEXT[] NOT NULL DEFAULT '{}',
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at TIMESTAMPTZ,
+  is_revoked BOOLEAN NOT NULL DEFAULT FALSE,
+  revoked_at TIMESTAMPTZ
+);
+CREATE INDEX ON ledger.api_keys (key_prefix);
+CREATE INDEX ON ledger.api_keys (tenant_id, owner_id);
+```
+`api_keys` is read **before** the tenant is known, during authentication. A `SECURITY DEFINER` function `ledger.find_api_key_by_prefix(prefix)` performs that lookup outside RLS. Every other access goes through RLS.
+
+### 2.12 hooks (new, D-5)
+```sql
+CREATE TABLE ledger.hooks (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
+  hook_id TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL, url TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('PRE_TRANSACTION','POST_TRANSACTION')),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  timeout_seconds INT NOT NULL DEFAULT 30,
+  retry_count INT NOT NULL DEFAULT 3 CHECK (retry_count BETWEEN 0 AND 10),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_run TIMESTAMPTZ, last_success TIMESTAMPTZ
+);
+```
+
+### 2.13 Reconciliation tables (`sql/1721922047.sql`, `1765154909.sql`)
+```sql
+CREATE TABLE ledger.reconciliations (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
+  reconciliation_id TEXT NOT NULL UNIQUE, upload_id TEXT NOT NULL, status TEXT NOT NULL,
+  matched_transactions INT NOT NULL DEFAULT 0, unmatched_transactions INT NOT NULL DEFAULT 0,
+  is_dry_run BOOLEAN NOT NULL DEFAULT FALSE, started_at TIMESTAMPTZ, completed_at TIMESTAMPTZ);
+CREATE TABLE ledger.external_transactions (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
+  amount NUMERIC NOT NULL, reference VARCHAR(255), currency TEXT, description TEXT,
+  date TIMESTAMPTZ, source VARCHAR(255), upload_id TEXT NOT NULL);
+CREATE TABLE ledger.matches (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
+  external_transaction_id TEXT NOT NULL, internal_transaction_id TEXT NOT NULL,
+  reconciliation_id TEXT NOT NULL, amount NUMERIC NOT NULL, date TIMESTAMPTZ);
+CREATE TABLE ledger.unmatched (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
+  external_transaction_id TEXT NOT NULL, reconciliation_id TEXT NOT NULL, date TIMESTAMPTZ);
+CREATE TABLE ledger.reconciliation_progress (tenant_id TEXT NOT NULL, reconciliation_id TEXT PRIMARY KEY,
+  processed_count BIGINT NOT NULL DEFAULT 0, last_processed_external_txn_id TEXT);
+CREATE TABLE ledger.matching_rules (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
+  rule_id TEXT NOT NULL UNIQUE, name VARCHAR(255) NOT NULL, description TEXT, criteria JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX ON ledger.external_transactions (upload_id);
+CREATE INDEX ON ledger.reconciliations (upload_id);
+CREATE INDEX ON ledger.matches (reconciliation_id);
+```
+Blnk uses `NUMERIC(12,2)` for `matches.amount`. This service uses unbounded `NUMERIC`.
+
+### 2.14 lineage_mappings (`sql/1768746546.sql`, `1769343506.sql`)
+```sql
+CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
+  balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  shadow_balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id) ON DELETE CASCADE,
+  aggregate_balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id) ON DELETE CASCADE,
+  identity_id TEXT NOT NULL REFERENCES ledger.identity(identity_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (balance_id, provider));
+```
+
+### 2.15 outbox_events (new, D-2; replaces and generalizes Blnk's `lineage_outbox`)
+```sql
+CREATE TABLE ledger.outbox_events (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | INDEX | HOOK | LINEAGE | MONITOR_EVAL
+  aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
+  aggregate_id TEXT NOT NULL,
+  dedup_key TEXT,                  -- e.g. lineage: transaction_id; index refresh: coll:id
+  payload JSONB NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','completed','failed')),
+  attempts INT NOT NULL DEFAULT 0,
+  max_attempts INT NOT NULL DEFAULT 5,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  locked_until TIMESTAMPTZ,
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  processed_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX ON ledger.outbox_events (tenant_id, event_type, dedup_key) WHERE dedup_key IS NOT NULL AND status <> 'completed';
+CREATE INDEX ON ledger.outbox_events (next_attempt_at, id) WHERE status IN ('pending','processing');
+CREATE INDEX ON ledger.outbox_events (status) WHERE status = 'failed';
+```
+- Lineage entries use `event_type='LINEAGE'`, and their `payload` carries `lineage_type` (`credit`, `debit`, `both`, `shadow_commit` or `shadow_void`), `source_balance_id`, `destination_balance_id`, `provider` and `inflight`.
+- Completed rows are purged after `ledger.outbox.retention` (default 7 days).
+
+### 2.16 Platform tables
+- **`ledger.queue_partition_leases`** (04 §4): `(partition INT PRIMARY KEY, owner TEXT, lease_until TIMESTAMPTZ)`. This is optional; it is used only if leases live in Postgres instead of Redis.
+- **`ledger.flyway_schema_history`**: managed by Flyway.
+
+## 3. Row-Level Security
+Every table except `tenants` and `flyway_schema_history`:
+```sql
+ALTER TABLE ledger.<t> ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger.<t> FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON ledger.<t>
+  USING (tenant_id = current_setting('app.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+```
+- **Roles:**
+  - `ledger_owner` owns the schema and runs Flyway.
+  - `ledger_app` (no `BYPASSRLS`) is the runtime role for the API and workers.
+  - `ledger_admin` (`BYPASSRLS`) is used only for platform-admin jobs, such as cross-tenant maintenance and backups.
+- Every DB transaction MUST run `SELECT set_config('app.tenant_id', :tenant, true)` (transaction-local) first. See 07 §2 for how Spring does this. If the setting is missing, `current_setting(...)` returns NULL, so **no rows are visible**. The behaviour is fail-closed.
+- `tenant_id` columns default to `current_setting('app.tenant_id')`, so inserts cannot forget them:
+  `ALTER TABLE ... ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id', true);`
+
+## 4. Seed data per tenant
+When a tenant is created: insert the `tenants` row, the general ledger (`name='General Ledger'`, see 2.2), and its `chain_state` row.

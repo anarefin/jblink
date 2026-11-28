@@ -1,0 +1,203 @@
+# 05: HTTP API Contract (Blnk-compatible)
+
+## 1. Conventions
+| Rule | Detail |
+|---|---|
+| API-1 | Paths, methods, status codes and JSON field names MUST match Blnk exactly (source: `api/api.go:46-149`). The paths have **no** version prefix; this is intentional, for compatibility |
+| API-2 | JSON uses **snake_case**: `spring.jackson.property-naming-strategy=SNAKE_CASE` |
+| API-3 | Timestamps are RFC 3339 (`2006-01-02T15:04:05Z07:00`), serialized in UTC with `Z`. Inputs accept any offset |
+| API-4 | Integer amounts (`precise_amount`, `balance`, …) are serialized as **JSON numbers**, never strings. `BigInteger` stays exact through Jackson |
+| API-5 | Blnk's `omitempty` behaviour: omit fields that Blnk tags `omitempty` when they are empty, using `@JsonInclude(NON_EMPTY)` per field. Never omit non-omitempty fields; for example `transaction.amount` and `balance.identity_id` (sent as `""`) are always present |
+| API-6 | **Auth headers:** `X-Blnk-Key: <api key or tenant master key>` **or** `Authorization: Bearer <JWT>`. For JWT, the tenant comes from a claim; for API keys, from the key's record. See 07 |
+| API-7 | **Unauthenticated:** `GET /` → `"server running..."`, `GET /health`. `GET /metrics` is served by the Actuator/Prometheus endpoint and protected with a bearer token |
+| API-8 | Request body limit: `max-request-body-size` (5 MB). Multipart upload limit: `max-upload-size` (256 MB). Exceeding either → 413 `GEN_PAYLOAD_TOO_LARGE` |
+| API-9 | Every response carries the security headers in 07 §6 and an `X-Request-Id` (generated, or echoed from the request) |
+| API-10 | OpenAPI 3.1 is published by springdoc at `/v3/api-docs` (when enabled), generated from the controllers. It MUST be compared against this document in CI |
+| API-11 | **POST bodies with non-master API keys:** the server injects `meta_data.BLNK_GENERATED_BY = <api_key_id>`. With a JWT it injects `<sub>` |
+
+Every controller uses `@RestController`, `@Validated` request DTOs (records with Jakarta Bean Validation plus custom validators for the cross-field rules), and returns `ResponseEntity<…>` with the status codes below.
+
+## 2. Ledgers
+| Method & path | Request | Success | Notes |
+|---|---|---|---|
+| `POST /ledgers` | `{name*, meta_data}` | 201 Ledger | Webhook `ledger.created` |
+| `GET /ledgers/{id}` | — | 200 Ledger | 404 `LGR_NOT_FOUND` |
+| `GET /ledgers` | `limit` (default 10), `offset`, query filters (§13) | 200 Ledger[] | |
+| `POST /ledgers/filter` | FilterRequest (§13) | 200 Ledger[] or `{data,total_count}` | |
+| `PUT /ledgers/{id}` | `{name}` | 200 Ledger | Only `name` can change |
+
+## 3. Balances
+| Method & path | Request | Success | Notes |
+|---|---|---|---|
+| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, track_fund_lineage, allocation_strategy, meta_data}` | 201 Balance | Webhook `balance.created`. See 01 §3.2 for the rules |
+| `GET /balances` | `limit` (10), `offset`, filters | 200 Balance[] | |
+| `POST /balances/filter` | FilterRequest | 200 | |
+| `GET /balances/{id}` | `include[]=identity\|ledger`, `with_queued=true` | 200 Balance | Adds the `queued_*` fields when `with_queued=true` |
+| `GET /balances/indicator/{indicator}/currency/{currency}` | — | 200 Balance | `indicator` includes the `@` |
+| `GET /balances/{id}/at` | `timestamp*` (RFC 3339), `from_source=true\|1` | 200 `{balance:{balance,debit_balance,credit_balance,currency,balance_id}, timestamp, from_source}` | 03 §12 |
+| `POST /balances-snapshots` | `batch_size` (1000) | 200 `{message}` | Runs asynchronously |
+| `PUT /balances/{id}/identity` | `{identity_id*}` | 200 `{message:"Balance identity updated successfully"}` | |
+| `GET /balances/{id}/lineage` | — | 200 `{balance_id, total_with_lineage, aggregate_balance_id, providers:[{provider, amount, available, spent, shadow_balance_id}]}` | 08 §6 |
+
+## 4. Balance monitors
+| Method & path | Request | Success |
+|---|---|---|
+| `POST /balance-monitors` | `{balance_id*, condition:{field*, operator*, value, precision*}, call_back_url, description, trigger}` | 201 Monitor |
+| `GET /balance-monitors/{id}` | — | 200 Monitor (404 `BAL_MONITOR_NOT_FOUND`) |
+| `GET /balance-monitors` | — | 200 Monitor[] |
+| `GET /balance-monitors/balances/{balance_id}` | — | 200 Monitor[] |
+| `PUT /balance-monitors/{id}` | Partial monitor. `description: ""` explicitly clears it | 200 `{message, precision_unchanged?}` |
+| `DELETE /balance-monitors/{id}` | — | 200 `{message:"BalanceMonitor deleted successfully"}` |
+
+## 5. Transactions
+| Method & path | Request | Success |
+|---|---|---|
+| `POST /transactions` | RecordTransaction (§6.1) | 201 Transaction (QUEUED, SCHEDULED, APPLIED or INFLIGHT). With `dry_run`: 200 Preview. Repeated reference with a matching fingerprint: 200 stored Transaction with header `Idempotent-Replayed: true`; with a different fingerprint: 409 `TXN_IDEMPOTENCY_MISMATCH` (D-13, 03 §3.1). Lock timeout on `skip_queue`: 423 with `Retry-After` |
+| `POST /transactions/bulk` | `{transactions*[] (≤10000), inflight, atomic, run_async, skip_queue, dry_run}` | 201 `{batch_id, status, transaction_count}`. With `run_async`: 202 `{message, batch_id, status:"processing"}`. With `dry_run`: 200 bulk preview |
+| `POST /transactions/filter` | FilterRequest | 200 |
+| `POST /refund-transaction/{id}` | Optional `{skip_queue, description, meta_data, dry_run}` | 201 Transaction (the refund) |
+| `GET /transactions` | `limit` (20), `offset`, filters | 200 Transaction[] |
+| `GET /transactions/{id}` | — | 200 Transaction |
+| `GET /transactions/reference/{reference}` | — | 200 Transaction |
+| `PUT /transactions/inflight/{txID}` | `{status*: "commit"\|"void", amount, precise_amount, skip_queue, reference, dry_run}` | 200 child Transaction. Queued: 200 `{…Transaction, queued:true}`. Pending conflict: 409 |
+| `POST /transactions/inflight/bulk/void` | `{transaction_ids*[] (≤100), skip_queue, dry_run}` | 200 `{succeeded, failed, results:[{transaction_id, status:"succeeded"\|"failed"\|"queued", code, message}]}` |
+| `POST /transactions/inflight/bulk/commit` | `{transactions*:[{transaction_id, amount?, precise_amount?}] (≤100), skip_queue, dry_run}` | as above |
+| `GET /transactions/{id}/lineage` | — | 200 `{transaction_id, fund_allocation, shadow_transactions}` |
+| `POST /transactions/recover` | `threshold` (Go-style duration such as `5m` or `2h`; minimum 2m) | 200 `{recovered, threshold}` |
+
+The response Transaction lifts `meta_data.inflight` into the top-level `inflight` field (`api/transactions.go:45`).
+
+> **For API consumers:** which mode to use per flow (`skip_queue`, queued, inflight hold), retry rules and how to get the final status of a queued transaction are covered in [11-integration-profile.md](11-integration-profile.md).
+
+### 6.1 RecordTransaction request
+```json
+{
+  "amount": 100.50, "precise_amount": null, "precision": 100,
+  "reference": "ref-001", "description": "payout", "currency": "USD",
+  "source": "bln_…" | "@World", "destination": "bln_…",
+  "sources": [{"identifier":"bln_…","distribution":"60%"}, {"identifier":"bln_…","distribution":"left"}],
+  "destinations": null,
+  "allow_overdraft": false, "overdraft_limit": 0, "inflight": false,
+  "skip_queue": false, "atomic": false, "dry_run": false,
+  "scheduled_for": "2026-12-01T10:00:00Z",
+  "inflight_expiry_date": "…", "inflight_commit_date": "…",
+  "effective_date": "…", "meta_data": {}
+}
+```
+**Validation** (`api/model/model.go:227-380`). Any violation → 400 with the legacy `errors` key (06 §1):
+- Exactly one of `amount` or `precise_amount`; it must be > 0, and `amount` has at most 15 significant digits.
+- `precision` is an integer ≥ 0.
+- `reference`, `description` and `currency` are required.
+- `source` xor `sources`; `destination` xor `destinations`; only one side may be split.
+- The source and the destination(s) are different, including split identifiers.
+- Distributions are not negative.
+- Dates are in RFC 3339 format.
+
+### 6.2 Transaction response
+`transaction_id, parent_transaction, amount, amount_string, precise_amount, precision, overdraft_limit, source, destination, reference, currency, description, status, hash, allow_overdraft, inflight, skip_queue, atomic, sources, destinations, created_at, effective_date, scheduled_for, inflight_expiry_date, inflight_commit_date, meta_data`
+
+Fields Blnk marks `omitempty`: `precise_amount`, `amount_string`, `source`, `destination`, `description`, `sources`, `destinations`, `effective_date`, `scheduled_for`, `inflight_*`, `meta_data` (`model/transaction.go:56-85`).
+
+## 7. Identities
+| Method & path | Request | Success |
+|---|---|---|
+| `POST /identities` | Identity fields (01 §3.6) | 201 Identity. Webhook `identity.created` |
+| `GET /identities/{id}` | — | 200 Identity |
+| `PUT /identities/{id}` | Identity fields | 200 `{message:"Identity updated successfully"}` |
+| `GET /identities` | `limit`, `offset`, filters | 200 Identity[] |
+| `DELETE /identities/{id}` | — | 200 `{message:"Identity deleted successfully"}` |
+| `POST /identities/filter` | FilterRequest | 200 |
+| `GET /identities/{id}/tokenized-fields` | — | 200 `{tokenized_fields:[…]}` |
+| `POST /identities/{id}/tokenize/{field}` | — | 200 `{message:"Field tokenized successfully"}` |
+| `GET /identities/{id}/detokenize/{field}` | — | 200 `{field, value}` |
+| `POST /identities/{id}/tokenize` | `{fields*:[…]}` (non-empty) | 200 `{message:"Fields tokenized successfully"}` |
+| `POST /identities/{id}/detokenize` | `{fields:[…]}`; empty means all | 200 `{fields:{name:value}}` |
+
+## 8. Accounts
+| Method & path | Request | Success |
+|---|---|---|
+| `POST /accounts` | `{bank_name, number, currency, identity_id, ledger_id, balance_id, meta_data}`. Send either `balance_id`, or `ledger_id`+`identity_id`+`currency` | 201 Account |
+| `GET /accounts/{id}` | `include=balance,identity,ledger` | 200 Account |
+| `GET /accounts` | `limit`, `offset`, filters | 200 Account[] |
+| `POST /accounts/filter` | FilterRequest | 200 |
+| `GET /mocked-account` | — | 200 `{bank_name:"Blnk Bank", account_number}` |
+
+## 9. Metadata
+`POST /{entity-id}/metadata`, with body `{meta_data*: {…}}` → 200 `{meta_data: <merged>}`.
+- The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
+- Shallow merge; new keys win. Server-owned transaction flags are ignored (03 §15).
+- Webhook `<entity>.metadata.updated`, plus an index refresh.
+- Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
+
+## 10. Search (Typesense)
+| Method & path | Request | Success |
+|---|---|---|
+| `POST /search/{collection}` | Typesense `SearchCollectionParams` (`q`, `query_by`, `filter_by`, `sort_by`, `page`, `per_page`, …) | **201**, passed through from Typesense. Blnk returns 201; keep it |
+| `POST /multi-search` | Typesense multi-search body | 200 |
+| `POST /search/reindex` | `{batch_size}` (1000) | 202 `{message, progress}`. Already running: 409 `{…, progress}` |
+| `GET /search/reindex` | — | 200 progress, or 404 `SRCH_REINDEX_NOT_STARTED` |
+
+- Collections: `ledgers`, `balances`, `transactions`, `reconciliations`, `identities`.
+- **Tenant isolation:** the server **always** appends `&& tenant_id:=<tenant>` to `filter_by`. Clients cannot override this (07 §3).
+
+## 11. Reconciliation
+| Method & path | Request | Success |
+|---|---|---|
+| `POST /reconciliation/upload` | Multipart `file` + `source`, **or** form/JSON `{url, source}` | 200 `{upload_id, record_count, source}` |
+| `POST /reconciliation/matching-rules` | `{name*, description, criteria*:[{field, operator, value, pattern, allowable_drift}]}` | 201 MatchingRule |
+| `PUT /reconciliation/matching-rules/{id}` | same | 200 MatchingRule |
+| `DELETE /reconciliation/matching-rules/{id}` | — | 200 `{message:"Matching rule deleted successfully"}` |
+| `POST /reconciliation/start` | `{upload_id*, strategy*, matching_rule_ids*[], grouping_criteria, dry_run}` | 200 `{reconciliation_id}`. Runs asynchronously |
+| `POST /reconciliation/start-instant` | `{external_transactions*[] (≤10000), strategy, matching_rule_ids, grouping_criteria, dry_run}` | 200 `{reconciliation_id}` |
+| `GET /reconciliation/{id}` | — | 200 Reconciliation |
+
+## 12. Hooks, API keys, admin
+| Method & path | Request | Success | Auth |
+|---|---|---|---|
+| `POST /hooks` | `{name*, url*, type*, active, timeout, retry_count}` | 201 Hook | **Master key or tenant-admin role** (`AUTH_MASTER_KEY_REQUIRED`) |
+| `PUT /hooks/{id}` | same | 200 Hook | same |
+| `GET /hooks/{id}` | — | 200 Hook | same |
+| `GET /hooks?type=PRE_TRANSACTION\|POST_TRANSACTION` | — | 200 Hook[] | same |
+| `DELETE /hooks/{id}` | — | 200 `{message:"hook deleted successfully"}` | same |
+| `POST /api-keys` | `{name*, scopes*[], owner*, expires_at*}` | 201 ApiKey (plaintext `key` included **only** here) | 07 §4 |
+| `GET /api-keys?owner=` | — | 200 ApiKey[] (no plaintext) | |
+| `DELETE /api-keys/{id}?owner=` | — | **204** | |
+| `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
+| `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
+
+Hook responses use the bare error shape `{code, message, details, error_detail}` (06 §1).
+
+## 13. Filtering and pagination
+Port of `api/filter_helper.go` and `internal/filter/`.
+
+### 13.1 GET list query filters
+- Pagination: `limit`, `offset`. Defaults: ledgers and balances 10, transactions 20. Maximum 100.
+- Filters take the form `<field>_<op>=<value>`. Operators: `eq ne gt gte lt lte in between like ilike isnull isnotnull`.
+  - `in` values are comma-separated (at most 100).
+  - `between` uses `a|b`.
+- Reserved parameter names (never treated as filters): `page, per_page, limit, offset, sort, order, order_by, logical_operator, include, with_queued, from_source, timestamp, owner, type`.
+- Limits: at most 20 filters, values at most 1000 characters. A violation → 400 `GEN_VALIDATION_ERROR`, with the list of problems in `details` and `errors`.
+
+### 13.2 `POST /{entity}/filter`
+```json
+{ "filters": [{"field":"status","operator":"eq","value":"APPLIED"},
+              {"field":"meta_data.customer_id","operator":"eq","value":"c1"},
+              {"field":"currency","operator":"in","values":["USD","EUR"]}],
+  "logical_operator": "and", "limit": 20, "offset": 0,
+  "sort_by": "created_at", "sort_order": "desc", "include_count": true }
+```
+- `limit` is 1–100, default 20. `sort_order` defaults to `desc`. `logical_operator` is `and` (default) or `or`.
+- `include_count=true` → `{data:[…], total_count:n}`. Otherwise the response is a bare array.
+- `meta_data.<key>` paths: the key must match `^[a-zA-Z][a-zA-Z0-9_]*$`. They compile to `meta_data->>'key'`, with a cast for numeric comparisons.
+- `balance_id` on transactions is a virtual field meaning `source = x OR destination = x`. It supports only `eq ne in isnull isnotnull`.
+- **Allowed fields** (`internal/filter/validation.go:70`). All of them are also sortable.
+
+| Entity | Fields |
+|---|---|
+| transactions | transaction_id, parent_transaction, amount, currency, source, destination, balance_id, reference, status, created_at, effective_date, indicator, description, precision, meta_data |
+| balances | balance_id, ledger_id, identity_id, indicator, currency, balance, credit_balance, debit_balance, inflight_balance, inflight_credit_balance, inflight_debit_balance, created_at, meta_data |
+| ledgers | ledger_id, name, created_at, meta_data |
+| identities | identity_id, first_name, last_name, other_names, gender, dob, email_address, phone_number, nationality, street, country, state, organization_name, category, identity_type, post_code, city, created_at, meta_data |
+| accounts | account_id, name, number, bank_name, currency, ledger_id, identity_id, balance_id, created_at, meta_data |
+
+**Implementation:** jOOQ `Condition` builders driven by a per-entity whitelist of `Field<?>` objects. Field names are **never** concatenated into SQL. Values are always bound as parameters.
