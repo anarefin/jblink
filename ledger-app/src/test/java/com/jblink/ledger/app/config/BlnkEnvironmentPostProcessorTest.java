@@ -84,6 +84,16 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
+  void mapsTheQueuedChecksFlag() {
+    StandardEnvironment env =
+        environment(Map.of("BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS", " true "));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.transaction.enable-queued-checks")).isEqualTo("true");
+  }
+
+  @Test
   void anUnparseableTransactionLockValueFailsStartUp() {
     StandardEnvironment env = environment(Map.of("BLNK_TRANSACTION_LOCK_DURATION", "soon"));
 
