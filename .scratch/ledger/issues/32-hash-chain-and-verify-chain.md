@@ -4,7 +4,7 @@
 
 **Blocked by:** 14: Partition worker with lease applies the queue copy
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHILE `ledger.transaction.hashchain.enabled=true` THE SYSTEM SHALL run a leader-elected sealing job every `ledger.transaction.hashchain.poll-interval` (default 5s) that seals only rows older than `trailing-delay` (default 30s), in batches of up to `batch-size` (default 1000), at most 50 batches per tick, per tenant; WHILE it is false, no sealing job runs and rows keep null chain columns (03 §13, 09 §1.1).
 - [ ] WHEN sealing a tenant's batch THE SYSTEM SHALL lock that tenant's chain state row (`FOR UPDATE`) and process unsealed rows in apply-sequence (`id`) order, setting `chain_seq = last_seq + 1`, `chain_prev_hash = head_hash`, and advancing the chain state's `last_seq`, `head_hash` and `updated_at` in the same DB transaction (03 §13, 02 §2.10).

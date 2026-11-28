@@ -4,7 +4,7 @@
 
 **Blocked by:** 10: Split transactions (multi-source / multi-destination), 13: Queued transaction accepted with outbox relay
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a transaction touching a tracked balance is applied (sync or by the worker) THE SYSTEM SHALL write a `LINEAGE` outbox event in the same DB transaction, with `lineage_type` (`credit`, `debit` or `both`), source and destination balance ids, provider and inflight flag, deduplicated by `transaction_id` (08 §6, 02 §2.15, D-2).
 - [ ] THE SYSTEM SHALL run a lineage processor that claims `LINEAGE` events every 1 s in batches of 100 with a 30 s lease and at most 5 attempts, binding the event's tenant, and marks failures after the last attempt as `failed` and counted (08 §6, 04 §8).

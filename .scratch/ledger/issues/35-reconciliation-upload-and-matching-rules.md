@@ -4,7 +4,7 @@
 
 **Blocked by:** 11: Transaction get/list/filter and metadata updates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a client sends `POST /reconciliation/upload` as multipart with `file` and `source` THE SYSTEM SHALL parse CSV (columns `amount, currency, reference, description, date` required) or JSON (an array of the same objects), store every row as an external transaction under a new `upload_…` id with batched inserts of 1000, and return 200 `{upload_id, record_count, source}` (08 §5.1, 05 §11).
 - [ ] WHEN the file is missing required columns, or a row cannot be parsed THE SYSTEM SHALL return 400 `RECON_UPLOAD_FAILED` and store none of the upload's rows; WHEN storage fails unexpectedly THE SYSTEM SHALL return 500 `RECON_UPLOAD_PROCESSING_FAILED` (06 §3).

@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: Tenants, RLS and master-key auth
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a platform admin (JWT role `platform_admin`, or `X-Platform-Key` in the local profile) calls `GET /backup` THE SYSTEM SHALL run `pg_dump` 18 as a subprocess with the `ledger_admin` DB role, write the dump to `ledger.backup.dir`, and return 200 `"backup successful"` (08 §9, 05 §12, 07 §1).
 - [ ] WHEN a platform admin calls `GET /backup-s3` THE SYSTEM SHALL stream the `pg_dump` output to the bucket in `ledger.backup.s3.*` using S3 multipart upload (path-style addressing when configured) without staging the whole dump in memory, and return 200 `"backup successful"` (08 §9, 09 §1.1).

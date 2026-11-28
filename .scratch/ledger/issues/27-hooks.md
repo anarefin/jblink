@@ -4,7 +4,7 @@
 
 **Blocked by:** 26: Webhooks via outbox with per-tenant signing
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a caller with the tenant master key, a `tenant_admin` JWT or the `hooks:*` scope calls `POST /hooks` with `{name, url, type, active, timeout, retry_count}` THE SYSTEM SHALL store the hook with a `hook_` ID and respond 201; defaults are `active=true`, `timeout=30`, `retry_count=3` (05 §12, 01 §3.9, D-5).
 - [ ] WHEN any hook endpoint is called without master-key, `tenant_admin` or `hooks:*` rights THE SYSTEM SHALL respond 403 `AUTH_MASTER_KEY_REQUIRED` (07 §5, 06 §3).

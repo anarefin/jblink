@@ -4,7 +4,7 @@
 
 **Blocked by:** 11: Transaction get/list/filter and metadata updates, 13: Queued transaction accepted with outbox relay
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN the application starts with `ledger.search.typesense.url` set THE SYSTEM SHALL, on the leader instance only, create or patch the collections `ledgers`, `balances`, `transactions`, `identities` and `reconciliations`, retrying 5 times with exponential backoff from 2 s; each schema mirrors Blnk's, adds a `tenant_id` facet, indexes big integers as strings plus an int64/float sort field where they fit, and `created_at` as int64 epoch (08 §4).
 - [ ] WHEN a ledger, balance or transaction is created or changed THE SYSTEM SHALL write an `INDEX` outbox event in the same DB transaction, and the relay SHALL deliver it to the `ledger:q:index` queue, whose consumer batch-imports with `action=upsert`, indexing a transaction's balances before the transaction itself (08 §4, 04 §8, D-2).

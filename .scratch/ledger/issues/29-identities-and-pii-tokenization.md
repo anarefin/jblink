@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: Ledgers and the shared filter DSL
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a client calls `POST /identities` with identity fields THE SYSTEM SHALL store the identity with an `idt_` ID, respond 201, and write an `identity.created` webhook outbox row; `first_name` and `last_name` are optional so organisation identities work (05 §7, 01 §3.6, 02 §2.3, 08 §1).
 - [ ] `GET /identities/{id}` (404 `IDT_NOT_FOUND`), `PUT /identities/{id}` (200 `{message: "Identity updated successfully"}`), `GET /identities` with `limit`/`offset`/query filters, and `POST /identities/filter` over the identities field whitelist SHALL behave as 05 §7 and 05 §13 describe.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 07: Balances, 26: Webhooks via outbox with per-tenant signing
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a client calls `POST /balance-monitors` with `{balance_id, condition: {field, operator, value, precision}, call_back_url, description, trigger}` THE SYSTEM SHALL store the monitor with a `mon_` ID, `precise_value = round(value × precision)`, `trigger` defaulting to `edge`, and respond 201 (05 §4, 01 §3.5).
 - [ ] WHEN `field` is not one of the six balance fields, `operator` is not one of `> < >= <= = !=`, `trigger` is not `edge`/`level`, or the balance does not exist in the tenant THE SYSTEM SHALL reject with a 400 validation error, or 404 `BAL_NOT_FOUND` for the balance (02 §2.6, 06 §3).

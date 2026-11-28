@@ -4,7 +4,7 @@
 
 **Blocked by:** 13: Queued transaction accepted with outbox relay
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a ledger change that emits an event commits THE SYSTEM SHALL have written a `WEBHOOK` outbox row for it in the same DB transaction; a rollback SHALL leave no event (D-2, CG-3, 04 §8).
 - [ ] WHEN the outbox relay dispatches a `WEBHOOK` row THE SYSTEM SHALL publish it to the `ledger:q:webhook` delivery queue (concurrency `ledger.queue.webhook-concurrency`, default 20), which POSTs `{"event": "<name>", "data": <entity JSON>}` to the tenant's `webhook_url` with connect timeout 5 s and read timeout 30 s (08 §1).

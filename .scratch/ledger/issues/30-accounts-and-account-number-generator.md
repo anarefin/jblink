@@ -4,7 +4,7 @@
 
 **Blocked by:** 07: Balances, 29: Identities with PII tokenization and KeyProvider, PII-in-logs check
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN `POST /accounts` carries a `balance_id` THE SYSTEM SHALL load that balance and copy its `ledger_id`, `identity_id` and `currency` onto the account, overriding the request, and respond 201 with an `acc_` account (08 §8, 05 §8).
 - [ ] WHEN `POST /accounts` has no `balance_id` THE SYSTEM SHALL require `ledger_id`, `identity_id` and `currency`, create a new balance with them first (emitting `balance.created`), and SHALL NOT attempt any balance lookup (D-7, 08 §8).

@@ -4,7 +4,7 @@
 
 **Blocked by:** 33: Typesense indexing via outbox and tenant-scoped search
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a tenant caller sends `POST /search/reindex` with `{batch_size}` (default 1000) THE SYSTEM SHALL start a background job for that tenant only and return 202 `{message, progress}` (05 §10, 08 §4).
 - [ ] WHEN a platform admin starts a reindex THE SYSTEM SHALL reindex every tenant, each tenant's documents read under that tenant's context so RLS still applies per tenant (08 §4, 07 §1–§2).

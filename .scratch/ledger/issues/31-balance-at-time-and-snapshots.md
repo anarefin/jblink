@@ -4,7 +4,7 @@
 
 **Blocked by:** 11: Transaction get/list/filter and metadata updates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a client calls `GET /balances/{id}/at` with an RFC 3339 `timestamp` THE SYSTEM SHALL convert the timestamp to UTC and return 200 `{balance:{balance, credit_balance, debit_balance, currency, balance_id}, timestamp, from_source}` where `balance = credit_balance − debit_balance`; inflight values are not reconstructed (03 §12, 05 §3).
 - [ ] WHEN `from_source=true` (or `1`) is sent, or no snapshot exists at or before `t`, THE SYSTEM SHALL start from zero with sequence 0 and replay every APPLIED transaction touching the balance whose `effective_date ≤ t`; otherwise it SHALL start from the latest snapshot with `snapshot_time ≤ t` and a non-null `last_tx_seq` (03 §12 step 1).

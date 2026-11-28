@@ -4,7 +4,7 @@
 
 **Blocked by:** 20: Inflight hold, commit (partial/full), void, sync and queued, action idempotency, 37: Fund lineage: shadow and aggregate balances, FIFO/LIFO/PROPORTIONAL allocation
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN an inflight transaction touches a tracked balance THE SYSTEM SHALL create its shadow, release and receive transactions as inflight holds rather than applied rows (08 §6).
 - [ ] WHEN the inflight parent is committed, including a partial commit, THE SYSTEM SHALL write a `shadow_commit` `LINEAGE` outbox event in the same DB transaction, and the processor SHALL commit the matching shadows (found by `_shadow_for`) by the same proportion, using work ID `<parent>_<commitId>_<type>` so each commit is applied once (08 §6, 02 §2.15).

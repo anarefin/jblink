@@ -4,7 +4,7 @@
 
 **Blocked by:** 35: Reconciliation upload (file and URL with SSRF guard) and matching rules
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a client sends `POST /reconciliation/start` with `{upload_id, strategy, matching_rule_ids, grouping_criteria, dry_run}` THE SYSTEM SHALL create a reconciliation `recon_…` with status `started`, return 200 `{reconciliation_id}`, and run it asynchronously on a bounded executor in the worker role, moving through `in_progress` to `completed` or `failed` (05 §11, 08 §5.4, 09 §5).
 - [ ] WHEN `matching_rule_ids` is empty THE SYSTEM SHALL return 400 `RECON_MATCHING_RULES_REQUIRED`; WHEN a rule id is unknown THE SYSTEM SHALL return 404 `RECON_RULE_NOT_FOUND`; WHEN the run cannot be started THE SYSTEM SHALL return 500 `RECON_START_FAILED`; an omitted strategy on instant runs SHALL default to `ledger.reconciliation.default-strategy` (06 §3, 09 §1.1).
