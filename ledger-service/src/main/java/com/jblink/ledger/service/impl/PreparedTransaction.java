@@ -47,6 +47,39 @@ public record PreparedTransaction(
     metaData = Collections.unmodifiableMap(new LinkedHashMap<>(metaData));
   }
 
+  /**
+   * This transaction with {@code extra} merged over its {@code meta_data}: for server-owned keys
+   * that {@code TransactionPreparer} strips from requests (the lineage processor, ticket 37).
+   */
+  public PreparedTransaction withMetaData(Map<String, Object> extra) {
+    Map<String, Object> merged = new LinkedHashMap<>(metaData);
+    merged.putAll(extra);
+    return new PreparedTransaction(
+        transactionId,
+        parentTransaction,
+        reference,
+        amount,
+        preciseAmount,
+        precision,
+        currency,
+        description,
+        source,
+        destination,
+        allowOverdraft,
+        overdraftLimit,
+        inflight,
+        atomic,
+        skipQueue,
+        status,
+        hash,
+        createdAt,
+        effectiveDate,
+        scheduledFor,
+        inflightExpiryDate,
+        inflightCommitDate,
+        merged);
+  }
+
   /** This transaction between the resolved balance ids. */
   public PreparedTransaction between(String sourceId, String destinationId) {
     return new PreparedTransaction(
