@@ -170,6 +170,15 @@ ledger:
     scheduled-grace: 2m
     sweep-batch-size: 100
     reenqueue-cooldown: 10m
+  # 08 §5.1, 07 §10 (ticket 35): POST /reconciliation/upload with a url fetches only from these
+  # hosts (exact, case-insensitive; BLNK_UPLOAD_DOMAIN_WHITELIST, comma-separated). Empty denies
+  # every URL upload. A host resolving to a private, loopback or link-local address is refused, on
+  # every redirect hop too. The fetch, body included, must finish within upload-url-timeout
+  # (BLNK_UPLOAD_URL_TIMEOUT_SEC) and stay within the multipart upload limit.
+  reconciliation:
+    upload-domain-whitelist: []
+    upload-url-timeout: 30s
+    max-download-size: ${spring.servlet.multipart.max-file-size}
   tokenization:
     # 07 §8 PII tokenization. Each tenant gets its own 32-byte data key on first use, wrapped by
     # the provider's master key into tenants.tokenization_key_ref. provider: local (local-secret,
