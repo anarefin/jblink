@@ -57,11 +57,12 @@ class MetadataEntitiesTest {
     patch.put("inflight", false);
     patch.put("atomic", true);
     patch.put("allow_overdraft", true);
+    patch.put("QUEUED_PARENT_TRANSACTION", "txn_someone_else");
 
     Map<String, Object> clean = MetadataEntities.patchFor(MetadataEntities.Type.TRANSACTION, patch);
 
     assertThat(clean).containsExactly(Map.entry("tag", "vip"));
-    assertThat(patch).hasSize(5).containsEntry("overdraft_limit", new BigDecimal("1000.0"));
+    assertThat(patch).hasSize(6).containsEntry("overdraft_limit", new BigDecimal("1000.0"));
     assertThat(MetadataEntities.patchFor(MetadataEntities.Type.LEDGER, patch)).isEqualTo(patch);
   }
 

@@ -129,20 +129,6 @@ class SplitTransactionServiceIT {
             e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_VALIDATION_ERROR));
   }
 
-  @Test
-  void inflightSplitsAreNotAvailableYet() {
-    for (NewTransaction base :
-        List.of(TransactionServiceIT.txn("1", "bln_a", "").inflight().build())) {
-      assertThatThrownBy(() ->
-              as(() ->
-                  splits.record(
-                      new NewSplitTransaction(base, List.of(), List.of(dist("bln_b", "left"))))))
-          .isInstanceOfSatisfying(
-              LedgerException.class,
-              e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_VALIDATION_ERROR));
-    }
-  }
-
   /** The @World balance's id, created by funding a balance from it. */
   private String transactionsFund() {
     transactions.record(

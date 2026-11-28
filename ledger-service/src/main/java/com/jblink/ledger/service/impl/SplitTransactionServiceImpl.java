@@ -81,12 +81,11 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     long started = System.nanoTime();
     try {
       NewTransaction base = request.transaction();
-      requireAvailableMode(base);
       PreparedTransaction prepared =
           preparer.prepare(
               base,
               base.skipQueue()
-                  ? TransactionStatus.APPLIED
+                  ? (base.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED)
                   : QueuedTransactionAcceptor.queuedStatus(base));
       // Queued: as in Blnk, the legs share the original's metadata, QUEUED_PARENT_TRANSACTION too.
       PreparedTransaction original =
@@ -226,14 +225,6 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         o.inflightExpiryDate(),
         o.inflightCommitDate(),
         o.metaData());
-  }
-
-  /** Holds arrive with ticket 20; refuse them until then. */
-  private static void requireAvailableMode(NewTransaction request) {
-    if (request.inflight()) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR, "inflight transactions are not available yet");
-    }
   }
 
   private static String tenant() {

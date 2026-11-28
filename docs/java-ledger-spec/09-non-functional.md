@@ -99,6 +99,7 @@
 | `ledger.queue.enqueued.total`, `ledger.queue.backpressure.rejected.total` | counter | queue |
 | `ledger.queue.processing.duration`, `ledger.queue.depth` | timer / gauge | partition |
 | `ledger.inflight.commit.total` / `.void.total` | counter | |
+| `ledger.inflight.timer.total`, `ledger.inflight.timer.scheduled.total` | counter | action, result |
 | `ledger.balance.created.total` | counter | |
 | `ledger.hotpairs.contention.total`, `.lane.routed.total` | counter | |
 | `ledger.worker.retries.total` | counter | reason |

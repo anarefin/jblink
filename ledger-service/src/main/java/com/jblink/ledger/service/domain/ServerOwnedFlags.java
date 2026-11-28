@@ -17,6 +17,12 @@ public final class ServerOwnedFlags {
   public static final String ALLOW_OVERDRAFT = "allow_overdraft";
   public static final String OVERDRAFT_LIMIT = "overdraft_limit";
 
+  /**
+   * The queued-parent link (Blnk parity). Server-owned like the flags: only the queued path sets it
+   * ({@code QueueCopies}), so a client value is dropped at create and on metadata updates.
+   */
+  public static final String QUEUED_PARENT_TRANSACTION = "QUEUED_PARENT_TRANSACTION";
+
   private ServerOwnedFlags() {}
 
   /** A copy of {@code metaData} with the flags written over it. */
@@ -27,6 +33,7 @@ public final class ServerOwnedFlags {
       boolean allowOverdraft,
       BigDecimal overdraftLimit) {
     Map<String, Object> result = new LinkedHashMap<>(metaData);
+    result.remove(QUEUED_PARENT_TRANSACTION);
     flag(result, INFLIGHT, inflight);
     flag(result, ATOMIC, atomic);
     flag(result, ALLOW_OVERDRAFT, allowOverdraft);

@@ -1,0 +1,275 @@
+package com.jblink.ledger.service.impl;
+
+import com.jblink.ledger.common.enums.TransactionStatus;
+import com.jblink.ledger.common.exception.ConflictException;
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.NotFoundException;
+import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.IdGenerator;
+import com.jblink.ledger.common.util.Money;
+import com.jblink.ledger.persistence.entity.BalanceEntity;
+import com.jblink.ledger.persistence.entity.TransactionEntity;
+import com.jblink.ledger.persistence.repository.BalanceRepository;
+import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
+import com.jblink.ledger.persistence.repository.InflightRepository;
+import com.jblink.ledger.persistence.repository.OutboxEventRepository;
+import com.jblink.ledger.persistence.repository.TransactionRepository;
+import com.jblink.ledger.service.config.OutboxProperties;
+import com.jblink.ledger.service.domain.BalanceAmounts;
+import com.jblink.ledger.service.domain.InflightSettlement;
+import com.jblink.ledger.service.domain.ServerOwnedFlags;
+import com.jblink.ledger.service.domain.TransactionHash;
+import com.jblink.ledger.service.model.InflightAction;
+import com.jblink.ledger.service.model.Transaction;
+import com.jblink.ledger.service.outbox.OutboxEventType;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * One commit or void of one inflight leg as one database transaction, run while the caller holds
+ * the leg's action lock and both balance locks (IF-3, IF-4, IF-5, CG-1). Inside it re-checks
+ * everything the request was validated against: an earlier child under the same reference
+ * (replayed, IF-8), the leg still INFLIGHT and not voided, and the remainder; then moves the
+ * amounts with the version-checked update, inserts the APPLIED or VOID child, and writes its {@code
+ * WEBHOOK} and {@code MONITOR_EVAL} outbox rows (delivered by tickets 26 and 28).
+ */
+@Service
+@Transactional
+public class InflightActionWriter {
+
+  static final String AGGREGATE_TRANSACTION = "transaction";
+  static final String AGGREGATE_BALANCE = "balance";
+
+  /** What {@link #settle} wrote, or found already written ({@code replayed}). */
+  public record Settled(Transaction child, boolean replayed) {}
+
+  private final TransactionRepository transactions;
+  private final InflightRepository inflight;
+  private final BalanceRepository balances;
+  private final BalanceWriteRepository balanceWrites;
+  private final OutboxEventRepository outbox;
+  private final OutboxProperties outboxProperties;
+  private final IdGenerator ids;
+  private final Clock clock;
+
+  public InflightActionWriter(
+      TransactionRepository transactions,
+      InflightRepository inflight,
+      BalanceRepository balances,
+      BalanceWriteRepository balanceWrites,
+      OutboxEventRepository outbox,
+      OutboxProperties outboxProperties,
+      IdGenerator ids,
+      Clock clock) {
+    this.transactions = transactions;
+    this.inflight = inflight;
+    this.balances = balances;
+    this.balanceWrites = balanceWrites;
+    this.outbox = outbox;
+    this.outboxProperties = outboxProperties;
+    this.ids = ids;
+    this.clock = clock;
+  }
+
+  /** 03 §1: a commit is stored APPLIED, a void VOID. */
+  static TransactionStatus childStatus(InflightAction action) {
+    return action == InflightAction.COMMIT ? TransactionStatus.APPLIED : TransactionStatus.VOID;
+  }
+
+  /**
+   * Settles {@code leg}.
+   *
+   * @param requested the commit amount in minor units, {@code null} for the full remainder
+   * @param childReference the child's reference ({@link
+   *     com.jblink.ledger.service.domain.InflightKeys#childReference}); {@code null} for a fresh
+   *     {@code ref_} id
+   * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when the reference is taken by
+   *     another action, or was taken concurrently (the caller re-reads it), {@code
+   *     TXN_ALREADY_VOIDED}, {@code TXN_ALREADY_COMMITTED}, {@code GEN_CONFLICT}
+   */
+  public Settled settle(
+      PreparedTransaction leg,
+      InflightAction action,
+      @Nullable BigInteger requested,
+      @Nullable String childReference,
+      boolean skipQueue) {
+    if (childReference != null) {
+      var earlier = transactions.findByReference(childReference);
+      if (earlier.isPresent()) {
+        return new Settled(
+            InflightLegs.answer(
+                earlier.get(), childReference, leg.transactionId(), action, requested),
+            true);
+      }
+    }
+    TransactionEntity stored =
+        transactions
+            .findByTransactionId(leg.transactionId())
+            .orElseThrow(() ->
+                new NotFoundException(
+                    ErrorCode.TXN_NOT_FOUND,
+                    "transaction %s not found".formatted(leg.transactionId())));
+    if (stored.getStatus() != TransactionStatus.INFLIGHT) {
+      throw new ValidationException(ErrorCode.TXN_NOT_INFLIGHT, InflightSettlement.NOT_INFLIGHT);
+    }
+    if (inflight.voided(leg.transactionId())) {
+      throw new ConflictException(ErrorCode.TXN_ALREADY_VOIDED, InflightSettlement.ALREADY_VOIDED);
+    }
+    BigInteger remaining =
+        InflightSettlement.remaining(
+            stored.getPreciseAmount(), inflight.committed(leg.transactionId()));
+    BigInteger x =
+        action == InflightAction.COMMIT
+            ? InflightSettlement.commitAmount(
+                stored.getPreciseAmount(), remaining, requested, leg.currency(), leg.precision())
+            : InflightSettlement.voidAmount(remaining);
+
+    BalanceEntity source = load(leg.source());
+    BalanceEntity destination = load(leg.destination());
+    BalanceAmounts src = amounts(source);
+    BalanceAmounts dst = amounts(destination);
+    if (action == InflightAction.COMMIT) {
+      src = InflightSettlement.commitDebit(src, x);
+      dst = InflightSettlement.commitCredit(dst, x);
+    } else {
+      src = InflightSettlement.releaseDebit(src, x);
+      dst = InflightSettlement.releaseCredit(dst, x);
+    }
+    // Rows are written in lock order, as TransactionWriter does.
+    List.of(new Write(source, src), new Write(destination, dst)).stream()
+        .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
+        .forEach(InflightActionWriter.this::update);
+
+    PreparedTransaction child =
+        child(leg, action, x, childReference == null ? ids.next("ref") : childReference);
+    TransactionEntity saved;
+    try {
+      saved = transactions.saveAndFlush(TransactionRows.toEntity(child));
+    } catch (DataIntegrityViolationException e) {
+      if (Constraints.violates(e, TransactionWriter.UQ_TXN_REFERENCE)) {
+        throw new ConflictException(
+            ErrorCode.TXN_DUPLICATE_REFERENCE,
+            "reference %s has already been used".formatted(child.reference()),
+            null,
+            e);
+      }
+      throw e;
+    }
+    events(child, action);
+    return new Settled(TransactionRows.toModel(saved, skipQueue), false);
+  }
+
+  /**
+   * Blnk {@code finalizeCommitment} / {@code finalizeVoidTransaction}: a copy of the leg with a new
+   * id, {@code parent_transaction} = the leg, the settled amount, the inflight flag off (D-9) and a
+   * fresh hash and creation time.
+   */
+  private PreparedTransaction child(
+      PreparedTransaction leg, InflightAction action, BigInteger x, String reference) {
+    BigDecimal amount = Money.amount(x, leg.precision());
+    Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+    Map<String, Object> metaData = new LinkedHashMap<>(leg.metaData());
+    metaData.remove(ServerOwnedFlags.INFLIGHT);
+    return new PreparedTransaction(
+        ids.next("txn"),
+        leg.transactionId(),
+        reference,
+        amount,
+        x,
+        leg.precision(),
+        leg.currency(),
+        leg.description(),
+        leg.source(),
+        leg.destination(),
+        leg.allowOverdraft(),
+        leg.overdraftLimit(),
+        false,
+        leg.atomic(),
+        leg.skipQueue(),
+        childStatus(action),
+        TransactionHash.of(amount, reference, leg.currency(), leg.source(), leg.destination()),
+        now,
+        leg.effectiveDate(),
+        leg.scheduledFor(),
+        leg.inflightExpiryDate(),
+        leg.inflightCommitDate(),
+        metaData);
+  }
+
+  /** {@code transaction.applied} / {@code transaction.void} and one monitor run per balance. */
+  private void events(PreparedTransaction child, InflightAction action) {
+    String event = action == InflightAction.COMMIT ? "transaction.applied" : "transaction.void";
+    Map<String, Object> webhook = new LinkedHashMap<>();
+    webhook.put("event", event);
+    webhook.put("transaction_id", child.transactionId());
+    // Ordered per hold, so a hold's commits and void are delivered in the order they happened.
+    outbox.insert(
+        OutboxEventType.WEBHOOK.name(),
+        AGGREGATE_TRANSACTION,
+        child.parentTransaction() == null ? child.transactionId() : child.parentTransaction(),
+        child.transactionId(),
+        webhook,
+        outboxProperties.maxAttempts());
+    for (String balanceId : List.of(child.source(), child.destination())) {
+      Map<String, Object> monitor = new LinkedHashMap<>();
+      monitor.put("balance_id", balanceId);
+      monitor.put("transaction_id", child.transactionId());
+      outbox.insert(
+          OutboxEventType.MONITOR_EVAL.name(),
+          AGGREGATE_BALANCE,
+          balanceId,
+          child.transactionId() + ":" + balanceId,
+          monitor,
+          outboxProperties.maxAttempts());
+    }
+  }
+
+  private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
+
+  private void update(Write w) {
+    BalanceEntity b = w.balance();
+    int rows =
+        balanceWrites.updateAmounts(
+            b.getBalanceId(),
+            b.getVersion(),
+            w.amounts().creditBalance(),
+            w.amounts().debitBalance(),
+            w.amounts().inflightCreditBalance(),
+            w.amounts().inflightDebitBalance(),
+            null);
+    if (rows == 0) {
+      throw new ConflictException(
+          ErrorCode.GEN_CONFLICT,
+          "Optimistic locking failure: balance with ID '%s' may have been updated or deleted by"
+                  .formatted(b.getBalanceId())
+              + " another transaction");
+    }
+  }
+
+  private BalanceEntity load(String balanceId) {
+    return balances
+        .findByBalanceId(balanceId)
+        .orElseThrow(() ->
+            new NotFoundException(
+                ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId)));
+  }
+
+  private static BalanceAmounts amounts(BalanceEntity b) {
+    return new BalanceAmounts(
+        b.getCreditBalance(),
+        b.getDebitBalance(),
+        b.getInflightCreditBalance(),
+        b.getInflightDebitBalance());
+  }
+}
