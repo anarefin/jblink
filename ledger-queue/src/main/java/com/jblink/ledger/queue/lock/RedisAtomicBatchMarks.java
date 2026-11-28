@@ -2,8 +2,8 @@ package com.jblink.ledger.queue.lock;
 
 import com.jblink.ledger.service.AtomicBatchMarks;
 import com.jblink.ledger.service.domain.BulkBatches;
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
@@ -49,10 +49,12 @@ public class RedisAtomicBatchMarks implements AtomicBatchMarks {
 
   private final RedissonClient redisson;
   private final Duration ttl;
+  private final Clock clock;
 
-  public RedisAtomicBatchMarks(RedissonClient redisson, Duration ttl) {
+  public RedisAtomicBatchMarks(RedissonClient redisson, Duration ttl, Clock clock) {
     this.redisson = redisson;
     this.ttl = ttl;
+    this.clock = clock;
   }
 
   @Override
@@ -117,14 +119,14 @@ public class RedisAtomicBatchMarks implements AtomicBatchMarks {
                     BulkBatches.reportedKey(tenantId, batchId)),
                 task == null ? "" : task,
                 Long.toString(ttl.toMillis()),
-                Instant.now().toString());
+                clock.instant().toString());
     return size == null || size < 0 ? OptionalInt.empty() : OptionalInt.of(size.intValue());
   }
 
   private boolean setIfAbsent(String key) {
     return redisson
         .<String>getBucket(key, StringCodec.INSTANCE)
-        .setIfAbsent(Instant.now().toString(), ttl);
+        .setIfAbsent(clock.instant().toString(), ttl);
   }
 
   private boolean exists(String key) {

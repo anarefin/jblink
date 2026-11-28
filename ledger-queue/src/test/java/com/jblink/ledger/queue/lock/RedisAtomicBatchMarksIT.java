@@ -26,7 +26,7 @@ class RedisAtomicBatchMarksIT {
     Config config = new Config();
     config.useSingleServer().setAddress(LedgerContainers.redisUrl());
     redisson = Redisson.create(config);
-    marks = new RedisAtomicBatchMarks(redisson, Duration.ofMinutes(5));
+    marks = new RedisAtomicBatchMarks(redisson, Duration.ofMinutes(5), java.time.Clock.systemUTC());
   }
 
   @AfterAll
