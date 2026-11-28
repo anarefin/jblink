@@ -16,6 +16,7 @@ import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.BalanceAmounts;
+import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.InflightSettlement;
 import com.jblink.ledger.service.domain.ServerOwnedFlags;
 import com.jblink.ledger.service.domain.TransactionHash;
@@ -49,7 +50,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class InflightActionWriter {
 
   static final String AGGREGATE_TRANSACTION = "transaction";
-  static final String AGGREGATE_BALANCE = "balance";
 
   /** What {@link #settle} wrote, or found already written ({@code replayed}). */
   public record Settled(Transaction child, boolean replayed) {}
@@ -62,6 +62,7 @@ public class InflightActionWriter {
   private final OutboxProperties outboxProperties;
   private final IdGenerator ids;
   private final Clock clock;
+  private final LedgerEvents ledgerEvents;
 
   public InflightActionWriter(
       TransactionRepository transactions,
@@ -71,7 +72,9 @@ public class InflightActionWriter {
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
       IdGenerator ids,
-      Clock clock) {
+      Clock clock,
+      LedgerEvents ledgerEvents) {
+    this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.inflight = inflight;
     this.balances = balances;
@@ -149,7 +152,8 @@ public class InflightActionWriter {
       dst = InflightSettlement.releaseCredit(dst, x);
     }
     // Rows are written in lock order, as TransactionWriter does.
-    List.of(new Write(source, src), new Write(destination, dst)).stream()
+    List<Write> writes = List.of(new Write(source, src), new Write(destination, dst));
+    writes.stream()
         .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
         .forEach(InflightActionWriter.this::update);
 
@@ -169,6 +173,14 @@ public class InflightActionWriter {
       throw e;
     }
     events(child, action);
+    // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
+    ledgerEvents.monitorEvaluations(
+        child.transactionId(),
+        writes.stream()
+            .map(w ->
+                BalanceSnapshot.of(
+                    w.balance().getBalanceId(), w.balance().getVersion() + 1, w.amounts()))
+            .toList());
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 
@@ -209,7 +221,10 @@ public class InflightActionWriter {
         metaData);
   }
 
-  /** {@code transaction.applied} / {@code transaction.void} and one monitor run per balance. */
+  /**
+   * {@code transaction.applied} / {@code transaction.void}; the monitor runs are written by {@link
+   * LedgerEvents#monitorEvaluations} (ticket 28).
+   */
   private void events(PreparedTransaction child, InflightAction action) {
     String event = action == InflightAction.COMMIT ? "transaction.applied" : "transaction.void";
     Map<String, Object> webhook = new LinkedHashMap<>();
@@ -223,18 +238,6 @@ public class InflightActionWriter {
         child.transactionId(),
         webhook,
         outboxProperties.maxAttempts());
-    for (String balanceId : List.of(child.source(), child.destination())) {
-      Map<String, Object> monitor = new LinkedHashMap<>();
-      monitor.put("balance_id", balanceId);
-      monitor.put("transaction_id", child.transactionId());
-      outbox.insert(
-          OutboxEventType.MONITOR_EVAL.name(),
-          AGGREGATE_BALANCE,
-          balanceId,
-          child.transactionId() + ":" + balanceId,
-          monitor,
-          outboxProperties.maxAttempts());
-    }
   }
 
   private record Write(BalanceEntity balance, BalanceAmounts amounts) {}

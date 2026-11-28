@@ -14,6 +14,7 @@ import com.jblink.ledger.service.SiblingFailurePolicy;
 import com.jblink.ledger.service.config.CoalescingProperties;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.BalanceAmounts;
+import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.outbox.OutboxEventType;
@@ -228,6 +229,20 @@ public class QueuedBatchWriter {
     appliedRows.add(leaderCopy);
     appliedRows.addAll(appliedCopies);
     ledgerEvents.transactions(appliedRows);
+    // Ticket 28: one monitor evaluation per balance the batch wrote, as of the batch's write.
+    ledgerEvents.monitorEvaluations(
+        null,
+        updates.stream()
+            .map(u ->
+                BalanceSnapshot.of(
+                    u.balanceId(),
+                    u.version() + 1,
+                    new BalanceAmounts(
+                        u.creditBalance(),
+                        u.debitBalance(),
+                        u.inflightCreditBalance(),
+                        u.inflightDebitBalance())))
+            .toList());
 
     List<Long> eventIds = new ArrayList<>();
     for (PreparedTransaction copy : rejectedCopies) {
