@@ -1,14 +1,14 @@
 package com.jblink.ledger.integration.account;
 
+import com.jblink.ledger.integration.net.HttpClients;
 import com.jblink.ledger.service.AccountNumberGenerator;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -42,14 +42,9 @@ public class HttpAccountNumberGenerator implements AccountNumberGenerator {
   public HttpAccountNumberGenerator(
       RestClient.Builder builder, AccountNumberGenerationProperties properties) {
     this.properties = properties;
-    HttpClient http =
-        HttpClient.newBuilder()
-            .connectTimeout(properties.httpService().timeout())
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
-    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
-    factory.setReadTimeout(properties.httpService().timeout());
-    this.client = builder.clone().requestFactory(factory).build();
+    Duration timeout = properties.httpService().timeout();
+    this.client =
+        builder.clone().requestFactory(HttpClients.requestFactory(timeout, timeout)).build();
   }
 
   @Override

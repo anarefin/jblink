@@ -1,5 +1,6 @@
 package com.jblink.ledger.integration.search;
 
+import com.jblink.ledger.integration.net.HttpClients;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -40,7 +41,7 @@ public class TypesenseClient implements DocumentImporter, DocumentDeleter {
     this.base = baseUrl.trim().replaceAll("/+$", "");
     this.adminKey = adminKey;
     this.timeout = timeout;
-    this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
+    this.http = HttpClients.jdk(timeout);
   }
 
   /** The collection's schema, or empty when it does not exist. */
