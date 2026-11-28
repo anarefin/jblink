@@ -538,6 +538,118 @@ class BulkTransactionServiceIT {
         .isEqualTo(BulkResult.PROCESSING);
   }
 
+  // Blnk QueueTransaction (transaction_queue.go): a split item records one item per leg, each
+  // under the batch with the item's sequence, referenced <ref>_<n>.
+  @Test
+  void aSyncBatchAppliesEachLegOfASplitItem() {
+    String a = balance("USD");
+    String b = balance("USD");
+    NewSplitTransaction split = splitItem("60", src, true, dist(a, "50%"), dist(b, "left"));
+
+    BulkResult result =
+        submitWithSplits(false, true, split.transaction(), split, pay("5", src, dst, true));
+
+    assertThat(result.status()).isEqualTo(BulkResult.APPLIED);
+    assertThat(result.transactionCount()).isEqualTo(2);
+    assertThat(items(result.batchId()))
+        .containsExactly("APPLIED|1|3000", "APPLIED|1|3000", "APPLIED|2|500");
+    assertThat(children(result.batchId()))
+        .contains(
+            "APPLIED|" + split.transaction().reference() + "_1",
+            "APPLIED|" + split.transaction().reference() + "_2");
+    assertThat(balanceOf(a)).isEqualTo(BigInteger.valueOf(3_000));
+    assertThat(balanceOf(b)).isEqualTo(BigInteger.valueOf(3_000));
+  }
+
+  @Test
+  void aQueuedBatchQueuesEachLegOfASplitItem() {
+    String a = balance("USD");
+    String b = balance("USD");
+    NewSplitTransaction split = splitItem("60", src, false, dist(a, "50%"), dist(b, "left"));
+
+    BulkResult result = submitWithSplits(false, false, split.transaction(), split);
+
+    assertThat(items(result.batchId())).containsExactly("QUEUED|1|3000", "QUEUED|1|3000");
+    for (String id : itemIds(result.batchId())) {
+      assertThat(process(id).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    }
+    assertThat(balanceOf(a)).isEqualTo(BigInteger.valueOf(3_000));
+    assertThat(balanceOf(b)).isEqualTo(BigInteger.valueOf(3_000));
+  }
+
+  // BK-4 across legs: a later failing item rolls back every leg of an earlier split item, and a
+  // failing leg rolls back the legs and items before it.
+  @Test
+  void anAtomicBatchRollsBackTheLegsOfItsSplitItems() {
+    String a = balance("USD");
+    String b = balance("USD");
+    String euro = balance("EUR");
+    NewSplitTransaction split = splitItem("60", src, true, dist(a, "50%"), dist(b, "left"));
+    BulkResult failed =
+        submitWithSplits(true, true, split.transaction(), split, pay("500", src, dst, true));
+    assertThat(Objects.requireNonNull(failed.failure()).message())
+        .contains("2 applied transaction(s) from this batch have been refunded");
+    assertThat(balanceOf(a)).isZero();
+    assertThat(balanceOf(b)).isZero();
+    assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
+
+    NewSplitTransaction mixed = splitItem("40", src, true, dist(a, "50%"), dist(euro, "left"));
+    NewTransaction first = pay("10", src, dst, true);
+    BulkResult legFailed = submitWithSplits(true, true, first, mixed.transaction(), mixed);
+    assertThat(Objects.requireNonNull(legFailed.failure()).code())
+        .isEqualTo(ErrorCode.TXN_VALIDATION_ERROR);
+    assertThat(balanceOf(a)).isZero();
+    assertThat(balanceOf(dst)).isZero();
+    assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
+  }
+
+  // BK-4 on the queued path: a worker rejection of one leg rolls back the batch's other legs.
+  @Test
+  void aRejectedLegRollsBackItsQueuedAtomicBatch() {
+    String a = balance("USD");
+    String b = balance("USD");
+    NewSplitTransaction split = splitItem("60", src, false, dist(a, "50%"), dist(b, "left"));
+    BulkResult result =
+        submitWithSplits(true, false, split.transaction(), split, pay("500", src, dst));
+    List<String> ids = itemIds(result.batchId());
+    assertThat(ids).hasSize(3);
+
+    assertThat(process(ids.get(0)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(process(ids.get(1)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(process(ids.get(2)).kind()).isEqualTo(TaskOutcome.Kind.FAILED);
+    as(() -> rejecter.reject(task(ids.get(2)), "insufficient funds", "insufficient_funds"));
+
+    assertThat(balanceOf(a)).isZero();
+    assertThat(balanceOf(b)).isZero();
+    assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
+  }
+
+  private BulkResult submitWithSplits(boolean atomic, boolean skipQueue, Object... entries) {
+    List<NewTransaction> items = new ArrayList<>();
+    Map<Integer, NewSplitTransaction> splitItems = new java.util.HashMap<>();
+    for (Object entry : entries) {
+      if (entry instanceof NewSplitTransaction s) {
+        splitItems.put(items.size() - 1, s);
+      } else {
+        items.add((NewTransaction) entry);
+      }
+    }
+    return as(() ->
+        bulk.submit(new NewBulkTransaction(items, false, atomic, false, skipQueue, splitItems)));
+  }
+
+  private static NewSplitTransaction splitItem(
+      String amount, String from, boolean skipQueue, Distribution... destinations) {
+    return new NewSplitTransaction(
+        TransactionServiceIT.txn(amount, from, "").skipQueue(skipQueue).build(),
+        List.of(),
+        List.of(destinations));
+  }
+
+  private static NewTransaction pay(String amount, String from, String to, boolean skipQueue) {
+    return TransactionServiceIT.txn(amount, from, to).skipQueue(skipQueue).build();
+  }
+
   // Ruling carry-over (Blnk transaction_queue.go:281): an atomic split rolls back its legs.
   @Test
   void anAtomicSplitRollsBackItsEarlierLegsWhenALegFails() {

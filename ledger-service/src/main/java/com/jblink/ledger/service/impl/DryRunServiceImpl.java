@@ -758,12 +758,38 @@ public class DryRunServiceImpl implements DryRunService {
         continue;
       }
       PreviewBalances set = cumulative ? shared : new PreviewBalances();
+      NewSplitTransaction split = request.split(i);
       try {
         PreparedTransaction p = preparer.prepare(item, finalStatus(item.inflight()));
         d.amounts(p.preciseAmount(), p.precision());
         Map<String, BalanceAmounts> before = cumulative ? set.amountsById() : Map.of();
-        String[] pair = single(set, p, item.skipQueue(), true, seen);
-        d.balances = cumulative ? step(set, before, pair) : set.projections();
+        if (split != null) {
+          // A split item is recorded one item per leg (03 §11 as built), as the split path does.
+          NewSplitTransaction splitItem =
+              new NewSplitTransaction(item, split.sources(), split.destinations());
+          List<Leg> legs = SplitLegs.allocate(p, splitItem);
+          boolean onSources = SplitLegs.onSources(splitItem);
+          if (item.skipQueue()) {
+            splitSync(d, set, p, legs, onSources);
+          } else {
+            splitQueued(d, p, legs, onSources);
+          }
+          if (cumulative) {
+            Map<String, BalanceAmounts> after = set.amountsById();
+            String[] touched =
+                after.entrySet().stream()
+                    .filter(e -> !e.getValue().equals(before.get(e.getKey())))
+                    .map(Map.Entry::getKey)
+                    .toArray(String[]::new);
+            d.balances = step(set, before, touched);
+            if (!d.wouldApply) {
+              stoppedAt = i;
+            }
+          }
+        } else {
+          String[] pair = single(set, p, item.skipQueue(), true, seen);
+          d.balances = cumulative ? step(set, before, pair) : set.projections();
+        }
       } catch (LedgerException e) {
         d.reject(e);
         d.balances = cumulative ? List.of() : set.unchanged();

@@ -118,20 +118,65 @@ class BulkTransactionsIT {
         .statusCode(400)
         .body("error_detail.code", equalTo("TXN_INVALID_AMOUNT"));
 
+    // A split item is held to the split rules (SP-2).
     Map<String, Object> split = item(src, "", 10);
     split.remove("destination");
     split.put("destinations", List.of(Map.of("identifier", dst, "distribution", "left")));
+    split.put("sources", List.of(Map.of("identifier", src, "distribution", "left")));
     bulk(Map.of("skip_queue", true, "transactions", List.of(split)))
         .statusCode(400)
         .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"))
         .body("error", nullValue())
-        .body("errors.'transactions[0]'", containsString("not supported in a bulk request"));
+        .body("errors.'transactions[0].source'", containsString("not both"));
 
     // A dry run is held to the same rules: an invalid item is still 400 (ticket 25).
     bulk(Map.of("dry_run", true, "transactions", List.of(split)))
         .statusCode(400)
-        .body("errors.'transactions[0]'", containsString("not supported in a bulk request"));
+        .body("errors.'transactions[0].source'", containsString("not both"));
     balanceOf(dst).body("balance", equalTo(0));
+  }
+
+  // Blnk QueueTransaction: a split item is recorded as one item per leg under the batch, sync and
+  // queued, and a dry run previews its legs.
+  @Test
+  void aSplitItemIsRecordedOneItemPerLeg() {
+    String other = balance();
+    Map<String, Object> split = item(src, "", 60);
+    split.remove("destination");
+    split.put(
+        "destinations",
+        List.of(
+            Map.of("identifier", dst, "distribution", "50%"),
+            Map.of("identifier", other, "distribution", "left")));
+
+    bulk(Map.of("dry_run", true, "skip_queue", true, "transactions", List.of(split)))
+        .statusCode(200)
+        .body("would_apply", equalTo(true))
+        .body("results[0].legs.size()", equalTo(2));
+    balanceOf(dst).body("balance", equalTo(0));
+
+    String batch =
+        bulk(Map.of("skip_queue", true, "transactions", List.of(split)))
+            .statusCode(201)
+            .body("transaction_count", equalTo(1))
+            .extract()
+            .path("batch_id");
+    as().get("/transactions/reference/" + split.get("reference") + "_1")
+        .then()
+        .statusCode(200)
+        .body("parent_transaction", equalTo(batch))
+        .body("meta_data.sequence", equalTo(1));
+    balanceOf(dst).body("balance", equalTo(3_000));
+    balanceOf(other).body("balance", equalTo(3_000));
+
+    Map<String, Object> queued = new HashMap<>(split);
+    queued.put("reference", "bulk_item_" + UUID.randomUUID());
+    queued.put("amount", 20);
+    bulk(Map.of("atomic", true, "transactions", List.of(queued))).statusCode(201);
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> balanceOf(other).extract().<Integer>path("balance") == 4_000);
+    balanceOf(dst).body("balance", equalTo(4_000));
   }
 
   // TestBulkMissingBalanceReportsBalanceNotFound: the item's own code, batch_id at the top.

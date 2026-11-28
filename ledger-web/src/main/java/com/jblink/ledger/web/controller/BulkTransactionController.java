@@ -8,6 +8,7 @@ import com.jblink.ledger.service.DryRunService;
 import com.jblink.ledger.service.config.BulkProperties;
 import com.jblink.ledger.service.model.BulkResult;
 import com.jblink.ledger.service.model.NewBulkTransaction;
+import com.jblink.ledger.service.model.NewSplitTransaction;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.web.dto.request.BulkTransactionRequest;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
@@ -19,6 +20,7 @@ import com.jblink.ledger.web.mapper.TransactionMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,8 +50,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class BulkTransactionController {
 
   static final String STARTED = "Bulk transaction processing started";
-  static final String SPLIT_UNSUPPORTED =
-      "split transactions (sources or destinations) are not supported in a bulk request";
 
   private final BulkTransactionService bulk;
   private final DryRunService dryRuns;
@@ -84,13 +84,22 @@ public class BulkTransactionController {
           ErrorCode.TXN_BULK_LIMIT_EXCEEDED, "too many transactions; max is " + maxItems, null);
     }
     List<NewTransaction> transactions = new ArrayList<>(items.size());
+    Map<Integer, NewSplitTransaction> splits = new HashMap<>();
     for (int i = 0; i < items.size(); i++) {
       RecordTransactionRequest item = items.get(i);
       ResponseEntity<?> invalid = validate(i, item, Boolean.TRUE.equals(request.dryRun()));
       if (invalid != null) {
         return invalid;
       }
-      transactions.add(TransactionMapper.toModel(Objects.requireNonNull(item)));
+      RecordTransactionRequest valid = Objects.requireNonNull(item);
+      if (TransactionMapper.isSplit(valid)) {
+        // Blnk QueueTransaction: recorded as one item per leg (03 §11 as built).
+        NewSplitTransaction split = TransactionMapper.toSplitModel(valid);
+        splits.put(i, split);
+        transactions.add(split.transaction());
+      } else {
+        transactions.add(TransactionMapper.toModel(valid));
+      }
     }
     NewBulkTransaction batch =
         new NewBulkTransaction(
@@ -98,7 +107,8 @@ public class BulkTransactionController {
             Boolean.TRUE.equals(request.inflight()),
             Boolean.TRUE.equals(request.atomic()),
             Boolean.TRUE.equals(request.runAsync()),
-            Boolean.TRUE.equals(request.skipQueue()));
+            Boolean.TRUE.equals(request.skipQueue()),
+            splits);
     if (Boolean.TRUE.equals(request.dryRun())) {
       // 03 §10: validated like a real batch above, then projected; nothing is written.
       return ResponseEntity.ok(PreviewMapper.toResponse(dryRuns.bulk(batch)));
@@ -156,9 +166,6 @@ public class BulkTransactionController {
             (a, b) -> a + ", " + b);
       }
       return invalid(index, code, errors);
-    }
-    if (TransactionMapper.isSplit(item)) {
-      return invalid(index, ErrorCode.TXN_VALIDATION_ERROR, Map.of(prefix, SPLIT_UNSUPPORTED));
     }
     if (Boolean.TRUE.equals(item.dryRun()) && !dryRun) {
       // Never ignored: an item's dry_run on a real batch would otherwise be written for real.
