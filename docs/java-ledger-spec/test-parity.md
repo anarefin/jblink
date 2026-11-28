@@ -87,3 +87,20 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestListAPIKeys_Success`, `TestListAPIKeys_EmptyResult` | `ApiKeyServiceIT.listReturnsTheOwnersKeysNewestFirst` | Ported |
 | `*_DatabaseError`, `TestListAPIKeys_ScanError` | Not applicable: sqlmock driver failures; real PostgreSQL is used | — |
 | Tenant isolation (RLS) | `ApiKeyIsolationIT` | New (10 §6) |
+
+## `api/middleware/metrics_security_test.go` (ticket 05)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestMetricsAuth_TokenMatrix` (all 19 rows, same names) | `MetricsBearerTokenFilterTest.tokenMatrix`; over HTTP `ObservabilityIT.metricsWithoutATokenIs401TokenRequired`, `metricsWithAWrongTokenIs401InvalidBearerToken`, `theRightTokenScrapesHttpJvmAndHikariMetrics`, `MetricsLockdownIT` | Ported. "Secure off" means `secure=false` under profile `local` (07 §4.1) |
+| `TestMetricsAuth_TokenInQueryStringIsNotAccepted` | `MetricsBearerTokenFilterTest.tokenInQueryStringIsNotAccepted`, `ObservabilityIT.aTokenInTheQueryStringIsNotAccepted` | Ported |
+| `TestMetricsAuthHandler_TokenMatrix` | Covered by `tokenMatrix`: the worker's monitoring port serves the same Actuator endpoint behind the same filter chain | Ported |
+| `TestMetricsAuthHandler_LockdownResponseIsJSON` | `MetricsBearerTokenFilterTest.lockdownResponseIsTheBlnkJsonEnvelope` | Ported (the envelope adds `details: null`, 06 §1) |
+| `TestSecurityHeaders_*`, `TestRateLimitMiddleware_*` | Security headers: ticket 02 (`HttpHardeningTest`); rate limits: their own ticket | — |
+
+## `api/api_logging_test.go` (ticket 05)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestLogrusAccessLoggerDropsQueryString` | `ObservabilityIT.aRequestsLogLinesCarryItsRequestIdTenantPrincipalAndTraceIds` | Ported, plus the 09 §2 MDC keys (`request_id`, `tenant_id`, `principal`, `trace_id`, `span_id`) |
+| (new) no credential in logs | `ObservabilityIT.noCredentialEverReachesTheLogs` | New (09 §2, 10 §4) |

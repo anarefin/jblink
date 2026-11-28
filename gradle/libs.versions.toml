@@ -15,6 +15,7 @@ errorprone-plugin = "5.2.0"
 errorprone = "2.53.0"
 nullaway = "0.14.4"
 rest-assured = "6.3.0"
+datasource-micrometer = "2.3.0"
 
 [libraries]
 redisson-starter = { module = "org.redisson:redisson-spring-boot-starter", version.ref = "redisson" }
@@ -36,6 +37,7 @@ errorprone-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", versi
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 rest-assured = { module = "io.rest-assured:rest-assured", version.ref = "rest-assured" }
+datasource-micrometer = { module = "net.ttddyy.observation:datasource-micrometer-spring-boot", version.ref = "datasource-micrometer" }
 testcontainers-redis = { module = "com.redis:testcontainers-redis" }
 dependency-management-plugin = { module = "io.spring.gradle:dependency-management-plugin", version.ref = "spring-dependency-management" }
 

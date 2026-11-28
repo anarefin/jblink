@@ -77,6 +77,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       mapped.put("spring.servlet.multipart.max-file-size", size);
       mapped.put("spring.servlet.multipart.max-request-size", size);
     }
+    mapObservability(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -104,6 +105,40 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
         "jdbc:postgresql://" + m.group("host") + ":" + port + "/" + m.group("database") + query);
     putDecoded(mapped, "spring.datasource.username", m.group("user"));
     putDecoded(mapped, "spring.datasource.password", m.group("password"));
+  }
+
+  /**
+   * 09 §1.1: the metrics token, OTLP export ({@code BLNK_ENABLE_OBSERVABILITY}; the spec's {@code
+   * management.tracing.enabled} is gone in Boot 4 and is honoured here under its old name) to the
+   * OTLP/HTTP base URL {@code BLNK_MONITORING_DSN}, and the Typesense address.
+   */
+  private static void mapObservability(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String token = environment.getProperty("BLNK_METRICS_BEARER_TOKEN");
+    if (token != null && !token.isBlank()) {
+      mapped.put("ledger.security.metrics-bearer-token", token.trim());
+    }
+    String observability = environment.getProperty("BLNK_ENABLE_OBSERVABILITY");
+    if (observability == null || observability.isBlank()) {
+      observability = environment.getProperty("management.tracing.enabled");
+    }
+    if (observability != null && !observability.isBlank()) {
+      mapped.put("management.tracing.export.otlp.enabled", observability.trim());
+      mapped.put("management.otlp.metrics.export.enabled", observability.trim());
+    }
+    String dsn = environment.getProperty("BLNK_MONITORING_DSN");
+    if (dsn != null && !dsn.isBlank()) {
+      String base = dsn.trim().replaceAll("/+$", "");
+      if (!base.contains("://")) {
+        base = "http://" + base;
+      }
+      mapped.put("management.opentelemetry.tracing.export.otlp.endpoint", base + "/v1/traces");
+      mapped.put("management.otlp.metrics.export.url", base + "/v1/metrics");
+    }
+    String typesense = environment.getProperty("BLNK_TYPESENSE_DNS");
+    if (typesense != null && !typesense.isBlank()) {
+      mapped.put("ledger.search.typesense.url", typesense.trim());
+    }
   }
 
   private static void mapRedis(String value, Map<String, Object> mapped) {

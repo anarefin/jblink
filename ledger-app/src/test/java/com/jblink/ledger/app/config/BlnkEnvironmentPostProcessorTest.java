@@ -160,6 +160,64 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
+  void mapsTheMetricsBearerToken() {
+    StandardEnvironment env = environment(Map.of("BLNK_METRICS_BEARER_TOKEN", "scrape-token"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.security.metrics-bearer-token")).isEqualTo("scrape-token");
+  }
+
+  @Test
+  void enableObservabilityTurnsOnOtlpExportToTheMonitoringDsn() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_ENABLE_OBSERVABILITY", "true",
+                "BLNK_MONITORING_DSN", "http://otel-collector:4318/"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("management.tracing.export.otlp.enabled")).isEqualTo("true");
+    assertThat(env.getProperty("management.otlp.metrics.export.enabled")).isEqualTo("true");
+    assertThat(env.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"))
+        .isEqualTo("http://otel-collector:4318/v1/traces");
+    assertThat(env.getProperty("management.otlp.metrics.export.url"))
+        .isEqualTo("http://otel-collector:4318/v1/metrics");
+  }
+
+  @Test
+  void aMonitoringDsnWithoutASchemeIsHttp() {
+    StandardEnvironment env = environment(Map.of("BLNK_MONITORING_DSN", "collector:4318"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"))
+        .isEqualTo("http://collector:4318/v1/traces");
+    assertThat(env.getProperty("management.tracing.export.otlp.enabled")).isNull();
+  }
+
+  @Test
+  void theSpecsManagementTracingEnabledNameAlsoTurnsOnTheExport() {
+    StandardEnvironment env = environment(Map.of());
+    env.getPropertySources()
+        .addFirst(new MapPropertySource("test", Map.of("management.tracing.enabled", "true")));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("management.tracing.export.otlp.enabled")).isEqualTo("true");
+  }
+
+  @Test
+  void mapsTheTypesenseAddress() {
+    StandardEnvironment env = environment(Map.of("BLNK_TYPESENSE_DNS", "http://typesense:8108"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.search.typesense.url")).isEqualTo("http://typesense:8108");
+  }
+
+  @Test
   void addsNothingWhenNoBlnkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());
     int before = env.getPropertySources().size();

@@ -15,6 +15,12 @@ public sealed interface Caller extends Principal {
     public String getName() {
       return "master_key";
     }
+
+    /** The log label (the MDC {@code principal}). */
+    @Override
+    public String toString() {
+      return getName();
+    }
   }
 
   /**
@@ -32,6 +38,12 @@ public sealed interface Caller extends Principal {
     @Override
     public String getName() {
       return apiKeyId;
+    }
+
+    /** The log label (the MDC {@code principal}): the key id, never the key. */
+    @Override
+    public String toString() {
+      return getName();
     }
   }
 }

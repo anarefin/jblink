@@ -30,7 +30,7 @@ server:
 logging:
   pattern:
     # The request ID (API-9) is in the MDC for the whole request.
-    correlation: "[%X{traceId:-},%X{spanId:-},request_id=%X{request_id:-}] "
+    correlation: "[%X{trace_id:-},%X{span_id:-},request_id=%X{request_id:-}] "
 
 spring:
   application:
@@ -70,19 +70,45 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        # /actuator/prometheus (aliased as /metrics) needs the metrics bearer token (07 §7).
+        include: health,prometheus
   endpoint:
     health:
       probes:
         enabled: true
-  # BLNK_ENABLE_OBSERVABILITY defaults to false: no OTLP export until it is configured.
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          # typesense joins when ledger.search.typesense.url is set; ticket 13 adds outboxLag.
+          include: readinessState,db,redis
+          show-components: always
+  # Spans are always created (trace_id / span_id in every request's logs, W3C propagation);
+  # BLNK_ENABLE_OBSERVABILITY turns on the OTLP export to BLNK_MONITORING_DSN (09 §1.1, §2).
   tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      type: W3C
     export:
-      enabled: false
+      otlp:
+        enabled: false
   otlp:
     metrics:
       export:
         enabled: false
   logging:
     export:
-      enabled: false
+      otlp:
+        enabled: false
+
+---
+# 09 §2: structured JSON logs everywhere but the laptop.
+spring:
+  config:
+    activate:
+      on-profile: "!local"
+logging:
+  structured:
+    format:
+      console: ecs
