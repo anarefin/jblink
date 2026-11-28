@@ -355,3 +355,30 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) per-tenant `insufficient_fund_retries` (09 §1) | `RetryRejectPolicyIT.aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive` | New |
 | (new) rejection is idempotent (CG-2) | `QueuedTransactionRejecterIT.aTaskAlreadySettledIsNotRejectedAgain`, `aTaskWithoutAQueuedParentCannotBeRejected` | New |
 | (new) retry backoff | `RetryBackoffTest` | New (base 1 s, max 5 min, jitter) |
+
+## `transaction_refunds_options_test.go`, `transaction_refunds_batch_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` and `api/transaction_refund_idempotence_test.go` refund cases (ticket 22)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRefundReference` | `RefundsTest.theReferenceIsTheOriginalIdWithTheRefundSuffix` | Ported |
+| `TestPrepareRefundInheritsWithoutOptions`, `TestPrepareRefundKeepsSkipQueueBehaviour` | `RefundsTest.aRefundReversesTheOriginalAndInheritsItsDescriptionAndMetadata`, `skipQueueIsTheCallersChoice` | Ported |
+| `TestPrepareRefundAppliesDescription`, `TestPrepareRefundEmptyOverridesAreIgnored` | `RefundsTest.aDescriptionReplacesTheOriginalsAndABlankOneIsIgnored` | Ported |
+| `TestPrepareRefundMergesMetaData`, `TestPrepareRefundDoesNotMutateOriginalMetaData` | `RefundsTest.metadataIsMergedOverTheOriginalsWithNewKeysWinning`, `RefundServiceIT.theDescriptionAndMetadataOptionsApply` | Ported |
+| `TestPrepareRefundCanOverrideInheritedInflight` | `RefundsTest.serverOwnedFlagsAreRewrittenFromTheRefundsOwnFlags` | Ported; the stored flags are server-owned (D-9), as Blnk's later `setTransactionMetadata` makes them |
+| `TestPrepareRefundVoidOriginalStaysInflight` | `RefundsTest.theRefundOfAVoidIsInflight`, `RefundServiceIT.theRefundOfAVoidIsInflight` | Ported |
+| `TestReconcileRefundBatchResults`, `TestNonSkippableRefundBatchErrors` | `RefundsTest.aParentRefund*`, `aFatalLegFailureIsTheAnswerAndAPartialRefundIsAConflict` | Ported; a partial refund with a fatal leg is `GEN_CONFLICT` by code (D-3) |
+| `TestStandardTransactionRefund`, `TestRefundTransaction_RestoresSourceBalance`, `_DeterministicReference` | `RefundServiceIT.aSyncRefundOfAnAppliedTransactionMovesTheMoneyBack`, `RefundsIT.aSyncRefundMovesTheMoneyBackOnceAndASecondIs409` | Ported |
+| `TestRefundWorkerFullFlow`, `TestRefundWorkerWithOptions` | `RefundServiceIT.aRefundIsQueuedByDefaultAndAppliedByTheWorker`, `RefundWorkerIT` | Ported |
+| `TestRefundAlreadyRefundedTransaction`, `TestRefundTransaction_DoubleRefund`, `TestRefundTwiceDoesNotReverseTheRefund` | `RefundServiceIT.aSecondRefundIsRefusedAndDoesNotMoveMoney`, `RefundsIT.aSyncRefundMovesTheMoneyBackOnceAndASecondIs409` | Ported |
+| `TestRefundTransaction_NonexistentFails` | `RefundServiceIT.anUnknownOrForeignTransactionIsNotFound`, `RefundsIT.anotherTenantsTransactionIsNotFound` | Ported |
+| `TestRefundTransaction_RejectedTransactionFails`, `_RejectsNonRefundableStatus` | `RefundServiceIT.anInflightOrRejectedTransactionCannotBeRefunded`, `RefundsIT.unknownNonRefundableAndMalformedRequestsAreRefused` | Ported |
+| `TestRefundTransaction_ConcurrentSingleWinner` | `RefundServiceIT.concurrentRefundsOfOneTransactionApplyOnce`, `RefundsIT.concurrentRefundsOverHttpApplyOnce` | Ported |
+| `TestRefundQueuedThenRepeatDoesNotMoveBalances` | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundOfAnAppliedQueuedTransactionRefundsItsQueueCopy` | Ported; a QUEUED row and its queue copy are one refund unit |
+| `TestRefundStillRefundsSplitLegs`, `TestRefundParentCompletesAfterOneSplitLegRefunded` | `RefundServiceIT.refundingASplitRefundsEveryLegAndSkipsLegsAlreadyRefunded`, `RefundsIT.refundingASplitParentRefundsEveryLeg` | Ported (10 §4 "refund of a split") |
+| `TestRefundParentCompletesAfterOneSplitLegRefundedQueued` | `RefundServiceIT.refundingAQueuedSplitRefundsTheAppliedLegCopies`, `RefundWorkerIT.aQueuedSplitIsRefundedThroughTheQueue` | Ported; legs are found by `parent_transaction`, never `meta_data` |
+| `TestRefundWithoutBodyStillWorks` | `RefundsIT.aRefundWithoutABodyIsQueued` | Ported |
+| `TestGetRefundableTransactionsByParentID_*`, `TestIsTransactionRefunded_*` (sqlmock) | Covered by the `RefundServiceIT` scenarios against PostgreSQL | Not applicable (no SQL mocks) |
+| `TestDryRunRefundProjectsReversal` | Ticket 25; `RefundServiceIT.aDryRunIsRefusedUntilItIsSupported` keeps the hook | Pending (ticket 25) |
+| `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 | Pending |
+| (new) a refund queued behind a QUEUED original waits for it and is rejected with it (CG-4) | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundBehindARejectedOriginalIsRejected`, `RefundWorkerIT.aRefundRightBehindItsQueuedOriginalIsAppliedAfterIt` | New |
+| (new) `transactions:write` scope (07 §5) | `RefundsIT.aReadOnlyKeyCannotRefund` | New |
