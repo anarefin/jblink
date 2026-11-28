@@ -1,0 +1,109 @@
+# Laptop deployment of the ledger (09 §5, A-13). `docker compose up` starts PostgreSQL 18,
+# Redis 8 (AOF everysec), MinIO, the one-shot migrate job and the ledger app (api + worker
+# profiles). Typesense is available with `--profile search`.
+#
+# The passwords below are laptop-only defaults; override them via environment variables or a
+# git-ignored `.env` file. Infrastructure ports are bound to loopback (127.0.0.1) only.
+name: jblink-ledger
+
+x-ledger-env: &ledger-env
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledger
+  SPRING_DATASOURCE_USERNAME: ledger_app
+  SPRING_DATASOURCE_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
+  SPRING_DATA_REDIS_URL: redis://redis:6379
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_dev}
+      LEDGER_OWNER_PASSWORD: ${LEDGER_OWNER_PASSWORD:-ledger_owner_dev}
+    volumes:
+      # postgres:18 keeps its data under /var/lib/postgresql/18/docker: mount the parent.
+      - postgres-data:/var/lib/postgresql
+      - ./ops/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ledger"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.12
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    # MinIO stopped publishing community images on Docker Hub and Quay; Chainguard's build is
+    # pinned by digest.
+    image: cgr.dev/chainguard/minio:latest@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ledger}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+
+  typesense:
+    image: typesense/typesense:30.2
+    profiles: ["search"]
+    command: ["--data-dir", "/data", "--api-key", "${TYPESENSE_API_KEY:-ledger_typesense_dev}"]
+    volumes:
+      - typesense-data:/data
+    ports:
+      - "127.0.0.1:8108:8108"
+
+  # Applies the Flyway migrations as ledger_owner, then exits. The app waits for it to succeed.
+  ledger-migrate:
+    build: .
+    image: jblink/ledger:local
+    command: ["--ledger.command=migrate"]
+    environment:
+      <<: *ledger-env
+      SPRING_FLYWAY_USER: ledger_owner
+      SPRING_FLYWAY_PASSWORD: ${LEDGER_OWNER_PASSWORD:-ledger_owner_dev}
+      LEDGER_DB_APP_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
+      LEDGER_DB_ADMIN_PASSWORD: ${LEDGER_DB_ADMIN_PASSWORD:-ledger_admin_dev}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  ledger:
+    build: .
+    image: jblink/ledger:local
+    environment:
+      <<: *ledger-env
+      SPRING_PROFILES_ACTIVE: api,worker
+    ports:
+      - "5001:5001"
+    depends_on:
+      ledger-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  typesense-data:

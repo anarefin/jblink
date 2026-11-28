@@ -1,0 +1,105 @@
+package com.jblink.ledger.app.config;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.EnvironmentPostProcessor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
+import org.springframework.core.Ordered;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.StandardEnvironment;
+
+/**
+ * Maps legacy Blnk {@code BLNK_*} environment variables onto Spring properties (09 §1.1), so a Blnk
+ * {@code .env} file keeps working.
+ *
+ * <p>The mapped values sit directly below the OS environment: native names ({@code SERVER_PORT},
+ * {@code SPRING_DATASOURCE_URL}, {@code LEDGER_…}), system properties and command-line arguments
+ * win, while the mapped values still beat the defaults in {@code application.yml}. Values are never
+ * logged. Later tickets add their own mappings here.
+ */
+public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
+
+  static final String PROPERTY_SOURCE_NAME = "blnkLegacyEnvironment";
+
+  private static final Pattern POSTGRES_DSN =
+      Pattern.compile(
+          "^postgres(?:ql)?://(?:(?<user>[^:@/]*)(?::(?<password>[^@/]*))?@)?"
+              + "(?<host>[^:/?]+)(?::(?<port>\\d+))?/(?<database>[^?]+)(?<query>\\?.*)?$");
+
+  @Override
+  public int getOrder() {
+    return ConfigDataEnvironmentPostProcessor.ORDER + 1;
+  }
+
+  @Override
+  public void postProcessEnvironment(
+      ConfigurableEnvironment environment, SpringApplication application) {
+    Map<String, Object> mapped = new LinkedHashMap<>();
+    String port = environment.getProperty("BLNK_SERVER_PORT");
+    if (port != null && !port.isBlank()) {
+      mapped.put("server.port", port.trim());
+    }
+    String dsn = environment.getProperty("BLNK_DATA_SOURCE_DNS");
+    if (dsn != null && !dsn.isBlank()) {
+      mapDataSource(dsn.trim(), mapped);
+    }
+    String redis = environment.getProperty("BLNK_REDIS_DNS");
+    if (redis != null && !redis.isBlank()) {
+      mapRedis(redis.trim(), mapped);
+    }
+    if (mapped.isEmpty()) {
+      return;
+    }
+    MapPropertySource source = new MapPropertySource(PROPERTY_SOURCE_NAME, mapped);
+    MutablePropertySources sources = environment.getPropertySources();
+    if (sources.contains(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME)) {
+      sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source);
+    } else {
+      sources.addLast(source);
+    }
+  }
+
+  private static void mapDataSource(String dsn, Map<String, Object> mapped) {
+    Matcher m = POSTGRES_DSN.matcher(dsn);
+    if (!m.matches()) {
+      // Never echo the DSN: it carries the password.
+      throw new IllegalArgumentException(
+          "BLNK_DATA_SOURCE_DNS must be a postgres:// DSN"
+              + " (postgres://user:password@host:port/database)");
+    }
+    String port = m.group("port") == null ? "5432" : m.group("port");
+    String query = m.group("query") == null ? "" : m.group("query");
+    mapped.put(
+        "spring.datasource.url",
+        "jdbc:postgresql://" + m.group("host") + ":" + port + "/" + m.group("database") + query);
+    putDecoded(mapped, "spring.datasource.username", m.group("user"));
+    putDecoded(mapped, "spring.datasource.password", m.group("password"));
+  }
+
+  private static void mapRedis(String value, Map<String, Object> mapped) {
+    List<String> addresses =
+        Arrays.stream(value.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    if (addresses.size() > 1) {
+      mapped.put("spring.data.redis.cluster.nodes", String.join(",", addresses));
+    } else if (addresses.size() == 1) {
+      String address = addresses.getFirst();
+      mapped.put("spring.data.redis.url", address.contains("://") ? address : "redis://" + address);
+    }
+  }
+
+  private static void putDecoded(Map<String, Object> mapped, String key, @Nullable String raw) {
+    if (raw != null && !raw.isEmpty()) {
+      mapped.put(key, URLDecoder.decode(raw, StandardCharsets.UTF_8));
+    }
+  }
+}

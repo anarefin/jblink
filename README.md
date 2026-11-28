@@ -1,0 +1,91 @@
+# Jblink ledger
+
+A Java 25 / Spring Boot 4 port of the Blnk ledger. The specification lives in
+[`docs/java-ledger-spec/`](docs/java-ledger-spec/00-index.md), the decisions in [`docs/adr/`](docs/adr/)
+and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
+
+## Run it on a laptop
+
+Prerequisites: Docker with Compose v2. No local JDK is needed, because the image builds the jar.
+
+```sh
+docker compose up --build            # postgres:18.7, redis:8.12, MinIO, migrate job, ledger app
+docker compose --profile search up   # the same, plus Typesense 30.2
+```
+
+What starts (`docker-compose.yaml`):
+
+| Service | Purpose |
+|---|---|
+| `postgres` | PostgreSQL 18.7. On first start, `ops/postgres/init/01-ledger-owner.sh` creates the `ledger_owner` role |
+| `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
+| `minio` | S3-compatible object store (backups and reconciliation uploads in later tickets). Console on :9001 |
+| `typesense` | Search, only under the `search` profile |
+| `ledger-migrate` | The app image run with `--ledger.command=migrate`: Flyway migrates as `ledger_owner`, then the container exits |
+| `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. It starts only after `ledger-migrate` has **completed successfully** |
+
+Check it:
+
+```sh
+curl localhost:5001/          # "server running..."
+curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the database is unreachable
+```
+
+The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
+The Postgres, Redis, MinIO and Typesense ports are bound to loopback (`127.0.0.1`) only, and only
+the app port 5001 is published on all interfaces. Override the defaults through environment
+variables or a git-ignored `.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
+`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `TYPESENSE_API_KEY`.
+`docker compose down -v` deletes the volumes. Do this after changing `LEDGER_OWNER_PASSWORD`,
+because the init script only runs on an empty data directory.
+
+## Configuration
+
+Settings bind to validated records under the `ledger` prefix (09 §1). The defaults are in
+`ledger-app/src/main/resources/application.yml`: `server.port` is 5001 and virtual threads are on.
+
+The app does not start without these two settings, and fails with a configuration validation
+error if either is missing:
+
+| Setting | Native name | Blnk name |
+|---|---|---|
+| Datasource URL | `SPRING_DATASOURCE_URL` (plus `_USERNAME`, `_PASSWORD`) | `BLNK_DATA_SOURCE_DNS` (a `postgres://user:pass@host:port/db` DSN) |
+| Redis address | `SPRING_DATA_REDIS_URL` | `BLNK_REDIS_DNS` (`host:port`, a `redis://`/`rediss://` URL, or a comma-separated cluster list) |
+
+A Blnk `.env` file works unchanged. `BLNK_SERVER_PORT`, `BLNK_DATA_SOURCE_DNS` and `BLNK_REDIS_DNS`
+are mapped today, and later tickets add the rest of the 09 §1.1 table. Native names (`SERVER_PORT`,
+`SPRING_…`, `LEDGER_…`) take precedence over `BLNK_*`, and both take precedence over
+`application.yml`.
+
+Migration-only settings for the migrate job: `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`
+(`ledger_owner`), plus `LEDGER_DB_APP_PASSWORD` and `LEDGER_DB_ADMIN_PASSWORD`. The V1 baseline
+uses those two to set the passwords of the roles it creates.
+
+## Database roles (02 §3)
+
+| Role | Created by | Used for |
+|---|---|---|
+| `ledger_owner` | provisioning (`ops/postgres/init`), or V1 if Flyway runs as a superuser | Runs Flyway, owns schema `ledger` and every object in it |
+| `ledger_app` | V1 | Runtime role for the API and workers. No `BYPASSRLS` |
+| `ledger_admin` | V1 | `BYPASSRLS`, for platform-admin jobs only |
+
+Flyway runs **only** under `--ledger.command=migrate`, never at API start-up, so the runtime role
+needs no DDL rights. Migrations roll forward only. Each ticket adds its own numbered migration in
+`ledger-persistence/src/main/resources/db/migration` (`V<ticket>.<n>__<name>.sql`).
+
+## Build
+
+```sh
+./gradlew check
+```
+
+`check` runs Spotless (google-java-format), javac with `-Xlint:all -Werror`, Error Prone with
+NullAway on `@NullMarked` packages, the unit and Testcontainers integration tests (Docker
+required), the ArchUnit rules, and the JaCoCo report and coverage gate (85 % line coverage on
+`service.domain` and `service.impl`). There is no CI pipeline yet (A-13).
+
+Modules and packages follow 10 §2, with base package `com.jblink.ledger.<module>`. The ArchUnit
+rules live in `ledger-app/src/test/java/com/jblink/ledger/architecture`.
+`ledger-test-support` provides `LedgerContainers` (singleton `postgres:18` and `redis:8`, migrated as
+`ledger_owner`) and `LedgerContainersConfiguration`, which a `@SpringBootTest` imports to connect
+as `ledger_app`.

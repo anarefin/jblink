@@ -1,0 +1,58 @@
+# Defaults for every profile (09 §1). Required at start-up, with no default here:
+#   spring.datasource.url (or BLNK_DATA_SOURCE_DNS) and a Redis address (or BLNK_REDIS_DNS).
+ledger:
+  project-name: ledger
+
+server:
+  port: 5001
+  shutdown: graceful
+
+spring:
+  application:
+    name: ledger
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 25
+      max-lifetime: 1800000 # 30m, in ms
+      idle-timeout: 300000 # 5m, in ms
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: ledger
+  flyway:
+    # Flyway runs only under --ledger.command=migrate, as ledger_owner (spring.flyway.user /
+    # password, i.e. SPRING_FLYWAY_USER / SPRING_FLYWAY_PASSWORD). The runtime datasource is ledger_app.
+    schemas: ledger
+    default-schema: ledger
+    create-schemas: true
+    placeholders:
+      app_password: ${LEDGER_DB_APP_PASSWORD:}
+      admin_password: ${LEDGER_DB_ADMIN_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  # BLNK_ENABLE_OBSERVABILITY defaults to false: no OTLP export until it is configured.
+  tracing:
+    export:
+      enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      enabled: false

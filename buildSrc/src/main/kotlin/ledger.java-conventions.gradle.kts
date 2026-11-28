@@ -1,7 +1,11 @@
+import net.ltgt.gradle.errorprone.CheckSeverity
+import net.ltgt.gradle.errorprone.errorprone
+
 plugins {
     `java-library`
     jacoco
     id("com.diffplug.spotless")
+    id("net.ltgt.errorprone")
 }
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -16,7 +20,9 @@ java {
 repositories { mavenCentral() }
 
 dependencies {
-    val bootBom = platform("org.springframework.boot:spring-boot-dependencies:${libs.findVersion("spring-boot").get()}")
+    // Enforced so that transitive upgrades (for example ShedLock's spring-data-redis 4.2) never
+    // override Boot's managed versions (ruling 11).
+    val bootBom = enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${libs.findVersion("spring-boot").get()}")
     api(bootBom)
     annotationProcessor(bootBom)
     testImplementation(bootBom)
@@ -24,20 +30,50 @@ dependencies {
     testImplementation(libs.findLibrary("jqwik").get())
     testImplementation(libs.findLibrary("archunit").get())
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    errorprone(libs.findLibrary("errorprone-core").get())
+    errorprone(libs.findLibrary("nullaway").get())
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all,-processing,-serial,-this-escape,-try", "-Werror"))
+    options.errorprone {
+        disableWarningsInGeneratedCode = true
+        check("NullAway", CheckSeverity.ERROR)
+        option("NullAway:OnlyNullMarked", "true")
+        option("NullAway:JSpecifyMode", "true")
+    }
+}
+
+// Error Prone (and NullAway) guard production code; tests stay lenient.
+tasks.named<JavaCompile>("compileTestJava") {
+    options.errorprone.enabled = false
 }
 
 tasks.withType<Test>().configureEach {
-    useJUnitPlatform { includeEngines("junit-jupiter", "jqwik") }
+    useJUnitPlatform { includeEngines("junit-jupiter", "jqwik", "archunit") }
     jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off")
     maxHeapSize = "1g"
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     finalizedBy(tasks.named("jacocoTestReport"))
 }
+
+// 10 §1: at least 85 % line coverage on the money/business packages (service.domain, service.impl).
+tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn(tasks.named("test"))
+    violationRules {
+        rule {
+            element = "PACKAGE"
+            includes = listOf("com.jblink.ledger.service.domain*", "com.jblink.ledger.service.impl*")
+            limit {
+                counter = "LINE"
+                minimum = "0.85".toBigDecimal()
+            }
+        }
+    }
+}
+
+tasks.named("check") { dependsOn(tasks.named("jacocoTestCoverageVerification")) }
 
 spotless {
     java {

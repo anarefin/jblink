@@ -11,6 +11,10 @@ awssdk = "2.59.10"
 archunit = "1.5.1"
 jqwik = "1.10.2"
 spotless = "8.12.0"
+errorprone-plugin = "5.2.0"
+errorprone = "2.53.0"
+nullaway = "0.14.4"
+rest-assured = "6.3.0"
 
 [libraries]
 redisson-starter = { module = "org.redisson:redisson-spring-boot-starter", version.ref = "redisson" }
@@ -28,6 +32,11 @@ archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "arc
 jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
 spotless-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 spring-boot-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
+errorprone-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+rest-assured = { module = "io.rest-assured:rest-assured", version.ref = "rest-assured" }
+testcontainers-redis = { module = "com.redis:testcontainers-redis" }
 dependency-management-plugin = { module = "io.spring.gradle:dependency-management-plugin", version.ref = "spring-dependency-management" }
 
 [plugins]
