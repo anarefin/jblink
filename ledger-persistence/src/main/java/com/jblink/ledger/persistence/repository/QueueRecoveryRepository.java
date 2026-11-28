@@ -41,10 +41,20 @@ public class QueueRecoveryRepository {
       """
           .formatted(NO_CHILD);
 
+  /**
+   * The partition key is the aggregate of the row's last ENQUEUE event (a refund is enqueued behind
+   * its original, on the original's source; ticket 22), else the row's own source.
+   */
   static final String OVERDUE_SCHEDULED =
       """
-      SELECT t.* FROM ledger.transactions t
-      WHERE t.status = 'SCHEDULED' AND t.scheduled_for < :cutoff AND %s
+      SELECT t.transaction_id, COALESCE(
+          (SELECT o.aggregate_id FROM ledger.outbox_events o
+           WHERE o.event_type = 'ENQUEUE'
+             AND o.payload->>'parent_transaction_id' = t.transaction_id
+           ORDER BY o.id DESC LIMIT 1),
+          t.source) AS partition_key
+      FROM ledger.transactions t
+      WHERE t.status = 'SCHEDULED' AND t.scheduled_for < :cutoff AND t.source IS NOT NULL AND %s
       ORDER BY t.scheduled_for, t.id LIMIT :limit\
       """
           .formatted(NO_CHILD);
@@ -71,10 +81,15 @@ public class QueueRecoveryRepository {
 
   /**
    * Up to {@code limit} SCHEDULED rows whose {@code scheduled_for} is before {@code cutoff} and
-   * that have no child, earliest first.
+   * that have no child, earliest first, each as {@code [transaction_id, partition_key]}.
    */
-  public List<TransactionEntity> findOverdueScheduled(Instant cutoff, int limit) {
-    return rows(OVERDUE_SCHEDULED, cutoff, limit);
+  @SuppressWarnings("unchecked")
+  public List<Object[]> findOverdueScheduled(Instant cutoff, int limit) {
+    return entityManager
+        .createNativeQuery(OVERDUE_SCHEDULED)
+        .setParameter("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))
+        .setParameter("limit", limit)
+        .getResultList();
   }
 
   /** The tenant's QUEUED rows with no child, counting no further than {@code cap}. */

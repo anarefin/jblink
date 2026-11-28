@@ -189,6 +189,12 @@ Port of `transaction_refunds.go`.
 - Options in the body: `skip_queue`, `description` (replaces the original's), `meta_data` (merged over the original's; new keys win), `dry_run`.
 - **Split or bulk parent:** every child leg is refunded. Legs already refunded are skipped. The call succeeds if at least one leg was refunded, or if all were already refunded.
 - A transaction that is still queued can be refunded. The refund goes onto the queue behind it.
+- **As built (ticket 22):**
+  - A QUEUED or SCHEDULED row and its queue copy `<ref>_q` are one refund unit, locked as `ledger:{tenant}:lock:refund:{queued row id}`. Refunding either id refunds the copy once the worker has applied it; the already-refunded check covers children of both.
+  - Still QUEUED (no copy yet, not inflight): the refund is always queued, even with `skip_queue`, and its ENQUEUE event is partitioned and ordered by the **original's** source, so the worker meets it after the original. The worker holds it back (`GEN_CONFLICT`, retried) until the original's copy exists, and rejects it (`TXN_VALIDATION_ERROR`) if that copy is not APPLIED. A SCHEDULED original, or a queued hold, is `TXN_INVALID_STATUS_ACTION`.
+  - An id with no row of its own but with children (split or bulk parent) refunds each child, located by `parent_transaction` only. A leg already refunded or in a non-refundable status is skipped. Nothing refunded and something already refunded → `TXN_ALREADY_REFUNDED` (Blnk's behaviour); legs refunded plus a fatal leg failure → `GEN_CONFLICT`.
+  - An INFLIGHT row is `TXN_INVALID_STATUS_ACTION` even when it has commit children; refund the commit child by its own id.
+  - The refund has `overdraft_limit = 0` (unlimited), effective date now, and no schedule or inflight dates. `dry_run` is refused with `TXN_VALIDATION_ERROR` until ticket 25.
 
 ## 9. Queued balances
 `GET /balances/{id}?with_queued=true`, the funds check when `enable_queued_checks` is on, and the sync-path funds check always (D-14, §6).

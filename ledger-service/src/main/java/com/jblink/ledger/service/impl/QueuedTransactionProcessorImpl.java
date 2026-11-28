@@ -41,12 +41,17 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
 
   private final QueuedTaskReader reader;
   private final TransactionApplier applier;
+  private final RefundTargets refunds;
   private final MeterRegistry meters;
 
   public QueuedTransactionProcessorImpl(
-      QueuedTaskReader reader, TransactionApplier applier, ObjectProvider<MeterRegistry> meters) {
+      QueuedTaskReader reader,
+      TransactionApplier applier,
+      RefundTargets refunds,
+      ObjectProvider<MeterRegistry> meters) {
     this.reader = reader;
     this.applier = applier;
+    this.refunds = refunds;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -81,6 +86,11 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
         // 03 §4 step 11: a validation failure, so the failure policy rejects it.
         return TaskOutcome.failed(
             new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, ZERO_AMOUNT));
+      }
+      // 03 §8 (ticket 22): a refund queued behind a still-QUEUED original waits for it.
+      Optional<RuntimeException> waiting = refunds.waitingFor(parent);
+      if (waiting.isPresent()) {
+        return TaskOutcome.failed(waiting.get());
       }
       PreparedTransaction copy = QueueCopies.applied(parent, task.transactionId());
       Transaction applied = applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER);

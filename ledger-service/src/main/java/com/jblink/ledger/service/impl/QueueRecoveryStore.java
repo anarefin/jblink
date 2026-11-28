@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.QueueRecoveryRepository;
 import com.jblink.ledger.service.OverdueScheduledTransactions;
 import com.jblink.ledger.service.model.OverdueScheduled;
@@ -59,8 +58,7 @@ public class QueueRecoveryStore implements OverdueScheduledTransactions {
   @Override
   public List<OverdueScheduled> findOverdueScheduled(Instant cutoff, int limit) {
     return repository.findOverdueScheduled(cutoff, limit).stream()
-        .filter(t -> t.getSource() != null)
-        .map(QueueRecoveryStore::overdue)
+        .map(row -> new OverdueScheduled((String) row[0], (String) row[1]))
         .toList();
   }
 
@@ -80,13 +78,5 @@ public class QueueRecoveryStore implements OverdueScheduledTransactions {
     patch.put(STATUS, status);
     patch.put(LAST_ATTEMPT, at.truncatedTo(ChronoUnit.SECONDS).toString());
     repository.mergeMetadata(transactionId, patch);
-  }
-
-  private static OverdueScheduled overdue(TransactionEntity t) {
-    String source = t.getSource();
-    if (source == null) {
-      throw new IllegalStateException("filtered");
-    }
-    return new OverdueScheduled(t.getTransactionId(), source);
   }
 }
