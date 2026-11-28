@@ -250,11 +250,19 @@ class PartitionWorkerIT {
     await()
         .atMost(Duration.ofSeconds(20))
         .until(() -> copiesOf(List.of(parent.transactionId())).size() == 1);
-    QueueInspector.PartitionStatus status =
-        new QueueInspector(redisson, PARTITIONS, "ledger-workers").partitions().get(partition - 1);
-    assertThat(status.depth()).isEqualTo(1);
-    assertThat(status.pending()).isEqualTo(1);
-    assertThat(status.leaseOwner()).isEqualTo("malformed");
+    // The copy commits before the worker acknowledges its entry (XACK after commit), so the good
+    // entry can still be pending for a moment: wait for the acknowledgement (item 11).
+    await()
+        .atMost(Duration.ofSeconds(20))
+        .untilAsserted(() -> {
+          QueueInspector.PartitionStatus status =
+              new QueueInspector(redisson, PARTITIONS, "ledger-workers")
+                  .partitions()
+                  .get(partition - 1);
+          assertThat(status.depth()).isEqualTo(1);
+          assertThat(status.pending()).isEqualTo(1);
+          assertThat(status.leaseOwner()).isEqualTo("malformed");
+        });
   }
 
   private PartitionWorker start(String id, QueuedTransactionProcessor p) {

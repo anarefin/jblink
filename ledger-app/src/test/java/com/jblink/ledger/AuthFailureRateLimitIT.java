@@ -152,9 +152,33 @@ class AuthFailureRateLimitIT {
         new NewTenant("af-" + UUID.randomUUID(), null, null, null, Map.of(), Map.of()));
   }
 
+  /**
+   * One probe call. Item 20: a run once failed with a connection reset, a transport failure before
+   * any HTTP answer (so before the limiter decided anything). Such a call is sent once more on a
+   * new connection; every assertion is still on the HTTP statuses the server answered.
+   */
   private static ExtractableResponse<Response> call(
       RequestSpecification client, UnaryOperator<RequestSpecification> credential) {
-    return credential.apply(client).get("/test-probe/tenant").then().extract();
+    try {
+      return credential.apply(client).get("/test-probe/tenant").then().extract();
+    } catch (Exception e) { // RestAssured rethrows I/O exceptions unchecked or sneakily
+      if (!(rootCause(e) instanceof java.net.SocketException)) {
+        throw e instanceof RuntimeException r ? r : new IllegalStateException(e);
+      }
+      return credential
+          .apply(client.header("Connection", "close"))
+          .get("/test-probe/tenant")
+          .then()
+          .extract();
+    }
+  }
+
+  private static Throwable rootCause(Throwable e) {
+    Throwable t = e;
+    while (t.getCause() != null && t.getCause() != t) {
+      t = t.getCause();
+    }
+    return t;
   }
 
   private RequestSpecification ipv4() {
