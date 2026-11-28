@@ -297,7 +297,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit`, `TestUpdateLedgerMetadata_ConcurrentKeys_RealDB`, `TestUpdateMetadata_SequentialUpdatesPreserveEachCommit` | `MetadataServiceIT.concurrentUpdatesOfOneEntityKeepEveryKey` | Ported (ledger, balance, transaction) |
 | `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
-| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated` | Pending (tickets 26, 33) |
+| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `WebhookOutboxIT.aMetadataUpdateWritesEntityMetadataUpdated` | Webhook ported (ticket 26); index pending (ticket 33) |
 | Identity scenarios | Ticket 29 | Pending |
 
 ## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
@@ -528,3 +528,22 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) 1000+ row file, batches of 1000, all-or-nothing | `ReconciliationUploadIT.aLargeFileIsStoredInFullAcrossSeveralBatches`, `ReconciliationSchemaIT.anUploadsRowsAreStoredInBatchesAndSeenOnlyByItsTenant` | New (08 §5.1) |
 | (new) scopes and tenancy | `ReconciliationUploadIT.uploadNeedsReconciliationWriteAndStaysInTheCallersTenant`, `MatchingRulesIT.ruleChangesNeedTheReconciliationScope`, `anotherTenantsRuleIsNotFound` | New (07 §5) |
 | Tenant isolation (RLS) | `ReconciliationSchemaIT` (all six reconciliation tables) | Covered (10 §6) |
+
+## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestSendWebhook`, `TestProcessWebhook_DeliversSignedPayload` | `WebhookSenderTest.aDeliveryIsSignedAndCarriesTheTenantsHeaders`, `WebhookDeliveryIT.aQueuedLifecycleIsDeliveredSignedWithTheTenantsSecret` | Ported; secret, URL and headers are per tenant (07 §3, D-11) |
+| signature vector (`webhooks.go:76-129`) | `WebhookSignerTest.theSignatureMatchesAKnownVector`, `anyChangeToTheBodyTimestampOrSecretChangesTheSignature`, `verifyAcceptsOnlyTheMatchingSignature` | Ported (07 §9) |
+| `TestProcessWebhook_NoSignatureHeadersWithEmptySecret` | `WebhookSenderTest.withoutASecretTheDeliveryIsUnsigned` | Ported (a tenant without `webhook_secret`) |
+| `TestProcessWebhook_NoURLConfiguredIsNoOp`, `TestSendWebhook_NoURLConfiguredSkipsEnqueue` | `WebhookDeliveryIT.aTenantWithoutAWebhookUrlCompletesItsEventsWithoutAnyCall` | Ported; the outbox row completes, no call, no failure counted |
+| `TestProcessWebhook_Non2xxTriggersRetry`, `TestProcessWebhook_ConnectionRefusedReturnsError` | `WebhookSenderTest.aNon2xxAnswerIsReturned`, `aRefusedConnectionThrows`, `WebhookDeliveryIT.aFailedDeliveryIsRetriedWithTheSameBodyUntilItSucceeds` | Ported; backoff 1 s doubling to 1 h, same body on every attempt |
+| `TestProcessWebhook_MalformedTaskPayloadReturnsError` | `WebhookWorker` dead-letters a malformed entry (`outcome=malformed`) | Ported (no dedicated test) |
+| `TestConnectionReuse`, `TestHTTPClientConfiguration`, `TestProcessWebhookWithReusedClient` | `WebhookSenderTest.aSlowAnswerTimesOut` | Ported as the timeout check; one `RestClient` per process |
+| `TestSendWebhook_EnqueuesTaskWithPayloadOnConfiguredQueue` | `OutboxRedisOutageIT.aWebhookCommittedDuringTheOutageReachesTheDeliveryQueueAfterIt` | Ported; `ledger:q:webhook` via the outbox |
+| `TestSendWebhook_UnmarshalablePayloadReturnsError` | n/a | Not applicable (bodies are rendered from service models) |
+| `TestMetadataUpdatedEventName`, `*EmitsWebhook*` (metadata) | `WebhookEventsTest.metadataEventsAreNamedAfterTheEntity`, `WebhookOutboxIT.aMetadataUpdateWritesEntityMetadataUpdated` | Ported (`event_id` per update) |
+| `getEventFromStatus` | `WebhookEventsTest.eachTransactionStatusHasItsEvent`, `aMissingStatusFallsBackToUnknown` | Ported |
+| (new) the event commits with its change, none on rollback (D-2) | `WebhookOutboxIT.*` | New |
+| (new) dead-letter after the last attempt, `ledger.webhook.failed`, logs without secrets | `WebhookDeliveryIT.aDeliveryThatKeepsFailingIsDeadLetteredAfterTheLastAttempt` | New (08 §1, 09 §2) |
+| (new) tenant isolation of deliveries | `WebhookDeliveryIT.eachTenantsEventsGoOnlyToItsOwnUrlWithItsOwnHeadersAndSecret`, `TenantServiceIT.theWebhookTargetCarriesTheDecryptedSecretOfThatTenantOnly` | New (07 §3) |
