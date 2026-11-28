@@ -368,7 +368,7 @@ class TransactionQueriesIT {
   void metadataErrorsUseTheMetaCodes() {
     Map<String, Object> body = Map.of("meta_data", Map.of("k", "v"));
     assertError(
-        as(master).body(body).post("/idt_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
+        as(master).body(body).post("/bulk_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
     assertError(
         as(master).body(body).post("/abc_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
     assertError(as(master).body(body).post("/txn_/metadata").then(), 400, "META_INVALID_ENTITY_ID");

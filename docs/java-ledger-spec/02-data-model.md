@@ -58,6 +58,7 @@ CREATE INDEX ON ledger.identity (tenant_id, created_at DESC);
 CREATE INDEX ON ledger.identity (tenant_id, country, created_at DESC);
 ```
 Blnk declares `first_name` and `last_name` NOT NULL but never validates them on the API, so this schema makes them nullable to allow organisation identities. Tokenized values are stored in the same columns as `TEXT`.
+- As built (`V29.1__identity.sql`, ticket 29): the table above with RLS, `ledger_app` may DELETE (hard delete, 08 §7), and `balances_identity_id_fkey` now ties `balances.identity_id` to it (ruling 3). Foreign-key checks bypass RLS, so the balance service checks the identity under RLS first.
 
 ### 2.4 balances
 ```sql
@@ -305,6 +306,7 @@ CREATE INDEX ON ledger.reconciliations (upload_id);
 CREATE INDEX ON ledger.matches (reconciliation_id);
 ```
 Blnk uses `NUMERIC(12,2)` for `matches.amount`. This service uses unbounded `NUMERIC`.
+As built (ticket 35, `V35.1__reconciliation.sql`): every table has `tenant_id REFERENCES tenants` and the RLS template. `external_transactions.id` is the statement's own id (or a generated `ext_<uuidv7>`), so its key is `PRIMARY KEY (tenant_id, upload_id, id)` instead of a global `id`; a repeated id within one upload fails that upload. `reconciliations.status` has a CHECK on the four statuses.
 
 ### 2.14 lineage_mappings (`sql/1768746546.sql`, `1769343506.sql`)
 ```sql

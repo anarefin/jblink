@@ -235,6 +235,15 @@ class BalancesIT {
         .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"))
         .body("errors.allocation_strategy", notNullValue());
 
+    String identity =
+        as(master)
+            .contentType(ContentType.JSON)
+            .body(Map.of("first_name", "Lineage"))
+            .post("/identities")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("identity_id");
     create(Map.of("ledger_id", ledger, "currency", "USD", "track_fund_lineage", true))
         .statusCode(400)
         .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"))
@@ -248,10 +257,14 @@ class BalancesIT {
                 "track_fund_lineage",
                 true,
                 "identity_id",
-                "idt_123"))
+                identity))
         .statusCode(201)
         .body("track_fund_lineage", equalTo(true))
-        .body("identity_id", equalTo("idt_123"));
+        .body("identity_id", equalTo(identity));
+    // Ticket 29: an identity the tenant does not have is refused like an unknown ledger.
+    create(Map.of("ledger_id", ledger, "currency", "EUR", "identity_id", "idt_123"))
+        .statusCode(400)
+        .body("error_detail.code", equalTo("GEN_BAD_REQUEST"));
   }
 
   // api TestGetBalance, TestGetBalanceWithIncludes; database TestGetBalanceByID_Success/_NotFound

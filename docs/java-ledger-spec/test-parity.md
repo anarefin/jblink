@@ -176,7 +176,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) D-14 sync-path guard, worker `enable-queued-checks` (TE-4, TE-5) | `QueuedDebitGuardIT`, `QueuedDebitRuleTest`, `SyncVersusQueuedConcurrencyIT.queuedDebitsAcceptedFirstAreNeverStarvedByConcurrentSyncDebits` | New (10 §4 concurrency row) |
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
-| `TestUpdateBalanceIdentity*`, snapshot, at-time and lineage tests | Tickets 29, 21–25 and later | Pending (monitors: ticket 28, below) |
+| `TestUpdateBalanceIdentity*`, snapshot, at-time and lineage tests | Later tickets (`PUT /balances/{id}/identity` and `include[]=identity` were not in ticket 29) | Pending (monitors: ticket 28, below) |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyBlnksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
 | (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
@@ -298,7 +298,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
 | Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `WebhookOutboxIT.aMetadataUpdateWritesEntityMetadataUpdated` | Webhook ported (ticket 26); index pending (ticket 33) |
-| Identity scenarios | Ticket 29 | Pending |
+| Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `IdentityServiceIT.theMetadataEndpointResolvesIdentitiesAndPublishesTheUpdate`, `MetadataEntitiesTest.theEntityComesFromThePrefix` | Ported (ticket 29) |
 
 ## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
 
@@ -506,6 +506,33 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) an item-level `dry_run` on a real batch is refused, never ignored | `DryRunIT.anItemLevelDryRunOnARealBatchIsRefused` | New (audit) |
 | (new) the footprint detects real writes | `DryRunIT.theFootprintSeesRealWrites` | New |
 
+## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRecon_ValidateRuleBasics` | `MatchingRuleValidatorTest.anEmptyNameIsRefused`, `noCriteriaIsRefused`, `aValidRuleIsAccepted` | Ported |
+| `TestRecon_ValidateOperator`, `TestRecon_ValidateField` | `MatchingRuleValidatorTest.unknownOperatorsAreRefused`, `unknownFieldsAreRefused` | Ported |
+| `TestRecon_ValidateDrift` | `MatchingRuleValidatorTest.driftIsCheckedForTheFieldAndOperator` | Ported; `contains` drift is now a 0–100 similarity percentage (ticket 35), so "amount contains drift 1000 unchecked" is refused |
+| `TestRecon_ValidateCriteria`, `TestRecon_ValidateRule` | `MatchingRuleValidatorTest.aCriterionNeedsFieldAndOperator`, `everyFieldAndOperatorCombinationIsAcceptedWithoutDrift`, `anInvalidSecondCriterionFailsTheRule` | Ported |
+| `TestRecon_CreateMatchingRule`, `TestCreateMatchingRule` (Invalid JSON) | `MatchingRulesIT.createReturns201WithTheRuleAsStored`, `anInvalidRuleIs400RuleInvalidAndAMalformedBodyIs400` | Ported (`RECON_RULE_INVALID`) |
+| `TestRecon_UpdateMatchingRule`, `TestUpdateMatchingRule` | `MatchingRulesIT.updateReplacesTheRuleKeepsCreatedAtAndAdvancesUpdatedAt`, `updatingAnUnknownRuleIs404` | Ported (`RECON_RULE_NOT_FOUND`) |
+| `TestRecon_DeleteMatchingRule`, `TestDeleteMatchingRule` | `MatchingRulesIT.deleteAnswersTheBlnkMessageAndASecondDeleteIs404` | Ported |
+| `TestRecon_GetMatchingRule`, `TestRecon_ListMatchingRules`, `TestRecon_GetMatchingRulesByIDs` | `MatchingRuleService.get` (used by ticket 36) | Pending (ticket 36; no GET endpoint in 05 §11) |
+| `TestUploadExternalData` (Valid CSV / Valid JSON / Missing file part) | `ReconciliationUploadIT.aCsvFileIsStoredRowByRowUnderANewUploadId`, `aJsonFileIsStored`, `neitherFileNorUrlIs400` | Ported |
+| `TestUploadExternalData` (CSV missing required columns) | `ReconciliationUploadIT.aFileMissingAColumnOrWithABadRowIs400AndStoresNothing`, `StatementParserTest` | Changed by ticket 35: 400 `RECON_UPLOAD_FAILED` (Blnk: 500), and a bad row fails the whole upload |
+| `TestUploadExternalData_RejectsOversizedBody` | `ReconciliationUploadIT.aFileOverTheUploadLimitIs413` | Ported |
+| `TestUploadExternalData_URLDownload` (valid CSV / invalid scheme / server error / file wins / JSON body) | `ReconciliationUploadIT.aUrlFormFieldIsFetchedAndStored`, `aMalformedUrlIs400UrlInvalid`, `aFailingOrSlowServerIs500ProcessingFailed`, `aFileWinsOverAUrl`, `aJsonOrUrlEncodedBodyWithAUrlIsFetchedAndStored` | Ported |
+| `TestUploadExternalData_URLWhitelist` (host not in whitelist / empty whitelist / timeout) | `ReconciliationUploadIT.aHostOutsideTheWhitelistIsRefusedAlsoAfterARedirect`, `UploadUrlGuardTest.anEmptyWhitelistDeniesEverything`, `StatementDownloaderTest.aSlowBodyIsCutOffAtTheTimeout` | Ported |
+| `TestUploadExternalData_URLWhitelist` (oversize download returns 500) | `StatementDownloaderTest.aBodyOverTheLimitIsPayloadTooLarge` | Changed: 413 `GEN_PAYLOAD_TOO_LARGE` |
+| (new) SSRF: names resolving to 127.0.0.1 / 10.x / 169.254.x, IPv6 and mapped forms; redirect to a private address | `UploadUrlGuardTest`, `StatementDownloaderTest.aWhitelistedHostRedirectingToAPrivateAddressIsRefused` | New (07 §10, 10 §4) |
+| (new) 1000+ row file, batches of 1000, all-or-nothing | `ReconciliationUploadIT.aLargeFileIsStoredInFullAcrossSeveralBatches`, `ReconciliationSchemaIT.anUploadsRowsAreStoredInBatchesAndSeenOnlyByItsTenant` | New (08 §5.1) |
+| (new) scopes and tenancy | `ReconciliationUploadIT.uploadNeedsReconciliationWriteAndStaysInTheCallersTenant`, `MatchingRulesIT.ruleChangesNeedTheReconciliationScope`, `anotherTenantsRuleIsNotFound` | New (07 §5) |
+| Tenant isolation (RLS) | `ReconciliationSchemaIT` (all six reconciliation tables) | Covered (10 §6) |
+| (new) DNS rebinding: the connection is pinned to the guard-approved address, Host header kept | `StatementDownloaderTest.theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader`, `aChunkedBodyIsReadInFull` | New (07 §10) |
+| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4); IPv6 deny-by-default (2000::/3 minus 2001::/23, 2001:db8::/32, 2002::/16, 3fff::/20); IPv4 inside mapped and NAT64 addresses | `AddressPolicyTest` | New (07 §10) |
+| (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
+| (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
+
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
 
 | Go scenario | Java test | Status |
@@ -554,3 +581,29 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestMonitorTriggerCheckConstraint_RealDB` | `V28.1` CHECK constraints | Ported (no dedicated test) |
 | (new) RLS isolation of `balance_monitors` | `BalanceMonitorIsolationIT.*` | New (10 §6, 07 §2) |
 | (new) a balance the tenant does not have is 404 `BAL_NOT_FOUND`; unknown monitor 404 `BAL_MONITOR_NOT_FOUND` | `BalanceMonitorServiceIT.aMonitorOnABalanceTheTenantDoesNotHaveIs404BalNotFound`, `anUnknownMonitorIs404BalMonitorNotFound`, `BalanceMonitorApiIT.*404*` | New (06 §3) |
+
+## `identity_test.go`, `api/identity_test.go`, `api/identity_tokenization_api_test.go`, `internal/tokenization/tokenization_test.go` (ticket 29)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestNewTokenizationService`, `TestKeySize`, `TestInvalidKeySize` | `PiiTokenizerTest.onlyA32ByteKeyIsAccepted`, `LocalKeyProviderTest.aSecretThatIsNot32BytesIsRefusedWithoutEchoingIt` | Ported |
+| `TestTokenizeDetokenize_StandardMode`, `TestUTF8Tokenization` | `PiiTokenizerTest.standardTokensRoundTrip`, `aStandardTokenIsBase64OfNonceCiphertextAndTag`, `theNonceIsRandomSoEqualValuesGiveDifferentTokens` | Ported |
+| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit` | Changed (security review): every letter or digit is masked and the HMAC key is HKDF-derived; vectors from an independent Python implementation, plus `noLetterOrDigitOfTheValueSurvivesInTheVisiblePart` |
+| `TestDetokenize_AutoDetection`, `TestDetokenizeWithMode`, `TestDetokenize_InvalidToken` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit`, `malformedTokensAreRefused`, `aTamperedTokenIsDetected`, `aTamperedCiphertextInsideAFormatPreservingTokenIsDetected` | Ported |
+| `TestTokenizableFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` (`category` is refused) | Ported; names are snake_case, camelCase accepted |
+| (new) tenant keys (07 §3), key providers | `PiiTokenizerTest.aTokenDoesNotOpenUnderAnotherKey`, `IdentityServiceIT.eachTenantGetsItsOwnWrappedDataKey`, `aTokenFromAnotherTenantDoesNotDetokenize`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest` (stubbed KMS) | New |
+| `TestCreateIdentity`, `TestGetIdentity` (core and api) | `IdentityServiceIT.createThenGet`, `IdentitiesIT.createReturns201WithAnIdtIdAndEveryBlnkField`, `unknownIdentitiesAre404AndBadBodies400` | Ported; `identity.created` is a WEBHOOK outbox row |
+| `TestUpdateIdentity` (core and api) | `IdentityServiceIT.updateSetsTheSentFieldsAndMergesMetaData`, `anUpdateWithNothingInItIs400AndAnUnknownIdentity404`, `IdentitiesIT.putUpdatesTheSentFieldsAndAnswersWithAMessage` | Ported |
+| `TestGetAllIdentities`, `TestFilterIdentities` | `IdentityServiceIT.listFiltersPagesAndCounts`, `IdentitiesIT.listAndFilterUseTheIdentitiesWhitelist` | Ported (paged by 20; Blnk returns every row without filters) |
+| `TestDeleteIdentity` | `IdentityServiceIT.deleteIsHardAndBlockedWhileABalanceReferencesIt`, `IdentitiesIT.deleteIsHardAndRefusedWhileABalanceReferencesTheIdentity`, `IdentitySchemaIT.aBalanceNamingAnIdentityBlocksItsDeletion` | Ported; 409 `GEN_CONFLICT` while referenced (08 §7) |
+| `TestTokenizeIdentityField_InvalidField`, `_Success`, `_AlreadyTokenized`, api `TestTokenizeIdentityField` | `IdentityServiceIT.tokenizationErrorsUseTheIdtCodes`, `aTokenizedFieldIsStoredAsAFormatPreservingTokenAndDetokenizes`, `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported |
+| `TestTokenizeIdentity_Success`, api `TestTokenizeIdentityBatch`, `TestDetokenizeIdentityBatch` | `IdentityServiceIT.aBatchTokenizesEveryFieldOrNone`, `IdentitiesIT.batchTokenizeAndDetokenize` | Ported; a batch is all or nothing (Blnk stops part way) |
+| `TestDetokenizeIdentityField_NotTokenized`, `TestDetokenizeIdentity_Empty`, api `TestDetokenizeIdentityField` | `IdentityServiceIT.tokenizationErrorsUseTheIdtCodes`, `standardModeStoresTheBareAesGcmToken`, `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported |
+| `TestTokenizationDisabled` | `IdentityTokenizationDisabledIT.tokenizingWithoutAKeyIs403AndLeavesTheIdentityAlone` | Ported (403 `IDT_TOKENIZATION_DISABLED`) |
+| `TestGetTokenizedFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported (`{tokenized_fields: [...]}`, snake_case names) |
+| `TestUpdateIdentityMetadataKeepsTokenizedFields`, `TestPutIdentityCannotChangeTokenizedFields` | `IdentityServiceIT.neitherAnUpdateNorTheMetadataEndpointCanChangeTheTokenizationRecord`, `IdentitiesIT.clientsCannotChangeTheTokenizationRecord`, `IdentitySchemaIT.aMetadataMergeNeverTouchesTokenizedFields` | Ported |
+| `TestTokenizeAllPII`, `TestConvertToStructFieldName` | Not ported: no endpoint calls `TokenizeAllPII`; field-name aliases are covered by `tokenizeSingleFieldsThenDetokenizeThem` (`firstName`) | Not applicable |
+| (new) a new value for a tokenized field is tokenized again | `IdentityServiceIT.aNewValueForATokenizedFieldIsTokenizedAgain` | New |
+| (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
+| (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
+| (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |

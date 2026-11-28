@@ -57,6 +57,27 @@ public class MetadataRepository {
   }
 
   /**
+   * The identity's merged {@code meta_data}, or empty when the tenant has no such identity. {@code
+   * tokenized_fields} is server-owned (07 §8): the patch's copy is dropped and the stored one kept.
+   */
+  public Optional<Map<String, Object>> mergeIdentity(String identityId, Map<String, Object> patch) {
+    List<String> rows =
+        session()
+            .createNativeQuery(
+                "UPDATE ledger.identity SET meta_data = "
+                    + CURRENT
+                    + " || ("
+                    + PATCH
+                    + " - 'tokenized_fields')"
+                    + " WHERE identity_id = :id RETURNING CAST(meta_data AS text)",
+                String.class)
+            .setParameter("patch", JSON.writeValueAsString(patch))
+            .setParameter("id", identityId)
+            .getResultList();
+    return rows.stream().findFirst().map(MetadataRepository::decode);
+  }
+
+  /**
    * Merges into the transaction and every row whose {@code parent_transaction} it is (its queue
    * copy, split legs, commits and voids), as Blnk does. The immutability trigger still refuses any
    * change but {@code meta_data} (TXN-1).

@@ -85,7 +85,9 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapTransaction(environment, mapped);
     mapCoalescingAndHotLane(environment, mapped);
     mapBackpressure(environment, mapped);
+    mapReconciliationUpload(environment, mapped);
     mapWebhook(environment, mapped);
+    mapTokenization(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -103,6 +105,18 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     String concurrency = environment.getProperty("BLNK_QUEUE_WEBHOOK_CONCURRENCY");
     if (concurrency != null && !concurrency.isBlank()) {
       mapped.put("ledger.queue.webhook-concurrency", concurrency.trim());
+    }
+  }
+
+  /**
+   * Ruling 7, 09 §1.1: {@code BLNK_TOKENIZATION_SECRET} is the {@code local} key provider's 32-byte
+   * master key. It is not trimmed: Blnk uses the bytes as given.
+   */
+  private static void mapTokenization(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String secret = environment.getProperty("BLNK_TOKENIZATION_SECRET");
+    if (secret != null && !secret.isBlank()) {
+      mapped.put("ledger.tokenization.local-secret", secret);
     }
   }
 
@@ -199,6 +213,30 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
         throw new IllegalStateException(
             "BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL is not a duration: " + e.getMessage(), e);
       }
+    }
+  }
+
+  /** 09 §1.1, ticket 35: the URL-upload whitelist (comma-separated) and timeout (seconds). */
+  private static void mapReconciliationUpload(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String whitelist = environment.getProperty("BLNK_UPLOAD_DOMAIN_WHITELIST");
+    if (whitelist != null && !whitelist.isBlank()) {
+      mapped.put(
+          "ledger.reconciliation.upload-domain-whitelist",
+          String.join(
+              ",",
+              Arrays.stream(whitelist.split(","))
+                  .map(String::strip)
+                  .filter(h -> !h.isEmpty())
+                  .toList()));
+    }
+    String timeout = environment.getProperty("BLNK_UPLOAD_URL_TIMEOUT_SEC");
+    if (timeout != null && !timeout.isBlank()) {
+      if (!timeout.strip().matches("\\d+")) {
+        throw new IllegalStateException(
+            "BLNK_UPLOAD_URL_TIMEOUT_SEC must be a whole number of seconds");
+      }
+      mapped.put("ledger.reconciliation.upload-url-timeout", timeout.strip() + "s");
     }
   }
 
