@@ -71,6 +71,20 @@ public class QueuedDebits {
     return QueuedAmounts.parseAmount(repository.queuedDebit(t.source(), excluded), "debit");
   }
 
+  /**
+   * Whether the worker's funds check of {@code t} subtracts queued debits (a coalesced batch,
+   * ticket 19, which then computes the term itself from {@link #pendingDebit}).
+   */
+  public boolean appliesOnWorker(PreparedTransaction t) {
+    return QueuedDebitRule.applies(
+        false, enabledForBoundTenant(), t.allowOverdraft(), t.overdraftLimit());
+  }
+
+  /** {@code queued_debit} of {@code balanceId} with nothing excluded. */
+  public BigInteger pendingDebit(String balanceId) {
+    return QueuedAmounts.parseAmount(repository.queuedDebit(balanceId, ""), "debit");
+  }
+
   /** {@code queued_debit} and {@code queued_credit} of {@code balanceId} (05 §3 with_queued). */
   public QueuedAmounts amounts(String balanceId) {
     QueuedAmountsRepository.QueuedSums sums = repository.sums(balanceId);

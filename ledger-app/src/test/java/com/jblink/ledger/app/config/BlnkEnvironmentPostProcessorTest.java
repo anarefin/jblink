@@ -93,6 +93,34 @@ class BlnkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.transaction.enable-queued-checks")).isEqualTo("true");
   }
 
+  // 09 §1.1, ticket 19: coalescing and the hot-pair lane (ruling 8); the pair TTL is a Go duration.
+  @Test
+  void mapsTheCoalescingAndHotLaneSettings() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_TRANSACTION_ENABLE_COALESCING", "false",
+                "BLNK_TRANSACTION_BATCH_SIZE", "250",
+                "BLNK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK", "true",
+                "BLNK_QUEUE_ENABLE_HOT_LANE", "true",
+                "BLNK_QUEUE_HOT_QUEUE_NAME", "ledger:q:txn:hot",
+                "BLNK_QUEUE_HOT_QUEUE_CONCURRENCY", "1",
+                "BLNK_QUEUE_HOT_PAIR_TTL", "1m30s",
+                "BLNK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD", "4"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.transaction.enable-coalescing")).isEqualTo("false");
+    assertThat(env.getProperty("ledger.transaction.batch-size")).isEqualTo("250");
+    assertThat(env.getProperty("ledger.transaction.disable-batch-reference-check"))
+        .isEqualTo("true");
+    assertThat(env.getProperty("ledger.queue.hot-lane.enabled")).isEqualTo("true");
+    assertThat(env.getProperty("ledger.queue.hot-lane.queue-name")).isEqualTo("ledger:q:txn:hot");
+    assertThat(env.getProperty("ledger.queue.hot-lane.concurrency")).isEqualTo("1");
+    assertThat(env.getProperty("ledger.queue.hot-lane.pair-ttl")).isEqualTo("90000ms");
+    assertThat(env.getProperty("ledger.queue.hot-lane.lock-contention-threshold")).isEqualTo("4");
+  }
+
   @Test
   void anUnparseableTransactionLockValueFailsStartUp() {
     StandardEnvironment env = environment(Map.of("BLNK_TRANSACTION_LOCK_DURATION", "soon"));

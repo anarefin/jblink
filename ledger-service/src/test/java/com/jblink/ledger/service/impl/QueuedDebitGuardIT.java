@@ -43,10 +43,17 @@ import org.springframework.context.annotation.Import;
  * tenant), and a balance read can carry its queued sums. Ports Blnk {@code
  * database/transactions_test.go} {@code TestGetQueuedAmounts_Success}, {@code _NoTransactions} and
  * {@code TestQueuedTransactionHasChild} against PostgreSQL.
+ *
+ * <p>Each task is applied on its own (coalescing off); the same checks inside a coalesced batch are
+ * in {@link QueuedCoalescingIT} and {@link CoalescingModesIT}.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {
+      "spring.flyway.enabled=false",
+      "ledger.tenancy.master-key-bcrypt-cost=4",
+      "ledger.transaction.enable-coalescing=false"
+    })
 @Import(LedgerContainersConfiguration.class)
 class QueuedDebitGuardIT {
 

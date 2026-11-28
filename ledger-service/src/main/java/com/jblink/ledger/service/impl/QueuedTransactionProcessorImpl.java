@@ -43,15 +43,18 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
   private final TransactionApplier applier;
   private final RefundTargets refunds;
   private final MeterRegistry meters;
+  private final QueuedBatchApplier batches;
 
   public QueuedTransactionProcessorImpl(
       QueuedTaskReader reader,
       TransactionApplier applier,
       RefundTargets refunds,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      QueuedBatchApplier batches) {
     this.reader = reader;
     this.applier = applier;
     this.refunds = refunds;
+    this.batches = batches;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -91,6 +94,19 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
       Optional<RuntimeException> waiting = refunds.waitingFor(parent);
       if (waiting.isPresent()) {
         return TaskOutcome.failed(waiting.get());
+      }
+      // 04 §3.5 (ticket 19): with its siblings when it can; else, or on any batch failure, alone.
+      Optional<TaskOutcome> batched = batches.tryApply(task, work.get().parent());
+      if (batched.isPresent()) {
+        if (batched.get().kind() == TaskOutcome.Kind.APPLIED) {
+          LedgerMetrics.counter(
+                  meters,
+                  TransactionServiceImpl.TOTAL_METRIC,
+                  "status",
+                  TransactionStatus.APPLIED.name())
+              .increment();
+        }
+        return batched.get();
       }
       PreparedTransaction copy = QueueCopies.applied(parent, task.transactionId());
       Transaction applied = applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER);

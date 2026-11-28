@@ -37,9 +37,11 @@ public class PartitionLeases {
     this.ownerId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
   }
 
-  /** The lease key of {@code partition}. */
+  /** The lease key of {@code partition}; the hot lane's is {@code ledger:lease:txn:hot}. */
   public static String key(int partition) {
-    return KEY_PREFIX + partition;
+    return partition == com.jblink.ledger.service.domain.Partitions.HOT_LANE
+        ? KEY_PREFIX + "hot"
+        : KEY_PREFIX + partition;
   }
 
   /** Takes the lease of {@code partition} if it is free; never waits. */

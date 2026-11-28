@@ -1,6 +1,7 @@
 package com.jblink.ledger.queue.config;
 
 import com.jblink.ledger.queue.outbox.OutboxRelayRunner;
+import com.jblink.ledger.queue.producer.QueueLaneRouter;
 import com.jblink.ledger.queue.producer.TransactionEnqueueDispatcher;
 import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.service.config.OutboxProperties;
@@ -27,12 +28,14 @@ public class QueueOutboxConfiguration {
       RedissonClient redisson,
       QueueProperties queue,
       ObjectProvider<MeterRegistry> meters,
-      DelayedQueue scheduledTransactionQueue) {
+      DelayedQueue scheduledTransactionQueue,
+      ObjectProvider<QueueLaneRouter> lanes) {
     return new TransactionEnqueueDispatcher(
         redisson,
         queue.numberOfQueues(),
         meters.getIfAvailable(() -> Metrics.globalRegistry),
-        scheduledTransactionQueue);
+        scheduledTransactionQueue,
+        lanes.getIfAvailable(() -> QueueLaneRouter.PARTITIONS));
   }
 
   @Bean

@@ -408,3 +408,36 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 | Pending |
 | (new) a refund queued behind a QUEUED original waits for it and is rejected with it (CG-4) | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundBehindARejectedOriginalIsRejected`, `RefundWorkerIT.aRefundRightBehindItsQueuedOriginalIsAppliedAfterIt` | New |
 | (new) `transactions:write` scope (07 §5) | `RefundsIT.aReadOnlyKeyCannotRefund` | New |
+
+## `transaction_batch_test.go`, `transaction_coalescing_coverage_test.go` (ticket 19)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestTryRecordQueuedTransactionBatchSkipsWithoutSiblingTransactions` | `QueuedCoalescingIT.aLeaderWithoutSiblingsIsAppliedAlone` | Ported |
+| `TestTryRecordQueuedTransactionBatchFailsOpenOnDiscoveryError` | `QueuedCoalescingIT.aBatchLevelFailureFallsBackToTheLeaderAlone` | Ported (fails open at the write step) |
+| `TestBuildQueuedCoalescingBatchFallsBackToSourceScope` | `QueuedCoalescingIT.withNoSiblingOnThePairTheSourceScopeIsTried` | Ported |
+| `TestBuildQueuedCoalescingBatchFallsBackToDestinationScope` | `QueuedCoalescingIT.withNoSiblingOnThePairOrSourceTheDestinationScopeIsTried` | Ported |
+| `TestValidateQueuedBatchTransactionReferenceUsesPrefetchedSet`, `TestQueuedBatchReferenceSets_Coverage` | `QueuedCoalescingIT.aSiblingWhoseCopyReferenceIsTakenIsLeftOut` | Ported (a taken copy reference drops that sibling instead of failing the batch) |
+| `TestBatchReferenceCheckEnabled` | `CoalescingModesIT$PerReferenceCheckIT` | Ported |
+| `TestQueuedCoalescingBatchSize_Coverage` | `CoalescingPropertiesTest` | Ported (above 10000 fails start-up) |
+| `TestCanCoalesceQueuedTransaction_Coverage`, `TestCanCoalesceQueuedOriginal_Coverage` | `QueuedCoalescingIT.anAtomicSiblingIsNotCoalesced`, `aSiblingInAnotherCurrencyIsNotCoalesced`, `aRefundWaitingOnItsOriginalIsNotBatchApplied` | Ported |
+| `TestValidateQueuedBatchCurrencies_Coverage`, `TestHotLaneCoalescing_CurrencyIsolation` | `QueuedCoalescingIT.aSiblingInAnotherCurrencyIsNotCoalesced` | Ported |
+| `TestHotLaneCoalescing_EndToEnd` | `QueuedCoalescingIT.aLeaderAppliesItsQueuedSiblingsOnTheSamePairInOneBatch` | Ported (coalescing on; D-6 means the hot lane does not force batching) |
+| `TestPrepareQueuedBatchTransaction_Coverage` | `QueuedCoalescingIT.aSiblingFailingItsFundsCheckIsRejectedAloneAndTheRestApply`, `anInflightSiblingIsHeldWithItsTimerInTheBatch` | Ported (a failing sibling is rejected alone, 03 §14) |
+| `TestTryRecordQueuedTransactionBatch_GateBehavior` | `CoalescingModesIT$DisabledIT` | Ported |
+| `TestCoalescingBalancesForTransaction_Coverage`, `TestCollectQueuedCoalescingBalanceIDs_Coverage` | Covered by the `QueuedCoalescingIT` batches | Not applicable (internal helpers) |
+| `TestRestoreTransactionFlagsFromMetadata`, `TestOverdraftLimitSurvivesMetadataRoundTrip`, `TestUnlimitedOverdraftStoresNoLimit`, `TestCallerMetadataCannotSetOverdraftLimit` | Not applicable: flags are stored columns (D-9) | — |
+| (new) ticket 16 queued checks inside a batch; ticket 15 outcomes; D-4 order; worker killed mid-batch; contention (10 §4) | `QueuedCoalescingIT.queuedChecksInABatchCountOnlyDebitsStillPending`, `aLeaderFailingItsQueuedCheckFallsBackToItsOwnFailure`, `aSiblingLeftQueuedHoldsBackTheLaterSiblingsOfItsSource`, `aSiblingWhoseSourceHasAnEarlierPendingRowIsNotCoalesced`, `aWorkerDyingMidBatchCommitsNothingAndRedeliveryAppliesEachOnce`, `coalescingUnderContentionNeverDoubleSpends`, `CoalescingModesIT`, `ClassifiedSiblingFailuresTest` | New |
+| `queue_recovery_test.go` `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay` | `CoalescingRecoveryIT.recoveryReplaysStuckRowsAsOneBatch`, `aBatchKilledMidWayIsRecoveredOnceWithoutDoubleApplying`, `HotLaneRecoveryIT` | Ported |
+
+## `internal/hotpairs/hotpairs_test.go`, `queue_enqueue_test.go` (ticket 19)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRecordContentionPromotesPair` | `HotLaneIT.theThresholdOfLockFailuresMarksThePairPromoting`, `lockFailuresOfQueuedTasksCountAgainstTheirPair` | Ported (ruling 9 keys, TTL as a Duration, D-6) |
+| `TestHotPairLifecycle` | `HotLaneIT.aPairMovesThroughItsLifecycleAndBackToNormal`, `aHotPairWithoutContentionCoolsDownThroughItsHotBacklog` | Ported |
+| `TestAssignQueueLaneDefaultsToNormal` | `HotLaneIT.aNormalPairIsEnqueuedToItsPartition`, `HotLaneDisabledIT` | Ported |
+| `TestResolveQueueLanePromotesOnlyAfterNormalDrain` | `HotLaneIT.aPromotingPairMovesToTheHotLaneOnlyOnceItsPartitionBacklogIsDone` | Ported |
+| `TestEnqueue_HotLaneRoutingAndLookup` | `HotLaneIT.aPromotingPairMovesToTheHotLaneOnlyOnceItsPartitionBacklogIsDone`, `theHotLaneIsConsumedByOneInstanceAtATime` | Ported (the lane is not looked up by id: the worker re-reads Postgres) |
+| `TestQueueLaneFromMetadata` | Not applicable: the lane is not stored in `meta_data` | — |
+| `TestIsLockContentionError` | `FailureClassifierTest` (`isLockContention` by error code, D-3) | Ported |
