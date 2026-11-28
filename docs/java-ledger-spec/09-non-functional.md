@@ -79,7 +79,7 @@
 | BLNK_MONITORING_DSN | `management.otlp.metrics.export.url` / `management.opentelemetry.tracing.export.otlp.endpoint` | — |
 | (JSON only) `account_number_generation.*` | `ledger.account-number-generation.enable-auto-generation`, `.http-service.url`, `.timeout`, `.headers` | false |
 | *(new)* | `ledger.outbox.poll-interval` (1s), `.batch-size` (100), `.lease` (30s), `.max-attempts` (5), `.retention` (7d) | |
-| *(new)* | `ledger.recovery.interval` (30m), `.stuck-threshold` (2h), `.batch-size` (100), `.max-attempts` (3) | |
+| *(new)* | `ledger.recovery.interval` (30m), `.stuck-threshold` (2h), `.batch-size` (100), `.max-attempts` (3) Ticket 17 adds `.enabled` (true), `.minimum-threshold` (2m), `.sweep-interval` (1m), `.scheduled-grace` (2m), `.sweep-batch-size` (100), `.reenqueue-cooldown` (10m) and `ledger.outbox.lag-threshold` (5m, readiness `outboxLag`) | |
 | *(new)* | `ledger.tenancy.max-pending-per-tenant` (0 = off), `ledger.security.jwt.tenant-claim` (`ledger.tenant_id`) | |
 
 ## 2. Observability
