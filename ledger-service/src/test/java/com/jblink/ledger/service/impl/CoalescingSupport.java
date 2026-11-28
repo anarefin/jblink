@@ -192,6 +192,7 @@ abstract class CoalescingSupport {
     private boolean atomic;
     private boolean inflight;
     private @Nullable Instant expiresAt;
+    private Map<String, Object> metaData = Map.of();
 
     Txn(String amount, String source, String destination) {
       this.amount = amount;
@@ -234,6 +235,11 @@ abstract class CoalescingSupport {
       return this;
     }
 
+    Txn metaData(Map<String, Object> value) {
+      metaData = value;
+      return this;
+    }
+
     NewTransaction build() {
       return new NewTransaction(
           new BigDecimal(amount),
@@ -253,7 +259,7 @@ abstract class CoalescingSupport {
           null,
           expiresAt,
           null,
-          Map.of());
+          metaData);
     }
   }
 }

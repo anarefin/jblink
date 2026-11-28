@@ -8,6 +8,7 @@ import static org.mockito.Mockito.reset;
 
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
+import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.CoalescingRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
@@ -51,6 +52,9 @@ class QueuedCoalescingIT extends CoalescingSupport {
   @Autowired TransactionRepository rows;
   @Autowired com.jblink.ledger.service.RefundService refunds;
   @Autowired MeterRegistry meters;
+  @Autowired com.jblink.ledger.service.IdentityService identities;
+  @Autowired com.jblink.ledger.service.LineageProcessor lineage;
+  @Autowired com.jblink.ledger.service.LineageQueryService lineageQueries;
 
   @BeforeEach
   void setUp() {
@@ -99,6 +103,110 @@ class QueuedCoalescingIT extends CoalescingSupport {
 
     assertThat(monitorEvaluations(src)).containsExactly("2|-888|888");
     assertThat(monitorEvaluations(dst)).containsExactly("2|888|0");
+  }
+
+  // Item 13 (ticket 37): a coalesced batch writes the LINEAGE event of every copy it applies that
+  // touches a tracked balance, and processing them mirrors the whole batch into the shadows.
+  @Test
+  void aCoalescedBatchWritesTheLineageEventOfEachAppliedCopy() {
+    String identity =
+        as(() ->
+                identities.create(
+                    new com.jblink.ledger.service.model.IdentityFields(
+                        null,
+                        "Coalesced",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        Map.of())))
+            .identityId();
+    String tracked =
+        as(() ->
+                balances.create(
+                    new com.jblink.ledger.service.model.NewBalance(
+                        ledger, "USD", identity, 100L, null, true, "FIFO", Map.of())))
+            .balanceId();
+    String src = balance();
+    Map<String, Object> stripe = Map.of("BLNK_LINEAGE_PROVIDER", "stripe");
+    Transaction leader = queue(txn("5.55", src, tracked).allowOverdraft().metaData(stripe));
+    Transaction sibling = queue(txn("3.33", src, tracked).allowOverdraft().metaData(stripe));
+
+    process(leader);
+
+    List<String> copies =
+        List.of(
+            byReference(leader.reference() + "_q").transactionId(),
+            byReference(sibling.reference() + "_q").transactionId());
+    List<String[]> events = lineageEvents(copies);
+    assertThat(events).extracting(e -> e[1]).containsExactlyInAnyOrderElementsOf(copies);
+    for (String[] e : events) {
+      TenantContext.callAs(
+          tenant,
+          () -> {
+            lineage.process(
+                Long.parseLong(e[0]),
+                tools.jackson.databind.json.JsonMapper.builder()
+                    .build()
+                    .readValue(
+                        e[2], new tools.jackson.core.type.TypeReference<Map<String, Object>>() {}));
+            return null;
+          });
+      completed(Long.parseLong(e[0]));
+    }
+    var providers = as(() -> lineageQueries.balanceLineage(tracked)).providers();
+    assertThat(providers)
+        .singleElement()
+        .satisfies(p -> {
+          assertThat(p.provider()).isEqualTo("stripe");
+          assertThat(p.amount()).isEqualTo(BigInteger.valueOf(888));
+        });
+  }
+
+  /** Marks the outbox event delivered, as the relay does after a successful dispatch. */
+  private static void completed(long id) {
+    try (java.sql.Connection c =
+            com.jblink.ledger.testsupport.LedgerContainers.superuserConnection();
+        java.sql.PreparedStatement ps =
+            c.prepareStatement(
+                "UPDATE ledger.outbox_events SET status = 'completed', processed_at = now()"
+                    + " WHERE id = ?")) {
+      ps.setLong(1, id);
+      ps.executeUpdate();
+    } catch (java.sql.SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** {@code id}, {@code transaction_id} and payload of the LINEAGE events of {@code copies}. */
+  private static List<String[]> lineageEvents(List<String> copies) {
+    String sql =
+        "SELECT id::text, payload->>'transaction_id', payload::text FROM ledger.outbox_events"
+            + " WHERE event_type = 'LINEAGE' AND payload->>'transaction_id' = ANY (?) ORDER BY id";
+    try (java.sql.Connection c =
+            com.jblink.ledger.testsupport.LedgerContainers.superuserConnection();
+        java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+      ps.setArray(1, c.createArrayOf("text", copies.toArray()));
+      List<String[]> rows = new ArrayList<>();
+      try (java.sql.ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          rows.add(new String[] {rs.getString(1), rs.getString(2), rs.getString(3)});
+        }
+      }
+      return rows;
+    } catch (java.sql.SQLException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** {@code version|balance|debit_balance} of the MONITOR_EVAL rows of {@code balanceId}. */
