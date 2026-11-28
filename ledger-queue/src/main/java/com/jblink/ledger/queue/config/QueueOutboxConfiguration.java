@@ -2,6 +2,7 @@ package com.jblink.ledger.queue.config;
 
 import com.jblink.ledger.queue.outbox.OutboxRelayRunner;
 import com.jblink.ledger.queue.producer.TransactionEnqueueDispatcher;
+import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.outbox.OutboxRelay;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -23,9 +24,15 @@ public class QueueOutboxConfiguration {
 
   @Bean
   TransactionEnqueueDispatcher transactionEnqueueDispatcher(
-      RedissonClient redisson, QueueProperties queue, ObjectProvider<MeterRegistry> meters) {
+      RedissonClient redisson,
+      QueueProperties queue,
+      ObjectProvider<MeterRegistry> meters,
+      DelayedQueue scheduledTransactionQueue) {
     return new TransactionEnqueueDispatcher(
-        redisson, queue.numberOfQueues(), meters.getIfAvailable(() -> Metrics.globalRegistry));
+        redisson,
+        queue.numberOfQueues(),
+        meters.getIfAvailable(() -> Metrics.globalRegistry),
+        scheduledTransactionQueue);
   }
 
   @Bean
