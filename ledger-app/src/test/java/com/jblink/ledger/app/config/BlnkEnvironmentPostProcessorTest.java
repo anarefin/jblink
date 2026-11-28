@@ -310,6 +310,42 @@ class BlnkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.search.typesense.url")).isEqualTo("http://typesense:8108");
   }
 
+  // Ruling 7, 09 §1.1: the local key provider's 32-byte secret, kept byte for byte.
+  @Test
+  void mapsTheTokenizationSecret() {
+    StandardEnvironment env =
+        environment(Map.of("BLNK_TOKENIZATION_SECRET", "12345678901234567890123456789012"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.tokenization.local-secret"))
+        .isEqualTo("12345678901234567890123456789012");
+  }
+
+  @Test
+  void mapsTheReconciliationUploadWhitelistAndTimeout() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_UPLOAD_DOMAIN_WHITELIST", " files.example.com , bank.example.org ",
+                "BLNK_UPLOAD_URL_TIMEOUT_SEC", "45"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.reconciliation.upload-domain-whitelist"))
+        .isEqualTo("files.example.com,bank.example.org");
+    assertThat(env.getProperty("ledger.reconciliation.upload-url-timeout")).isEqualTo("45s");
+  }
+
+  @Test
+  void aNonNumericUploadTimeoutFailsStartUp() {
+    StandardEnvironment env = environment(Map.of("BLNK_UPLOAD_URL_TIMEOUT_SEC", "soon"));
+
+    assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("BLNK_UPLOAD_URL_TIMEOUT_SEC");
+  }
+
   @Test
   void addsNothingWhenNoBlnkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());

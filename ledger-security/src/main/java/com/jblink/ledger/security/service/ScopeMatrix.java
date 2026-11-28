@@ -114,8 +114,14 @@ public final class ScopeMatrix {
     return Scopes.RESOURCES.contains(first) ? Optional.of(first) : Optional.empty();
   }
 
-  /** {@code read}, {@code write} or {@code delete}; read-only POST queries need only read. */
+  /**
+   * {@code read}, {@code write} or {@code delete}; read-only POST queries need only read. Both
+   * detokenize routes return plaintext PII, so even the GET needs write (ticket 29, 07 §8).
+   */
   public static Optional<String> actionFor(String method, String path) {
+    if (isDetokenizePath(path)) {
+      return Optional.of(Scopes.WRITE);
+    }
     if ("POST".equals(method) && isReadQueryPath(path)) {
       return Optional.of(Scopes.READ);
     }
@@ -146,6 +152,15 @@ public final class ScopeMatrix {
       }
     }
     return true;
+  }
+
+  /** {@code /identities/{id}/detokenize} and {@code /identities/{id}/detokenize/{field}}. */
+  private static boolean isDetokenizePath(String path) {
+    String[] parts = stripLeadingSlash(path).split("/", -1);
+    return parts.length >= 3
+        && parts.length <= 4
+        && parts[0].equals("identities")
+        && parts[2].equals("detokenize");
   }
 
   private static boolean isReadQueryPath(String path) {

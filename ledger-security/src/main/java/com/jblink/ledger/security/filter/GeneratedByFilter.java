@@ -52,12 +52,26 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     Optional<String> by = generatedBy();
-    if (by.isEmpty() || !"POST".equals(request.getMethod())) {
+    if (by.isEmpty() || !"POST".equals(request.getMethod()) || isForm(request)) {
       chain.doFilter(request, response);
       return;
     }
     byte[] body = request.getInputStream().readAllBytes();
     chain.doFilter(new BodyRequest(request, stamp(body, by.get())), response);
+  }
+
+  /**
+   * A multipart or URL-encoded form (the reconciliation upload, ticket 35) is never a JSON object:
+   * it is passed on unread, so an upload is neither buffered in memory nor consumed before the
+   * multipart parser sees it.
+   */
+  private static boolean isForm(HttpServletRequest request) {
+    String type = request.getContentType();
+    if (type == null) {
+      return false;
+    }
+    String lower = type.toLowerCase(java.util.Locale.ROOT);
+    return lower.startsWith("multipart/") || lower.startsWith("application/x-www-form-urlencoded");
   }
 
   static byte[] stamp(byte[] body, String generatedBy) {

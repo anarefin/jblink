@@ -52,6 +52,7 @@ public class LedgerEvents {
   static final String BALANCE_AGGREGATE = "balance_event";
 
   static final String LEDGER_AGGREGATE = "ledger";
+  static final String IDENTITY_AGGREGATE = "identity";
 
   /** Hook calls are ordered per transaction, apart from its webhooks (ticket 27). */
   static final String HOOK_AGGREGATE = "hook";
@@ -164,6 +165,16 @@ public class LedgerEvents {
     payload.put("ledger_id", ledgerId);
     return publish(
             List.of(insert(WebhookEvents.LEDGER_CREATED, LEDGER_AGGREGATE, ledgerId, payload)))
+        .getFirst();
+  }
+
+  /** {@code identity.created} (ticket 29). */
+  public long identityCreated(String identityId) {
+    Map<String, Object> payload = payload(WebhookEvents.IDENTITY_CREATED);
+    payload.put("identity_id", identityId);
+    return publish(
+            List.of(
+                insert(WebhookEvents.IDENTITY_CREATED, IDENTITY_AGGREGATE, identityId, payload)))
         .getFirst();
   }
 
