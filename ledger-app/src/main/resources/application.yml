@@ -56,6 +56,17 @@ ledger:
     enable-coalescing: true
     batch-size: 1000
     disable-batch-reference-check: false
+    # 03 §13, 09 §1.1 (ticket 32; BLNK_TRANSACTION_HASHCHAIN_*): when enabled, worker instances
+    # seal every transaction row into its tenant's SHA-256 hash chain, polling every poll-interval
+    # (ShedLock-guarded, ledger:lock:shedlock:hashchain). Only rows older than trailing-delay are
+    # sealed, batch-size per DB transaction, at most 50 batches per tenant per tick. Off, rows keep
+    # null chain columns. --ledger.command=verify-chain and GET /admin/verify-chain replay chains.
+    hashchain:
+      enabled: false
+      poll-interval: 5s
+      batch-size: 1000
+      trailing-delay: 30s
+      lock-at-most-for: 10m
   # 03 §11, 04 §9 (ticket 23): POST /transactions/bulk. max-items bounds one request (BK-1);
   # async-max-concurrent run_async batches per node, beyond that 429 (BK-6); mark-ttl keeps an
   # atomic batch's failed/rolled-back marks (ledger:{tenant}:atomic-batch*) past its queued items.

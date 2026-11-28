@@ -202,6 +202,7 @@ public class TenantServiceImpl implements TenantService {
             tenant.settings(),
             clock.instant()));
     repository.insertGeneralLedger(tenantId);
+    repository.insertChainState(tenantId);
     return new CreatedTenant(toModel(load(tenantId)), new MasterKey(tenantId, secret).value());
   }
 
