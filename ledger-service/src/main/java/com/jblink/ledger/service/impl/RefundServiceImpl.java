@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
@@ -83,7 +82,7 @@ public class RefundServiceImpl implements RefundService {
 
   @Override
   public Transaction refund(RefundRequest request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     if (request.dryRun()) {
       // DryRunService previews dry runs (03 §10); never refund for real on one.
       throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_REFUSED);
@@ -230,11 +229,5 @@ public class RefundServiceImpl implements RefundService {
         .increment();
     return new ResourceLockedException(
         ErrorCode.GEN_RESOURCE_LOCKED, TransactionApplier.LOCK_FAILED_MESSAGE, null, cause);
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }

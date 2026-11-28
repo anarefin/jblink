@@ -4,7 +4,6 @@ import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.filter.FilterQuery;
 import com.jblink.ledger.common.tenant.TenantContext;
@@ -67,7 +66,7 @@ public class BalanceServiceImpl implements BalanceService {
 
   @Override
   public Balance create(NewBalance balance) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     String storedLedger = GeneralLedgerIds.toStored(balance.ledgerId(), tenant);
     if (balance.indicator() != null && !GeneralLedgerIds.PUBLIC_ID.equals(balance.ledgerId())) {
       throw new ValidationException(
@@ -124,7 +123,8 @@ public class BalanceServiceImpl implements BalanceService {
   @Override
   @Transactional(readOnly = true)
   public Balance getByIndicator(String indicator, String currency) {
-    String generalLedger = GeneralLedgerIds.toStored(GeneralLedgerIds.PUBLIC_ID, tenant());
+    String generalLedger =
+        GeneralLedgerIds.toStored(GeneralLedgerIds.PUBLIC_ID, TenantContext.require());
     return balances
         .findByLedgerIdAndIndicatorAndCurrency(generalLedger, indicator, currency)
         .map(BalanceServiceImpl::toModel)
@@ -134,7 +134,7 @@ public class BalanceServiceImpl implements BalanceService {
   @Override
   @Transactional(readOnly = true)
   public FilteredPage<Balance> list(FilterQuery query) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     FilterQuery stored = query.mapFilters(f -> GeneralLedgerIds.toStored(f, LEDGER_ID, tenant));
     List<Balance> page = queries.find(stored).stream().map(BalanceServiceImpl::toModel).toList();
     return new FilteredPage<>(page, query.includeCount() ? queries.count(stored) : null);
@@ -148,12 +148,6 @@ public class BalanceServiceImpl implements BalanceService {
       }
     }
     return false;
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 
   private static Balance toModel(BalanceEntity e) {

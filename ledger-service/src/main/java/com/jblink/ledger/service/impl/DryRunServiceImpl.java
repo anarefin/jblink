@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.Money;
@@ -123,7 +122,7 @@ public class DryRunServiceImpl implements DryRunService {
 
   @Override
   public TransactionPreview transaction(NewTransaction request) {
-    tenant();
+    TenantContext.require();
     Draft d = Draft.of(request);
     if (!request.skipQueue()) {
       d.notes.add(QUEUED_NOTE);
@@ -204,7 +203,7 @@ public class DryRunServiceImpl implements DryRunService {
 
   @Override
   public TransactionPreview split(NewSplitTransaction request) {
-    tenant();
+    TenantContext.require();
     NewTransaction base = request.transaction();
     boolean sync = base.skipQueue();
     Draft d = Draft.of(base);
@@ -415,7 +414,7 @@ public class DryRunServiceImpl implements DryRunService {
 
   @Override
   public TransactionPreview refund(RefundRequest request) {
-    tenant();
+    TenantContext.require();
     Draft d = new Draft();
     RefundTargets.Targets found = refundTargets.resolve(request.transactionId());
     PreviewBalances set = new PreviewBalances();
@@ -523,7 +522,7 @@ public class DryRunServiceImpl implements DryRunService {
 
   @Override
   public TransactionPreview inflight(InflightActionRequest request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     TransactionPreview preview = inflightPreview(tenant, request);
     return count("inflight", preview);
   }
@@ -715,7 +714,7 @@ public class DryRunServiceImpl implements DryRunService {
 
   @Override
   public BulkPreview bulk(NewBulkTransaction request) {
-    tenant();
+    TenantContext.require();
     List<NewTransaction> items = request.transactions();
     boolean cumulative = items.stream().allMatch(t -> t.skipQueue() || request.skipQueue());
     List<String> notes = new ArrayList<>();
@@ -834,7 +833,7 @@ public class DryRunServiceImpl implements DryRunService {
   @Override
   public BulkPreview bulkInflight(
       InflightAction action, List<BulkInflightItem> items, boolean skipQueue) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     List<String> notes = new ArrayList<>(List.of(BULK_INFLIGHT_NOTE));
     Set<String> ids = new HashSet<>();
     Set<String> repeated = new LinkedHashSet<>();
@@ -920,12 +919,6 @@ public class DryRunServiceImpl implements DryRunService {
 
   private static String flag(boolean value) {
     return value ? "true" : "false";
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 
   /** A preview under construction. */

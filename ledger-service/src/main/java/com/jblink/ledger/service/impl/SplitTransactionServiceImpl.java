@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.SplitTransactionService;
@@ -78,7 +77,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
 
   @Override
   public SplitTransaction record(NewSplitTransaction request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     long started = System.nanoTime();
     try {
       NewTransaction base = request.transaction();
@@ -205,11 +204,5 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
               meters, TransactionServiceImpl.TOTAL_METRIC, "status", row.status().name())
           .increment();
     }
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }

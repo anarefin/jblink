@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.RateLimitedException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
@@ -103,7 +102,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
 
   @Override
   public BulkResult submit(NewBulkTransaction request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     int size = request.transactions().size();
     if (size == 0) {
       throw new ValidationException(ErrorCode.TXN_BULK_EMPTY, "transactions cannot be empty");
@@ -411,11 +410,5 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       log.warn("async bulk batches still running at shutdown");
       async.shutdownNow();
     }
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }
