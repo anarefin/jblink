@@ -177,6 +177,9 @@ ledger:
     max-attempts: 5
     retention: 7d
     relay-enabled: true
+    # An event that must wait (a lineage event behind an older one of its balance) is deferred
+    # without spending attempts, but parked as failed once it is older than max-deferral.
+    max-deferral: 1h
     # 09 §2 readiness: DOWN once an event took longer than this from commit to delivery.
     lag-threshold: 5m
   search:

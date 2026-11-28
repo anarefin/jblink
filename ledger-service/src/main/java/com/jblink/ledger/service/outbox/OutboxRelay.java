@@ -36,7 +36,8 @@ import org.springframework.stereotype.Component;
  * for the next poll, so they never overtake it. A failure counts an attempt and backs off; the
  * {@code max_attempts}-th failure parks the event as {@code failed}, counts {@value #FAILED_METRIC}
  * and logs an error for alerting. An {@link OutboxDeferral} (the event must wait, nothing failed)
- * makes it due again after the first backoff step without counting an attempt.
+ * makes it due again after the first backoff step without counting an attempt, until the event is
+ * older than {@code ledger.outbox.max-deferral}; then it is parked like a final failure.
  */
 @Component
 public class OutboxRelay {
@@ -166,8 +167,12 @@ public class OutboxRelay {
                     return null;
                   }));
     } catch (OutboxDeferral e) {
-      outbox.defer(event.id(), describe(e), properties.backoff(1));
-      log.debug("outbox event {} ({}) deferred: {}", event.id(), event.type(), e.getMessage());
+      if (lag(event).compareTo(properties.maxDeferral()) >= 0) {
+        park(event, "deferred longer than " + properties.maxDeferral() + ": " + describe(e));
+      } else {
+        outbox.defer(event.id(), describe(e), properties.backoff(1));
+        log.debug("outbox event {} ({}) deferred: {}", event.id(), event.type(), e.getMessage());
+      }
       return false;
     } catch (Exception e) {
       recordFailure(event, e);
@@ -182,15 +187,7 @@ public class OutboxRelay {
     int attempt = event.attempts() + 1;
     String error = describe(cause);
     if (attempt >= event.maxAttempts()) {
-      outbox.failed(event.id(), error);
-      LedgerMetrics.counter(meters, FAILED_METRIC, "event_type", event.type().name()).increment();
-      log.error(
-          "outbox event {} ({}) of tenant {} failed after {} attempts and will not be retried: {}",
-          event.id(),
-          event.type(),
-          event.tenantId(),
-          attempt,
-          error);
+      park(event, error);
     } else {
       Duration backoff = properties.backoff(attempt);
       outbox.retryLater(event.id(), error, backoff);
@@ -202,6 +199,19 @@ public class OutboxRelay {
           backoff,
           error);
     }
+  }
+
+  /** Parks {@code event} as {@code failed}, counts {@value #FAILED_METRIC} and logs an error. */
+  private void park(OutboxEvent event, String error) {
+    outbox.failed(event.id(), error);
+    LedgerMetrics.counter(meters, FAILED_METRIC, "event_type", event.type().name()).increment();
+    log.error(
+        "outbox event {} ({}) of tenant {} failed after {} attempts and will not be retried: {}",
+        event.id(),
+        event.type(),
+        event.tenantId(),
+        event.attempts() + 1,
+        error);
   }
 
   private Duration lag(OutboxEvent event) {

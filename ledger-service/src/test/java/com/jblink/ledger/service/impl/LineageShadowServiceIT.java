@@ -26,6 +26,7 @@ import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionLineage;
+import com.jblink.ledger.service.outbox.OutboxDeferral;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import java.math.BigDecimal;
@@ -187,6 +188,24 @@ class LineageShadowServiceIT {
     deliver(hold.transactionId());
     deliver(work);
     assertThat(provider("stripe").amount()).isEqualTo(BigInteger.valueOf(1000));
+  }
+
+  // Item 14 follow-up: a parked parent event is not "still pending": its shadow work fails as a
+  // counted attempt (and so parks) instead of being deferred forever.
+  @Test
+  void aShadowCommitOfAParkedParentFailsInsteadOfWaiting() {
+    Transaction hold = record("@world", alice, "10", true, "stripe");
+    String commit = act(hold.transactionId(), InflightAction.COMMIT, null);
+    String work = hold.transactionId() + "_" + commit + "_shadow_commit";
+    execute(
+        "UPDATE ledger.outbox_events SET status = 'failed'"
+            + " WHERE tenant_id = ? AND event_type = 'LINEAGE' AND dedup_key = ?",
+        tenant,
+        hold.transactionId());
+
+    assertThatThrownBy(() -> redeliver(work))
+        .isNotInstanceOf(OutboxDeferral.class)
+        .hasMessageContaining("parked");
   }
 
   @Test

@@ -168,6 +168,23 @@ class OutboxRelayIT {
     assertThat(status(id)).isEqualTo("completed");
   }
 
+  // Item 14 follow-up: deferral is capped by the event's age (ledger.outbox.max-deferral): an event
+  // still waiting past it is parked and counted, never deferred forever.
+  @Test
+  void aDeferredEventOlderThanTheCapIsParked() {
+    long id = insert("agg", "k-defer-cap", 5);
+    dispatcher.deferWhen = e -> id == e.id();
+    double before = failedCount();
+    superuser(
+        "UPDATE ledger.outbox_events SET created_at = now() - interval '2 hours' WHERE id = ?", id);
+
+    relay.relayOnce();
+
+    assertThat(row(id)).containsEntry("status", "failed");
+    assertThat((String) row(id).get("last_error")).contains("deferred");
+    assertThat(failedCount()).isEqualTo(before + 1);
+  }
+
   // 04 §8: at max_attempts the event is failed, counted and logged.
   @Test
   void anEventFailingMaxAttemptsTimesIsParkedAsFailed() {
