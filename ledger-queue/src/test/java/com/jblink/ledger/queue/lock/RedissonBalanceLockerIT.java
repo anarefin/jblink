@@ -40,7 +40,8 @@ class RedissonBalanceLockerIT {
   }
 
   private static List<String> keys() {
-    return List.of("ledger:lock:t:" + UUID.randomUUID(), "ledger:lock:t:" + UUID.randomUUID());
+    return List.of(
+        "ledger:t:lock:balance:" + UUID.randomUUID(), "ledger:t:lock:balance:" + UUID.randomUUID());
   }
 
   @Test

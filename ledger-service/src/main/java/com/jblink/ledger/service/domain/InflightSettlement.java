@@ -23,6 +23,29 @@ public final class InflightSettlement {
 
   private InflightSettlement() {}
 
+  /**
+   * What one leg's action moves (IF-2..IF-4): a voided leg settles nothing more, a commit takes
+   * {@link #commitAmount}, a void {@link #voidAmount}. Shared by the writer and the dry run.
+   *
+   * @param commit {@code true} to commit, {@code false} to void
+   * @throws ConflictException {@code TXN_ALREADY_VOIDED} when the leg is voided
+   */
+  public static BigInteger settleAmount(
+      boolean commit,
+      boolean voided,
+      BigInteger preciseAmount,
+      BigInteger remaining,
+      @Nullable BigInteger requested,
+      String currency,
+      long precision) {
+    if (voided) {
+      throw new ConflictException(ErrorCode.TXN_ALREADY_VOIDED, ALREADY_VOIDED);
+    }
+    return commit
+        ? commitAmount(preciseAmount, remaining, requested, currency, precision)
+        : voidAmount(remaining);
+  }
+
   /** IF-2: {@code remaining = precise_amount − Σ(APPLIED children)}. */
   public static BigInteger remaining(BigInteger preciseAmount, BigInteger committed) {
     return preciseAmount.subtract(committed);

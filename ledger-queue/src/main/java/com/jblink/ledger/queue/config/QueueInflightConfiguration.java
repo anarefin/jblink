@@ -5,7 +5,6 @@ import com.jblink.ledger.queue.producer.RedisInflightActionQueue;
 import com.jblink.ledger.service.InflightService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
-import java.util.UUID;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -42,13 +41,12 @@ public class QueueInflightConfiguration {
       InflightQueueProperties inflight,
       ObjectProvider<MeterRegistry> meters) {
     QueueProperties.Worker worker = properties.worker();
-    String instanceId = worker.instanceId();
     return new InflightActionWorker(
         redisson,
         service,
         queue,
         worker.consumerGroup(),
-        instanceId == null || instanceId.isBlank() ? "worker-" + UUID.randomUUID() : instanceId,
+        worker.resolvedInstanceId(),
         inflight.inflightWorkers(),
         worker.visibilityTimeout(),
         worker.pollTimeout(),

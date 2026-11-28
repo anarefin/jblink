@@ -1,6 +1,7 @@
 package com.jblink.ledger.queue.config;
 
 import java.time.Duration;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -60,6 +61,16 @@ public record QueueProperties(@DefaultValue("20") int numberOfQueues, @DefaultVa
           throw new IllegalArgumentException("ledger.queue.worker durations must be positive");
         }
       }
+    }
+
+    /**
+     * The consumer name of this node's workers: {@code instance-id}, or when it is not set a random
+     * {@code worker-<uuid>}, drawn per call.
+     */
+    public String resolvedInstanceId() {
+      return instanceId == null || instanceId.isBlank()
+          ? "worker-" + UUID.randomUUID()
+          : instanceId;
     }
   }
 }

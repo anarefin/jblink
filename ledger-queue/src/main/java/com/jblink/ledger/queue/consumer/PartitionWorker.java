@@ -4,6 +4,7 @@ import com.jblink.ledger.queue.config.QueueProperties;
 import com.jblink.ledger.queue.lease.LeaseBudget;
 import com.jblink.ledger.queue.lease.PartitionLeases;
 import com.jblink.ledger.queue.lease.WorkerRegistry;
+import com.jblink.ledger.queue.support.ExecutorShutdown;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -131,15 +132,7 @@ public class PartitionWorker implements SmartLifecycle {
     if (s == null) {
       return;
     }
-    s.shutdown();
-    try {
-      if (!s.awaitTermination(settings.shutdownTimeout().toMillis(), TimeUnit.MILLISECONDS)) {
-        s.shutdownNow();
-      }
-    } catch (InterruptedException e) {
-      s.shutdownNow();
-      Thread.currentThread().interrupt();
-    }
+    ExecutorShutdown.shutdown(s, settings.shutdownTimeout());
     List<Integer> held = new ArrayList<>(consumers.keySet());
     consumers.values().forEach(r -> r.consumer().stop());
     long deadline = System.nanoTime() + settings.shutdownTimeout().toNanos();

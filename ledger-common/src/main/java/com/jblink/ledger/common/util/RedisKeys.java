@@ -1,0 +1,108 @@
+package com.jblink.ledger.common.util;
+
+/**
+ * Every per-tenant Redis key (07 §3, ruling 9), built in one place: {@code ledger:{tenantId}:...}.
+ * Each method takes the tenant id first. Keys that are not per tenant (rate limits before a tenant
+ * is known) are in {@link Global} and start with {@code ledger:} only. The key strings are part of
+ * the deployed state: change one only with a migration note.
+ */
+public final class RedisKeys {
+
+  private static final String ROOT = "ledger:";
+
+  private RedisKeys() {}
+
+  private static String tenant(String tenantId, String rest) {
+    return ROOT + tenantId + ":" + rest;
+  }
+
+  // ---------------------------------------------------------------- locks (Redisson)
+
+  /** A balance lock (04 §2, CG-1). */
+  public static String balanceLock(String tenantId, String balanceId) {
+    return tenant(tenantId, "lock:balance:" + balanceId);
+  }
+
+  /** Serializes the refunds of one QUEUED original and its {@code _q} copy (ticket 22). */
+  public static String refundLock(String tenantId, String transactionId) {
+    return tenant(tenantId, "lock:refund:" + transactionId);
+  }
+
+  /** Serializes the inflight actions on one leg (ticket 20). */
+  public static String inflightActionLock(String tenantId, String legId) {
+    return tenant(tenantId, "lock:inflight-action:" + legId);
+  }
+
+  /** Serializes an atomic batch's queued items and its rollback (ticket 23). */
+  public static String atomicBatchLock(String tenantId, String batchId) {
+    return tenant(tenantId, "lock:atomic-batch:" + batchId);
+  }
+
+  // ---------------------------------------------------------------- marks and state
+
+  /** The pending marker of a queued inflight action (IF-7). */
+  public static String inflightActionPending(String tenantId, String transactionId) {
+    return tenant(tenantId, "inflight-action:" + transactionId);
+  }
+
+  /** The failed mark of an atomic batch (BK-4). */
+  public static String atomicBatchFailed(String tenantId, String batchId) {
+    return tenant(tenantId, "atomic-batch:" + batchId);
+  }
+
+  /** The mark of an atomic batch whose rollback is complete. */
+  public static String atomicBatchRolledBack(String tenantId, String batchId) {
+    return tenant(tenantId, "atomic-batch-rolled-back:" + batchId);
+  }
+
+  /** The size and recorded-item count of a tracked queued async atomic batch (BK-6). */
+  public static String atomicBatchProgress(String tenantId, String batchId) {
+    return tenant(tenantId, "atomic-batch-progress:" + batchId);
+  }
+
+  /** The queued rows of a tracked batch that have not landed yet (BK-6). */
+  public static String atomicBatchPending(String tenantId, String batchId) {
+    return tenant(tenantId, "atomic-batch-pending:" + batchId);
+  }
+
+  /** The mark of a tracked batch reported as applied or inflight (BK-6). */
+  public static String atomicBatchReported(String tenantId, String batchId) {
+    return tenant(tenantId, "atomic-batch-reported:" + batchId);
+  }
+
+  /** A hot-lane pair entry (04 §3.5, ticket 19): {@code kind} is the entry kind. */
+  public static String hotPair(String tenantId, String kind, String pairKey) {
+    return tenant(tenantId, "hot:" + kind + ":" + pairKey);
+  }
+
+  /** The sweeper's claim on one overdue item (04 §5, ticket 17). */
+  public static String sweeperClaim(String tenantId, String itemId) {
+    return tenant(tenantId, "sweeper:" + itemId);
+  }
+
+  /** A tenant caller's rate-limit bucket (07 §6). */
+  public static String rateLimit(String tenantId, String principal) {
+    return tenant(tenantId, "ratelimit:" + principal);
+  }
+
+  /** The tenant's API-key suspension marker (ticket 04). */
+  public static String apiKeysSuspended(String tenantId) {
+    return tenant(tenantId, "apikeys-suspended");
+  }
+
+  /** Keys that are not per tenant (ruling 9): {@code ledger:} without a tenant. */
+  public static final class Global {
+
+    private Global() {}
+
+    /** The rate-limit bucket of a principal with no tenant (a platform caller). */
+    public static String rateLimitPrincipal(String principal) {
+      return ROOT + "ratelimit:principal:" + principal;
+    }
+
+    /** The rate-limit bucket of an unauthenticated caller, by address. */
+    public static String rateLimitIp(String address) {
+      return ROOT + "ratelimit:ip:" + address;
+    }
+  }
+}

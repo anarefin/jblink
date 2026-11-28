@@ -408,6 +408,42 @@ class BulkInflightServiceIT {
     assertBalances(-1250, -250, 1250, 250);
   }
 
+  // IF-5: the action amount is converted at each leg's own precision, on the queued path as on
+  // the sync one, so a queued partial commit moves the same money as the sync call.
+  @Test
+  void aQueuedPartialCommitConvertsTheAmountPerLegLikeTheSyncCall() {
+    for (boolean skipQueue : List.of(true, false)) {
+      String batch = mixedPrecisionBatch();
+      List<String> legs = legsOf(batch);
+      as(() ->
+          inflight.act(
+              new InflightActionRequest(
+                  batch, InflightAction.COMMIT, new BigDecimal("1.5"), null, null, skipQueue)));
+      if (!skipQueue) {
+        InflightActionTask task = queue.take(tenant).getFirst();
+        assertThat(inflight.runQueued(task).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+      }
+      assertThat(childAmounts(legs.get(0)))
+          .as("skip_queue=" + skipQueue)
+          .containsExactly("APPLIED:150");
+      assertThat(childAmounts(legs.get(1)))
+          .as("skip_queue=" + skipQueue)
+          .containsExactly("APPLIED:1500");
+    }
+  }
+
+  /** An inflight batch of 7.00 at precision 100 and 8.000 at precision 1000, on fresh balances. */
+  private String mixedPrecisionBatch() {
+    List<com.jblink.ledger.service.model.NewTransaction> items =
+        List.of(
+            TransactionServiceIT.txn("7", balance(), balance()).allowOverdraft().build(),
+            TransactionServiceIT.txn("8", balance(), balance())
+                .precision(1000)
+                .allowOverdraft()
+                .build());
+    return as(() -> bulk.submit(new NewBulkTransaction(items, true, false, false, true))).batchId();
+  }
+
   // Ticket 21 x 24: an auto-expiry timer racing a bulk void applies exactly once per hold.
   @Test
   void anExpiryTimerRacingABulkVoidAppliesOnce() throws Exception {

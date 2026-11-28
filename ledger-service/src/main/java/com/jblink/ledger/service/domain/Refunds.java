@@ -5,6 +5,7 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import java.math.BigDecimal;
@@ -41,7 +42,7 @@ public final class Refunds {
    * under the tenant's key prefix (ruling 9).
    */
   public static String lock(String tenantId, String transactionId) {
-    return "ledger:" + tenantId + ":lock:refund:" + transactionId;
+    return RedisKeys.refundLock(tenantId, transactionId);
   }
 
   /** Only APPLIED and VOID transactions are refunded (03 §8). */

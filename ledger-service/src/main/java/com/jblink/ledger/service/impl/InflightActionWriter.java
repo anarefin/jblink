@@ -123,17 +123,19 @@ public class InflightActionWriter {
     if (stored.getStatus() != TransactionStatus.INFLIGHT) {
       throw new ValidationException(ErrorCode.TXN_NOT_INFLIGHT, InflightSettlement.NOT_INFLIGHT);
     }
-    if (inflight.voided(leg.transactionId())) {
-      throw new ConflictException(ErrorCode.TXN_ALREADY_VOIDED, InflightSettlement.ALREADY_VOIDED);
-    }
-    BigInteger remaining =
-        InflightSettlement.remaining(
-            stored.getPreciseAmount(), inflight.committed(leg.transactionId()));
+    boolean voided = inflight.voided(leg.transactionId());
     BigInteger x =
-        action == InflightAction.COMMIT
-            ? InflightSettlement.commitAmount(
-                stored.getPreciseAmount(), remaining, requested, leg.currency(), leg.precision())
-            : InflightSettlement.voidAmount(remaining);
+        InflightSettlement.settleAmount(
+            action == InflightAction.COMMIT,
+            voided,
+            stored.getPreciseAmount(),
+            voided
+                ? BigInteger.ZERO
+                : InflightSettlement.remaining(
+                    stored.getPreciseAmount(), inflight.committed(leg.transactionId())),
+            requested,
+            leg.currency(),
+            leg.precision());
 
     BalanceEntity source = load(leg.source());
     BalanceEntity destination = load(leg.destination());

@@ -305,6 +305,31 @@ class QueuedCoalescingIT extends CoalescingSupport {
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(1000));
   }
 
+  // Ticket 16 x 19: with queued checks on, a batched sibling is refused for the queued debits its
+  // source still has pending outside the batch, as the single path would refuse it; the leader
+  // and the batch go on.
+  @Test
+  void aBatchedSiblingIsRefusedForItsSourcesPendingQueuedDebits() {
+    tenant(Map.of("enable_queued_checks", true));
+    String dst = balance();
+    String other = funded("100");
+    String elsewhere = balance();
+    Transaction leader = queue(txn("10", funded("100"), dst));
+    Transaction sibling = queue(txn("60", other, dst));
+    Transaction pendingElsewhere = queue(txn("50", other, elsewhere));
+
+    assertThat(process(leader).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+
+    assertThat(copyStatus(sibling)).isEqualTo(TransactionStatus.REJECTED);
+    assertThat(byReference(sibling.reference() + "_q").metaData())
+        .containsEntry(QueueCopies.REJECTION_REASON, "insufficient funds in source balance");
+    assertThat(copyStatus(pendingElsewhere)).isNull();
+    assertThat(balanceOf(other)).isEqualTo(BigInteger.valueOf(10000));
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(1000));
+    assertThat(process(pendingElsewhere).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(balanceOf(elsewhere)).isEqualTo(BigInteger.valueOf(5000));
+  }
+
   // Ticket 16: the leader's own queued check fails, so the batch falls back and the leader gets
   // the single path's failure; nothing is written.
   @Test

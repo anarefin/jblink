@@ -1,5 +1,7 @@
 package com.jblink.ledger.common.tenant;
 
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.UnauthorizedException;
 import java.util.Optional;
 
 /**
@@ -21,6 +23,17 @@ public final class TenantContext {
   /** The bound tenant, if any. */
   public static Optional<String> current() {
     return TENANT.isBound() ? Optional.of(TENANT.get()) : Optional.empty();
+  }
+
+  /**
+   * The bound tenant.
+   *
+   * @throws UnauthorizedException {@code AUTH_MISSING_PRINCIPAL} when none is bound
+   */
+  public static String require() {
+    return current()
+        .orElseThrow(
+            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 
   /** Runs {@code op} with {@code tenantId} bound, for the duration of the call only. */

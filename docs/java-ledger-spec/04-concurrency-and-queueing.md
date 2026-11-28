@@ -13,7 +13,7 @@
 ## 2. Distributed locking (Redisson)
 Port of `internal/lock/lock.go`.
 
-- **Lock key:** `ledger:lock:{tenantId}:{balanceId}`.
+- **Lock key:** `ledger:{tenantId}:lock:balance:{balanceId}` (ruling 9; the earlier `ledger:lock:{tenantId}:{balanceId}` form is retired, no live locks are migrated).
 - **Multi-lock:** deduplicate the keys, **sort them lexicographically** to avoid deadlock, then acquire them all or none. Use `RedissonMultiLock` built from `RLock`s in sorted order (not `RedissonRedLock`, which Redisson deprecates).
 - **Wait:** `tryLock(waitTime = ledger.transaction.lock-wait-timeout (3s), leaseTime = ledger.transaction.lock-duration (5m))`. Redisson's watchdog is **disabled** because an explicit lease is given; this matches Blnk's fixed TTL.
 - If the lock cannot be acquired in time → `ResourceLockedException` → 423 `GEN_RESOURCE_LOCKED`. In a worker this triggers a retry, or a rejection when `reject-lock-contention-immediately=true`.

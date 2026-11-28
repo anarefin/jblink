@@ -8,8 +8,10 @@ import com.jblink.ledger.service.AtomicBatchMarks;
 import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.BulkBatches;
 import com.jblink.ledger.service.lock.BalanceLocker;
+import com.jblink.ledger.service.model.BulkResult;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -68,7 +70,27 @@ public class AtomicBatches implements QueuedTransactionRecoveryImpl.AtomicBatchC
     if (batch.isEmpty()) {
       return apply.get();
     }
-    return guard(tenantId, batch.get(), apply);
+    return guard(
+        tenantId,
+        batch.get(),
+        () -> {
+          T applied = apply.get();
+          reportIfLanded(tenantId, batch.get(), parent.transactionId(), parent.inflight());
+          return applied;
+        });
+  }
+
+  /**
+   * BK-6 (Blnk {@code reportLandedQueuedAtomicBatch}): counts queued row {@code task} (none: {@code
+   * null}) of a tracked async batch as landed and, when it was the last one, reports the batch
+   * {@code applied} (or {@code inflight}) once. A failed batch is reported by its rollback instead.
+   */
+  void reportIfLanded(String tenantId, String batchId, @Nullable String task, boolean inflight) {
+    OptionalInt size = marks.landed(tenantId, batchId, task);
+    if (size.isPresent()) {
+      rollback.publish(
+          batchId, inflight ? BulkResult.INFLIGHT : BulkResult.APPLIED, size.getAsInt(), null);
+    }
   }
 
   /**

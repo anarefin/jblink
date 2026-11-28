@@ -1,6 +1,7 @@
 package com.jblink.ledger.queue.scheduler;
 
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Tenant;
@@ -56,7 +57,7 @@ public class OverdueSweeper {
 
   /** The marker key of a re-enqueued item (ruling 9: tenant-prefixed). */
   public static String markerKey(String tenantId, String itemId) {
-    return "ledger:" + tenantId + ":sweeper:" + itemId;
+    return RedisKeys.sweeperClaim(tenantId, itemId);
   }
 
   /** One sweep of every tenant; returns the items re-enqueued. */

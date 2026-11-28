@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.MetadataRepository;
 import com.jblink.ledger.service.MetadataService;
@@ -36,7 +35,7 @@ public class MetadataServiceImpl implements MetadataService {
   @Override
   public Map<String, Object> update(String entityId, Map<String, Object> patch) {
     MetadataEntities.Type type = MetadataEntities.typeOf(entityId);
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     Map<String, Object> applied = MetadataEntities.patchFor(type, patch);
     Map<String, Object> merged =
         switch (type) {
@@ -69,11 +68,5 @@ public class MetadataServiceImpl implements MetadataService {
 
   private static NotFoundException notFound() {
     return new NotFoundException(ErrorCode.META_ENTITY_NOT_FOUND, NOT_FOUND);
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }

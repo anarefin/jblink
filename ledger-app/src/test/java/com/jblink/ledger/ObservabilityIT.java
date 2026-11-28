@@ -239,7 +239,9 @@ class ObservabilityIT {
     assertThat(output.getAll())
         .contains("auth_failure")
         .doesNotContain(t[1])
-        .doesNotContain(t[1].substring(t[1].lastIndexOf('_') + 1))
+        // The whole secret segment: base64url itself contains '_', so never split on the last one.
+        .doesNotContain(
+            com.jblink.ledger.service.domain.MasterKey.parse(t[1]).orElseThrow().secret())
         .doesNotContain(apiKey)
         .doesNotContain(METRICS_TOKEN)
         .doesNotContain(PLATFORM_KEY);

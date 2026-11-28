@@ -37,7 +37,8 @@ import org.springframework.context.annotation.Import;
       "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=bulk-it",
-      "ledger.queue.worker.rebalance-interval=300ms"
+      "ledger.queue.worker.rebalance-interval=300ms",
+      "ledger.bulk.max-legs=50"
     })
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class BulkTransactionsIT {
@@ -118,20 +119,108 @@ class BulkTransactionsIT {
         .statusCode(400)
         .body("error_detail.code", equalTo("TXN_INVALID_AMOUNT"));
 
+    // A split item is held to the split rules (SP-2).
     Map<String, Object> split = item(src, "", 10);
     split.remove("destination");
     split.put("destinations", List.of(Map.of("identifier", dst, "distribution", "left")));
+    split.put("sources", List.of(Map.of("identifier", src, "distribution", "left")));
     bulk(Map.of("skip_queue", true, "transactions", List.of(split)))
         .statusCode(400)
         .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"))
         .body("error", nullValue())
-        .body("errors.'transactions[0]'", containsString("not supported in a bulk request"));
+        .body("errors.'transactions[0].source'", containsString("not both"));
 
     // A dry run is held to the same rules: an invalid item is still 400 (ticket 25).
     bulk(Map.of("dry_run", true, "transactions", List.of(split)))
         .statusCode(400)
-        .body("errors.'transactions[0]'", containsString("not supported in a bulk request"));
+        .body("errors.'transactions[0].source'", containsString("not both"));
     balanceOf(dst).body("balance", equalTo(0));
+  }
+
+  // Resource caps: one request cannot fan out without bound. A split carries at most 100
+  // distributions (single endpoint and bulk items alike), and a batch at most
+  // ledger.bulk.max-legs legs in all (a plain item is one leg); nothing is written over either.
+  @Test
+  void splitFanOutIsBounded() {
+    Map<String, Object> wide = item(src, "", 10);
+    wide.remove("destination");
+    wide.put(
+        "destinations",
+        java.util.stream.IntStream.range(0, 101)
+            .mapToObj(i -> Map.of("identifier", "bln_" + i, "distribution", "1"))
+            .toList());
+    as().body(wide)
+        .post("/transactions")
+        .then()
+        .statusCode(400)
+        .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"))
+        .body("errors.destinations", containsString("at most 100"));
+    bulk(Map.of("skip_queue", true, "transactions", List.of(wide)))
+        .statusCode(400)
+        .body("error_detail.code", equalTo("TXN_BULK_LIMIT_EXCEEDED")); // 101 legs > 50
+
+    // 2 items, 30 + 30 legs > max-legs (50).
+    List<Map<String, Object>> splits = new java.util.ArrayList<>();
+    for (int n = 0; n < 2; n++) {
+      Map<String, Object> split = item(src, "", 60);
+      split.remove("destination");
+      split.put(
+          "destinations",
+          java.util.stream.IntStream.range(0, 30)
+              .mapToObj(i -> Map.of("identifier", dst, "distribution", "1"))
+              .toList());
+      splits.add(split);
+    }
+    bulk(Map.of("skip_queue", true, "transactions", splits))
+        .statusCode(400)
+        .body("error_detail.code", equalTo("TXN_BULK_LIMIT_EXCEEDED"))
+        .body("error", containsString("max is 50"));
+    bulk(Map.of("dry_run", true, "skip_queue", true, "transactions", splits)).statusCode(400);
+    balanceOf(dst).body("balance", equalTo(0));
+    balanceOf(src).body("balance", equalTo(10_000));
+  }
+
+  // Blnk QueueTransaction: a split item is recorded as one item per leg under the batch, sync and
+  // queued, and a dry run previews its legs.
+  @Test
+  void aSplitItemIsRecordedOneItemPerLeg() {
+    String other = balance();
+    Map<String, Object> split = item(src, "", 60);
+    split.remove("destination");
+    split.put(
+        "destinations",
+        List.of(
+            Map.of("identifier", dst, "distribution", "50%"),
+            Map.of("identifier", other, "distribution", "left")));
+
+    bulk(Map.of("dry_run", true, "skip_queue", true, "transactions", List.of(split)))
+        .statusCode(200)
+        .body("would_apply", equalTo(true))
+        .body("results[0].legs.size()", equalTo(2));
+    balanceOf(dst).body("balance", equalTo(0));
+
+    String batch =
+        bulk(Map.of("skip_queue", true, "transactions", List.of(split)))
+            .statusCode(201)
+            .body("transaction_count", equalTo(1))
+            .extract()
+            .path("batch_id");
+    as().get("/transactions/reference/" + split.get("reference") + "_1")
+        .then()
+        .statusCode(200)
+        .body("parent_transaction", equalTo(batch))
+        .body("meta_data.sequence", equalTo(1));
+    balanceOf(dst).body("balance", equalTo(3_000));
+    balanceOf(other).body("balance", equalTo(3_000));
+
+    Map<String, Object> queued = new HashMap<>(split);
+    queued.put("reference", "bulk_item_" + UUID.randomUUID());
+    queued.put("amount", 20);
+    bulk(Map.of("atomic", true, "transactions", List.of(queued))).statusCode(201);
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> balanceOf(other).extract().<Integer>path("balance") == 4_000);
+    balanceOf(dst).body("balance", equalTo(4_000));
   }
 
   // TestBulkMissingBalanceReportsBalanceNotFound: the item's own code, batch_id at the top.

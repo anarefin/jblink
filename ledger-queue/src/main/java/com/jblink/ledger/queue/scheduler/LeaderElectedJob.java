@@ -1,5 +1,6 @@
 package com.jblink.ledger.queue.scheduler;
 
+import com.jblink.ledger.queue.support.ExecutorShutdown;
 import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -22,6 +23,8 @@ public class LeaderElectedJob implements SmartLifecycle {
   public static final String LOCK_PREFIX = "ledger:lock:job:";
 
   private static final Logger log = LoggerFactory.getLogger(LeaderElectedJob.class);
+
+  private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
 
   private final RedissonClient redisson;
   private final String name;
@@ -93,15 +96,7 @@ public class LeaderElectedJob implements SmartLifecycle {
     if (s == null) {
       return;
     }
-    s.shutdown();
-    try {
-      if (!s.awaitTermination(10, TimeUnit.SECONDS)) {
-        s.shutdownNow();
-      }
-    } catch (InterruptedException e) {
-      s.shutdownNow();
-      Thread.currentThread().interrupt();
-    }
+    ExecutorShutdown.shutdown(s, SHUTDOWN_TIMEOUT);
   }
 
   @Override

@@ -64,7 +64,10 @@ class LedgerArchitectureRulesTest {
     assertThat(result.hasViolation()).isTrue();
     assertThat(String.join("\n", result.getFailureReport().getDetails()))
         .contains("FakeEntity.amount")
-        .contains("FloatDto");
+        .contains("FloatDto")
+        .contains("DoubleModel")
+        .contains("FloatingService.fee(double)")
+        .contains("FloatTask");
   }
 
   @Test

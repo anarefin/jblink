@@ -3,18 +3,11 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
-import com.jblink.ledger.common.util.IdGenerator;
-import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.service.SplitTransactionService;
 import com.jblink.ledger.service.config.TransactionProperties;
-import com.jblink.ledger.service.domain.SplitAllocation;
-import com.jblink.ledger.service.domain.SplitAllocation.Leg;
-import com.jblink.ledger.service.domain.SplitAllocation.Share;
 import com.jblink.ledger.service.domain.SplitFingerprint;
-import com.jblink.ledger.service.domain.TransactionHash;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Distribution;
 import com.jblink.ledger.service.model.NewSplitTransaction;
@@ -22,7 +15,6 @@ import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.SplitTransaction;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,7 +28,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Splits (03 §3 step 7, §5): prepares the original like any transaction and allocates the legs with
- * {@link SplitAllocation}. On the sync path it then applies each leg in order exactly as {@link
+ * {@link SplitLegs}. On the sync path it then applies each leg in order exactly as {@link
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
  * precision and funds checks); a failing leg stops the split with its own error, and the legs
  * before it stay applied, as in Blnk, unless the split is {@code atomic}: then they are rolled back
@@ -55,7 +47,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
   private final TransactionPreparer preparer;
   private final IndicatorResolver indicators;
   private final TransactionApplier applier;
-  private final IdGenerator ids;
+  private final SplitLegs splitLegs;
   private final TransactionReplays replays;
   private final QueuedTransactionAcceptor queued;
   private final BatchRollback rollback;
@@ -66,7 +58,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       TransactionPreparer preparer,
       IndicatorResolver indicators,
       TransactionApplier applier,
-      IdGenerator ids,
+      SplitLegs splitLegs,
       TransactionReplays replays,
       QueuedTransactionAcceptor queued,
       BatchRollback rollback,
@@ -75,7 +67,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     this.preparer = preparer;
     this.indicators = indicators;
     this.applier = applier;
-    this.ids = ids;
+    this.splitLegs = splitLegs;
     this.replays = replays;
     this.queued = queued;
     this.rollback = rollback;
@@ -85,7 +77,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
 
   @Override
   public SplitTransaction record(NewSplitTransaction request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     long started = System.nanoTime();
     try {
       NewTransaction base = request.transaction();
@@ -113,19 +105,10 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         }
       }
 
-      List<Leg> legs =
-          SplitAllocation.legs(
-              original.preciseAmount(),
-              side.stream()
-                  .map(d -> new Share(d.identifier(), d.distribution(), d.preciseDistribution()))
-                  .toList(),
-              original.precision());
+      List<PreparedTransaction> legRows = splitLegs.rows(original, request);
       Map<String, String> legIds = new HashMap<>();
-      List<PreparedTransaction> legRows = new ArrayList<>();
-      for (int i = 0; i < legs.size(); i++) {
-        PreparedTransaction leg = leg(original, legs.get(i), i + 1, onSources);
-        legIds.put(legs.get(i).identifier(), leg.transactionId());
-        legRows.add(leg);
+      for (PreparedTransaction leg : legRows) {
+        legIds.put(onSources ? leg.source() : leg.destination(), leg.transactionId());
       }
 
       if (base.skipQueue()) {
@@ -221,45 +204,5 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
               meters, TransactionServiceImpl.TOTAL_METRIC, "status", row.status().name())
           .increment();
     }
-  }
-
-  /**
-   * Blnk {@code SplitTransactionPrecise}: a copy of the original with a new id, the leg amount,
-   * {@code parent_transaction} = the original and the split side set to the identifier. As in Blnk,
-   * the hash is taken before the reference and the split side change. The reference is {@code
-   * <ref>_<n>} (03 §1).
-   */
-  private PreparedTransaction leg(PreparedTransaction o, Leg leg, int n, boolean onSources) {
-    BigDecimal amount = Money.amount(leg.amount(), o.precision());
-    return new PreparedTransaction(
-        ids.next("txn"),
-        o.transactionId(),
-        o.reference() + "_" + n,
-        amount,
-        leg.amount(),
-        o.precision(),
-        o.currency(),
-        o.description(),
-        onSources ? leg.identifier() : o.source(),
-        onSources ? o.destination() : leg.identifier(),
-        o.allowOverdraft(),
-        o.overdraftLimit(),
-        o.inflight(),
-        o.atomic(),
-        o.skipQueue(),
-        o.status(),
-        TransactionHash.of(amount, o.reference(), o.currency(), o.source(), o.destination()),
-        o.createdAt(),
-        o.effectiveDate(),
-        o.scheduledFor(),
-        o.inflightExpiryDate(),
-        o.inflightCommitDate(),
-        o.metaData());
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }

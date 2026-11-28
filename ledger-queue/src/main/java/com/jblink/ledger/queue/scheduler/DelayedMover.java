@@ -1,5 +1,6 @@
 package com.jblink.ledger.queue.scheduler;
 
+import com.jblink.ledger.queue.support.ExecutorShutdown;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -172,15 +173,7 @@ public class DelayedMover implements SmartLifecycle {
     if (s == null) {
       return;
     }
-    s.shutdown();
-    try {
-      if (!s.awaitTermination(properties.leaderLease().toMillis(), TimeUnit.MILLISECONDS)) {
-        s.shutdownNow();
-      }
-    } catch (InterruptedException e) {
-      s.shutdownNow();
-      Thread.currentThread().interrupt();
-    }
+    ExecutorShutdown.shutdown(s, properties.leaderLease());
   }
 
   @Override

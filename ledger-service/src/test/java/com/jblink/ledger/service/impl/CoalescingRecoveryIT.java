@@ -77,17 +77,38 @@ class CoalescingRecoveryIT extends CoalescingSupport {
             queue(txn("1", src, dst).allowOverdraft()),
             queue(txn("2", src, dst).allowOverdraft()),
             queue(txn("3", src, dst).allowOverdraft()));
-    double batches = successfulBatches();
+    double batches = batches("success");
 
     clock.advance(Duration.ofMinutes(10));
     RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
 
     assertThat(run.failed()).isZero();
-    assertThat(successfulBatches()).isEqualTo(batches + 1);
+    assertThat(batches("success")).isEqualTo(batches + 1);
     assertThat(parents.stream().map(this::copyStatus).toList())
         .containsOnly(TransactionStatus.APPLIED);
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(600));
     assertThat(as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5))).examined()).isZero();
+  }
+
+  // TestProcessStuckTransaction_FallsBackToDirectReplayWhenBatchNotHandled: with no sibling to
+  // batch, recovery replays the stuck row on the single path and still counts it recovered.
+  @Test
+  void recoveryFallsBackToTheSinglePathWhenNoBatchForms() {
+    String src = balance();
+    String dst = balance();
+    Transaction stuck = queue(txn("4", src, dst).allowOverdraft());
+    double success = batches("success");
+    double skipped = batches("skipped");
+
+    clock.advance(Duration.ofMinutes(10));
+    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+
+    assertThat(run.recovered()).isEqualTo(1);
+    assertThat(run.failed()).isZero();
+    assertThat(batches("skipped")).isEqualTo(skipped + 1);
+    assertThat(batches("success")).isEqualTo(success);
+    assertThat(copyStatus(stuck)).isEqualTo(TransactionStatus.APPLIED);
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(400));
   }
 
   // A worker that dies mid-batch commits nothing; recovery later applies each row once, and the
@@ -124,10 +145,10 @@ class CoalescingRecoveryIT extends CoalescingSupport {
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(600));
   }
 
-  private double successfulBatches() {
+  private double batches(String result) {
     return meters
         .find(QueuedBatchApplier.BATCH_TOTAL_METRIC)
-        .tag("result", "success")
+        .tag("result", result)
         .counters()
         .stream()
         .mapToDouble(c -> c.count())

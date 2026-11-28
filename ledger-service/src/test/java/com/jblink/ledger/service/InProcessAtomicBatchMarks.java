@@ -1,8 +1,13 @@
 package com.jblink.ledger.service;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -56,5 +61,53 @@ public class InProcessAtomicBatchMarks implements AtomicBatchMarks {
   @Override
   public boolean isRolledBack(String tenantId, String batchId) {
     return rolledBack.contains(tenantId + ":" + batchId);
+  }
+
+  private final Map<String, Progress> progress = new ConcurrentHashMap<>();
+  private final Set<String> reported = ConcurrentHashMap.newKeySet();
+
+  private static final class Progress {
+    final int size;
+    int queued;
+    final Set<String> pending = new HashSet<>();
+
+    Progress(int size) {
+      this.size = size;
+    }
+  }
+
+  @Override
+  public void track(String tenantId, String batchId, int size) {
+    progress.put(tenantId + ":" + batchId, new Progress(size));
+  }
+
+  @Override
+  public void register(String tenantId, String batchId, List<String> tasks) {
+    Progress p = progress.get(tenantId + ":" + batchId);
+    if (p == null) {
+      return;
+    }
+    synchronized (p) {
+      p.pending.addAll(tasks);
+      p.queued++;
+    }
+  }
+
+  @Override
+  public OptionalInt landed(String tenantId, String batchId, @Nullable String task) {
+    String key = tenantId + ":" + batchId;
+    Progress p = progress.get(key);
+    if (failed.contains(key) || p == null) {
+      return OptionalInt.empty();
+    }
+    synchronized (p) {
+      if (task != null) {
+        p.pending.remove(task);
+      }
+      if (p.queued < p.size || !p.pending.isEmpty() || !reported.add(key)) {
+        return OptionalInt.empty();
+      }
+      return OptionalInt.of(p.size);
+    }
   }
 }

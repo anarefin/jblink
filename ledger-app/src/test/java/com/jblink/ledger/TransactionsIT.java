@@ -405,7 +405,10 @@ class TransactionsIT {
     body.put("amount", 1);
     body.put("allow_overdraft", true);
 
-    RLock held = redisson.getLock("ledger:lock:" + tenantId + ":" + dst);
+    RLock held =
+        redisson.getLock(
+            com.jblink.ledger.service.domain.BalanceLockKeys.of(tenantId, java.util.List.of(dst))
+                .getFirst());
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
       CompletableFuture.runAsync(() -> held.lock(1, TimeUnit.MINUTES), pool).get();
       long started = System.nanoTime();

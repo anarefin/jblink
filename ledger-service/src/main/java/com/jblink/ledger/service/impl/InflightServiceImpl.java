@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
@@ -91,7 +90,7 @@ public class InflightServiceImpl implements InflightService {
 
   @Override
   public InflightActionResult act(InflightActionRequest request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, request.transactionId());
     try {
       List<InflightLegs.Leg> found = legs.of(request.transactionId());
@@ -104,27 +103,48 @@ public class InflightServiceImpl implements InflightService {
   /** IF-9: settle every leg now; the answer is the first leg's child. */
   private InflightActionResult actNow(
       String tenant, InflightActionRequest request, List<InflightLegs.Leg> found) {
-    Transaction first = null;
+    Transaction first =
+        settleEachNow(
+            request,
+            found,
+            (leg, requested, childReference) ->
+                settleLeg(tenant, leg.row(), request.action(), requested, childReference, true));
+    return InflightActionResult.applied(first);
+  }
+
+  /** Settles one leg with its requested amount and child reference; returns what it answers. */
+  @FunctionalInterface
+  interface LegSettler<T> {
+    T settle(InflightLegs.Leg leg, @Nullable BigInteger requested, @Nullable String childReference);
+  }
+
+  /**
+   * IF-9 on the sync path, shared with the dry run: every leg in order, each with its own requested
+   * amount (IF-5) and child reference. One hold: its error is the answer. Several legs: a leg
+   * already final is skipped, any other error is the answer; when every leg was final, the first
+   * such error is.
+   *
+   * @return the first leg's answer
+   */
+  static <T> T settleEachNow(
+      InflightActionRequest request, List<InflightLegs.Leg> found, LegSettler<T> settler) {
+    T first = null;
     LedgerException firstError = null;
     for (InflightLegs.Leg leg : found) {
       String childReference =
           InflightKeys.childReference(
               leg.row().transactionId(), request.action(), request.reference(), null, found.size());
       try {
-        Transaction child =
-            settleLeg(
-                tenant,
-                leg.row(),
-                request.action(),
+        T answer =
+            settler.settle(
+                leg,
                 InflightLegs.requested(
                     leg.row(), request.action(), request.amount(), request.preciseAmount()),
-                childReference,
-                true);
+                childReference);
         if (first == null) {
-          first = child;
+          first = answer;
         }
       } catch (LedgerException e) {
-        // One hold: its error is the answer. Several legs: a leg already settled is skipped.
         if (found.size() == 1 || !terminal(e)) {
           throw e;
         }
@@ -138,7 +158,7 @@ public class InflightServiceImpl implements InflightService {
           ? new ValidationException(ErrorCode.TXN_NOT_INFLIGHT, InflightSettlement.NOT_INFLIGHT)
           : firstError;
     }
-    return InflightActionResult.applied(first);
+    return first;
   }
 
   /**
@@ -154,7 +174,7 @@ public class InflightServiceImpl implements InflightService {
             representative.row(), request.action(), request.amount(), request.preciseAmount());
     String reference = request.reference();
     if (reference != null) {
-      Optional<Transaction> replayed = replayAll(request.action(), reference, requested, found);
+      Optional<Transaction> replayed = replayAll(legs, request, reference, found);
       if (replayed.isPresent()) {
         return InflightActionResult.applied(replayed.get());
       }
@@ -165,7 +185,11 @@ public class InflightServiceImpl implements InflightService {
             tenant,
             request.transactionId(),
             request.action(),
-            requested,
+            // IF-5: the worker converts amount at each leg's precision, as actNow does.
+            request.action() == InflightAction.COMMIT ? request.preciseAmount() : null,
+            request.action() == InflightAction.COMMIT && request.preciseAmount() == null
+                ? request.amount()
+                : null,
             reference,
             reference == null ? ids.next("act") : reference,
             clock.instant());
@@ -181,20 +205,27 @@ public class InflightServiceImpl implements InflightService {
     return InflightActionResult.queued(hold);
   }
 
-  /** The earlier children of {@code reference} on every leg, if it settled them all (IF-8). */
-  private Optional<Transaction> replayAll(
-      InflightAction action,
+  /**
+   * The earlier children of {@code reference} on every leg, if it settled them all (IF-8); each
+   * leg's requested amount at its own precision (IF-5). Shared with the dry run.
+   */
+  static Optional<Transaction> replayAll(
+      InflightLegs legs,
+      InflightActionRequest request,
       String reference,
-      @Nullable BigInteger requested,
       List<InflightLegs.Leg> found) {
     Transaction first = null;
     for (InflightLegs.Leg leg : found) {
       String childReference =
           InflightKeys.childReference(
-              leg.row().transactionId(), action, reference, null, found.size());
+              leg.row().transactionId(), request.action(), reference, null, found.size());
       Optional<Transaction> child =
           legs.replay(
-              Objects.requireNonNull(childReference), leg.row().transactionId(), action, requested);
+              Objects.requireNonNull(childReference),
+              leg.row().transactionId(),
+              request.action(),
+              InflightLegs.requested(
+                  leg.row(), request.action(), request.amount(), request.preciseAmount()));
       if (child.isEmpty()) {
         return Optional.empty();
       }
@@ -272,7 +303,8 @@ public class InflightServiceImpl implements InflightService {
                   task.tenantId(),
                   leg.row(),
                   task.action(),
-                  task.preciseAmount(),
+                  InflightLegs.requested(
+                      leg.row(), task.action(), task.amount(), task.preciseAmount()),
                   childReference,
                   false);
           if (first == null) {
@@ -480,11 +512,5 @@ public class InflightServiceImpl implements InflightService {
         t.inflightExpiryDate(),
         t.inflightCommitDate(),
         t.metaData());
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }

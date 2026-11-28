@@ -18,7 +18,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
-import java.util.UUID;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -118,13 +117,12 @@ public class QueueWorkerConfiguration {
       Clock clock,
       ObjectProvider<MeterRegistry> meters,
       ObjectProvider<ObservationRegistry> observations) {
-    String instanceId = queue.worker().instanceId();
     return new PartitionWorker(
         redisson,
         processor,
         failures,
         queue,
-        instanceId == null || instanceId.isBlank() ? "worker-" + UUID.randomUUID() : instanceId,
+        queue.worker().resolvedInstanceId(),
         clock,
         meters.getIfAvailable(() -> Metrics.globalRegistry),
         observations.getIfAvailable(() -> ObservationRegistry.NOOP));

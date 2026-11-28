@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.filter.FilterQuery;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
@@ -67,7 +66,7 @@ public class LedgerServiceImpl implements LedgerService {
   @Override
   @Transactional(readOnly = true)
   public FilteredPage<Ledger> list(FilterQuery query) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     FilterQuery stored = query.mapFilters(f -> GeneralLedgerIds.toStored(f, LEDGER_ID, tenant));
     List<Ledger> page = queries.find(stored).stream().map(LedgerServiceImpl::toModel).toList();
     return new FilteredPage<>(page, query.includeCount() ? queries.count(stored) : null);
@@ -75,14 +74,8 @@ public class LedgerServiceImpl implements LedgerService {
 
   private LedgerEntity load(String ledgerId) {
     return ledgers
-        .findByLedgerId(GeneralLedgerIds.toStored(ledgerId, tenant()))
+        .findByLedgerId(GeneralLedgerIds.toStored(ledgerId, TenantContext.require()))
         .orElseThrow(() -> new NotFoundException(ErrorCode.LGR_NOT_FOUND, NOT_FOUND));
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 
   private static Ledger toModel(LedgerEntity e) {

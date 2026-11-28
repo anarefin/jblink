@@ -149,11 +149,22 @@ final class LedgerArchitectureRules {
         .allowEmptyShould(true);
   }
 
+  /**
+   * AM-6, 10 §3: no {@code double}/{@code float} member in the money paths: the domain, the service
+   * models and implementations, common util ({@code Money}), entities, the queue and the DTOs.
+   * Metric gauges live in {@code service.metrics} and are outside it.
+   */
   ArchRule noFloatingPointInMoneyPaths() {
     return com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes()
         .that()
         .resideInAnyPackage(
-            pkg("service.domain"), pkg("common.util"), pkg("persistence.entity"), pkg("web.dto"))
+            pkg("service.domain"),
+            pkg("service.model"),
+            pkg("service.impl"),
+            pkg("common.util"),
+            pkg("persistence.entity"),
+            pkg("queue"),
+            pkg("web.dto"))
         .should(haveNoFloatingPointMembers())
         .because("money is BigInteger minor units / BigDecimal input, never double (AM-6, 10 §3)")
         .allowEmptyShould(true);

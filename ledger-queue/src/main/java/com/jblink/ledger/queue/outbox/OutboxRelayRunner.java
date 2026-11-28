@@ -1,5 +1,6 @@
 package com.jblink.ledger.queue.outbox;
 
+import com.jblink.ledger.queue.support.ExecutorShutdown;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.outbox.OutboxRelay;
 import java.time.Duration;
@@ -50,15 +51,7 @@ public class OutboxRelayRunner implements SmartLifecycle {
     if (s == null) {
       return;
     }
-    s.shutdown();
-    try {
-      if (!s.awaitTermination(properties.lease().toMillis(), TimeUnit.MILLISECONDS)) {
-        s.shutdownNow();
-      }
-    } catch (InterruptedException e) {
-      s.shutdownNow();
-      Thread.currentThread().interrupt();
-    }
+    ExecutorShutdown.shutdown(s, properties.lease());
   }
 
   @Override

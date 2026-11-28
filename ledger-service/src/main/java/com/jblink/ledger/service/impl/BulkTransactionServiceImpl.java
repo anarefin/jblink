@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.RateLimitedException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
@@ -16,9 +15,11 @@ import com.jblink.ledger.service.domain.BulkBatches;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.BulkResult;
 import com.jblink.ledger.service.model.NewBulkTransaction;
+import com.jblink.ledger.service.model.NewSplitTransaction;
 import com.jblink.ledger.service.model.NewTransaction;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,8 +40,9 @@ import org.springframework.stereotype.Service;
  * processBulkTransactions}). Every item is recorded as {@code POST /transactions} records it, with
  * {@code parent_transaction} = the batch id and {@code meta_data.sequence} = its 1-based position:
  * with {@code skip_queue} through {@link TransactionApplier} (balance locks, reference, currency,
- * precision and funds checks), otherwise as a QUEUED row with its ENQUEUE event. A failing item
- * stops the batch; an atomic batch is then rolled back by {@link BatchRollback}.
+ * precision and funds checks), otherwise as a QUEUED row with its ENQUEUE event; a split item as
+ * one such item per leg. A failing item stops the batch; an atomic batch is then rolled back by
+ * {@link BatchRollback}.
  *
  * <p>{@code run_async} batches run on virtual threads, at most {@code
  * ledger.bulk.async-max-concurrent} per node (04 §9); the tenant is bound again in the task. Not
@@ -64,6 +66,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
   private final AtomicBatchMarks marks;
   private final EnqueueAdmission admission;
   private final IdGenerator ids;
+  private final SplitLegs splitLegs;
   private final BulkProperties properties;
   private final Semaphore asyncSlots;
   private final ExecutorService async = Executors.newVirtualThreadPerTaskExecutor();
@@ -79,6 +82,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       AtomicBatchMarks marks,
       EnqueueAdmission admission,
       IdGenerator ids,
+      SplitLegs splitLegs,
       BulkProperties properties,
       ObjectProvider<MeterRegistry> meters) {
     this.preparer = preparer;
@@ -90,6 +94,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     this.marks = marks;
     this.admission = admission;
     this.ids = ids;
+    this.splitLegs = splitLegs;
     this.properties = properties;
     this.asyncSlots = new Semaphore(properties.asyncMaxConcurrent());
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
@@ -97,7 +102,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
 
   @Override
   public BulkResult submit(NewBulkTransaction request) {
-    String tenant = tenant();
+    String tenant = TenantContext.require();
     int size = request.transactions().size();
     if (size == 0) {
       throw new ValidationException(ErrorCode.TXN_BULK_EMPTY, "transactions cannot be empty");
@@ -107,7 +112,10 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
           ErrorCode.TXN_BULK_LIMIT_EXCEEDED,
           "too many transactions; max is " + properties.maxItems());
     }
-    if (request.transactions().stream().anyMatch(t -> !(t.skipQueue() || request.skipQueue()))) {
+    if (request.legs() > properties.maxLegs()) {
+      throw new ValidationException(ErrorCode.TXN_BULK_LIMIT_EXCEEDED, properties.tooManyLegs());
+    }
+    if (hasQueuedItem(request)) {
       // 04 §7, 07 §3: refused before anything is written or a background batch starts; each
       // queued item is admitted again as it is queued.
       admission.check();
@@ -150,11 +158,21 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
   /** The background half of {@code run_async} (Blnk's goroutine): process, then report. */
   private void runAsync(String tenant, String batchId, NewBulkTransaction request) {
     try {
+      // BK-6 (Blnk trackQueuedAtomicBatch): the queued items of an atomic batch are still queued
+      // when it returns, so the worker reports the batch once they have all landed.
+      boolean tracked = request.atomic() && hasQueuedItem(request);
+      if (tracked) {
+        marks.track(tenant, batchId, request.transactions().size());
+      }
       BulkResult result = process(tenant, batchId, request);
       count(result.status());
       BulkResult.Failure failure = result.failure();
       if (failure != null) {
         rollback.report(batchId, failure.message());
+      } else if (tracked) {
+        // Its queued items may all have landed before the last (sync) item was recorded.
+        batches.reportIfLanded(tenant, batchId, null, request.inflight());
+        log.info("queued async bulk batch {}", batchId);
       } else {
         rollback.publish(batchId, result.status(), result.transactionCount(), null);
       }
@@ -164,11 +182,20 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     }
   }
 
+  private static boolean hasQueuedItem(NewBulkTransaction request) {
+    return request.transactions().stream().anyMatch(t -> !(t.skipQueue() || request.skipQueue()));
+  }
+
   /** BK-3: the items in request order; the first failure stops the batch (BK-4, BK-5). */
   private BulkResult process(String tenant, String batchId, NewBulkTransaction request) {
     List<NewTransaction> items = request.transactions();
     for (int i = 0; i < items.size(); i++) {
       NewTransaction item = item(items.get(i), i, request);
+      NewSplitTransaction split = request.split(i);
+      @Nullable NewSplitTransaction splitItem =
+          split == null
+              ? null
+              : new NewSplitTransaction(item, split.sources(), split.destinations());
       try {
         if (request.atomic()) {
           // BK-4: once the batch has failed (a worker rejected one of its queued items), no item
@@ -177,11 +204,11 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
               tenant,
               batchId,
               () -> {
-                record(tenant, batchId, item);
+                record(tenant, batchId, item, splitItem);
                 return null;
               });
         } else {
-          record(tenant, batchId, item);
+          record(tenant, batchId, item, splitItem);
         }
       } catch (RuntimeException e) {
         return failed(tenant, batchId, request, i, item, e);
@@ -226,27 +253,71 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
         metaData);
   }
 
-  /** One item, as {@code POST /transactions} records it but without replay, under the batch. */
-  private void record(String tenant, String batchId, NewTransaction item) {
+  /**
+   * One item, as {@code POST /transactions} records it but without replay, under the batch: a split
+   * item (Blnk {@code QueueTransaction}) as one item per leg.
+   */
+  private void record(
+      String tenant, String batchId, NewTransaction item, @Nullable NewSplitTransaction split) {
     TransactionStatus status =
         item.skipQueue()
             ? (item.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED)
             : QueuedTransactionAcceptor.queuedStatus(item);
-    PreparedTransaction prepared = inBatch(preparer.prepare(item, status), batchId);
+    PreparedTransaction prepared = preparer.prepare(item, status);
+    List<PreparedTransaction> rows;
+    if (split == null) {
+      rows = List.of(inBatch(prepared, batchId));
+    } else {
+      // As in a split, the queued legs share the original's metadata (QUEUED_PARENT_TRANSACTION).
+      PreparedTransaction original =
+          item.skipQueue() ? prepared : QueueCopies.markedAsQueuedParent(prepared);
+      rows = splitLegs.rows(original, split).stream().map(leg -> inBatch(leg, batchId)).toList();
+    }
+    if (item.skipQueue()) {
+      for (PreparedTransaction row : rows) {
+        // 03 §4 step 11: a zero-amount leg on the direct path is dropped, not persisted.
+        if (split != null && row.preciseAmount().signum() == 0) {
+          continue;
+        }
+        applier.apply(tenant, resolve(row), TransactionApplier.Path.SYNC);
+        countRow(row.status());
+      }
+      if (item.atomic()) {
+        // BK-6: counted once applied, so a failing sync item never completes a tracked batch.
+        marks.register(tenant, batchId, List.of());
+      }
+    } else {
+      List<PreparedTransaction> resolved = new ArrayList<>(rows.size());
+      for (PreparedTransaction row : rows) {
+        PreparedTransaction r = resolve(row);
+        resolved.add(split == null ? QueueCopies.markedAsQueuedParent(r) : r);
+      }
+      if (item.atomic()) {
+        // BK-6: registered before it is enqueued, so it cannot land before the batch knows it.
+        marks.register(
+            tenant, batchId, resolved.stream().map(PreparedTransaction::transactionId).toList());
+      }
+      // QUEUED rows with their own ENQUEUE events and no fingerprint (03 §3.1), in one database
+      // transaction; the worker applies each on its own.
+      queued.acceptLegs(tenant, resolved);
+      resolved.forEach(r -> countRow(r.status()));
+    }
+  }
+
+  /** The row with both balances resolved (indicators, 03 §3 step 3), never one balance twice. */
+  private PreparedTransaction resolve(PreparedTransaction row) {
     PreparedTransaction resolved =
-        prepared.between(
-            indicators.resolve(prepared.source(), prepared.currency(), prepared.precision()),
-            indicators.resolve(prepared.destination(), prepared.currency(), prepared.precision()));
+        row.between(
+            indicators.resolve(row.source(), row.currency(), row.precision()),
+            indicators.resolve(row.destination(), row.currency(), row.precision()));
     if (resolved.source().equals(resolved.destination())) {
       throw new ValidationException(
           ErrorCode.TXN_VALIDATION_ERROR, SplitTransactionServiceImpl.SAME_BALANCE);
     }
-    if (item.skipQueue()) {
-      applier.apply(tenant, resolved, TransactionApplier.Path.SYNC);
-    } else {
-      // One QUEUED row with its own ENQUEUE event and no fingerprint (03 §3.1).
-      queued.acceptLegs(tenant, List.of(QueueCopies.markedAsQueuedParent(resolved)));
-    }
+    return resolved;
+  }
+
+  private void countRow(TransactionStatus status) {
     LedgerMetrics.counter(meters, TransactionServiceImpl.TOTAL_METRIC, "status", status.name())
         .increment();
   }
@@ -339,11 +410,5 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       log.warn("async bulk batches still running at shutdown");
       async.shutdownNow();
     }
-  }
-
-  private static String tenant() {
-    return TenantContext.current()
-        .orElseThrow(
-            () -> new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
   }
 }
