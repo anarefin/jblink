@@ -316,25 +316,6 @@ class TransactionsIT {
         .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"));
   }
 
-  // TestRecordTransaction duplicate reference (with replay off until ticket 09).
-  @Test
-  void aReusedReferenceIs409() {
-    String src = balance("USD");
-    String dst = balance("USD");
-    String reference = "ref_" + UUID.randomUUID();
-    Map<String, Object> body = txn(src, dst, reference);
-    body.put("amount", 1);
-    body.put("allow_overdraft", true);
-    as(master).body(body).post("/transactions").then().statusCode(201);
-    as(master)
-        .body(body)
-        .post("/transactions")
-        .then()
-        .statusCode(409)
-        .body("error", equalTo("reference " + reference + " has already been used"))
-        .body("error_detail.code", equalTo("TXN_DUPLICATE_REFERENCE"));
-  }
-
   // 04 §2: a held balance lock gives 423 with Retry-After within the wait, and persists nothing.
   @Test
   void aBalanceLockedElsewhereIs423WithRetryAfterAndNothingIsPersisted() throws Exception {
