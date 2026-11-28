@@ -103,6 +103,30 @@ class SplitTransactionsIT {
     balanceOf(b).body("credit_balance", equalTo(50000)).body("balance", equalTo(50000));
     balanceOf(c).body("credit_balance", equalTo(30000)).body("balance", equalTo(30000));
 
+    // Ticket 11 reads the legs back: each a child of the (unstored) original.
+    String original = r.extract().path("transaction_id");
+    as(master)
+        .get("/transactions/reference/" + reference + "_1")
+        .then()
+        .statusCode(200)
+        .body("transaction_id", equalTo(legIds.get(0)))
+        .body("parent_transaction", equalTo(original))
+        .body("source", equalTo(src))
+        .body("destination", equalTo(a))
+        .body("precise_amount", equalTo(20000))
+        .body("status", equalTo("APPLIED"))
+        .body("$", not(hasKey("destinations")));
+    as(master).get("/transactions/" + original).then().statusCode(404);
+    List<String> children =
+        as(master)
+            .queryParam("parent_transaction_eq", original)
+            .get("/transactions")
+            .then()
+            .statusCode(200)
+            .extract()
+            .path("transaction_id");
+    assertThat(children).containsExactlyInAnyOrderElementsOf(legIds);
+
     // Only the legs are stored: <ref>_1.._3 are taken, the bare reference is not.
     for (int n = 1; n <= 3; n++) {
       Map<String, Object> probe = single(src, a, reference + "_" + n);

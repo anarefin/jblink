@@ -141,6 +141,11 @@ As built (ticket 08):
 - Webhook `<entity>.metadata.updated`, plus an index refresh.
 - Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
 
+As built (ticket 11):
+- IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (ticket 29), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
+- The merge is one `UPDATE … SET meta_data = meta_data || :patch … RETURNING meta_data`, so concurrent updates keep each other's keys; the reply is the merged map that statement stored. A transaction patch drops `inflight`, `atomic`, `allow_overdraft` and `overdraft_limit` (in Java and again in SQL) and also reaches the rows whose `parent_transaction` is the ID (queue copy, legs, commits); when only such rows exist, the reply is the applied patch, as in Blnk.
+- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: the hook for the webhook (ticket 26) and index refresh (ticket 33).
+
 ## 10. Search (Typesense)
 | Method & path | Request | Success |
 |---|---|---|
@@ -209,6 +214,9 @@ Port of `api/filter_helper.go` and `internal/filter/`.
 - `include_count=true` → `{data:[…], total_count:n}`. Otherwise the response is a bare array.
 - `meta_data.<key>` paths: the key must match `^[a-zA-Z][a-zA-Z0-9_]*$`. They compile to `meta_data->>'key'`, with a cast for numeric comparisons.
 - `balance_id` on transactions is a virtual field meaning `source = x OR destination = x`. It supports only `eq ne in isnull isnotnull`.
+- `indicator` on transactions is a virtual field matching rows whose source or destination balance has that indicator (Blnk `buildIndicatorCondition`); every text operator applies. Neither virtual field can be sorted on.
+- A numeric operand outside `Money.isBounded` (scale beyond ±100 or more than 78 whole digits) is refused with 400 before it is bound or printed.
+- `GET /transactions` (ticket 11) coerces like Blnk instead of refusing: a `limit` that is not a positive integer means 20, above 100 means 100, a bad or negative `offset` means 0. Rows always carry `precision` and `parent_transaction` (`""` when null); `skip_queue` reads back `false`.
 - **Allowed fields** (`internal/filter/validation.go:70`). All of them are also sortable.
 
 | Entity | Fields |

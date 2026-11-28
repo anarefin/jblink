@@ -19,7 +19,7 @@ public final class FilterSchema {
   private static final Pattern IDENTIFIER = Pattern.compile("[a-z_][a-z0-9_]*");
 
   /** A whitelisted field and what it compiles to. */
-  public sealed interface Field permits Column, AnyOf {
+  public sealed interface Field permits Column, AnyOf, Lookup {
     String name();
 
     ColumnType type();
@@ -44,6 +44,21 @@ public final class FilterSchema {
             FilterOperator.ISNOTNULL);
 
     public AnyOf {
+      columns = List.copyOf(columns);
+    }
+  }
+
+  /**
+   * A virtual field read from another table: it matches when any of {@code columns} holds the
+   * {@code key} of a {@code table} row whose {@code column} matches, such as {@code indicator} on
+   * transactions (the source or destination balance's indicator; Blnk {@code
+   * buildIndicatorCondition}). Every operator of {@code type} applies; it cannot be sorted on.
+   */
+  public record Lookup(
+      String name, List<String> columns, String table, String key, String column, ColumnType type)
+      implements Field {
+
+    public Lookup {
       columns = List.copyOf(columns);
     }
   }
@@ -114,6 +129,27 @@ public final class FilterSchema {
     public Builder anyOf(String name, ColumnType type, String... columns) {
       fields.put(
           name, new AnyOf(name, List.of(columns).stream().map(Builder::identifier).toList(), type));
+      return this;
+    }
+
+    /** A virtual field matching any of {@code columns} through {@code schema.table}. */
+    public Builder lookup(
+        String name,
+        ColumnType type,
+        String schema,
+        String table,
+        String key,
+        String column,
+        String... columns) {
+      fields.put(
+          name,
+          new Lookup(
+              name,
+              List.of(columns).stream().map(Builder::identifier).toList(),
+              identifier(schema) + "." + identifier(table),
+              identifier(key),
+              identifier(column),
+              type));
       return this;
     }
 
