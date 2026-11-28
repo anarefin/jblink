@@ -52,8 +52,10 @@ error if either is missing:
 | Datasource URL | `SPRING_DATASOURCE_URL` (plus `_USERNAME`, `_PASSWORD`) | `BLNK_DATA_SOURCE_DNS` (a `postgres://user:pass@host:port/db` DSN) |
 | Redis address | `SPRING_DATA_REDIS_URL` | `BLNK_REDIS_DNS` (`host:port`, a `redis://`/`rediss://` URL, or a comma-separated cluster list) |
 
-A Blnk `.env` file works unchanged. `BLNK_SERVER_PORT`, `BLNK_DATA_SOURCE_DNS` and `BLNK_REDIS_DNS`
-are mapped today, and later tickets add the rest of the 09 §1.1 table. Native names (`SERVER_PORT`,
+A Blnk `.env` file works unchanged. `BLNK_SERVER_PORT`, `BLNK_DATA_SOURCE_DNS`, `BLNK_REDIS_DNS`,
+`BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB` (`ledger.http.max-request-body-size`, default 5MB) and
+`BLNK_SERVER_MAX_UPLOAD_SIZE_MB` (`spring.servlet.multipart.max-file-size` / `max-request-size`,
+default 256MB) are mapped today, and later tickets add the rest of the 09 §1.1 table. Native names (`SERVER_PORT`,
 `SPRING_…`, `LEDGER_…`) take precedence over `BLNK_*`, and both take precedence over
 `application.yml`.
 

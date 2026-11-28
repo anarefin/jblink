@@ -2,10 +2,21 @@
 #   spring.datasource.url (or BLNK_DATA_SOURCE_DNS) and a Redis address (or BLNK_REDIS_DNS).
 ledger:
   project-name: ledger
+  http:
+    # API-8: non-multipart bodies over this are refused with 413 (BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB).
+    max-request-body-size: 5MB
 
 server:
   port: 5001
   shutdown: graceful
+  tomcat:
+    # Let Tomcat drain a body slightly over the cap, so the client reads the 413 instead of a reset.
+    max-swallow-size: 6MB
+
+logging:
+  pattern:
+    # The request ID (API-9) is in the MDC for the whole request.
+    correlation: "[%X{traceId:-},%X{spanId:-},request_id=%X{request_id:-}] "
 
 spring:
   application:
@@ -15,6 +26,11 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  servlet:
+    multipart:
+      # API-8 upload limit (BLNK_SERVER_MAX_UPLOAD_SIZE_MB); exceeding it is 413 GEN_PAYLOAD_TOO_LARGE.
+      max-file-size: 256MB
+      max-request-size: 256MB
   datasource:
     hikari:
       maximum-pool-size: 50

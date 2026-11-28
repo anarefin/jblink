@@ -57,6 +57,18 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     if (redis != null && !redis.isBlank()) {
       mapRedis(redis.trim(), mapped);
     }
+    String bodyMb = environment.getProperty("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB");
+    if (bodyMb != null && !bodyMb.isBlank()) {
+      mapped.put(
+          "ledger.http.max-request-body-size",
+          megabytes("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB", bodyMb));
+    }
+    String uploadMb = environment.getProperty("BLNK_SERVER_MAX_UPLOAD_SIZE_MB");
+    if (uploadMb != null && !uploadMb.isBlank()) {
+      String size = megabytes("BLNK_SERVER_MAX_UPLOAD_SIZE_MB", uploadMb);
+      mapped.put("spring.servlet.multipart.max-file-size", size);
+      mapped.put("spring.servlet.multipart.max-request-size", size);
+    }
     if (mapped.isEmpty()) {
       return;
     }
@@ -95,6 +107,15 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       String address = addresses.getFirst();
       mapped.put("spring.data.redis.url", address.contains("://") ? address : "redis://" + address);
     }
+  }
+
+  /** Blnk sizes are whole megabytes; Spring's {@code DataSize} reads {@code "<n>MB"}. */
+  private static String megabytes(String variable, String raw) {
+    String value = raw.trim();
+    if (!value.matches("-?\\d{1,9}")) {
+      throw new IllegalArgumentException(variable + " must be a whole number of megabytes");
+    }
+    return Integer.parseInt(value) + "MB";
   }
 
   private static void putDecoded(Map<String, Object> mapped, String key, @Nullable String raw) {

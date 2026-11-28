@@ -1,0 +1,90 @@
+package com.jblink.ledger.common.exception;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Arrays;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/** 06 §3 catalogue and the 06 §2 legacy aliases (Blnk {@code internal/apierror/codes.go}). */
+class ErrorCodeTest {
+
+  @ParameterizedTest
+  @CsvSource({
+    "GEN_MALFORMED_REQUEST, 400",
+    "GEN_VALIDATION_ERROR, 400",
+    "GEN_MISSING_PARAMETER, 400",
+    "GEN_BAD_REQUEST, 400",
+    "GEN_NOT_FOUND, 404",
+    "GEN_CONFLICT, 409",
+    "GEN_RESOURCE_LOCKED, 423",
+    "GEN_PAYLOAD_TOO_LARGE, 413",
+    "GEN_RATE_LIMITED, 429",
+    "GEN_INTERNAL, 500",
+    "AUTH_MISSING_API_KEY, 401",
+    "AUTH_METRICS_DISABLED, 403",
+    "APIKEY_OWNER_REQUIRED, 400",
+    "TXN_INSUFFICIENT_FUNDS, 400",
+    "TXN_DUPLICATE_REFERENCE, 409",
+    "TXN_IDEMPOTENCY_MISMATCH, 409",
+    "TXN_ALREADY_REFUNDED, 409",
+    "BAL_HISTORY_NOT_FOUND, 404",
+    "LGR_DUPLICATE, 409",
+    "ACC_GENERATION_FAILED, 500",
+    "IDT_FIELD_ALREADY_TOKENIZED, 409",
+    "IDT_TOKENIZATION_DISABLED, 403",
+    "RECON_UPLOAD_HOST_NOT_ALLOWED, 400",
+    "RECON_START_FAILED, 500",
+    "META_INVALID_ENTITY_ID, 400",
+    "HOOK_OPERATION_FAILED, 500",
+    "QUEUE_BACKPRESSURE, 503",
+    "SRCH_REINDEX_IN_PROGRESS, 409",
+    "SRCH_REINDEX_NOT_STARTED, 404",
+    "ADMIN_BACKUP_FAILED, 500",
+    "TENANT_NOT_FOUND, 404",
+    "TENANT_SUSPENDED, 403",
+  })
+  void eachCodeCarriesItsCatalogueStatus(String name, int status) {
+    assertThat(ErrorCode.valueOf(name).status()).isEqualTo(status);
+  }
+
+  @Test
+  void theFullCatalogueIsDefined() {
+    // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
+    // TENANT_SUSPENDED.
+    assertThat(ErrorCode.values()).hasSize(82);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "NOT_FOUND, GEN_NOT_FOUND",
+    "CONFLICT, GEN_CONFLICT",
+    "BAD_REQUEST, GEN_BAD_REQUEST",
+    "INVALID_INPUT, GEN_BAD_REQUEST",
+    "INTERNAL_SERVER_ERROR, GEN_INTERNAL",
+    "RATE_LIMITED, GEN_RATE_LIMITED",
+    "TXN_NOT_FOUND, TXN_NOT_FOUND",
+  })
+  void legacyCodesAreAcceptedOnlyAsAliases(String raw, ErrorCode canonical) {
+    assertThat(ErrorCode.parse(raw)).isEqualTo(canonical);
+  }
+
+  @Test
+  void legacyCodesAreNeverEmitted() {
+    assertThat(Arrays.stream(ErrorCode.values()).map(Enum::name))
+        .doesNotContain(
+            "NOT_FOUND",
+            "CONFLICT",
+            "BAD_REQUEST",
+            "INVALID_INPUT",
+            "INTERNAL_SERVER_ERROR",
+            "RATE_LIMITED");
+  }
+
+  @Test
+  void unknownCodesAreRejected() {
+    assertThatThrownBy(() -> ErrorCode.parse("NOPE")).isInstanceOf(IllegalArgumentException.class);
+  }
+}

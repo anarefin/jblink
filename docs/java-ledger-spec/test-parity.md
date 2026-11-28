@@ -1,0 +1,36 @@
+# Blnk test parity (10 §4)
+
+Ported Blnk Go tests and the JUnit classes that cover their scenarios. "Not applicable" marks a
+scenario whose mechanism the Java design removes on purpose.
+
+## `api/errors_test.go` (ticket 02)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRespondCodeDualPayload` | `ErrorEnvelopeTest.respondCodeDualPayload` | Ported |
+| `TestRespondCodeLegacyKeyAndValue` | `ErrorEnvelopeTest.respondCodeLegacyKeyAndValue`, `LedgerExceptionHandlerTest.transactionValidationUsesTheLegacyErrorsKey` | Ported |
+| `TestRespondErrorTypedAPIError` | `LedgerExceptionHandlerTest.everyCatalogueCodeIsAnsweredWithItsStatusAndTheStandardEnvelope`, `ErrorCodeTest.legacyCodesAreAcceptedOnlyAsAliases` | Ported |
+| `TestRespondErrorUpgrade` | Not applicable: services throw the entity-specific code directly (06 §2) | — |
+| `TestRespondErrorSentinels` | `LedgerExceptionHandlerTest.everyCatalogueCodeIsAnsweredWithItsStatusAndTheStandardEnvelope`, `resourceLockedAnswers423WithRetryAfter` | Ported (typed exceptions replace sentinels) |
+| `TestRespondErrorMessagePatterns` | Not applicable: message-substring classification is removed (D-3); `LedgerExceptionTest.theCodeComesFromTheExceptionNotItsMessage` asserts the opposite | — |
+| `TestClassifyMessageMixedRefundBatchError` | Not applicable (D-3); the refund batch ticket raises `GEN_CONFLICT` explicitly | — |
+| `TestRespondErrorFallbackSanitizes` | `LedgerExceptionHandlerTest.unexpectedExceptionIsSanitisedAndLoggedWithTheRequestId`, `genInternalNeverEchoesTheExceptionMessage`, `LedgerErrorControllerTest.anUnexpectedFilterFailureIsSanitised` | Ported |
+| `TestRespondErrorWithDefault` | `LedgerExceptionHandlerTest.otherServerCodesKeepTheirMessage` | Ported |
+| `TestRespondBareAPIErrorShape` | `ErrorEnvelopeTest.respondBareApiErrorShape` | Ported; the top-level `code` is canonical, since legacy codes are never emitted (06 §2) |
+| `TestRespondNestedAPIErrorShape` | `ErrorEnvelopeTest.respondNestedApiErrorShape` | Ported; same note |
+
+## `api/error_detail_api_test.go` (ticket 02, partly)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `malformed transaction body` | `LedgerExceptionHandlerTest.malformedBodyIsGenMalformedRequest` | Ported |
+| `transaction not found`, `ledger not found`, `balance not found`, `identity not found`, `reconciliation not found`, `bulk void empty list`, `invalid inflight action`, `invalid balance timestamp` | The code mapping is covered by `everyCatalogueCodeIsAnsweredWithItsStatusAndTheStandardEnvelope`; the endpoint cases move to the tickets that add those endpoints | Pending (endpoint tickets) |
+
+## `api/middleware/request_size_test.go` (ticket 02)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `body within the limit is read normally` | `HttpHardeningTest.bodyWithinTheLimitIsReadNormally`, `RequestSizeLimitFilterTest.aChunkedBodyWithinTheLimitIsReadNormally` | Ported |
+| `body over the limit cannot be fully read` | `HttpHardeningTest.bodyOverTheLimitIsRejectedBeforeTheController`, `RequestSizeLimitFilterTest.aChunkedBodyOverTheLimitCannotBeFullyRead`, `HttpHardeningIT.anOversizedBodyIsRefusedWith413BeforeAuthentication` | Ported |
+| `multipart uploads are not capped by this middleware` | `HttpHardeningTest.multipartUploadsAreNotCappedByThisFilter` | Ported |
+| `non-positive limit disables the cap` | `RequestSizeLimitFilterTest.aNonPositiveLimitDisablesTheCap` | Ported |
