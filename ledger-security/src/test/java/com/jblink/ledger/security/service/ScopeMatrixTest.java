@@ -137,4 +137,25 @@ class ScopeMatrixTest {
   private static Caller key(String... scopes) {
     return new Caller.ApiKey("api_key_test", "owner_test", List.of(scopes), java.time.Instant.MAX);
   }
+
+  // Fail closed: a path that is not in canonical decoded form is never granted, to any caller.
+  @ParameterizedTest(name = "{0} is refused")
+  @CsvSource({
+    "/ledgers/../hooks",
+    "/ledgers/./x",
+    "//ledgers",
+    "/ledgers//x",
+    "/ledgers;x=1",
+    "/ledgers/x;v=1",
+    "/ledgers%2Fx",
+    "/ledgers\\x",
+    "ledgers",
+    "''",
+  })
+  void nonCanonicalPathsAreRefused(String path) {
+    ScopeMatrix.Decision d = ScopeMatrix.decide(key("*:*"), "GET", path);
+    assertThat(d.granted()).isFalse();
+    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_UNKNOWN_RESOURCE);
+    assertThat(ScopeMatrix.decide(new Caller.MasterKey(), "GET", path).granted()).isFalse();
+  }
 }

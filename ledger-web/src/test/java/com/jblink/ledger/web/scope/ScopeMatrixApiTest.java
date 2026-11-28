@@ -12,6 +12,7 @@ import com.jblink.ledger.security.config.SecurityConfiguration;
 import com.jblink.ledger.service.ApiKeyService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.model.VerifiedApiKey;
+import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -178,6 +179,53 @@ class ScopeMatrixApiTest {
         call(method, path, "key:" + insufficient), ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, null);
   }
 
+  // The decision must be taken on the decoded path the dispatcher routes on, not the raw URI.
+  @ParameterizedTest(name = "{0} {1} with {2} -> {3}")
+  @CsvSource({
+    "POST, /search/re%69ndex, search:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "POST, /search/%72eindex, search:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "POST, /ledgers/metad%61ta, ledgers:write, AUTH_INSUFFICIENT_PERMISSIONS",
+    "POST, /l%65dgers, ledgers:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "DELETE, /tr%61nsactions/txn_1, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "GET, /h%6Foks, hooks:read, AUTH_MASTER_KEY_REQUIRED",
+    "POST, /%68ooks/hk_1, hooks:write, AUTH_MASTER_KEY_REQUIRED",
+  })
+  void percentEncodedPathsAreJudgedAsTheDecodedRoute(
+      String method, String rawPath, String scope, ErrorCode code) {
+    assertDenied(callRaw(method, rawPath, "key:" + scope), code, null);
+  }
+
+  @Test
+  void aPercentEncodedPathGrantsWhatItsDecodedRouteGrants() {
+    assertThat(callRaw("POST", "/l%65dgers", "key:ledgers:write")).hasStatusOk();
+    assertThat(callRaw("POST", "/search/tr%61nsactions", "key:search:read")).hasStatusOk();
+  }
+
+  // Path parameters, empty and dot segments never reach the handler, whatever the scope.
+  @ParameterizedTest(name = "{0} {1} is refused")
+  @CsvSource({
+    "POST, /ledgers;x=1",
+    "POST, /search/reindex;v=1",
+    "POST, /search/reindex%3Bv=1",
+    "GET, /ledgers/x;/../../hooks",
+    "GET, //hooks",
+    "POST, /search//reindex",
+    "GET, /ledgers/./x",
+    "GET, /ledgers/../hooks",
+    "GET, /ledgers/%2E%2E/hooks",
+    "GET, /ledgers/%2e/x",
+    "GET, /ledgers%2F..%2Fhooks",
+    "POST, /search/reindex%2F",
+    "POST, /search/re%2569ndex",
+    "GET, /ledgers%5C..%5Chooks",
+    "GET, /ledgers/%00",
+  })
+  void unnormalizedPathsNeverReachTheHandler(String method, String rawPath) {
+    MvcTestResult result = callRaw(method, rawPath, "key:*:read,search:read,ledgers:*");
+    assertThat(result.getResponse().getStatus()).isBetween(400, 499);
+    assertThat(result.getResponse().getHeader("X-Probe-Tenant")).isNull();
+  }
+
   @Test
   void anUnknownResourceIsRefused() {
     assertDenied(
@@ -275,6 +323,14 @@ class ScopeMatrixApiTest {
       request = request.header("X-Blnk-Key", key);
     }
     return request.exchange();
+  }
+
+  /** Sends {@code rawPath} byte for byte: no template expansion or re-encoding. */
+  private MvcTestResult callRaw(String method, String rawPath, String key) {
+    return mvc.method(HttpMethod.valueOf(method))
+        .uri(URI.create("http://localhost" + rawPath))
+        .header("X-Blnk-Key", key)
+        .exchange();
   }
 
   private MvcTestResult post(String path, String key, String body) {
