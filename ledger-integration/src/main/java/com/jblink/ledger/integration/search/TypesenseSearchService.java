@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,8 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
  * {@link SearchService} over Typesense (05 §10, 07 §3). Each query is bound to the caller's tenant
  * twice: its {@code filter_by} becomes {@code tenant_id:=`<tenant>` && (<client filter>)} ({@link
  * TenantFilter}), and it is sent with a scoped search key embedding {@code tenant_id:=`<tenant>`},
- * which Typesense ANDs with any filter the request carries. Client parameters naming an API key
- * ({@code x-typesense-*}) are dropped. Typesense's answer is passed through as it came.
+ * which Typesense ANDs with any filter the request carries. Only {@link #ALLOWED} parameters are
+ * accepted, and none may contain a {@code $} join: a {@code preset}, an API-key parameter or a join
+ * is {@code SRCH_QUERY_INVALID}. Typesense's answer is passed through as it came.
  */
 public class TypesenseSearchService implements SearchService {
 
@@ -32,6 +34,63 @@ public class TypesenseSearchService implements SearchService {
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
   static final String FILTER_BY = "filter_by";
   static final String GENERATED_BY_STAMP = "meta_data";
+  static final String COLLECTION = "collection";
+
+  /** Typesense search parameters a client may send (05 §10); {@code collection} in multi-search. */
+  static final Set<String> ALLOWED =
+      Set.of(
+          COLLECTION,
+          "q",
+          "query_by",
+          "query_by_weights",
+          "text_match_type",
+          "prefix",
+          "infix",
+          "filter_by",
+          "sort_by",
+          "facet_by",
+          "facet_query",
+          "max_facet_values",
+          "facet_strategy",
+          "facet_return_parent",
+          "facet_sample_percent",
+          "facet_sample_threshold",
+          "page",
+          "per_page",
+          "offset",
+          "limit",
+          "group_by",
+          "group_limit",
+          "group_missing_values",
+          "include_fields",
+          "exclude_fields",
+          "highlight_fields",
+          "highlight_full_fields",
+          "highlight_affix_num_tokens",
+          "highlight_start_tag",
+          "highlight_end_tag",
+          "enable_highlight_v1",
+          "snippet_threshold",
+          "num_typos",
+          "min_len_1typo",
+          "min_len_2typo",
+          "split_join_tokens",
+          "typo_tokens_threshold",
+          "drop_tokens_threshold",
+          "drop_tokens_mode",
+          "enable_typos_for_numerical_tokens",
+          "enable_typos_for_alpha_numerical_tokens",
+          "prioritize_exact_match",
+          "prioritize_token_position",
+          "prioritize_num_matching_fields",
+          "exhaustive_search",
+          "search_cutoff_ms",
+          "max_candidates",
+          "pinned_hits",
+          "hidden_hits",
+          "enable_overrides",
+          "use_cache",
+          "cache_ttl");
 
   private final @Nullable TypesenseClient client;
   private final String parentKey;
@@ -56,8 +115,8 @@ public class TypesenseSearchService implements SearchService {
     Map<String, String> query = new LinkedHashMap<>();
     parameters.forEach((k, v) -> {
       // meta_data is the API-11 stamp on every POST body; Blnk's binding drops it too.
-      if (!isKeyParameter(k) && !GENERATED_BY_STAMP.equals(k)) {
-        query.put(k, scalar(k, v));
+      if (!GENERATED_BY_STAMP.equals(k)) {
+        query.put(allowed(k), noJoin(k, scalar(k, v)));
       }
     });
     query.put(FILTER_BY, TenantFilter.combine(tenant, query.get(FILTER_BY)));
@@ -79,8 +138,8 @@ public class TypesenseSearchService implements SearchService {
       Map<String, Object> copy = new LinkedHashMap<>();
       search.forEach((k, v) -> {
         String key = String.valueOf(k);
-        if (!isKeyParameter(key)) {
-          copy.put(key, v);
+        if (!GENERATED_BY_STAMP.equals(key)) {
+          copy.put(allowed(key), COLLECTION.equals(key) ? v : noJoin(key, scalar(key, v)));
         }
       });
       Object collection = copy.get("collection");
@@ -168,8 +227,24 @@ public class TypesenseSearchService implements SearchService {
     }
   }
 
-  private static boolean isKeyParameter(String name) {
-    return name.toLowerCase(Locale.ROOT).startsWith("x-typesense");
+  /**
+   * {@code name} if it is an allowlisted search parameter. Everything else is refused: notably
+   * {@code preset} (server-stored parameters the request cannot see), {@code x-typesense-api-key}
+   * and anything added to Typesense later.
+   */
+  private static String allowed(String name) {
+    if (!ALLOWED.contains(name)) {
+      throw invalid("search parameter not allowed: " + name);
+    }
+    return name;
+  }
+
+  /** A {@code $collection(...)} join reads another collection without the tenant filter. */
+  private static String noJoin(String name, String value) {
+    if (value.indexOf('$') >= 0) {
+      throw invalid(name + " must not join collections ($)");
+    }
+    return value;
   }
 
   private static String scalar(String name, @Nullable Object value) {

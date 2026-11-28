@@ -86,6 +86,16 @@ class SearchSchemasTest {
   }
 
   @Test
+  void noSharedCollectionReferencesAnother() {
+    // A reference would let a $collection(...) join read documents of any tenant (07 §3).
+    for (String collection : SearchCollections.ALL) {
+      assertThat(fields(collection))
+          .as(collection)
+          .allSatisfy(f -> assertThat(f).doesNotContainKeys("reference", "async_reference"));
+    }
+  }
+
+  @Test
   void referencedCollectionsAreCreatedFirst() {
     List<String> order = SearchSchemas.CREATION_ORDER;
     assertThat(order).containsExactlyInAnyOrderElementsOf(SearchCollections.ALL);

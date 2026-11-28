@@ -286,13 +286,7 @@ class SearchIT {
             Map.of("q", "*", "filter_by", "tenant_id:=`" + tenant + "`"),
             Map.of("q", "*", "filter_by", "id:=`" + aLedger + "` || tenant_id:=" + tenant),
             Map.of("q", "*", "filter_by", "(id:=`" + aSrc + "`) || (tenant_id:!=nobody)"),
-            Map.of(
-                "q",
-                "*",
-                "filter_by",
-                "id:=`" + aDst + "`",
-                "x-typesense-api-key",
-                TypesenseTestContainer.API_KEY),
+            Map.of("q", "*", "filter_by", "id:=`" + aDst + "`"),
             Map.of("q", "*", "facet_by", "tenant_id", "per_page", 250));
     for (String collection : List.of("ledgers", "balances", "transactions")) {
       for (Map<String, Object> params : hostile) {
@@ -305,7 +299,6 @@ class SearchIT {
       }
       Map<String, Object> search = new HashMap<>(hostile.get(3));
       search.put("collection", collection);
-      search.put("x-typesense-api-key", TypesenseTestContainer.API_KEY);
       as(bMaster)
           .body(Map.of("searches", List.of(search, Map.of("collection", collection, "q", "*"))))
           .post("/multi-search")
@@ -316,6 +309,23 @@ class SearchIT {
     JsonPath own = searchOk(bMaster, "ledgers", Map.of("q", shared, "query_by", "name"));
     assertThat(own.getString("hits[0].document.ledger_id")).isEqualTo(bLedger);
     assertThat(own.getInt("found")).isEqualTo(1);
+
+    // Joins, presets and API-key parameters could reach past the tenant filter: all refused.
+    for (Map<String, Object> params :
+        List.<Map<String, Object>>of(
+            Map.of("q", "*", "include_fields", "$balances(*)"),
+            Map.of("q", "*", "include_fields", "*, $ledgers(*)"),
+            Map.of("q", "*", "filter_by", "$ledgers(tenant_id:=" + tenant + ")"),
+            Map.of("q", "*", "sort_by", "$ledgers(created_at:desc)"),
+            Map.of("q", "*", "preset", "anything"),
+            Map.of("q", "*", "x-typesense-api-key", TypesenseTestContainer.API_KEY))) {
+      for (String collection : List.of("ledgers", "balances", "transactions")) {
+        invalid(as(bMaster).body(params).post("/search/" + collection));
+        Map<String, Object> search = new HashMap<>(params);
+        search.put("collection", collection);
+        invalid(as(bMaster).body(Map.of("searches", List.of(search))).post("/multi-search"));
+      }
+    }
 
     // A filter that could close the tenant group early is refused outright.
     invalid(

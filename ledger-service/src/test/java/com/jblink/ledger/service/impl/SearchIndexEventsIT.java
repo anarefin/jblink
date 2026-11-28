@@ -35,9 +35,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 08 §4, D-2: every ledger, balance and transaction write commits an {@code INDEX} outbox event
- * naming its document (and a transaction's balances), and a metadata update a refresh event that
- * is deduplicated per tenant, collection and id while undelivered. No INDEX dispatcher is
- * registered here, so the events stay pending for inspection.
+ * naming its document (and a transaction's balances), and a metadata update a refresh event that is
+ * deduplicated per tenant, collection and id while undelivered. No INDEX dispatcher is registered
+ * here, so the events stay pending for inspection.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
@@ -71,8 +71,9 @@ class SearchIndexEventsIT {
           assertThat(e).containsEntry("mode", "upsert").containsEntry("document_id", ledger);
           assertThat(e).containsEntry("dependencies", "");
         });
-    assertThat(events("balances", balance)).singleElement().satisfies(e ->
-        assertThat(e).containsEntry("mode", "upsert"));
+    assertThat(events("balances", balance))
+        .singleElement()
+        .satisfies(e -> assertThat(e).containsEntry("mode", "upsert"));
   }
 
   @Test
@@ -89,7 +90,7 @@ class SearchIndexEventsIT {
   }
 
   @Test
-  void aFailedWriteLeavesNoIndexEvent() {
+  void aFailedWriteLeavesNoIndexEvent() throws SQLException {
     String src = balance();
     String dst = balance();
     String reference = "dup-" + java.util.UUID.randomUUID();
@@ -131,8 +132,10 @@ class SearchIndexEventsIT {
   }
 
   private long count() throws SQLException {
-    return rows("SELECT payload::text FROM ledger.outbox_events WHERE tenant_id = ?"
-            + " AND event_type = 'INDEX'", List.of(tenant))
+    return rows(
+            "SELECT payload::text FROM ledger.outbox_events WHERE tenant_id = ?"
+                + " AND event_type = 'INDEX'",
+            List.of(tenant))
         .size();
   }
 
@@ -147,8 +150,7 @@ class SearchIndexEventsIT {
     }
   }
 
-  private static List<Map<String, Object>> rows(String sql, List<String> args)
-      throws SQLException {
+  private static List<Map<String, Object>> rows(String sql, List<String> args) throws SQLException {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
       for (int i = 0; i < args.size(); i++) {

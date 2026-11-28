@@ -15,16 +15,16 @@ import java.util.Map;
  *   <li>every collection has a {@code tenant_id} string facet (07 §3);
  *   <li>each big integer stays a string and gains an optional int64 {@code <field>_sort} companion,
  *       set only when the value fits in 64 bits;
- *   <li>references are {@code async_reference}, so a document never waits for the one it names;
- *       {@code balances.ledger_id} is not a reference, because the general ledger's public id
- *       {@code general_ledger_id} is shared by every tenant.
+ *   <li>no field is a Typesense {@code reference}: the collections are shared by every tenant, and
+ *       a {@code $collection(...)} join through one would read the joined documents without the
+ *       tenant filter (07 §3). The search API refuses {@code $} joins as well.
  * </ul>
  */
 final class SearchSchemas {
 
   static final String SORT_SUFFIX = "_sort";
 
-  /** Referenced collections first, as Typesense requires. */
+  /** The order the start-up migration creates the collections in. */
   static final List<String> CREATION_ORDER =
       List.of(
           SearchCollections.LEDGERS,
@@ -72,7 +72,7 @@ final class SearchSchemas {
             field("version", "int64"),
             field("precision", "float"),
             field("ledger_id", "string"),
-            reference(optional(field("identity_id", "string")), "identities.identity_id"),
+            optional(field("identity_id", "string")),
             field("balance_id", "string"),
             field("indicator", "string"),
             field("currency", "string"),
@@ -100,8 +100,8 @@ final class SearchSchemas {
                     field("precision", "float"),
                     field("transaction_id", "string"),
                     field("parent_transaction", "string"),
-                    reference(optional(field("source", "string")), "balances.id"),
-                    reference(optional(field("destination", "string")), "balances.id"),
+                    field("source", "string"),
+                    field("destination", "string"),
                     field("reference", "string"),
                     field("currency", "string"),
                     field("description", "string"),
@@ -265,12 +265,6 @@ final class SearchSchemas {
 
   private static Map<String, Object> optional(Map<String, Object> f) {
     f.put("optional", true);
-    return f;
-  }
-
-  private static Map<String, Object> reference(Map<String, Object> f, String target) {
-    f.put("reference", target);
-    f.put("async_reference", true);
     return f;
   }
 
