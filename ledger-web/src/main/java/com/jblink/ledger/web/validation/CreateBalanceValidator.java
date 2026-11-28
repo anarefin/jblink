@@ -1,5 +1,6 @@
 package com.jblink.ledger.web.validation;
 
+import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -89,9 +90,13 @@ public class CreateBalanceValidator
     return trimmed.isEmpty() ? null : trimmed;
   }
 
-  /** 0 means unset (AM-2); anything else must be a whole number that fits a BIGINT. */
+  /**
+   * 0 means unset (AM-2); anything else must be a whole number that fits a BIGINT, judged after the
+   * {@link Money#isBounded} magnitude guard.
+   */
   private static boolean isNonNegativeInteger(BigDecimal value) {
-    return value.signum() >= 0
+    return Money.isBounded(value)
+        && value.signum() >= 0
         && value.stripTrailingZeros().scale() <= 0
         && value.compareTo(MAX_PRECISION) <= 0;
   }

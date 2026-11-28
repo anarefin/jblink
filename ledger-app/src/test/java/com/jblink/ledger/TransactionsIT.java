@@ -225,6 +225,85 @@ class TransactionsIT {
         .body("error_detail.code", equalTo(code));
   }
 
+  // Fix 08 amount bounds: a few bytes of exponent must not expand into a billion-digit number.
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "huge amount | \"amount\": 1e999999999 | amount | TXN_INVALID_AMOUNT",
+        "tiny amount | \"amount\": 1e-999999999 | amount | TXN_INVALID_AMOUNT",
+        "huge negative amount | \"amount\": -1e999999999 | amount | TXN_INVALID_AMOUNT",
+        "huge precise amount | \"precise_amount\": 1e999999999 | amount | TXN_INVALID_AMOUNT",
+        "79-digit precise amount | \"precise_amount\": "
+            + "1234567890123456789012345678901234567890123456789012345678901234567890123456789"
+            + " | amount | TXN_INVALID_AMOUNT",
+        "huge precision | \"amount\": 1, \"precision\": 1e999999999 | precision"
+            + " | TXN_PRECISION_NOT_INTEGER",
+        "huge overdraft limit | \"amount\": 1, \"overdraft_limit\": 1e999999999"
+            + " | overdraft_limit | TXN_VALIDATION_ERROR",
+      })
+  void anAmountOutsideTheMagnitudeWindowIs400Quickly(
+      String scenario, String fields, String field, String code) {
+    String body =
+        "{\"reference\": \"ref_"
+            + UUID.randomUUID()
+            + "\", \"description\": \"payout\", \"currency\": \"USD\","
+            + " \"source\": \"bln_a\", \"destination\": \"bln_b\", \"skip_queue\": true, "
+            + fields
+            + "}";
+    org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+        Duration.ofSeconds(2),
+        () ->
+            as(master)
+                .body(body)
+                .post("/transactions")
+                .then()
+                .statusCode(400)
+                .body("errors." + field, notNullValue())
+                .body("error_detail.code", equalTo(code)));
+  }
+
+  @Test
+  void aBalancePrecisionOutsideTheMagnitudeWindowIs400Quickly() {
+    org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+        Duration.ofSeconds(2),
+        () ->
+            as(master)
+                .body(
+                    "{\"ledger_id\": \""
+                        + ledger
+                        + "\", \"currency\": \"USD\","
+                        + " \"precision\": 1e999999999}")
+                .post("/balances")
+                .then()
+                .statusCode(400)
+                .body("errors.precision", notNullValue()));
+  }
+
+  // The 78-digit maximum still records, and an ordinary amount is unaffected.
+  @Test
+  void aSeventyEightDigitPreciseAmountStillRecords() {
+    String max = "9".repeat(78);
+    Map<String, Object> body = txn(balance("USD"), balance("USD"), "ref_" + UUID.randomUUID());
+    body.put("allow_overdraft", true);
+    StringBuilder raw = new StringBuilder("{");
+    for (Map.Entry<String, Object> e : body.entrySet()) {
+      Object v = e.getValue();
+      raw.append('"').append(e.getKey()).append("\": ");
+      raw.append(v instanceof String str ? "\"" + str + "\"" : String.valueOf(v)).append(", ");
+    }
+    raw.append("\"precise_amount\": ").append(max).append('}');
+    String response =
+        as(master)
+            .body(raw.toString())
+            .post("/transactions")
+            .then()
+            .statusCode(201)
+            .extract()
+            .asString();
+    assertThat(response).contains("\"precise_amount\":" + max);
+  }
+
   @Test
   void blnksAmountMessagesAreKept() {
     Map<String, Object> body = txn("bln_a", "bln_b", "ref_" + UUID.randomUUID());
