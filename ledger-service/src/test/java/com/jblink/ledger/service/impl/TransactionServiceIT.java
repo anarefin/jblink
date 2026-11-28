@@ -379,6 +379,8 @@ class TransactionServiceIT {
     private boolean skipQueue = true;
     private boolean inflight;
     private @Nullable Instant effectiveDate;
+    private @Nullable Instant inflightExpiryDate;
+    private @Nullable Instant inflightCommitDate;
 
     Builder(String amount, String source, String destination) {
       this.amount = amount;
@@ -416,6 +418,16 @@ class TransactionServiceIT {
       return this;
     }
 
+    Builder expiresAt(Instant value) {
+      inflightExpiryDate = value;
+      return this;
+    }
+
+    Builder commitsAt(Instant value) {
+      inflightCommitDate = value;
+      return this;
+    }
+
     NewTransaction build() {
       return new NewTransaction(
           new BigDecimal(amount),
@@ -433,8 +445,8 @@ class TransactionServiceIT {
           skipQueue,
           effectiveDate,
           null,
-          null,
-          null,
+          inflightExpiryDate,
+          inflightCommitDate,
           Map.of());
     }
   }
