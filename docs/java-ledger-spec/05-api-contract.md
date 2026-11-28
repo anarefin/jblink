@@ -141,6 +141,12 @@ As built (ticket 29):
 | `POST /accounts/filter` | FilterRequest | 200 |
 | `GET /mocked-account` | — | 200 `{bank_name:"Blnk Bank", account_number}` |
 
+As built (ticket 30):
+- Validation (Blnk `ValidateCreateAccount`) answers 400 `GEN_VALIDATION_ERROR` with the legacy `errors` map: without `balance_id`, `ledger_id`, `identity_id` and `currency` are required; with it, `ledger_id` or `currency` is refused ("either LedgerId or BalanceId must be provided, not both"). Blank counts as absent. An optional `name` is accepted (Blnk's request has none).
+- With `balance_id` the balance's `ledger_id`, `currency` and (when set) `identity_id` override the request; a balance without an identity takes the request's `identity_id` (400 `GEN_VALIDATION_ERROR` if neither has one). Without it (D-7) a balance is created in the same DB transaction as the account (`balance.created`). Unknown or other-tenant references are 404 `BAL_NOT_FOUND`, `IDT_NOT_FOUND`, `LGR_NOT_FOUND`.
+- A missing `number` or `bank_name` is fetched from the generator (only the missing one is replaced) before the transaction opens; generator failure, non-2xx, timeout or an answer without both values is 500 `ACC_GENERATION_FAILED` with nothing stored. With generation off, a missing `number` or `bank_name` is 400 `GEN_VALIDATION_ERROR` (Blnk would store `""`). A number the tenant already has is 409 `ACC_DUPLICATE`.
+- Response: Blnk's `model.Account` key order; `ledger`, `balance` and `identity` are `null` unless `include` (repeated, comma-separated or `include[]`) names them. `GET /accounts` pages by 20. Accounts emit no webhook of their own (none is catalogued in 08 §1).
+
 ## 9. Metadata
 `POST /{entity-id}/metadata`, with body `{meta_data*: {…}}` → 200 `{meta_data: <merged>}`.
 - The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
