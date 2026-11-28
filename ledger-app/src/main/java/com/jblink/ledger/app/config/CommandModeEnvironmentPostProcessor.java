@@ -29,7 +29,13 @@ public final class CommandModeEnvironmentPostProcessor
           .getPropertySources()
           .addFirst(
               new MapPropertySource(
-                  "ledgerCommandMode", Map.of("spring.main.web-application-type", "none")));
+                  "ledgerCommandMode",
+                  Map.of(
+                      "spring.main.web-application-type",
+                      "none",
+                      // nor consumes queued transactions (ticket 14)
+                      "ledger.queue.worker.enabled",
+                      "false")));
     }
   }
 }

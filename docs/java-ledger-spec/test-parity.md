@@ -206,6 +206,23 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) relay claim, backoff, failed, order, purge, metrics | `OutboxRelayIT` (two concurrent relays never double-claim) | New (04 §8) |
 | (new) outbox RLS and dedup | `OutboxSchemaIT` | New (10 §6) |
 
+## `cmd/workers_lifecycle_test.go`, `queue_test.go` (ticket 14: partition worker with lease)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestProcessTransaction_AppliesQueuedTransaction` | `QueuedTransactionProcessorIT.aTaskAppliesTheQueueCopyAndLeavesTheParentQueued`, `QueuedWorkerIT.theWorkerSettlesAQueuedTransferInTheRequestsTrace` | Ported; the worker writes `<ref>_q` and the parent stays QUEUED (03 §2) |
+| `TestProcessTransaction_DuplicateReferenceAcks` | `QueuedTransactionProcessorIT.aRedeliveredOrRepublishedTaskIsAcknowledgedWithoutASecondEffect` | Ported (CG-2) |
+| `TestProcessTransaction_MalformedPayload` | `PartitionWorkerIT.aMalformedEntryIsLeftPendingAndThePartitionKeepsGoing` | Ported; left unacknowledged (ticket 15 dead-letters it) |
+| `TestProcessTransaction_InsufficientFundsRejects` | `QueuedTransactionProcessorIT.anInsufficientFundsTaskFailsWithoutWritingAnything` | Partly: the failure writes nothing and is left for redelivery; the REJECTED copy is ticket 15 |
+| `TestRunWorkers_LifecycleStartsAndShutsDown` | `PartitionWorkerIT.aLoneInstanceLeasesEveryPartitionAndAGracefulStopReleasesThem` | Ported; graceful stop finishes the message in progress and releases the leases (09 §5) |
+| (new) one holder per partition, lease budget `ceil(N/instances)+1` | `PartitionWorkerIT.twoInstancesShareThePartitionsWithOneHolderEach`, `LeaseBudgetTest` | New (04 §4) |
+| (new) strict FIFO per partition, BAL-1 | `PartitionWorkerIT.queuedDebitsFromOneSourceAreAppliedInAcceptanceOrder` | New (10 §4, D-4) |
+| (new) kill the lease holder mid-stream | `PartitionWorkerIT.whenTheLeaseHolderDiesItsPartitionsMoveAndNothingIsLostOrDoubled` | New (10 §4) |
+| (new) queued split legs and their `_q` copies | `QueuedTransactionProcessorIT.aQueuedSplitQueuesEachLegAndTheWorkerAppliesEachLegsCopy`, `QueuedWorkerIT.aQueuedSplitSettlesEachLegThroughItsOwnQueueCopy` | New (03 §3 step 7) |
+| (new) outbox order per aggregate across relays and the fast path | `OutboxRelayIT.aBackingOffEventHoldsBackTheLaterEventsOfItsAggregate`, `theFastPathNeverOvertakesAnEarlierUndeliveredEvent` | New (D-4, 04 §8) |
+| (new) `/actuator/queues`, worker metrics, consume span continues `traceparent` | `QueuedWorkerIT.operatorsSeeThePartitionsAndTheWorkerMetrics`, `theWorkerSettlesAQueuedTransferInTheRequestsTrace` | New (09 §2) |
+| (new) worker status mapping | `QueueCopiesTest.theWorkerMapsQueuedToAppliedOrInflight` | New (03 §2) |
+
 ## `api/transaction_api_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` (ticket 08: sync path)
 
 | Go scenario | Java test | Status |

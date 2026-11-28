@@ -37,9 +37,17 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableConfigurationProperties(MetricsSecurityProperties.class)
 public class ObservabilitySecurityConfiguration {
 
-  /** The Prometheus scrape and every variant of it (trailing slash, sub-paths). */
+  /**
+   * The Prometheus scrape and the queue dashboard, with every variant (trailing slash, sub-paths).
+   */
   static final String[] METRICS_PATHS = {
-    "/metrics", "/metrics/**", "/actuator/prometheus", "/actuator/prometheus/**"
+    "/metrics",
+    "/metrics/**",
+    "/actuator/prometheus",
+    "/actuator/prometheus/**",
+    // The queue dashboard (09 §2, ticket 14): operator data, same token as the scrape.
+    "/actuator/queues",
+    "/actuator/queues/**"
   };
 
   /** The only Actuator paths open to anonymous callers (09 §2 probes). */

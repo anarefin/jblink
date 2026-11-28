@@ -55,6 +55,33 @@ class QueueCopiesTest {
     assertThat(copy.metaData()).doesNotContainKey("recovery_attempts");
   }
 
+  // 03 §2 worker mapping (Blnk transaction_execution.go:199-208).
+  @Test
+  void theWorkerMapsQueuedToAppliedOrInflight() {
+    assertThat(QueueCopies.workerStatus(TransactionStatus.QUEUED, false))
+        .isEqualTo(TransactionStatus.APPLIED);
+    assertThat(QueueCopies.workerStatus(TransactionStatus.SCHEDULED, false))
+        .isEqualTo(TransactionStatus.APPLIED);
+    assertThat(QueueCopies.workerStatus(TransactionStatus.VOID, false))
+        .isEqualTo(TransactionStatus.VOID);
+    assertThat(QueueCopies.workerStatus(TransactionStatus.QUEUED, true))
+        .isEqualTo(TransactionStatus.INFLIGHT);
+    assertThat(QueueCopies.workerStatus(TransactionStatus.VOID, true))
+        .isEqualTo(TransactionStatus.INFLIGHT);
+  }
+
+  @Test
+  void theAppliedCopyCarriesTheMappedStatus() {
+    PreparedTransaction parent = QueueCopies.markedAsQueuedParent(parent(Map.of()));
+
+    PreparedTransaction copy = QueueCopies.applied(parent, "txn_copy");
+
+    assertThat(copy.status()).isEqualTo(TransactionStatus.APPLIED);
+    assertThat(copy.reference()).isEqualTo("ref_q");
+    assertThat(copy.parentTransaction()).isEqualTo("txn_parent");
+    assertThat(copy.metaData()).containsEntry("QUEUED_PARENT_TRANSACTION", "txn_parent");
+  }
+
   private static PreparedTransaction parent(Map<String, Object> metaData) {
     return new PreparedTransaction(
         "txn_parent",

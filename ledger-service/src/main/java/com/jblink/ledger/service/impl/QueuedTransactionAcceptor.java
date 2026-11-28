@@ -8,8 +8,10 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.domain.RequestFingerprint;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecordedTransaction;
+import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -110,6 +112,26 @@ public class QueuedTransactionAcceptor {
       }
       throw e;
     }
+  }
+
+  /**
+   * Queues the legs of a split (03 §3 step 7; Blnk {@code processSplitTransactions}): each leg,
+   * balances already resolved, becomes its own QUEUED row with its own task, so the worker writes
+   * {@code <ref>_<n>_q} on the partition of that leg's source. All legs commit together.
+   */
+  public List<Transaction> acceptLegs(String tenantId, List<PreparedTransaction> legs) {
+    List<TransactionTask> tasks =
+        legs.stream()
+            .map(leg ->
+                new TransactionTask(
+                    tenantId,
+                    ids.next("txn"),
+                    leg.transactionId(),
+                    clock.instant(),
+                    0,
+                    traceparent()))
+            .toList();
+    return writer.persistLegs(legs, tasks);
   }
 
   /** The W3C {@code traceparent} of the current span, from the logging MDC (09 §2), if any. */

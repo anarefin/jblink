@@ -31,33 +31,59 @@ public class OutboxRelayRepository {
       "o.id, o.tenant_id, o.event_type, o.aggregate_type, o.aggregate_id, o.dedup_key, o.payload,"
           + " o.status, o.attempts, o.max_attempts, o.created_at";
 
+  /**
+   * An undelivered event of the same aggregate with a lower id that this claim does not also take
+   * (held by another relay, or backing off) holds the later ones back, so an aggregate's events are
+   * delivered in id order across relays and the fast path (04 §8; D-4 for ENQUEUE, whose aggregate
+   * is the source balance). A {@code failed} event no longer holds anything back.
+   */
+  static final String EARLIER_UNDELIVERED =
+      """
+      NOT EXISTS (
+          SELECT 1 FROM ledger.outbox_events p
+          WHERE p.tenant_id = c.tenant_id AND p.aggregate_type = c.aggregate_type
+            AND p.aggregate_id = c.aggregate_id AND p.id < c.id
+            AND p.status IN ('pending', 'processing')
+            AND p.id NOT IN (SELECT id FROM candidates))
+      """;
+
   static final String CLAIM_DUE =
       """
-      WITH claimed AS (
-        SELECT id FROM ledger.outbox_events
+      WITH candidates AS (
+        SELECT id, tenant_id, aggregate_type, aggregate_id FROM ledger.outbox_events
         WHERE status IN ('pending', 'processing') AND next_attempt_at <= now()
           AND (locked_until IS NULL OR locked_until < now()) AND attempts < max_attempts
           AND event_type = ANY (string_to_array(?, ','))
-        ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED)
-      UPDATE ledger.outbox_events o
-      SET status = 'processing', locked_until = now() + ? * interval '1 millisecond'
-      FROM claimed WHERE o.id = claimed.id
+        ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED),
+      claimed AS (SELECT c.id FROM candidates c WHERE
       """
+          + EARLIER_UNDELIVERED
+          + """
+          )
+          UPDATE ledger.outbox_events o
+          SET status = 'processing', locked_until = now() + ? * interval '1 millisecond'
+          FROM claimed WHERE o.id = claimed.id
+          """
           + "RETURNING "
           + COLUMNS;
 
   static final String CLAIM_IDS =
       """
-      WITH claimed AS (
-        SELECT id FROM ledger.outbox_events
+      WITH candidates AS (
+        SELECT id, tenant_id, aggregate_type, aggregate_id FROM ledger.outbox_events
         WHERE id = ANY (CAST(string_to_array(?, ',') AS bigint[])) AND status = 'pending'
           AND (locked_until IS NULL OR locked_until < now()) AND attempts < max_attempts
           AND event_type = ANY (string_to_array(?, ','))
-        FOR UPDATE SKIP LOCKED)
-      UPDATE ledger.outbox_events o
-      SET status = 'processing', locked_until = now() + ? * interval '1 millisecond'
-      FROM claimed WHERE o.id = claimed.id
+        FOR UPDATE SKIP LOCKED),
+      claimed AS (SELECT c.id FROM candidates c WHERE
       """
+          + EARLIER_UNDELIVERED
+          + """
+          )
+          UPDATE ledger.outbox_events o
+          SET status = 'processing', locked_until = now() + ? * interval '1 millisecond'
+          FROM claimed WHERE o.id = claimed.id
+          """
           + "RETURNING "
           + COLUMNS;
 

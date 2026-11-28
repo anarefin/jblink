@@ -181,6 +181,42 @@ class OutboxRelayIT {
         .containsExactly("a1", "a2");
   }
 
+  // D-4 (ticket 14): an event backing off holds the later events of its aggregate back across
+  // polls, so a source balance's tasks reach its partition in acceptance order.
+  @Test
+  void aBackingOffEventHoldsBackTheLaterEventsOfItsAggregate() {
+    long a1 = insert("agg-hold", "h1", 5);
+    long a2 = insert("agg-hold", "h2", 5);
+    dispatcher.failWhen = e -> e.id() == a1;
+    relay.relayOnce();
+    dispatcher.failWhen = e -> false;
+
+    relay.relayOnce();
+
+    assertThat(dispatcher.deliveredKeys).doesNotContain("h1", "h2");
+    assertThat(status(a2)).isEqualTo("pending");
+    makeDue(a1);
+    relay.relayOnce();
+    assertThat(dispatcher.deliveredKeys.stream().filter(k -> k.startsWith("h")))
+        .containsExactly("h1", "h2");
+  }
+
+  // D-4: the after-commit fast path never delivers an event ahead of an earlier undelivered one
+  // of the same aggregate; the relay delivers both, in order.
+  @Test
+  void theFastPathNeverOvertakesAnEarlierUndeliveredEvent() {
+    long a1 = insert("agg-fast", "f1", 5);
+    long a2 = insert("agg-fast", "f2", 5);
+
+    assertThat(relay.deliver(List.of(a2))).isZero();
+
+    assertThat(status(a2)).isEqualTo("pending");
+    relay.relayOnce();
+    assertThat(dispatcher.deliveredKeys.stream().filter(k -> k.startsWith("f")))
+        .containsExactly("f1", "f2");
+    assertThat(status(a1)).isEqualTo("completed");
+  }
+
   // Two relays polling at once never claim the same event (FOR UPDATE SKIP LOCKED).
   @Test
   void twoConcurrentRelaysNeverClaimTheSameEvent() throws Exception {
@@ -190,6 +226,8 @@ class OutboxRelayIT {
       mine.add(insert("agg-" + (i % 7), "c" + i, 5));
     }
     CountDownLatch start = new CountDownLatch(1);
+    Set<Long> seen = ConcurrentHashMap.newKeySet();
+    long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
     List<Future<List<Long>>> relays = new ArrayList<>();
     try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
       for (int r = 0; r < 2; r++) {
@@ -197,11 +235,17 @@ class OutboxRelayIT {
             pool.submit(() -> {
               start.await();
               List<Long> claimed = new ArrayList<>();
-              List<OutboxEvent> batch;
               do {
+                List<OutboxEvent> batch;
                 batch = outbox.claimDue(Set.of(OutboxEventType.ENQUEUE), 7, Duration.ofMinutes(1));
-                batch.forEach(e -> claimed.add(e.id()));
-              } while (!batch.isEmpty());
+                // Delivered: an aggregate's next event is claimable only once this one is done.
+                batch.forEach(e -> {
+                  claimed.add(e.id());
+                  seen.add(e.id());
+                  outbox.completed(e.id());
+                });
+                // A batch can come back empty while the other relay holds the earlier events.
+              } while (!seen.containsAll(mine) && System.nanoTime() < deadline);
               return claimed;
             }));
       }

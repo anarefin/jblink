@@ -33,12 +33,14 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Sync splits (03 §3 step 7, §5): prepares the original like any transaction, allocates the legs
- * with {@link SplitAllocation}, then applies each leg in order exactly as {@link
+ * Splits (03 §3 step 7, §5): prepares the original like any transaction and allocates the legs with
+ * {@link SplitAllocation}. On the sync path it then applies each leg in order exactly as {@link
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
- * precision and funds checks). Not {@code @Transactional}, for the same reason. A failing leg stops
- * the split with its own error; the legs before it stay applied, as in Blnk (ticket 23 adds atomic
- * rollback).
+ * precision and funds checks); a failing leg stops the split with its own error, and the legs
+ * before it stay applied, as in Blnk (ticket 23 adds atomic rollback). On the queued path (ticket
+ * 14) every leg is stored QUEUED with its own enqueue event, in one database transaction, and the
+ * worker applies each leg's {@code <ref>_<n>_q}. Not {@code @Transactional}, for the same reason as
+ * {@link TransactionServiceImpl}.
  */
 @Service
 public class SplitTransactionServiceImpl implements SplitTransactionService {
@@ -50,6 +52,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
   private final TransactionApplier applier;
   private final IdGenerator ids;
   private final TransactionReplays replays;
+  private final QueuedTransactionAcceptor queued;
   private final boolean idempotentReplay;
   private final MeterRegistry meters;
 
@@ -59,6 +62,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       TransactionApplier applier,
       IdGenerator ids,
       TransactionReplays replays,
+      QueuedTransactionAcceptor queued,
       TransactionProperties properties,
       ObjectProvider<MeterRegistry> meters) {
     this.preparer = preparer;
@@ -66,6 +70,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     this.applier = applier;
     this.ids = ids;
     this.replays = replays;
+    this.queued = queued;
     this.idempotentReplay = properties.idempotentReplay();
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
@@ -77,7 +82,12 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     try {
       NewTransaction base = request.transaction();
       requireAvailableMode(base);
-      PreparedTransaction original = preparer.prepare(base, TransactionStatus.APPLIED);
+      PreparedTransaction prepared =
+          preparer.prepare(
+              base, base.skipQueue() ? TransactionStatus.APPLIED : TransactionStatus.QUEUED);
+      // Queued: as in Blnk, the legs share the original's metadata, QUEUED_PARENT_TRANSACTION too.
+      PreparedTransaction original =
+          base.skipQueue() ? prepared : QueueCopies.markedAsQueuedParent(prepared);
       MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, original.transactionId());
       boolean onSources = !request.sources().isEmpty();
       List<Distribution> side = onSources ? request.sources() : request.destinations();
@@ -101,27 +111,17 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
                   .toList(),
               original.precision());
       Map<String, String> legIds = new HashMap<>();
-      List<PreparedTransaction> prepared = new ArrayList<>();
+      List<PreparedTransaction> legRows = new ArrayList<>();
       for (int i = 0; i < legs.size(); i++) {
         PreparedTransaction leg = leg(original, legs.get(i), i + 1, onSources);
         legIds.put(legs.get(i).identifier(), leg.transactionId());
-        prepared.add(leg);
+        legRows.add(leg);
       }
 
-      for (PreparedTransaction leg : prepared) {
-        // 03 §4 step 11: a zero-amount leg on the direct path is dropped, not persisted.
-        if (leg.preciseAmount().signum() == 0) {
-          continue;
-        }
-        String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
-        String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
-        if (source.equals(destination)) {
-          throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
-        }
-        applier.apply(tenant, leg.between(source, destination), TransactionApplier.Path.SYNC);
-        LedgerMetrics.counter(
-                meters, TransactionServiceImpl.TOTAL_METRIC, "status", leg.status().name())
-            .increment();
+      if (base.skipQueue()) {
+        applySync(tenant, legRows);
+      } else {
+        queue(tenant, legRows);
       }
 
       List<Distribution> written =
@@ -129,7 +129,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
               .map(d -> d.withTransactionId(legIds.getOrDefault(d.identifier(), "")))
               .toList();
       return new SplitTransaction(
-          TransactionRows.toModel(TransactionRows.toEntity(original), true),
+          TransactionRows.toModel(TransactionRows.toEntity(original), base.skipQueue()),
           onSources ? written : List.of(),
           onSources ? List.of() : written,
           false);
@@ -139,9 +139,55 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
           .increment();
       throw e;
     } finally {
-      LedgerMetrics.timer(meters, TransactionServiceImpl.DURATION_METRIC, "path", "direct")
+      LedgerMetrics.timer(
+              meters,
+              TransactionServiceImpl.DURATION_METRIC,
+              "path",
+              request.transaction().skipQueue() ? "direct" : "queued")
           .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
       MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);
+    }
+  }
+
+  /** Applies each leg in order on the sync path, as a single transaction is applied. */
+  private void applySync(String tenant, List<PreparedTransaction> legs) {
+    for (PreparedTransaction leg : legs) {
+      // 03 §4 step 11: a zero-amount leg on the direct path is dropped, not persisted.
+      if (leg.preciseAmount().signum() == 0) {
+        continue;
+      }
+      String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
+      String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
+      if (source.equals(destination)) {
+        throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
+      }
+      applier.apply(tenant, leg.between(source, destination), TransactionApplier.Path.SYNC);
+      LedgerMetrics.counter(
+              meters, TransactionServiceImpl.TOTAL_METRIC, "status", leg.status().name())
+          .increment();
+    }
+  }
+
+  /**
+   * 03 §3 step 7 (Blnk {@code processSplitTransactions}): every leg, a zero-amount one included, is
+   * stored QUEUED with its own enqueue event, all in one database transaction. A zero-amount leg is
+   * left for the worker, which refuses it (03 §4 step 11; ticket 15 rejects it). Only the legs are
+   * stored; the original is answered QUEUED.
+   */
+  private void queue(String tenant, List<PreparedTransaction> legs) {
+    List<PreparedTransaction> resolved = new ArrayList<>();
+    for (PreparedTransaction leg : legs) {
+      String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
+      String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
+      if (source.equals(destination)) {
+        throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
+      }
+      resolved.add(leg.between(source, destination));
+    }
+    for (var row : queued.acceptLegs(tenant, resolved)) {
+      LedgerMetrics.counter(
+              meters, TransactionServiceImpl.TOTAL_METRIC, "status", row.status().name())
+          .increment();
     }
   }
 
@@ -179,15 +225,11 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         o.metaData());
   }
 
-  /**
-   * Queued splits (legs {@code <ref>_n}, each with its own {@code _q} copy) arrive with ticket 14
-   * and holds with ticket 20; refuse them until then.
-   */
+  /** Scheduled splits arrive with ticket 18 and holds with ticket 20; refuse them until then. */
   private static void requireAvailableMode(NewTransaction request) {
-    if (!request.skipQueue()) {
+    if (!request.skipQueue() && request.scheduledFor() != null) {
       throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR,
-          "queued split transactions are not available yet; send skip_queue: true");
+          ErrorCode.TXN_VALIDATION_ERROR, "scheduled transactions are not available yet");
     }
     if (request.inflight()) {
       throw new ValidationException(
