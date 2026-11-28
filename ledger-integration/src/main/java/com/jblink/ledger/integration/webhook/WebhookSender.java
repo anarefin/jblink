@@ -1,6 +1,7 @@
 package com.jblink.ledger.integration.webhook;
 
 import com.jblink.ledger.integration.net.OriginOnlyObservationConvention;
+import com.jblink.ledger.integration.net.OutboundSendException;
 import com.jblink.ledger.integration.net.OutboundUrlGuard;
 import com.jblink.ledger.integration.net.PinnedClientHttpRequestFactory;
 import com.jblink.ledger.integration.net.PinnedHttpClient;
@@ -19,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /**
  * Posts webhooks (08 §1; Blnk {@code processHTTP}) through Spring {@code RestClient}, connect
@@ -27,7 +29,11 @@ import org.springframework.web.client.RestClient;
  * <p>Every POST goes through the 07 §10 SSRF guard (items 7/10): the tenant's URL must be http(s)
  * and every address its host resolves to must be public; the connection is pinned to those
  * addresses ({@link PinnedClientHttpRequestFactory}) and redirects are never followed. The client
- * observation records only the URL's origin ({@link OriginOnlyObservationConvention}, item 8).
+ * observation records only the URL's origin ({@link OriginOnlyObservationConvention}, item 8):
+ * {@code RestClient} is given only the origin, the full URL travels as a request attribute to the
+ * pinned request factory, and a failure is rethrown as an {@link OutboundSendException} naming the
+ * origin and the failure's kind, without a cause. So neither the span, its error, a log line nor a
+ * stored failure reason ever holds the path or query, which may carry a token.
  *
  * <p>Headers: the target's custom {@code webhook_headers} first, then {@code Content-Type:
  * application/json}, {@code X-Blnk-Timestamp} and {@code X-Blnk-Signature} (07 §9), so a custom
@@ -90,8 +96,13 @@ public class WebhookSender implements WebhookTransport {
    */
   public int post(
       String url, String body, @Nullable String secret, Map<String, String> customHeaders) {
-    return signed(client, url, body, secret, customHeaders)
-        .exchange((request, response) -> response.getStatusCode().value());
+    URI target = uri(url);
+    try {
+      return signed(client, target, body, secret, customHeaders)
+          .exchange((request, response) -> response.getStatusCode().value());
+    } catch (RestClientException | IllegalStateException e) {
+      throw new OutboundSendException(target, e);
+    }
   }
 
   /**
@@ -113,24 +124,30 @@ public class WebhookSender implements WebhookTransport {
               ? byReadTimeout.computeIfAbsent(readTimeout, this::clientFor)
               : clientFor(readTimeout);
     }
-    return signed(timed, url, body, secret, customHeaders)
-        .exchange((request, response) ->
-            new Answer(
-                response.getStatusCode().value(),
-                new String(
-                    response.getBody().readNBytes(MAX_ANSWER_BYTES), StandardCharsets.UTF_8)));
+    URI target = uri(url);
+    try {
+      return signed(timed, target, body, secret, customHeaders)
+          .exchange((request, response) ->
+              new Answer(
+                  response.getStatusCode().value(),
+                  new String(
+                      response.getBody().readNBytes(MAX_ANSWER_BYTES), StandardCharsets.UTF_8)));
+    } catch (RestClientException | IllegalStateException e) {
+      throw new OutboundSendException(target, e);
+    }
   }
 
   private RestClient.RequestBodySpec signed(
       RestClient on,
-      String url,
+      URI target,
       String body,
       @Nullable String secret,
       Map<String, String> customHeaders) {
     long timestamp = clock.instant().getEpochSecond();
     RestClient.RequestBodySpec spec =
         on.post()
-            .uri(uri(url))
+            .uri(URI.create(OutboundUrlGuard.origin(target)))
+            .attribute(PinnedClientHttpRequestFactory.TARGET_ATTRIBUTE, target)
             .headers(h -> {
               customHeaders.forEach(h::set);
               h.setContentType(MediaType.APPLICATION_JSON);
@@ -143,13 +160,17 @@ public class WebhookSender implements WebhookTransport {
     return spec;
   }
 
-  /** The URL as a URI; a malformed one fails without echoing it. */
+  /** The URL as an absolute URI with a host; a malformed one fails without echoing it. */
   private static URI uri(String url) {
     try {
-      return URI.create(url.strip());
+      URI uri = URI.create(url.strip());
+      if (uri.getScheme() != null && uri.getHost() != null) {
+        return uri;
+      }
     } catch (IllegalArgumentException e) {
-      throw new IllegalArgumentException("invalid outbound URL");
+      // fall through
     }
+    throw new IllegalArgumentException("invalid outbound URL");
   }
 
   private RestClient clientFor(Duration readTimeout) {

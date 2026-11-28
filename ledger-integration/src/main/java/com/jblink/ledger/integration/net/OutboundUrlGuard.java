@@ -167,6 +167,21 @@ public final class OutboundUrlGuard {
     return new Target(uri, host, port, List.of(addresses));
   }
 
+  /** {@code scheme://host[:port]} of {@code uri}: never its user info, path, query or fragment. */
+  public static String origin(URI uri) {
+    StringBuilder b = new StringBuilder();
+    b.append(uri.getScheme()).append("://").append(uri.getRawAuthority() == null ? "" : host(uri));
+    if (uri.getPort() != -1) {
+      b.append(':').append(uri.getPort());
+    }
+    return b.toString();
+  }
+
+  private static String host(URI uri) {
+    @Nullable String host = uri.getHost();
+    return host == null ? "" : host;
+  }
+
   private static boolean hasHost(URI uri) {
     @Nullable String host = uri.getHost();
     return host != null && !host.isEmpty() && uri.getRawUserInfo() == null;

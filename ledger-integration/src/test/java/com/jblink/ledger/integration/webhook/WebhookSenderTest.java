@@ -7,11 +7,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.jblink.ledger.integration.net.AddressPolicy;
 import com.jblink.ledger.integration.net.OutboundUrlGuard;
@@ -33,9 +36,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.client.RestClient;
 
 /** Ports Blnk {@code webhooks_process_test.go} / {@code webhooks_test.go} for the HTTP sender. */
+@ExtendWith(OutputCaptureExtension.class)
 class WebhookSenderTest {
 
   static final String BODY =
@@ -233,6 +240,78 @@ class WebhookSenderTest {
     assertThat(recorded).noneMatch(kv -> kv.getValue().contains("secret-token"));
     assertThat(recorded).noneMatch(kv -> kv.getValue().contains("key=abc"));
     assertThat(recorded).contains(KeyValue.of("http.url", "http://localhost:" + server.port()));
+  }
+
+  // Item 8 follow-up: a failed send leaks the secret path or query into neither the exception it
+  // throws (which the workers turn into the stored failure reason), the observation's error and
+  // key values, nor the logs.
+  @Test
+  void aFailedSendKeepsTheUrlSecretOutOfTheErrorTheObservationAndTheLogs(CapturedOutput output)
+      throws Exception {
+    int closed;
+    try (ServerSocket socket = new ServerSocket(0)) {
+      closed = socket.getLocalPort();
+    }
+    server.stubFor(
+        WireMock.post(urlPathEqualTo("/slow/secret-path"))
+            .willReturn(aResponse().withStatus(200).withFixedDelay(2_000)));
+    List<Observation.Context> stopped = new CopyOnWriteArrayList<>();
+    ObservationRegistry registry = ObservationRegistry.create();
+    registry
+        .observationConfig()
+        .observationHandler(
+            new ObservationHandler<Observation.Context>() {
+              @Override
+              public void onStop(Observation.Context context) {
+                stopped.add(context);
+              }
+
+              @Override
+              public boolean supportsContext(Observation.Context context) {
+                return true;
+              }
+            });
+    WebhookSender observed =
+        sender(RestClient.builder().observationRegistry(registry), LOOPBACK_OR_PUBLIC);
+    WebhookSender guarded =
+        sender(RestClient.builder().observationRegistry(registry), AddressPolicy.PUBLIC_ONLY);
+    List<Runnable> failures =
+        List.of(
+            () ->
+                observed.post(
+                    new WebhookTarget(
+                        "t",
+                        "http://localhost:" + closed + "/secret-path?token=secret-query",
+                        "s",
+                        Map.of()),
+                    BODY),
+            () ->
+                observed.post(
+                    new WebhookTarget(
+                        "t", url("/slow/secret-path?token=secret-query"), "s", Map.of()),
+                    BODY),
+            () ->
+                guarded.post(
+                    new WebhookTarget("t", url("/secret-path?token=secret-query"), "s", Map.of()),
+                    BODY));
+
+    for (Runnable failure : failures) {
+      Throwable thrown = catchThrowable(failure::run);
+      assertThat(thrown).isInstanceOf(RuntimeException.class);
+      for (Throwable t = thrown; t != null; t = t.getCause()) {
+        assertThat(String.valueOf(t.getMessage())).doesNotContain("secret");
+      }
+      assertThat(String.valueOf(thrown)).contains("localhost");
+    }
+    assertThat(stopped).hasSize(failures.size());
+    assertThat(stopped).anyMatch(context -> context.getError() != null);
+    for (Observation.Context context : stopped) {
+      for (Throwable t = context.getError(); t != null; t = t.getCause()) {
+        assertThat(String.valueOf(t.getMessage())).doesNotContain("secret");
+      }
+      assertThat(context.getAllKeyValues()).noneMatch(kv -> kv.getValue().contains("secret"));
+    }
+    assertThat(output.getAll()).doesNotContain("secret-path").doesNotContain("secret-query");
   }
 
   private String url(String path) {

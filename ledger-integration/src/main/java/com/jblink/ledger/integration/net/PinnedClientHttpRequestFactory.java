@@ -25,9 +25,18 @@ import org.springframework.http.client.ClientHttpResponse;
  * returned as their 3xx status, never followed. A refused URL fails as an {@link IOException} whose
  * message never echoes the URL.
  *
+ * <p>Item 8: the caller can hand {@code RestClient} only the URL's origin and pass the full URL as
+ * the request attribute {@link #TARGET_ATTRIBUTE}, so the client's exception messages and
+ * observation never see the path or query (which may hold a token). The attribute must have the
+ * same origin as the request URI.
+ *
  * <p>{@code timeout} bounds the whole exchange (connect, TLS, head and body).
  */
 public final class PinnedClientHttpRequestFactory implements ClientHttpRequestFactory {
+
+  /** The request attribute holding the full target {@link URI} (item 8). */
+  public static final String TARGET_ATTRIBUTE =
+      PinnedClientHttpRequestFactory.class.getName() + ".target";
 
   private final OutboundUrlGuard guard;
   private final PinnedHttpClient client;
@@ -86,7 +95,7 @@ public final class PinnedClientHttpRequestFactory implements ClientHttpRequestFa
       long deadline = System.nanoTime() + timeout.toNanos();
       Target target;
       try {
-        target = guard.check(uri.toString());
+        target = guard.check(fullTarget().toString());
       } catch (OutboundUrlGuard.RejectedException e) {
         throw new RefusedUrlException(e);
       }
@@ -97,6 +106,16 @@ public final class PinnedClientHttpRequestFactory implements ClientHttpRequestFa
           bytes.length > 0 || HttpMethod.POST.equals(method) || HttpMethod.PUT.equals(method);
       return new PinnedResponse(
           client.send(method.name(), target, flat, hasBody ? bytes : null, deadline));
+    }
+
+    private URI fullTarget() throws IOException {
+      if (!(getAttributes().get(TARGET_ATTRIBUTE) instanceof URI full)) {
+        return uri;
+      }
+      if (!OutboundUrlGuard.origin(full).equals(OutboundUrlGuard.origin(uri))) {
+        throw new IOException("the target attribute does not match the request origin");
+      }
+      return full;
     }
   }
 

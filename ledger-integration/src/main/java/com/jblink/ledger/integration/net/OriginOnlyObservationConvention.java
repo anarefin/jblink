@@ -1,7 +1,6 @@
 package com.jblink.ledger.integration.net;
 
 import io.micrometer.common.KeyValue;
-import java.net.URI;
 import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.http.client.observation.ClientRequestObservationContext;
 import org.springframework.http.client.observation.DefaultClientRequestObservationConvention;
@@ -27,15 +26,6 @@ public final class OriginOnlyObservationConvention
     if (request == null) {
       return KeyValue.of("http.url", "none");
     }
-    return KeyValue.of("http.url", origin(request.getURI()));
-  }
-
-  static String origin(URI uri) {
-    StringBuilder b = new StringBuilder();
-    b.append(uri.getScheme()).append("://").append(uri.getHost());
-    if (uri.getPort() != -1) {
-      b.append(':').append(uri.getPort());
-    }
-    return b.toString();
+    return KeyValue.of("http.url", OutboundUrlGuard.origin(request.getURI()));
   }
 }
