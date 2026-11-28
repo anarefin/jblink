@@ -69,8 +69,8 @@ import org.springframework.context.annotation.Import;
 class HotLaneIT {
 
   /**
-   * More partitions than the other queue ITs use (4), and every source here hashes past them, so
-   * no partition worker of another cached context applies these tasks behind the test's back.
+   * More partitions than the other queue ITs use (4), and every source here hashes past them, so no
+   * partition worker of another cached context applies these tasks behind the test's back.
    */
   static final int PARTITIONS = 9;
 

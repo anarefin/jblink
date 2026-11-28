@@ -355,3 +355,63 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) per-tenant `insufficient_fund_retries` (09 §1) | `RetryRejectPolicyIT.aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive` | New |
 | (new) rejection is idempotent (CG-2) | `QueuedTransactionRejecterIT.aTaskAlreadySettledIsNotRejectedAgain`, `aTaskWithoutAQueuedParentCannotBeRejected` | New |
 | (new) retry backoff | `RetryBackoffTest` | New (base 1 s, max 5 min, jitter) |
+
+## `transaction_refunds_options_test.go`, `transaction_refunds_batch_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` and `api/transaction_refund_idempotence_test.go` refund cases (ticket 22)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRefundReference` | `RefundsTest.theReferenceIsTheOriginalIdWithTheRefundSuffix` | Ported |
+| `TestPrepareRefundInheritsWithoutOptions`, `TestPrepareRefundKeepsSkipQueueBehaviour` | `RefundsTest.aRefundReversesTheOriginalAndInheritsItsDescriptionAndMetadata`, `skipQueueIsTheCallersChoice` | Ported |
+| `TestPrepareRefundAppliesDescription`, `TestPrepareRefundEmptyOverridesAreIgnored` | `RefundsTest.aDescriptionReplacesTheOriginalsAndABlankOneIsIgnored` | Ported |
+| `TestPrepareRefundMergesMetaData`, `TestPrepareRefundDoesNotMutateOriginalMetaData` | `RefundsTest.metadataIsMergedOverTheOriginalsWithNewKeysWinning`, `RefundServiceIT.theDescriptionAndMetadataOptionsApply` | Ported |
+| `TestPrepareRefundCanOverrideInheritedInflight` | `RefundsTest.serverOwnedFlagsAreRewrittenFromTheRefundsOwnFlags` | Ported; the stored flags are server-owned (D-9), as Blnk's later `setTransactionMetadata` makes them |
+| `TestPrepareRefundVoidOriginalStaysInflight` | `RefundsTest.theRefundOfAVoidIsInflight`, `RefundServiceIT.theRefundOfAVoidIsInflight` | Ported |
+| `TestReconcileRefundBatchResults`, `TestNonSkippableRefundBatchErrors` | `RefundsTest.aParentRefund*`, `aFatalLegFailureIsTheAnswerAndAPartialRefundIsAConflict` | Ported; a partial refund with a fatal leg is `GEN_CONFLICT` by code (D-3) |
+| `TestStandardTransactionRefund`, `TestRefundTransaction_RestoresSourceBalance`, `_DeterministicReference` | `RefundServiceIT.aSyncRefundOfAnAppliedTransactionMovesTheMoneyBack`, `RefundsIT.aSyncRefundMovesTheMoneyBackOnceAndASecondIs409` | Ported |
+| `TestRefundWorkerFullFlow`, `TestRefundWorkerWithOptions` | `RefundServiceIT.aRefundIsQueuedByDefaultAndAppliedByTheWorker`, `RefundWorkerIT` | Ported |
+| `TestRefundAlreadyRefundedTransaction`, `TestRefundTransaction_DoubleRefund`, `TestRefundTwiceDoesNotReverseTheRefund` | `RefundServiceIT.aSecondRefundIsRefusedAndDoesNotMoveMoney`, `RefundsIT.aSyncRefundMovesTheMoneyBackOnceAndASecondIs409` | Ported |
+| `TestRefundTransaction_NonexistentFails` | `RefundServiceIT.anUnknownOrForeignTransactionIsNotFound`, `RefundsIT.anotherTenantsTransactionIsNotFound` | Ported |
+| `TestRefundTransaction_RejectedTransactionFails`, `_RejectsNonRefundableStatus` | `RefundServiceIT.anInflightOrRejectedTransactionCannotBeRefunded`, `RefundsIT.unknownNonRefundableAndMalformedRequestsAreRefused` | Ported |
+| `TestRefundTransaction_ConcurrentSingleWinner` | `RefundServiceIT.concurrentRefundsOfOneTransactionApplyOnce`, `RefundsIT.concurrentRefundsOverHttpApplyOnce` | Ported |
+| `TestRefundQueuedThenRepeatDoesNotMoveBalances` | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundOfAnAppliedQueuedTransactionRefundsItsQueueCopy` | Ported; a QUEUED row and its queue copy are one refund unit |
+| `TestRefundStillRefundsSplitLegs`, `TestRefundParentCompletesAfterOneSplitLegRefunded` | `RefundServiceIT.refundingASplitRefundsEveryLegAndSkipsLegsAlreadyRefunded`, `RefundsIT.refundingASplitParentRefundsEveryLeg` | Ported (10 §4 "refund of a split") |
+| `TestRefundParentCompletesAfterOneSplitLegRefundedQueued` | `RefundServiceIT.refundingAQueuedSplitRefundsTheAppliedLegCopies`, `RefundWorkerIT.aQueuedSplitIsRefundedThroughTheQueue` | Ported; legs are found by `parent_transaction`, never `meta_data` |
+| `TestRefundWithoutBodyStillWorks` | `RefundsIT.aRefundWithoutABodyIsQueued` | Ported |
+| `TestGetRefundableTransactionsByParentID_*`, `TestIsTransactionRefunded_*` (sqlmock) | Covered by the `RefundServiceIT` scenarios against PostgreSQL | Not applicable (no SQL mocks) |
+| `TestDryRunRefundProjectsReversal` | Ticket 25; `RefundServiceIT.aDryRunIsRefusedUntilItIsSupported` keeps the hook | Pending (ticket 25) |
+| `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 | Pending |
+| (new) a refund queued behind a QUEUED original waits for it and is rejected with it (CG-4) | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundBehindARejectedOriginalIsRejected`, `RefundWorkerIT.aRefundRightBehindItsQueuedOriginalIsAppliedAfterIt` | New |
+| (new) `transactions:write` scope (07 §5) | `RefundsIT.aReadOnlyKeyCannotRefund` | New |
+
+## `transaction_batch_test.go`, `transaction_coalescing_coverage_test.go` (ticket 19)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestTryRecordQueuedTransactionBatchSkipsWithoutSiblingTransactions` | `QueuedCoalescingIT.aLeaderWithoutSiblingsIsAppliedAlone` | Ported |
+| `TestTryRecordQueuedTransactionBatchFailsOpenOnDiscoveryError` | `QueuedCoalescingIT.aBatchLevelFailureFallsBackToTheLeaderAlone` | Ported (fails open at the write step) |
+| `TestBuildQueuedCoalescingBatchFallsBackToSourceScope` | `QueuedCoalescingIT.withNoSiblingOnThePairTheSourceScopeIsTried` | Ported |
+| `TestBuildQueuedCoalescingBatchFallsBackToDestinationScope` | `QueuedCoalescingIT.withNoSiblingOnThePairOrSourceTheDestinationScopeIsTried` | Ported |
+| `TestValidateQueuedBatchTransactionReferenceUsesPrefetchedSet`, `TestQueuedBatchReferenceSets_Coverage` | `QueuedCoalescingIT.aSiblingWhoseCopyReferenceIsTakenIsLeftOut` | Ported (a taken copy reference drops that sibling instead of failing the batch) |
+| `TestBatchReferenceCheckEnabled` | `CoalescingModesIT$PerReferenceCheckIT` | Ported |
+| `TestQueuedCoalescingBatchSize_Coverage` | `CoalescingPropertiesTest` | Ported (above 10000 fails start-up) |
+| `TestCanCoalesceQueuedTransaction_Coverage`, `TestCanCoalesceQueuedOriginal_Coverage` | `QueuedCoalescingIT.anAtomicSiblingIsNotCoalesced`, `aSiblingInAnotherCurrencyIsNotCoalesced`, `aRefundWaitingOnItsOriginalIsNotBatchApplied` | Ported |
+| `TestValidateQueuedBatchCurrencies_Coverage`, `TestHotLaneCoalescing_CurrencyIsolation` | `QueuedCoalescingIT.aSiblingInAnotherCurrencyIsNotCoalesced` | Ported |
+| `TestHotLaneCoalescing_EndToEnd` | `QueuedCoalescingIT.aLeaderAppliesItsQueuedSiblingsOnTheSamePairInOneBatch` | Ported (coalescing on; D-6 means the hot lane does not force batching) |
+| `TestPrepareQueuedBatchTransaction_Coverage` | `QueuedCoalescingIT.aSiblingFailingItsFundsCheckIsRejectedAloneAndTheRestApply`, `anInflightSiblingIsHeldWithItsTimerInTheBatch` | Ported (a failing sibling is rejected alone, 03 §14) |
+| `TestTryRecordQueuedTransactionBatch_GateBehavior` | `CoalescingModesIT$DisabledIT` | Ported |
+| `TestCoalescingBalancesForTransaction_Coverage`, `TestCollectQueuedCoalescingBalanceIDs_Coverage` | Covered by the `QueuedCoalescingIT` batches | Not applicable (internal helpers) |
+| `TestRestoreTransactionFlagsFromMetadata`, `TestOverdraftLimitSurvivesMetadataRoundTrip`, `TestUnlimitedOverdraftStoresNoLimit`, `TestCallerMetadataCannotSetOverdraftLimit` | Not applicable: flags are stored columns (D-9) | — |
+| (new) ticket 16 queued checks inside a batch; ticket 15 outcomes; D-4 order; worker killed mid-batch; contention (10 §4) | `QueuedCoalescingIT.queuedChecksInABatchCountOnlyDebitsStillPending`, `aLeaderFailingItsQueuedCheckFallsBackToItsOwnFailure`, `aSiblingLeftQueuedHoldsBackTheLaterSiblingsOfItsSource`, `aSiblingWhoseSourceHasAnEarlierPendingRowIsNotCoalesced`, `aWorkerDyingMidBatchCommitsNothingAndRedeliveryAppliesEachOnce`, `coalescingUnderContentionNeverDoubleSpends`, `CoalescingModesIT`, `ClassifiedSiblingFailuresTest` | New |
+| `queue_recovery_test.go` `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay` | Ticket 17: recovery replays through `QueuedTransactionProcessor.process`, which tries the batch first | Pending (ticket 17) |
+
+## `internal/hotpairs/hotpairs_test.go`, `queue_enqueue_test.go` (ticket 19)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRecordContentionPromotesPair` | `HotLaneIT.theThresholdOfLockFailuresMarksThePairPromoting`, `lockFailuresOfQueuedTasksCountAgainstTheirPair` | Ported (ruling 9 keys, TTL as a Duration, D-6) |
+| `TestHotPairLifecycle` | `HotLaneIT.aPairMovesThroughItsLifecycleAndBackToNormal`, `aHotPairWithoutContentionCoolsDownThroughItsHotBacklog` | Ported |
+| `TestAssignQueueLaneDefaultsToNormal` | `HotLaneIT.aNormalPairIsEnqueuedToItsPartition`, `HotLaneDisabledIT` | Ported |
+| `TestResolveQueueLanePromotesOnlyAfterNormalDrain` | `HotLaneIT.aPromotingPairMovesToTheHotLaneOnlyOnceItsPartitionBacklogIsDone` | Ported |
+| `TestEnqueue_HotLaneRoutingAndLookup` | `HotLaneIT.aPromotingPairMovesToTheHotLaneOnlyOnceItsPartitionBacklogIsDone`, `theHotLaneIsConsumedByOneInstanceAtATime` | Ported (the lane is not looked up by id: the worker re-reads Postgres) |
+| `TestQueueLaneFromMetadata` | Not applicable: the lane is not stored in `meta_data` | — |
+| `TestIsLockContentionError` | `FailureClassifierTest` (`isLockContention` by error code, D-3) | Ported |

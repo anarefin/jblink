@@ -49,6 +49,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
 
   @MockitoSpyBean CoalescingRepository coalescing;
   @Autowired TransactionRepository rows;
+  @Autowired com.jblink.ledger.service.RefundService refunds;
   @Autowired MeterRegistry meters;
 
   @BeforeEach
@@ -139,6 +140,29 @@ class QueuedCoalescingIT extends CoalescingSupport {
     assertThat(byReference(eur.reference()).status()).isEqualTo(TransactionStatus.QUEUED);
     assertThat(copyStatus(eur)).isNull();
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(-1000));
+  }
+
+  // Ticket 22: a refund queued behind its still-QUEUED original never joins a batch, so it is not
+  // applied before the original; its own task waits, and applies once the original did.
+  @Test
+  void aRefundWaitingOnItsOriginalIsNotBatchApplied() {
+    String a = balance();
+    String b = balance();
+    Transaction original = queue(txn("4", a, b).allowOverdraft());
+    Transaction leader = queue(txn("1", b, a).allowOverdraft());
+    Transaction refund =
+        as(() ->
+            refunds.refund(
+                com.jblink.ledger.service.model.RefundRequest.of(original.transactionId())));
+    assertThat(refund.status()).isEqualTo(TransactionStatus.QUEUED);
+
+    assertThat(process(leader).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+
+    assertThat(copyStatus(refund)).isNull();
+    assertThat(process(refund).kind()).isEqualTo(TaskOutcome.Kind.FAILED);
+    assertThat(process(original).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(process(refund).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(balanceOf(a)).isEqualTo(BigInteger.valueOf(100));
   }
 
   // TestCanCoalesceQueuedOriginal_Coverage: an atomic row never joins.

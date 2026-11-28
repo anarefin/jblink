@@ -71,7 +71,19 @@ public class QueuedTransactionWriter {
    * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when the reference won a race
    */
   public Transaction persist(PreparedTransaction parent, byte[] fingerprint, TransactionTask task) {
-    Written written = insert(parent, fingerprint, task);
+    Written written = insert(parent, fingerprint, task, parent.source());
+    events.publishEvent(new OutboxEventsWritten(List.of(written.eventId())));
+    return written.row();
+  }
+
+  /**
+   * {@link #persist} without a fingerprint, ordered and partitioned by {@code partitionBalanceId}
+   * instead of the row's own source: the refund of a still-QUEUED transaction goes onto that
+   * transaction's partition, behind it (03 §8, CG-4; ticket 22).
+   */
+  public Transaction persistBehind(
+      PreparedTransaction parent, TransactionTask task, String partitionBalanceId) {
+    Written written = insert(parent, null, task, partitionBalanceId);
     events.publishEvent(new OutboxEventsWritten(List.of(written.eventId())));
     return written.row();
   }
@@ -91,7 +103,7 @@ public class QueuedTransactionWriter {
     List<Transaction> rows = new ArrayList<>();
     List<Long> eventIds = new ArrayList<>();
     for (int i = 0; i < legs.size(); i++) {
-      Written written = insert(legs.get(i), null, tasks.get(i));
+      Written written = insert(legs.get(i), null, tasks.get(i), legs.get(i).source());
       rows.add(written.row());
       eventIds.add(written.eventId());
     }
@@ -102,7 +114,10 @@ public class QueuedTransactionWriter {
   private record Written(Transaction row, long eventId) {}
 
   private Written insert(
-      PreparedTransaction parent, byte @Nullable [] fingerprint, TransactionTask task) {
+      PreparedTransaction parent,
+      byte @Nullable [] fingerprint,
+      TransactionTask task,
+      String partitionBalanceId) {
     TransactionWriter.checkCurrencyAndPrecision(parent, load(parent.source()));
     TransactionWriter.checkCurrencyAndPrecision(parent, load(parent.destination()));
 
@@ -126,9 +141,9 @@ public class QueuedTransactionWriter {
         outbox.insert(
             OutboxEventType.ENQUEUE.name(),
             AGGREGATE_TYPE,
-            parent.source(),
+            partitionBalanceId,
             task.transactionId(),
-            withPair(payload(task, parent.source(), parent.scheduledFor()), parent),
+            withPair(payload(task, partitionBalanceId, parent.scheduledFor()), parent),
             outboxProperties.maxAttempts());
     return new Written(TransactionRows.toModel(saved, false), eventId);
   }
@@ -148,6 +163,9 @@ public class QueuedTransactionWriter {
 
   private static Map<String, Object> withPair(
       Map<String, Object> payload, PreparedTransaction parent) {
+    if (!parent.source().equals(payload.get(SOURCE_BALANCE_ID))) {
+      return payload; // partitioned by another balance (a refund): never hot-lane routed
+    }
     payload.put(DESTINATION_BALANCE_ID, parent.destination());
     payload.put(CURRENCY, parent.currency());
     return payload;
