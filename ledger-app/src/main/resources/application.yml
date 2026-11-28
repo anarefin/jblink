@@ -209,6 +209,18 @@ ledger:
     scheduled-grace: 2m
     sweep-batch-size: 100
     reenqueue-cooldown: 10m
+  # 03 §12, 02 §2.9 (ticket 31): daily balance snapshots on worker instances, @Scheduled by cron
+  # (UTC) and ShedLock-guarded in Redis (ledger:lock:shedlock:balance-snapshots), so one node runs
+  # it. Each tenant's balances are snapshotted batch-size at a time, at most one per balance per UTC
+  # day; POST /balances-snapshots?batch_size= starts the same run for one tenant on demand.
+  # lock-at-least-for keeps nodes with a skewed clock from running it twice; lock-at-most-for frees
+  # the lock of a node that died mid-run.
+  snapshots:
+    enabled: true
+    cron: "0 0 0 * * *"
+    batch-size: 1000
+    lock-at-most-for: 1h
+    lock-at-least-for: 5m
   # 08 §5.1, 07 §10 (ticket 35): POST /reconciliation/upload with a url fetches only from these
   # hosts (exact, case-insensitive; BLNK_UPLOAD_DOMAIN_WHITELIST, comma-separated). Empty denies
   # every URL upload. A host resolving to a private, loopback or link-local address is refused, on
