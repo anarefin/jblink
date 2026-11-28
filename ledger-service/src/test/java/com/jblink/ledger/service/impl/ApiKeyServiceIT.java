@@ -54,6 +54,7 @@ class ApiKeyServiceIT {
 
   static final Caller MASTER = new Caller.MasterKey();
   static final Instant TOMORROW = Instant.now().plus(1, ChronoUnit.DAYS);
+  static final Instant NEXT_WEEK = Instant.now().plus(7, ChronoUnit.DAYS);
 
   @Autowired ApiKeyService apiKeys;
   @Autowired TenantService tenants;
@@ -119,8 +120,11 @@ class ApiKeyServiceIT {
 
   @Test
   void expiredKeysAreExpiredAndRevokedKeysInvalid() {
-    CreatedApiKey expired =
-        create(MASTER, owner, List.of("ledgers:read"), Instant.now().minusSeconds(60));
+    CreatedApiKey expired = create(MASTER, owner, List.of("ledgers:read"), TOMORROW);
+    superuserRow(
+        "UPDATE ledger.api_keys SET expires_at = now() - interval '1 minute'"
+            + " WHERE api_key_id = ? RETURNING api_key_id",
+        expired.apiKey().apiKeyId());
     CreatedApiKey revoked = create(MASTER, owner, List.of("ledgers:read"), TOMORROW);
     inTenant(() -> {
       apiKeys.revoke(MASTER, revoked.apiKey().apiKeyId(), owner);
@@ -221,7 +225,9 @@ class ApiKeyServiceIT {
 
   @Test
   void anApiKeyManagesItsOwnOwnerByDefault() {
-    Caller key = new Caller.ApiKey("api_key_principal", owner, List.of("ledgers:*", "api-keys:*"));
+    Caller key =
+        new Caller.ApiKey(
+            "api_key_principal", owner, List.of("ledgers:*", "api-keys:*"), NEXT_WEEK);
     CreatedApiKey created = create(key, null, List.of("ledgers:read"), TOMORROW);
 
     assertThat(created.apiKey().ownerId()).isEqualTo(owner);
@@ -232,7 +238,7 @@ class ApiKeyServiceIT {
   @Test
   void anApiKeyCannotManageAnotherOwner() {
     CreatedApiKey othersKey = create(MASTER, "owner_other", List.of("ledgers:read"), TOMORROW);
-    Caller key = new Caller.ApiKey("api_key_principal", owner, List.of("*:*"));
+    Caller key = new Caller.ApiKey("api_key_principal", owner, List.of("*:*"), NEXT_WEEK);
 
     assertThat(failure(() -> create(key, "owner_other", List.of("ledgers:read"), TOMORROW)).code())
         .isEqualTo(ErrorCode.AUTH_CROSS_OWNER_ACCESS);
@@ -252,7 +258,7 @@ class ApiKeyServiceIT {
   // TestValidateGrantedScopes (through the service)
   @Test
   void anApiKeyCannotGrantScopesBroaderThanItsOwn() {
-    Caller key = new Caller.ApiKey("api_key_principal", owner, List.of("ledgers:read"));
+    Caller key = new Caller.ApiKey("api_key_principal", owner, List.of("ledgers:read"), NEXT_WEEK);
 
     assertThat(failure(() -> create(key, owner, List.of("transactions:write"), TOMORROW)).code())
         .isEqualTo(ErrorCode.AUTH_SCOPE_ESCALATION);
@@ -268,6 +274,26 @@ class ApiKeyServiceIT {
         .containsExactly("*:*");
     assertThat(failure(() -> create(MASTER, owner, List.of("widgets:read"), TOMORROW)).code())
         .isEqualTo(ErrorCode.APIKEY_INVALID);
+  }
+
+  // Security review: a child key never outlives its parent, and no key is born expired
+  @Test
+  void aChildKeyCannotOutliveTheKeyThatCreatesIt() {
+    Caller key = new Caller.ApiKey("api_key_principal", owner, List.of("ledgers:read"), TOMORROW);
+
+    assertThat(failure(() -> create(key, owner, List.of("ledgers:read"), NEXT_WEEK)).code())
+        .isEqualTo(ErrorCode.GEN_VALIDATION_ERROR);
+    assertThat(create(key, owner, List.of("ledgers:read"), TOMORROW).apiKey().expiresAt())
+        .isEqualTo(TOMORROW.truncatedTo(ChronoUnit.MICROS));
+  }
+
+  @Test
+  void noKeyIsCreatedAlreadyExpired() {
+    assertThat(
+            failure(() ->
+                    create(MASTER, owner, List.of("ledgers:read"), Instant.now().minusSeconds(1)))
+                .code())
+        .isEqualTo(ErrorCode.GEN_VALIDATION_ERROR);
   }
 
   // 07 §11

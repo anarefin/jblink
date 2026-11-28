@@ -19,6 +19,7 @@ import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.model.TenantPatch;
 import com.jblink.ledger.service.model.TenantStatus;
+import com.jblink.ledger.service.model.TenantStatusChanged;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,13 +57,19 @@ public class TenantServiceImpl implements TenantService {
   private final SecureRandom random = new SecureRandom();
   private final @Nullable AtRestCipher cipher;
   private final int bcryptCost;
+  private final ApplicationEventPublisher events;
 
   /** Verified against when the tenant is unknown, so the response time does not reveal it. */
   private final String decoyHash;
 
   public TenantServiceImpl(
-      TenantRepository repository, IdGenerator ids, Clock clock, TenancyProperties properties) {
+      TenantRepository repository,
+      IdGenerator ids,
+      Clock clock,
+      TenancyProperties properties,
+      ApplicationEventPublisher events) {
     this.repository = repository;
+    this.events = events;
     this.ids = ids;
     this.clock = clock;
     String key = properties.atRestEncryptionKey();
@@ -116,6 +124,9 @@ public class TenantServiceImpl implements TenantService {
             headers,
             settings,
             current.createdAt()));
+    if (status != status(current)) {
+      events.publishEvent(new TenantStatusChanged(tenantId, status));
+    }
     AuditLog.event("tenant_updated")
         .with("tenant_id", tenantId)
         .with("actor", "platform_admin")

@@ -84,6 +84,17 @@ class ScopeMatrixApiTest {
   @BeforeEach
   void credentials() {
     given(tenantService.authenticateMasterKey(MASTER)).willReturn(TENANT);
+    given(tenantService.get(TENANT))
+        .willReturn(
+            new com.jblink.ledger.service.model.Tenant(
+                TENANT,
+                "scope",
+                com.jblink.ledger.service.model.TenantStatus.ACTIVE,
+                null,
+                false,
+                Map.of(),
+                Map.of(),
+                Instant.now()));
     given(apiKeys.verify(anyString()))
         .willAnswer(inv -> {
           String key = inv.getArgument(0);

@@ -54,9 +54,15 @@ public class SecurityConfiguration {
   /** API-key verification (07 §4.3); without a Redis-backed cache every request hits the DB. */
   @Bean
   ApiKeyAuthenticator apiKeyAuthenticator(
-      ApiKeyService apiKeys, ObjectProvider<ApiKeyCache> cache, ObjectProvider<Clock> clock) {
+      ApiKeyService apiKeys,
+      TenantService tenants,
+      ObjectProvider<ApiKeyCache> cache,
+      ObjectProvider<Clock> clock) {
     return new ApiKeyAuthenticator(
-        apiKeys, cache.getIfAvailable(ApiKeyCache::none), clock.getIfAvailable(Clock::systemUTC));
+        apiKeys,
+        tenants,
+        cache.getIfAvailable(ApiKeyCache::none),
+        clock.getIfAvailable(Clock::systemUTC));
   }
 
   @Bean

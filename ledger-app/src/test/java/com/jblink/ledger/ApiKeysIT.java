@@ -199,8 +199,11 @@ class ApiKeysIT {
   // auth_test.go: Invalid / Expired / Revoked API key, Insufficient permissions
   @Test
   void badKeysGetBlnkStyleAuthErrors() {
-    String expired =
-        newKey(owner, List.of("ledgers:read"), Instant.now().minusSeconds(5).toString());
+    String expired = newKey(owner, List.of("ledgers:read"));
+    superuser(
+        "UPDATE ledger.api_keys SET expires_at = now() - interval '5 seconds'"
+            + " WHERE key_prefix = ? RETURNING api_key_id",
+        expired.substring(0, 16));
     String readOnly = newKey(owner, List.of("ledgers:read"));
 
     assertError(withKey(expired).get("/ledgers").then(), 401, "AUTH_EXPIRED_API_KEY");
@@ -209,6 +212,51 @@ class ApiKeysIT {
     assertError(withKey(readOnly).get("/api-keys").then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
     assertError(withKey(readOnly).get("/unknown").then(), 403, "AUTH_UNKNOWN_RESOURCE");
     assertError(withKey(readOnly).get("/hooks").then(), 403, "AUTH_MASTER_KEY_REQUIRED");
+  }
+
+  // Security review: tenant suspension applies to API keys, cached or not (07 §1)
+  @Test
+  void suspendingTheTenantLocksOutItsApiKeysIncludingCachedOnes() {
+    String cachedKey = newKey(owner, List.of("api-keys:read"));
+    String freshKey = newKey(owner, List.of("api-keys:read"));
+    withKey(cachedKey).get("/api-keys").then().statusCode(200);
+    assertThat(cached(cachedKey)).isNotNull();
+
+    setStatus("SUSPENDED");
+
+    assertError(withKey(cachedKey).get("/api-keys").then(), 403, "TENANT_SUSPENDED");
+    assertError(withKey(freshKey).get("/api-keys").then(), 403, "TENANT_SUSPENDED");
+
+    setStatus("ACTIVE");
+
+    withKey(cachedKey).get("/api-keys").then().statusCode(200);
+    withKey(freshKey).get("/api-keys").then().statusCode(200);
+  }
+
+  // Security review: a child key never outlives the key that created it
+  @Test
+  void aChildKeyCannotOutliveItsParentOrBeBornExpired() {
+    String parentExpiry = Instant.now().plus(1, ChronoUnit.HOURS).toString();
+    String parent = newKey(owner, List.of("api-keys:*", "ledgers:read"), parentExpiry);
+
+    assertError(
+        create(parent, null, List.of("ledgers:read"), TOMORROW), 400, "GEN_VALIDATION_ERROR");
+    create(parent, null, List.of("ledgers:read"), parentExpiry).statusCode(201);
+    assertError(
+        create(master, owner, List.of("ledgers:read"), Instant.now().minusSeconds(5).toString()),
+        400,
+        "GEN_VALIDATION_ERROR");
+  }
+
+  private void setStatus(String status) {
+    given()
+        .port(port)
+        .header("X-Platform-Key", PLATFORM_KEY)
+        .contentType(ContentType.JSON)
+        .body(Map.of("status", status))
+        .patch("/admin/tenants/" + tenant)
+        .then()
+        .statusCode(200);
   }
 
   @Test

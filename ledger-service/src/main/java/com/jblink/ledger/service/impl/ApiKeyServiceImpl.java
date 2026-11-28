@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -50,6 +52,8 @@ public class ApiKeyServiceImpl implements ApiKeyService {
   static final String OWNER_REQUIRED = "owner is required";
   static final String CROSS_OWNER = "cannot manage API keys for another owner";
   static final String ESCALATION = "cannot grant scopes broader than caller";
+  static final String EXPIRES_IN_PAST = "expires_at must be in the future";
+  static final String OUTLIVES_PARENT = "expires_at cannot be later than the calling key's expiry";
 
   /** bcrypt reads at most 72 bytes; a longer presented key is never one of ours. */
   private static final int MAX_KEY_BYTES = 72;
@@ -83,6 +87,9 @@ public class ApiKeyServiceImpl implements ApiKeyService {
         throw new ValidationException(ErrorCode.APIKEY_INVALID, "invalid scope: " + scope);
       }
     }
+    // PostgreSQL keeps microseconds: compare and store what will be read back.
+    Instant expiresAt = request.expiresAt().truncatedTo(ChronoUnit.MICROS);
+    validateExpiry(caller, expiresAt);
     String key = generateKey();
     ApiKeyEntity saved =
         repository.saveAndFlush(
@@ -93,7 +100,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
                 request.name(),
                 owner,
                 request.scopes(),
-                request.expiresAt()));
+                expiresAt));
     AuditLog.event("api_key_created")
         .with("tenant_id", TenantContext.current().orElse(null))
         .with("api_key_id", saved.getApiKeyId())
@@ -167,6 +174,19 @@ public class ApiKeyServiceImpl implements ApiKeyService {
   @Override
   public void recordUse(String apiKeyId) {
     repository.touchLastUsed(apiKeyId, clock.instant());
+  }
+
+  /**
+   * {@code expires_at} must be in the future, and a key created by an API key may not outlive it,
+   * so a short-lived key cannot mint itself a longer-lived successor.
+   */
+  private void validateExpiry(Caller caller, Instant expiresAt) {
+    if (!expiresAt.isAfter(clock.instant())) {
+      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, EXPIRES_IN_PAST);
+    }
+    if (caller instanceof Caller.ApiKey key && expiresAt.isAfter(key.expiresAt())) {
+      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, OUTLIVES_PARENT);
+    }
   }
 
   /** Port of Blnk {@code resolveAPIKeyOwner}. */

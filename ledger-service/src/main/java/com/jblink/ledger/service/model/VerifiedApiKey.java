@@ -22,6 +22,6 @@ public record VerifiedApiKey(
   }
 
   public Caller.ApiKey caller() {
-    return new Caller.ApiKey(apiKeyId, ownerId, scopes);
+    return new Caller.ApiKey(apiKeyId, ownerId, scopes, expiresAt);
   }
 }

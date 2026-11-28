@@ -1,6 +1,7 @@
 package com.jblink.ledger.service.model;
 
 import java.security.Principal;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -29,8 +30,10 @@ public sealed interface Caller extends Principal {
    * @param apiKeyId {@code api_key_<uuid>}
    * @param ownerId the key's {@code owner_id}
    * @param scopes {@code resource:action} scopes (07 §5)
+   * @param expiresAt the key's own expiry; keys it creates may not outlive it
    */
-  record ApiKey(String apiKeyId, String ownerId, List<String> scopes) implements Caller {
+  record ApiKey(String apiKeyId, String ownerId, List<String> scopes, Instant expiresAt)
+      implements Caller {
     public ApiKey {
       scopes = List.copyOf(scopes);
     }

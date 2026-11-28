@@ -1,6 +1,8 @@
 package com.jblink.ledger.security.service;
 
 import com.jblink.ledger.service.model.ApiKeyRevoked;
+import com.jblink.ledger.service.model.TenantStatus;
+import com.jblink.ledger.service.model.TenantStatusChanged;
 import com.jblink.ledger.service.model.VerifiedApiKey;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +32,12 @@ public class RedisApiKeyCache implements ApiKeyCache {
 
   static final String KEY_PREFIX = "ledger:apikey:";
   static final Duration TTL = Duration.ofMinutes(5);
+
+  /**
+   * Longer than {@link #TTL}: every entry cached before the suspension (a verification that raced
+   * it included) has expired before the marker does; later misses check the database.
+   */
+  static final Duration SUSPENSION_TTL = TTL.multipliedBy(2);
 
   private static final Logger log = LoggerFactory.getLogger(RedisApiKeyCache.class);
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
@@ -74,14 +82,66 @@ public class RedisApiKeyCache implements ApiKeyCache {
     }
   }
 
+  /**
+   * Fails closed: if Redis cannot answer, the hit is treated as suspended-unknown and the caller
+   * falls back to the database check.
+   */
+  @Override
+  public boolean isTenantSuspended(String tenantId) {
+    try {
+      return suspendedBucket(tenantId).isExists();
+    } catch (RuntimeException e) {
+      log.warn("tenant suspension check failed: {}", e.getClass().getSimpleName());
+      throw e;
+    }
+  }
+
+  @Override
+  public void markTenantSuspended(String tenantId) {
+    try {
+      suspendedBucket(tenantId).set("1", SUSPENSION_TTL);
+    } catch (RuntimeException e) {
+      log.error(
+          "tenant suspension marker failed ({}): cached API keys may authenticate for up to {}",
+          e.getClass().getSimpleName(),
+          TTL);
+    }
+  }
+
+  @Override
+  public void clearTenantSuspended(String tenantId) {
+    try {
+      suspendedBucket(tenantId).delete();
+    } catch (RuntimeException e) {
+      log.warn(
+          "tenant suspension marker not cleared ({}): it expires within {}",
+          e.getClass().getSimpleName(),
+          SUSPENSION_TTL);
+    }
+  }
+
   /** Drops the key once the revoking transaction has committed. */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onRevoked(ApiKeyRevoked event) {
     markRevoked(event.keyPrefix());
   }
 
+  /** Stops (or resumes) serving the tenant's cached keys once the status change has committed. */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void onTenantStatusChanged(TenantStatusChanged event) {
+    if (event.status() == TenantStatus.SUSPENDED) {
+      markTenantSuspended(event.tenantId());
+    } else {
+      clearTenantSuspended(event.tenantId());
+    }
+  }
+
   private RBucket<String> bucket(String prefix) {
     return redis.getBucket(KEY_PREFIX + prefix, StringCodec.INSTANCE);
+  }
+
+  private RBucket<String> suspendedBucket(String tenantId) {
+    return redis.getBucket("ledger:" + tenantId + ":apikeys-suspended", StringCodec.INSTANCE);
   }
 
   private String encode(Verified entry) {
@@ -91,7 +151,7 @@ public class RedisApiKeyCache implements ApiKeyCache {
     m.put("tenant_id", k.tenantId());
     m.put("owner_id", k.ownerId());
     m.put("scopes", k.scopes());
-    m.put("expires_at", k.expiresAt().toEpochMilli());
+    m.put("expires_at", k.expiresAt().toString());
     m.put("key_prefix", k.keyPrefix());
     m.put("key_digest", entry.keyDigest());
     return json.writeValueAsString(m);
@@ -110,7 +170,7 @@ public class RedisApiKeyCache implements ApiKeyCache {
             field(m, "tenant_id"),
             field(m, "owner_id"),
             scopes,
-            Instant.ofEpochMilli(Long.parseLong(field(m, "expires_at"))),
+            Instant.parse(field(m, "expires_at")),
             field(m, "key_prefix")),
         field(m, "key_digest"));
   }

@@ -36,6 +36,18 @@ public interface ApiKeyCache {
   /** Replaces any entry with a tombstone. */
   void markRevoked(String prefix);
 
+  /**
+   * Whether the tenant was suspended recently enough that entries cached before the suspension may
+   * still be live. Checked on every cache hit (07 §1).
+   */
+  boolean isTenantSuspended(String tenantId);
+
+  /** Records a suspension for at least as long as any entry cached before it can live. */
+  void markTenantSuspended(String tenantId);
+
+  /** Lifts the suspension marker after reactivation. */
+  void clearTenantSuspended(String tenantId);
+
   /** No caching: every request verifies against the database. */
   static ApiKeyCache none() {
     return new ApiKeyCache() {
@@ -49,6 +61,17 @@ public interface ApiKeyCache {
 
       @Override
       public void markRevoked(String prefix) {}
+
+      @Override
+      public boolean isTenantSuspended(String tenantId) {
+        return false;
+      }
+
+      @Override
+      public void markTenantSuspended(String tenantId) {}
+
+      @Override
+      public void clearTenantSuspended(String tenantId) {}
     };
   }
 }

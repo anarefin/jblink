@@ -135,6 +135,6 @@ class ScopeMatrixTest {
   }
 
   private static Caller key(String... scopes) {
-    return new Caller.ApiKey("api_key_test", "owner_test", List.of(scopes));
+    return new Caller.ApiKey("api_key_test", "owner_test", List.of(scopes), java.time.Instant.MAX);
   }
 }
