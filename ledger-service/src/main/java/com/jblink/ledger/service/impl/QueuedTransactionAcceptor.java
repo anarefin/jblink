@@ -27,6 +27,8 @@ import org.springframework.stereotype.Component;
  *   <li>{@code @indicator} parties are resolved, and created if absent (03 §3 step 3);
  *   <li>the queue copy's identity is fixed up front: a new {@code txn_} id, which the ENQUEUE event
  *       carries as its dedup key and the task as its {@code transaction_id};
+ *   <li>admission (04 §7, 07 §3): backpressure or the tenant quota refuse with 503 {@code
+ *       QUEUE_BACKPRESSURE} before anything is written;
  *   <li>{@link QueuedTransactionWriter} commits the QUEUED parent and the event together, and the
  *       event is delivered after the commit.
  * </ol>
@@ -48,6 +50,7 @@ public class QueuedTransactionAcceptor {
   private final TransactionReplays replays;
   private final IdGenerator ids;
   private final Clock clock;
+  private final EnqueueAdmission admission;
 
   public QueuedTransactionAcceptor(
       TransactionPreparer preparer,
@@ -55,13 +58,15 @@ public class QueuedTransactionAcceptor {
       QueuedTransactionWriter writer,
       TransactionReplays replays,
       IdGenerator ids,
-      Clock clock) {
+      Clock clock,
+      EnqueueAdmission admission) {
     this.preparer = preparer;
     this.indicators = indicators;
     this.writer = writer;
     this.replays = replays;
     this.ids = ids;
     this.clock = clock;
+    this.admission = admission;
   }
 
   /**
@@ -82,6 +87,8 @@ public class QueuedTransactionAcceptor {
         return replayed.get();
       }
     }
+    // 04 §7, 07 §3: refused before any write, indicator balances included.
+    admission.check();
 
     PreparedTransaction parent =
         QueueCopies.markedAsQueuedParent(
@@ -115,6 +122,7 @@ public class QueuedTransactionAcceptor {
    * {@code <ref>_<n>_q} on the partition of that leg's source. All legs commit together.
    */
   public List<Transaction> acceptLegs(String tenantId, List<PreparedTransaction> legs) {
+    admission.check();
     List<TransactionTask> tasks =
         legs.stream()
             .map(leg ->

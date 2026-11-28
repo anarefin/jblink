@@ -32,7 +32,7 @@ public final class ReadinessGroupEnvironmentPostProcessor
     if (url == null || url.isBlank()) {
       return;
     }
-    String include = environment.getProperty(INCLUDE, "readinessState,db,redis");
+    String include = environment.getProperty(INCLUDE, "readinessState,db,redis,outboxLag");
     if (include.contains(TypesenseHealthIndicator.NAME)) {
       return;
     }

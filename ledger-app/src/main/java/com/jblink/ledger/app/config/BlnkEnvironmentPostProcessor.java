@@ -1,5 +1,6 @@
 package com.jblink.ledger.app.config;
 
+import com.jblink.ledger.common.util.GoDurations;
 import java.math.BigDecimal;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -82,6 +83,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapObservability(environment, mapped);
     mapRateLimit(environment, mapped);
     mapTransaction(environment, mapped);
+    mapBackpressure(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -129,6 +131,35 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       String value = environment.getProperty(e.getKey());
       if (value != null && !value.isBlank()) {
         mapped.put(e.getValue(), goDuration(e.getKey(), value.trim()).toMillis() + "ms");
+      }
+    }
+  }
+
+  /** 09 §1.1: queue backpressure (04 §7). */
+  private static void mapBackpressure(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    for (Map.Entry<String, String> e :
+        Map.of(
+                "BLNK_QUEUE_ENABLE_BACKPRESSURE", "ledger.queue.backpressure.enabled",
+                "BLNK_QUEUE_BACKPRESSURE_MEMORY_PERCENT",
+                    "ledger.queue.backpressure.memory-percent",
+                "BLNK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS",
+                    "ledger.queue.backpressure.max-pending-tasks")
+            .entrySet()) {
+      String value = environment.getProperty(e.getKey());
+      if (value != null && !value.isBlank()) {
+        mapped.put(e.getValue(), value.trim());
+      }
+    }
+    String interval = environment.getProperty("BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL");
+    if (interval != null && !interval.isBlank()) {
+      try {
+        mapped.put(
+            "ledger.queue.backpressure.check-interval",
+            GoDurations.parse(interval.trim()).toMillis() + "ms");
+      } catch (IllegalArgumentException e) {
+        throw new IllegalStateException(
+            "BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL is not a duration: " + e.getMessage(), e);
       }
     }
   }
