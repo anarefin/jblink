@@ -19,7 +19,7 @@ What starts (`docker-compose.yaml`):
 |---|---|
 | `postgres` | PostgreSQL 18.7. On first start, `ops/postgres/init/01-ledger-owner.sh` creates the `ledger_owner` role |
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
-| `minio` | S3-compatible object store (backups and reconciliation uploads in later tickets). Console on :9001 |
+| `minio` | S3-compatible object store. `GET /backup-s3` (platform admin) streams `pg_dump` output to bucket `ledger-backups`, created on first use; `GET /backup` writes to the `ledger-backups` volume. Console on :9001 |
 | `typesense` | Search, only under the `search` profile |
 | `ledger-migrate` | The app image run with `--ledger.command=migrate`: Flyway migrates as `ledger_owner`, then the container exits |
 | `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. It starts only after `ledger-migrate` has **completed successfully** |

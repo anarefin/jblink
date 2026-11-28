@@ -40,4 +40,17 @@ class InsecureLocalModeIT {
         .statusCode(401)
         .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"));
   }
+
+  // Ticket 39: the backup endpoints stay platform-admin only with secure=false.
+  @Test
+  void theBackupEndpointsStillNeedThePlatformAdmin() {
+    for (String path : java.util.List.of("/backup", "/backup-s3")) {
+      given()
+          .port(port)
+          .get(path)
+          .then()
+          .statusCode(401)
+          .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"));
+    }
+  }
 }

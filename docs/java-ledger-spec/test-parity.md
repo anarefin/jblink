@@ -776,3 +776,18 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) `ledger.chain.*` gauges, tenant tag only when enabled; sealer off by default | `ChainMetricsTest.*`, `HashChainJobIT.queuedRows…`, `HashChainDisabledIT.noSealingJobRunsByDefault` | New (09 §2) |
 | (new) RLS isolation of `chain_state` | `HashChainServiceIT.chainStateIsTenantIsolated` | New (10 §6) |
 | (new) verification after sealing 1M rows | `HashChainScaleIT.verificationPassesAfterSealingOneMillionRows` (`@Tag("slow")`, `./gradlew :ledger-service:slowTest`) | New (10 §5 phase 6 exit) |
+
+## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestBackupToDisk_Success` | `PgDumpBackupServiceTest.aDiskBackupWritesTheDumpUnderTheDayDirectory`, `BackupIT.aPlatformAdminBackupWritesANonEmptyDumpFile` | Ported; files are `<UTC day>/<db>-<HHmmss>.sql` |
+| `TestBackupToDisk_PgDumpFails`, `TestBackupToDisk_UnreachableDatabase`, `TestBackupManager_BackupToDisk_UnreachableDB` | `PgDumpBackupServiceTest.aNonZeroExitIsAdminBackupFailedAndLeavesNoFile`, `BackupIT.aFailingPgDumpIsAdminBackupFailedAndLeavesNoFile` | Ported; 500 `ADMIN_BACKUP_FAILED`, no partial file |
+| `TestBackupToDisk_NoFileProduced` | `PgDumpBackupServiceTest.anEmptyDumpIsAdminBackupFailed` | Ported |
+| `TestBackupManager_BackupToDisk_InvalidDSN` | `PgDumpBackupServiceTest.aNonPostgresUrlIsRefusedWithoutEchoingIt` | Changed: refused at start-up (the admin JDBC URL) |
+| `TestBackupManager_BackupToS3_FailsOnBackup` | `BackupIT.aFailingS3BackupAbortsTheMultipartUpload`, `S3StreamUploaderIT.aFailureBeforeCompletionAbortsTheUpload` | Ported; the multipart upload is aborted |
+| `TestBackupManager_Struct`, `TestBackupManager_BackupToDisk_ContextCancellation` | n/a | Not applicable (Go struct shape; a dump is bounded by `ledger.backup.timeout` instead) |
+| (new) `/backup-s3` restores into a fresh database with matching row counts | `BackupIT.anS3BackupRestoresIntoAFreshDatabaseWithMatchingRowCounts` | New (ticket 39) |
+| (new) streamed in parts, no staging; missing bucket created on request | `S3StreamUploaderIT.aDumpLargerThanAPartArrivesIntactInAFreshlyCreatedBucket`, `aMissingBucketIsAFailureWhenNotAskedToCreateIt` | New (08 §9) |
+| (new) tenant master key, API keys (`*:*`, `backup:*`) and tenant JWTs get 403; no dump runs | `BackupIT.tenantCallersAreRefusedWith403AndNoDumpRuns` | New (05 §12, 07 §1) |
+| (new) the password only in the child's environment; audit per attempt | `PgDumpBackupServiceTest.theConnectionReachesPgDumpThroughItsEnvironmentAndNeverItsArguments`, `aSuccessfulBackupIsAudited` | New (07 §11) |

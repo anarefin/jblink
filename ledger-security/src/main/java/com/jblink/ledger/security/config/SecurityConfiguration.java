@@ -153,6 +153,9 @@ public class SecurityConfiguration {
                       secure
                           ? new ScopeAuthorizationManager()
                           : (a, c) -> new AuthorizationDecision(true)));
+          // 05 §12, 07 §1: backups are platform-admin only; tenant master keys are refused too.
+          auth.requestMatchers(TenantBindingFilter.BACKUP_PATHS.toArray(String[]::new))
+              .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
           if (secure) {
             auth.anyRequest().access(new ScopeAuthorizationManager());
           } else {
