@@ -171,6 +171,12 @@ As built (ticket 11):
 - Collections: `ledgers`, `balances`, `transactions`, `reconciliations`, `identities`.
 - **Tenant isolation:** the server **always** appends `&& tenant_id:=<tenant>` to `filter_by`. Clients cannot override this (07 §3).
 
+As built (ticket 34):
+- `POST /search/reindex` needs `search:write`, `GET /search/reindex` `search:read`. A tenant caller reindexes and watches its own tenant; the platform admin (`X-Platform-Key`, no tenant) the all-tenants scope, a separate scope. `batch_size` absent (or no body) means 1000. 05 gives no range, so it must be an integer from 1 to 1000 (the default is also the cap); anything else, or a body that is not a JSON object, is 400 `GEN_VALIDATION_ERROR`. The job clamps any larger value (the CLI `--batch-size`) to 1000 again.
+- 409 body: the standard envelope (`error` = `"A reindex operation is already in progress"`, `error_detail.details` = the progress) plus a top-level `progress`, as in Blnk.
+- Progress: `{status: in_progress|completed|failed, phase, total_records, processed_records, errors?, started_at, completed_at?, paused, pause_reason?, paused_at?, batch_size}`. It is kept in Redis under `ledger:{tenant}:reindex:progress` (`ledger:reindex:all:progress` for all tenants). The job never drops a collection (they are shared); it ensures they exist and upserts. Refused documents are recorded in `errors` (ids only); memory backpressure pauses it; the timeout (`ledger.search.reindex.timeout`, 30 min) or any other failure stops it as `failed`.
+- CLI: `--ledger.command=reindex [--tenant=<id>] [--batch-size=<n>]` waits and exits non-zero unless the job completed.
+
 ## 11. Reconciliation
 | Method & path | Request | Success |
 |---|---|---|
@@ -202,6 +208,7 @@ As built (ticket 11):
 | `GET /admin/tenants/{id}` | — | 200 Tenant, or 404 `TENANT_NOT_FOUND` | Platform admin only |
 | `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `""` clears `webhook_url`/`webhook_secret` | 200 Tenant | Platform admin only |
 | `POST /admin/tenants/{id}/rotate-master-key` | — | 200 `{master_key}`; the old key stops working at once | Platform admin only |
+| `GET /admin/verify-chain?tenant=` | — | 200 `{verified, tenants: [{tenant_id, verified, last_seq, head_hash, broken_seq, broken_transaction_id, reason}]}`: every tenant's hash chain (03 §13), or only `tenant`'s; `broken_*` and `reason` name the first divergence and are null when intact. Unknown `tenant` → 404 `TENANT_NOT_FOUND` | Platform admin only (ticket 32; same report as `verify-chain`) |
 | `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
 | `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
 

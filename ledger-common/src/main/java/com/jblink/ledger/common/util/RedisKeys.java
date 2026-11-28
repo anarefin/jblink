@@ -116,6 +116,16 @@ public final class RedisKeys {
     return tenant(tenantId, "hooks:active:" + type);
   }
 
+  /** The progress of the tenant's latest search reindex (08 §4, ticket 34). */
+  public static String reindexProgress(String tenantId) {
+    return tenant(tenantId, "reindex:progress");
+  }
+
+  /** Held while a search reindex of the tenant runs (ticket 34). */
+  public static String reindexRunning(String tenantId) {
+    return tenant(tenantId, "reindex:running");
+  }
+
   /** The lease of the worker processing one reconciliation run (08 §5.4, ticket 36). */
   public static String reconciliationLock(String tenantId, String reconciliationId) {
     return tenant(tenantId, "lock:reconciliation:" + reconciliationId);
@@ -134,6 +144,16 @@ public final class RedisKeys {
     /** The rate-limit bucket of an unauthenticated caller, by address. */
     public static String rateLimitIp(String address) {
       return ROOT + "ratelimit:ip:" + address;
+    }
+
+    /** The progress of the platform admin's latest all-tenants search reindex (ticket 34). */
+    public static String reindexAllProgress() {
+      return ROOT + "reindex:all:progress";
+    }
+
+    /** Held while an all-tenants search reindex runs (ticket 34). */
+    public static String reindexAllRunning() {
+      return ROOT + "reindex:all:running";
     }
   }
 }

@@ -529,7 +529,22 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
 | (new) search needs the collection's own read scope too (identity PII) | `SearchIT.searchNeedsSearchReadAndTheCollectionsOwnReadScope` | New (07 §5) |
 | (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
-| `TestReindexProgressLifecycle`, `TestReindexConflictWithTypesense`, `reindex_test.go` | Ticket 34 | Pending |
+| `TestReindexProgressLifecycle` | `SearchReindexIT.progressIsNotFoundBeforeTheFirstStartAndAvailableAfter`, `SearchReindexControllerTest` (202/404/200), `SearchReindexerIT.noProgressBeforeTheFirstReindex` | Ported (ticket 34) |
+| `TestReindexConflictWithTypesense` | `SearchReindexIT.twoConcurrentStartsGiveOne202AndOne409`, `SearchReindexerIT.twoConcurrentStartsStartOneJobAndTheOtherSeesItsProgress`, `SearchReindexControllerTest.aStartWhileOneRunsIs409WithTheRunningProgress` | Ported; the conflict is per scope (tenant, or all tenants), claimed atomically in Redis |
+| `TestNewReindexService_ClampsBatchSize` | `SearchReindexerIT.aMissingBatchSizeMeansOneThousand`, `SearchReindexControllerTest.noBodyOrNoBatchSizeUsesTheDefault` | Ported |
+| `TestGetProgress_ReturnsCopy` | Not applicable: progress is a JSON value in Redis, read fresh each time | — |
+| `TestStartReindex_HappyPath` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes`, `SearchReindexIT.droppedCollectionsAreRefilledWithIdenticalContent` (10 §4 E2E) | Changed: collections are never dropped (they are shared by tenants); the job ensures they exist and upserts |
+| `TestStartReindex_DataSourceFailureMarksFailed`, `TestStartReindex_TypesenseDownFails`, `TestStartReindex_FallbackAbortsWhenTypesenseIsDown` | `SearchReindexerIT.anUnreachableTypesenseFailsTheJob` | Ported |
+| `TestStartReindex_RejectedDocumentIsRecordedNotFatal` | `SearchReindexerIT.aRefusedDocumentIsRecordedWithoutFailingTheJob` | Ported |
+| `TestRetryWithMemoryBackpressurePausesAndResumes`, `TestStartReindex_PausesOnOutOfMemoryThenResumes` | `SearchReindexerIT.memoryBackpressurePausesTheJobUntilTypesenseRecovers` | Ported |
+| `TestRetryWithMemoryBackpressureRespectsContextCancellation` | `SearchReindexerIT.aJobPastItsTimeoutStopsAsFailed` | Changed: the bound is the 30 min job timeout (08 §4) |
+| `TestStartReindex_IndexesPagesInChunks` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes` (batch 2) | Ported |
+| `TestStartReindex_BulkFailureFallsBackToSingleDocuments` | Not ported: an import answers per document, so refused documents are recorded individually without a fallback | — |
+| `TestShouldReindex`, `TestTryReindexIfNeeded_NilArgsAreSafe` | `SearchReindexIT.anEmptyTypesenseIsFilledAtStartUp` | Ported; runs on the leader that migrated the schema |
+| (new) tenant isolation of progress and documents (07 §3) | `SearchReindexIT.aTenantsReindexTouchesNeitherAnotherTenantsDocumentsNorProgress`, `SearchReindexerIT.oneTenantsReindexNeitherBlocksNorShowsInAnothersProgress` | New |
+| (new) platform admin all-tenants reindex (08 §4) | `SearchReindexIT.thePlatformAdminReindexesEveryTenant`, `SearchReindexerIT.anAllTenantsReindexReadsEveryTenantUnderItsOwnContext`, `SearchReindexControllerTest.thePlatformAdminStartsAndWatchesTheAllTenantsReindex` | New |
+| (new) `reindex` CLI (09 §5) | `SearchReindexIT.theReindexCommandRefillsATenantAndFailsForAnUnknownOne`, `ReindexCommandTest` | New |
+| (new) reindex while search is disabled: 503 `SRCH_FAILED` | `SearchReindexControllerTest.bothEndpointsAre503WhileSearchIsDisabled`, `SearchDisabledIT.reindexEndpointsAnswer503SrchFailed` | New (08 §4) |
 
 ## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
 
@@ -742,6 +757,25 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) at most one snapshot per balance per UTC day, across batches and runs | `BalanceSnapshotServiceIT.atMostOneSnapshotPerBalancePerUtcDayAcrossBatches`, `BalanceSnapshotJobIT.aSecondRunTheSameDayWritesNothing` | New (10 §4) |
 | (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc`, `ofNodesTickingTogetherOneSnapshotsEveryTenant` | New (09 §5) |
 | (new) RLS isolation of `balance_snapshots` | `BalanceSnapshotServiceIT.snapshotsAreTenantIsolated`, `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New (10 §6) |
+
+## `model/chain_test.go`, `chain_worker_test.go` (ticket 32)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestComputeChainHash` (deterministic and 64-hex, prev hash changes the result, any field change, timezone-normalized) | `ChainHashTest.*` | Ported; expected hashes pinned from Blnk's algorithm run in Go, including a fractional `created_at` and a NULL column |
+| `TestChain_SealsTransactions` (sealed, then a second pass seals nothing) | `HashChainServiceIT.sealsEveryRowInApplyOrderAndASecondPassSealsNothing`, `eachLinkPointsAtThePreviousHeadAndTheStateAdvances` | Ported; per tenant |
+| `TestChainProcessor_ChainsAcrossTicks` | `HashChainJobIT.queuedRowsAppliedByTheWorkerAreSealedInApplyOrder` | Ported; queue copies applied by the partition worker are sealed in `id` order |
+| `TestChain_ConcurrentChainersSerialize` | `HashChainServiceIT.concurrentSealersNeverAssignTheSameSequenceOrForkTheChain`, `HashChainJobIT.nodesTickingTogetherNeverForkTheChain` | Ported |
+| `TestVerifyChain` (intact, tampered hash, non-contiguous seq) | `ChainReplayTest.*` | Ported; also a broken `chain_prev_hash`, a tampered column, and `chain_state` disagreeing with the rows |
+| (new) trailing delay and bounded batches | `HashChainServiceIT.sealsOnlyRowsOlderThanTheCutoffInBoundedBatches` | New (03 §13) |
+| (new) one chain per tenant from genesis; tenants seeded, a missing `chain_state` row created before sealing | `HashChainServiceIT.aNewTenantIsSeededAtGenesis`, `eachTenantHasItsOwnChainFromGenesis`, `aTenantWithoutChainStateGetsOneBeforeSealing`, `chainSequencesAreUniquePerTenantOnly` | New (02 §2.10, §4) |
+| (new) sealed rows stay immutable outside the chain columns | `HashChainServiceIT.aSealedRowStaysImmutableOutsideTheChainColumns` | New (02 §2.7) |
+| (new) a row tampered with through the admin role, or behind the trigger's back, is reported exactly | `HashChainServiceIT.aStoredHashTamperedThroughTheAdminRoleIsReportedAtThatRow`, `anAmountChangedBehindTheTriggersBackIsReportedAtThatRow` | New (10 §5) |
+| `cmd/verify_chain.go` (exit non-zero on a broken link) | `VerifyChainCommandIT.exitsZeroForIntactChainsAndNonZeroAtTheFirstDivergence` | Ported; per tenant, `--tenant=<id>` selects one |
+| (new) `GET /admin/verify-chain`, platform admin only | `AdminVerifyChainIT.*` | New (03 §13, 07 §1) |
+| (new) `ledger.chain.*` gauges, tenant tag only when enabled; sealer off by default | `ChainMetricsTest.*`, `HashChainJobIT.queuedRows…`, `HashChainDisabledIT.noSealingJobRunsByDefault` | New (09 §2) |
+| (new) RLS isolation of `chain_state` | `HashChainServiceIT.chainStateIsTenantIsolated` | New (10 §6) |
+| (new) verification after sealing 1M rows | `HashChainScaleIT.verificationPassesAfterSealingOneMillionRows` (`@Tag("slow")`, `./gradlew :ledger-service:slowTest`) | New (10 §5 phase 6 exit) |
 
 ## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)
 

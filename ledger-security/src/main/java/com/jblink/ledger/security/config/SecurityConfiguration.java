@@ -9,6 +9,7 @@ import com.jblink.ledger.security.filter.TenantBindingFilter;
 import com.jblink.ledger.security.service.ApiKeyAuthenticator;
 import com.jblink.ledger.security.service.ApiKeyCache;
 import com.jblink.ledger.security.service.JwtCallerConverter;
+import com.jblink.ledger.security.service.PlatformAdminOrTenantAuthorizationManager;
 import com.jblink.ledger.security.service.RequestRateLimiter;
 import com.jblink.ledger.security.service.ScopeAuthorizationManager;
 import com.jblink.ledger.service.ApiKeyService;
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -137,7 +139,15 @@ public class SecurityConfiguration {
               .requestMatchers("/error")
               .permitAll()
               .requestMatchers("/admin", "/admin/**")
-              .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
+              .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN)
+              // Tenant routes the platform admin may also call (ticket 34 all-tenants reindex).
+              .requestMatchers(
+                  TenantBindingFilter.PLATFORM_ADMIN_TENANT_PATHS.toArray(String[]::new))
+              .access(
+                  new PlatformAdminOrTenantAuthorizationManager(
+                      secure
+                          ? new ScopeAuthorizationManager()
+                          : (a, c) -> new AuthorizationDecision(true)));
           // 05 §12, 07 §1: backups are platform-admin only; tenant master keys are refused too.
           auth.requestMatchers(TenantBindingFilter.BACKUP_PATHS.toArray(String[]::new))
               .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);

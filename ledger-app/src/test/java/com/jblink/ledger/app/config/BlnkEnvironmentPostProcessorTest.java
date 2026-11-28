@@ -83,6 +83,25 @@ class BlnkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.transaction.lock-wait-timeout")).isEqualTo("12000ms");
   }
 
+  // 09 §1.1 (ticket 32): the hash chain sealer; Go durations become milliseconds.
+  @Test
+  void mapsTheHashChainSettings() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_TRANSACTION_HASHCHAIN_ENABLED", " true ",
+                "BLNK_TRANSACTION_HASHCHAIN_POLL_INTERVAL", "2s",
+                "BLNK_TRANSACTION_HASHCHAIN_BATCH_SIZE", "500",
+                "BLNK_TRANSACTION_HASHCHAIN_TRAILING_DELAY", "1m"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.transaction.hashchain.enabled")).isEqualTo("true");
+    assertThat(env.getProperty("ledger.transaction.hashchain.poll-interval")).isEqualTo("2000ms");
+    assertThat(env.getProperty("ledger.transaction.hashchain.batch-size")).isEqualTo("500");
+    assertThat(env.getProperty("ledger.transaction.hashchain.trailing-delay")).isEqualTo("60000ms");
+  }
+
   @Test
   void mapsTheQueuedChecksFlag() {
     StandardEnvironment env =
