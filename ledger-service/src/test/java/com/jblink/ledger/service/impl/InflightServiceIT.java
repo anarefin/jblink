@@ -480,6 +480,45 @@ class InflightServiceIT {
     assertBalances(-10_000, 0, 10_000, 0);
   }
 
+  // D-14 with holds (ticket 16): a queued hold counts as queued_debit until the worker writes its
+  // INFLIGHT copy, then as inflight_debit, never both; voiding it frees the funds.
+  @Test
+  void aQueuedHoldIsCountedOnceAgainstLaterSyncDebits() {
+    as(() ->
+        transactions.record(
+            TransactionServiceIT.txn("100", "@World", src).allowOverdraft().build()));
+    String other = balance();
+    Transaction parent =
+        as(() ->
+            transactions.record(
+                TransactionServiceIT.txn("100", src, dst).inflight().skipQueue(false).build()));
+    assertCode(
+        () -> as(() -> transactions.record(TransactionServiceIT.txn("1", src, other).build())),
+        ErrorCode.TXN_INSUFFICIENT_FUNDS,
+        "insufficient funds");
+
+    TaskOutcome applied =
+        processor.process(
+            new TransactionTask(
+                tenant,
+                "txn_" + UUID.randomUUID(),
+                parent.transactionId(),
+                Instant.now(),
+                0,
+                null));
+    assertThat(applied.kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    assertThat(get(src).inflightDebitBalance()).isEqualTo(BigInteger.valueOf(10_000));
+    assertCode(
+        () -> as(() -> transactions.record(TransactionServiceIT.txn("1", src, other).build())),
+        ErrorCode.TXN_INSUFFICIENT_FUNDS,
+        "insufficient funds");
+
+    now(parent.transactionId(), InflightAction.VOID, null, null);
+    Transaction spent =
+        as(() -> transactions.record(TransactionServiceIT.txn("100", src, other).build()));
+    assertThat(spent.status()).isEqualTo(TransactionStatus.APPLIED);
+  }
+
   // TestInflightTransactionWithOverdraftOnCommit: a queued hold the worker could not apply has no
   // INFLIGHT leg, so committing its parent is refused and nothing moves.
   @Test
