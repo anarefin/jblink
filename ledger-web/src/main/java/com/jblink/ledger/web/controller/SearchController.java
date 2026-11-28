@@ -8,6 +8,7 @@ import com.jblink.ledger.service.SearchService;
 import com.jblink.ledger.service.domain.Scopes;
 import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.Caller;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -44,6 +45,7 @@ public class SearchController {
     this.json = json;
   }
 
+  @ApiResponse(responseCode = "201", description = "Typesense search result (Blnk answers 201)")
   @PostMapping("/search/{collection}")
   public ResponseEntity<Object> search(
       @PathVariable String collection,

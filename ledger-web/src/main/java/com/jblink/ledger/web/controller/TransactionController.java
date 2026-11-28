@@ -6,9 +6,13 @@ import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.service.model.SplitTransaction;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
+import com.jblink.ledger.web.dto.response.TransactionPreviewResponse;
 import com.jblink.ledger.web.dto.response.TransactionResponse;
 import com.jblink.ledger.web.mapper.PreviewMapper;
 import com.jblink.ledger.web.mapper.TransactionMapper;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,6 +52,17 @@ public class TransactionController {
    * {@code dry_run} (03 §3 step 4, §10), after the same validation: 200 with the preview, and
    * nothing is written, locked or queued.
    */
+  @ApiResponse(
+      responseCode = "201",
+      description = "Recorded",
+      content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
+  @ApiResponse(
+      responseCode = "200",
+      description = "dry_run preview, or an idempotent replay (Idempotent-Replayed: true)",
+      content =
+          @Content(
+              schema =
+                  @Schema(oneOf = {TransactionPreviewResponse.class, TransactionResponse.class})))
   @PostMapping
   public ResponseEntity<?> record(@Valid @RequestBody RecordTransactionRequest request) {
     if (Boolean.TRUE.equals(request.dryRun())) {

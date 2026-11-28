@@ -12,6 +12,7 @@ import com.jblink.ledger.web.dto.request.UploadUrlRequest;
 import com.jblink.ledger.web.dto.response.MatchingRuleResponse;
 import com.jblink.ledger.web.dto.response.UploadResponse;
 import com.jblink.ledger.web.mapper.ReconciliationMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
@@ -93,6 +94,7 @@ public class ReconciliationController {
     throw new ValidationException(ErrorCode.RECON_UPLOAD_FAILED, NO_FILE);
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping("/matching-rules")
   public ResponseEntity<MatchingRuleResponse> createRule(@RequestBody MatchingRuleRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)

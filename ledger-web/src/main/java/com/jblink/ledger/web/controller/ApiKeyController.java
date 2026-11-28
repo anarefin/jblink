@@ -7,6 +7,7 @@ import com.jblink.ledger.service.model.Caller;
 import com.jblink.ledger.web.dto.request.CreateApiKeyRequest;
 import com.jblink.ledger.web.dto.response.ApiKeyResponse;
 import com.jblink.ledger.web.mapper.ApiKeyMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -40,6 +41,7 @@ public class ApiKeyController {
     this.apiKeys = apiKeys;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<ApiKeyResponse> create(
       @AuthenticationPrincipal(errorOnInvalidType = false) @Nullable Caller caller,
@@ -58,6 +60,7 @@ public class ApiKeyController {
         apiKeys.list(required(caller), owner).stream().map(ApiKeyMapper::toResponse).toList());
   }
 
+  @ApiResponse(responseCode = "204", description = "Revoked")
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> revoke(
       @AuthenticationPrincipal(errorOnInvalidType = false) @Nullable Caller caller,

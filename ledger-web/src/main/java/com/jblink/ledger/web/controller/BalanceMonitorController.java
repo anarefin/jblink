@@ -4,6 +4,7 @@ import com.jblink.ledger.service.BalanceMonitorService;
 import com.jblink.ledger.web.dto.request.CreateBalanceMonitorRequest;
 import com.jblink.ledger.web.dto.response.BalanceMonitorResponse;
 import com.jblink.ledger.web.mapper.BalanceMonitorMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,7 @@ public class BalanceMonitorController {
     this.monitors = monitors;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<BalanceMonitorResponse> create(
       @Valid @RequestBody CreateBalanceMonitorRequest request) {

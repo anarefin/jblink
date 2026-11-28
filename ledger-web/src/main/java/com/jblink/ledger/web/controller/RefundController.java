@@ -4,8 +4,13 @@ import com.jblink.ledger.service.DryRunService;
 import com.jblink.ledger.service.RefundService;
 import com.jblink.ledger.service.model.RefundRequest;
 import com.jblink.ledger.web.dto.request.RefundTransactionRequest;
+import com.jblink.ledger.web.dto.response.TransactionPreviewResponse;
+import com.jblink.ledger.web.dto.response.TransactionResponse;
 import com.jblink.ledger.web.mapper.PreviewMapper;
 import com.jblink.ledger.web.mapper.TransactionMapper;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -35,6 +40,14 @@ public class RefundController {
    * 201 with the refund (for a split or bulk parent, the first leg's refund); with {@code dry_run}
    * 200 with the projected reversal, and nothing is written (03 §10).
    */
+  @ApiResponse(
+      responseCode = "201",
+      description = "The refund",
+      content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
+  @ApiResponse(
+      responseCode = "200",
+      description = "dry_run preview",
+      content = @Content(schema = @Schema(implementation = TransactionPreviewResponse.class)))
   @PostMapping("/refund-transaction/{id}")
   public ResponseEntity<?> refund(
       @PathVariable("id") String transactionId,

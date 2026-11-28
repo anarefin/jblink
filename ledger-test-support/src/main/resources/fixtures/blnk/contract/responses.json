@@ -1,0 +1,146 @@
+[
+  {
+    "name": "ledger-created",
+    "source": "Blnk api/ledger_api_test.go TestCreateLedger (Valid Ledger)",
+    "operation": "POST /ledgers",
+    "status": "201",
+    "body": {
+      "ledger_id": "ldg_0193f1a2-7b3c-7def-8a12-3456789abcde",
+      "name": "Test Ledger",
+      "created_at": "2026-01-02T03:04:05Z",
+      "meta_data": {"region": "test"}
+    }
+  },
+  {
+    "name": "balance-created",
+    "source": "Blnk api/balance_api_test.go TestCreateBalance; identity_id is \"\" when unset (05 API-5)",
+    "operation": "POST /balances",
+    "status": "201",
+    "body": {
+      "balance": 0,
+      "version": 1,
+      "inflight_balance": 0,
+      "credit_balance": 0,
+      "inflight_credit_balance": 0,
+      "debit_balance": 0,
+      "inflight_debit_balance": 0,
+      "ledger_id": "ldg_0193f1a2-7b3c-7def-8a12-3456789abcde",
+      "identity_id": "",
+      "balance_id": "bln_0193f1a2-7b3c-7def-8a12-3456789abcdf",
+      "currency": "USD",
+      "precision": 100,
+      "created_at": "2026-01-02T03:04:05Z",
+      "inflight_expires_at": "0001-01-01T00:00:00Z",
+      "meta_data": {},
+      "track_fund_lineage": false
+    }
+  },
+  {
+    "name": "transaction-applied",
+    "source": "Blnk api/transactions_api_test.go TestRecordTransaction (skip_queue); 05 §6.2 keys, precise_amount beyond 2^53",
+    "operation": "GET /transactions/{id}",
+    "status": "200",
+    "body": {
+      "precise_amount": 123456789012345678901234567890,
+      "amount": 1234567890123456789012345678.9,
+      "amount_string": "1234567890123456789012345678.9",
+      "precision": 100,
+      "overdraft_limit": 0,
+      "transaction_id": "txn_0193f1a2-7b3c-7def-8a12-3456789abce0",
+      "parent_transaction": "",
+      "source": "@World",
+      "destination": "bln_0193f1a2-7b3c-7def-8a12-3456789abcdf",
+      "reference": "ref-0001",
+      "currency": "USD",
+      "description": "test transfer",
+      "status": "APPLIED",
+      "hash": "6f1ed002ab5595859014ebf0951522d9",
+      "allow_overdraft": true,
+      "inflight": false,
+      "skip_queue": true,
+      "atomic": false,
+      "created_at": "2026-01-02T03:04:05Z",
+      "effective_date": "2026-01-02T03:04:05Z",
+      "meta_data": {"allow_overdraft": true}
+    }
+  },
+  {
+    "name": "transaction-queued-minimal",
+    "source": "Blnk api/transactions_api_test.go TestRecordTransaction (queued); omitempty fields absent",
+    "operation": "POST /transactions",
+    "status": "201",
+    "body": {
+      "amount": 100,
+      "precision": 1,
+      "overdraft_limit": 0,
+      "transaction_id": "txn_0193f1a2-7b3c-7def-8a12-3456789abce1",
+      "parent_transaction": "",
+      "reference": "ref-0002",
+      "currency": "USD",
+      "status": "QUEUED",
+      "hash": "",
+      "allow_overdraft": false,
+      "inflight": false,
+      "skip_queue": false,
+      "atomic": false,
+      "created_at": "2026-01-02T03:04:05Z"
+    }
+  },
+  {
+    "name": "api-keys-listed",
+    "source": "Blnk api/apikey_test.go TestListAPIKeys; no plaintext key outside the 201",
+    "operation": "GET /api-keys",
+    "status": "200",
+    "body": [
+      {
+        "api_key_id": "api_key_0193f1a2-7b3c-7def-8a12-3456789abce2",
+        "name": "test key",
+        "owner_id": "owner-1",
+        "scopes": ["ledgers:read", "transactions:write"],
+        "expires_at": "2027-01-02T03:04:05Z",
+        "created_at": "2026-01-02T03:04:05Z",
+        "last_used_at": null,
+        "is_revoked": false
+      }
+    ]
+  },
+  {
+    "name": "bulk-created",
+    "source": "Blnk api/bulk_transactions_test.go TestCreateBulkTransactions",
+    "operation": "POST /transactions/bulk",
+    "status": "201",
+    "body": {"batch_id": "bulk_0193f1a2-7b3c-7def-8a12-3456789abce3", "status": "applied", "transaction_count": 2}
+  },
+  {
+    "name": "error-legacy-validation",
+    "source": "Blnk api/transactions_api_test.go TestRecordTransaction (missing currency); 06 §1 legacy errors key",
+    "operation": "POST /transactions",
+    "status": "default",
+    "body": {
+      "errors": {"currency": "currency is required"},
+      "error_detail": {"code": "TXN_VALIDATION_ERROR", "message": "validation failed", "details": null}
+    }
+  },
+  {
+    "name": "error-not-found",
+    "source": "Blnk api/ledger_api_test.go TestGetLedger (not found); 06 §1 standard form",
+    "operation": "GET /ledgers/{id}",
+    "status": "default",
+    "body": {
+      "error": "ledger not found",
+      "error_detail": {"code": "LGR_NOT_FOUND", "message": "ledger not found", "details": null}
+    }
+  },
+  {
+    "name": "hook-error",
+    "source": "Blnk api/hooks_test.go TestRegisterHook (invalid); 06 §1 bare form",
+    "operation": "POST /hooks",
+    "status": "default",
+    "body": {
+      "code": "HOOK_INVALID",
+      "message": "invalid hook data",
+      "details": null,
+      "error_detail": {"code": "HOOK_INVALID", "message": "invalid hook data", "details": null}
+    }
+  }
+]

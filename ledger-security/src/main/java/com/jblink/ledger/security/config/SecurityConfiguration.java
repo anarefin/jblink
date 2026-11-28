@@ -134,6 +134,11 @@ public class SecurityConfiguration {
         .authorizeHttpRequests(auth -> {
           auth.requestMatchers(HttpMethod.GET, "/", "/health", "/actuator/health/**")
               .permitAll()
+              .requestMatchers(
+                  HttpMethod.GET,
+                  CredentialAuthenticationFilter.API_DOCS,
+                  CredentialAuthenticationFilter.API_DOCS + "/**")
+              .permitAll()
               .requestMatchers("/error")
               .permitAll()
               .requestMatchers("/admin", "/admin/**")

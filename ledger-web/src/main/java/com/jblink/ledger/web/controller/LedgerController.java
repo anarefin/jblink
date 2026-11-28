@@ -7,6 +7,7 @@ import com.jblink.ledger.web.dto.request.UpdateLedgerRequest;
 import com.jblink.ledger.web.dto.response.LedgerResponse;
 import com.jblink.ledger.web.mapper.FilterMapper;
 import com.jblink.ledger.web.mapper.LedgerMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ public class LedgerController {
     this.ledgers = ledgers;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<LedgerResponse> create(@Valid @RequestBody CreateLedgerRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
