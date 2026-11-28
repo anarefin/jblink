@@ -1,7 +1,9 @@
 package com.jblink.ledger.app.config;
 
+import java.math.BigDecimal;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,6 +81,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     }
     mapObservability(environment, mapped);
     mapRateLimit(environment, mapped);
+    mapTransaction(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -106,6 +109,61 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     if (cleanup != null && !cleanup.isBlank()) {
       mapped.put("ledger.rate-limit.bucket-expiry", cleanup.trim() + "s");
     }
+  }
+
+  /** 09 §1.1: the balance-lock wait and lease (04 §2). */
+  private static void mapTransaction(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    for (Map.Entry<String, String> e :
+        Map.of(
+                "BLNK_TRANSACTION_LOCK_DURATION", "ledger.transaction.lock-duration",
+                "BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT", "ledger.transaction.lock-wait-timeout")
+            .entrySet()) {
+      String value = environment.getProperty(e.getKey());
+      if (value != null && !value.isBlank()) {
+        mapped.put(e.getValue(), goDuration(e.getKey(), value.trim()).toMillis() + "ms");
+      }
+    }
+  }
+
+  private static final Pattern GO_DURATION_PART =
+      Pattern.compile("(\\d+(?:\\.\\d+)?)(ns|us|µs|ms|s|m|h)");
+
+  /**
+   * A Go {@code time.Duration} string ({@code 1m30s}, {@code 500ms}); a bare number is seconds.
+   * Like Blnk ({@code config.go:432}), a positive value below one second is taken as seconds.
+   */
+  static Duration goDuration(String name, String value) {
+    BigDecimal nanos;
+    if (value.matches("\\d+")) {
+      nanos = new BigDecimal(value).movePointRight(9);
+    } else {
+      Matcher m = GO_DURATION_PART.matcher(value);
+      nanos = BigDecimal.ZERO;
+      int end = 0;
+      while (m.find() && m.start() == end) {
+        BigDecimal unit =
+            switch (m.group(2)) {
+              case "ns" -> BigDecimal.ONE;
+              case "us", "µs" -> BigDecimal.valueOf(1_000L);
+              case "ms" -> BigDecimal.valueOf(1_000_000L);
+              case "s" -> BigDecimal.valueOf(1_000_000_000L);
+              case "m" -> BigDecimal.valueOf(60_000_000_000L);
+              default -> BigDecimal.valueOf(3_600_000_000_000L);
+            };
+        nanos = nanos.add(new BigDecimal(m.group(1)).multiply(unit));
+        end = m.end();
+      }
+      if (end == 0 || end != value.length()) {
+        throw new IllegalArgumentException(
+            name + " must be a duration such as 3s, 500ms or 5m (got an unparseable value)");
+      }
+    }
+    Duration duration = Duration.ofNanos(nanos.longValue());
+    if (duration.isPositive() && duration.compareTo(Duration.ofSeconds(1)) < 0) {
+      duration = Duration.ofSeconds(duration.toNanos());
+    }
+    return duration;
   }
 
   private static void mapDataSource(String dsn, Map<String, Object> mapped) {

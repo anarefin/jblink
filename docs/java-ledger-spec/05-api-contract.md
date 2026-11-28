@@ -102,6 +102,13 @@ The response Transaction lifts `meta_data.inflight` into the top-level `inflight
 
 Fields Blnk marks `omitempty`: `precise_amount`, `amount_string`, `source`, `destination`, `description`, `sources`, `destinations`, `effective_date`, `scheduled_for`, `inflight_*`, `meta_data` (`model/transaction.go:56-85`).
 
+As built (ticket 08):
+- `POST /transactions` with `skip_queue: true` answers 201 with the single stored row (APPLIED). Until tickets 13 and 20, `skip_queue` false or absent and `inflight: true` are refused with 400 `TXN_VALIDATION_ERROR`; `sources`/`destinations` (ticket 10) and `dry_run` (ticket 19) are not read yet.
+- Validation failures use the legacy `errors` key (a field → message map) with one code for the response: `TXN_PRECISION_NOT_INTEGER` for a fractional `precision`, else `TXN_INVALID_AMOUNT` for any `amount`/`precise_amount` rule (both or neither sent, ≤ 0, more than 15 significant digits, fractional `precise_amount`), else `TXN_VALIDATION_ERROR`. As in Blnk, `amount: 0` counts as not sent. All four dates must be RFC 3339; `effective_date` is checked like the others.
+- Service errors use the standard `error` key: `TXN_INSUFFICIENT_FUNDS` (`"insufficient funds in source balance"` / `"transaction exceeds overdraft limit"`), `TXN_VALIDATION_ERROR` (`"currency mismatch: …"`, `"precision mismatch: …"`), 404 `BAL_NOT_FOUND` (`"Balance with ID '<id>' not found"`, also for another tenant's balance), 409 `TXN_DUPLICATE_REFERENCE` (`"reference <ref> has already been used"`), 409 `GEN_CONFLICT` (version check), 423 `GEN_RESOURCE_LOCKED` with `Retry-After: 1`.
+- Response: Blnk's `model.Transaction` order. `parent_transaction` and `hash` are `""` when unset; `overdraft_limit` is always present (0 by default); `amount` is the exact `precise_amount / precision`, a non-terminating quotient rounded to 34 significant digits. `hash` uses the request's `amount` (`0` when only `precise_amount` was sent) and the source and destination as sent, exactly as Blnk hashes before resolving them.
+
+
 ## 7. Identities
 | Method & path | Request | Success |
 |---|---|---|

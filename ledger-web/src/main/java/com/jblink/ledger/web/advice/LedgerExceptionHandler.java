@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.hibernate.validator.engine.HibernateConstraintViolation;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +30,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -82,7 +84,8 @@ public class LedgerExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<Map<String, Object>> invalidBody(MethodArgumentNotValidException e) {
     ValidationEnvelope envelope = envelopeOf(e.getParameter(), e.getBindingResult());
-    ErrorCode code = envelope == null ? ErrorCode.GEN_VALIDATION_ERROR : envelope.code();
+    ErrorCode declared = envelope == null ? ErrorCode.GEN_VALIDATION_ERROR : envelope.code();
+    ErrorCode code = payloadCode(e.getBindingResult(), declared);
     Map<String, String> errors = fieldErrors(e.getBindingResult());
     String message = summary(errors);
     Map<String, Object> body =
@@ -219,6 +222,28 @@ public class LedgerExceptionHandler {
       envelope = target.getClass().getAnnotation(ValidationEnvelope.class);
     }
     return envelope;
+  }
+
+  /**
+   * A validator may pick the response code itself by attaching an {@link ErrorCode} as the
+   * violations' dynamic payload (for example {@code TXN_INVALID_AMOUNT}); otherwise the envelope's
+   * code applies.
+   */
+  private static ErrorCode payloadCode(BindingResult result, ErrorCode declared) {
+    for (ObjectError error : result.getAllErrors()) {
+      try {
+        ConstraintViolation<?> violation = error.unwrap(ConstraintViolation.class);
+        HibernateConstraintViolation<?> hibernate =
+            violation.unwrap(HibernateConstraintViolation.class);
+        ErrorCode code = hibernate.getDynamicPayload(ErrorCode.class);
+        if (code != null) {
+          return code;
+        }
+      } catch (IllegalArgumentException | jakarta.validation.ValidationException notAViolation) {
+        // A binding error, or a violation from another provider: keep the declared code.
+      }
+    }
+    return declared;
   }
 
   /** Field (snake_case, as in the JSON) to message, sorted so the output is stable. */

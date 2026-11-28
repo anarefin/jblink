@@ -1,0 +1,149 @@
+package com.jblink.ledger.service.impl;
+
+import com.jblink.ledger.common.exception.ConflictException;
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.NotFoundException;
+import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.persistence.entity.BalanceEntity;
+import com.jblink.ledger.persistence.entity.TransactionEntity;
+import com.jblink.ledger.persistence.repository.BalanceRepository;
+import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
+import com.jblink.ledger.persistence.repository.TransactionRepository;
+import com.jblink.ledger.service.domain.BalanceAmounts;
+import com.jblink.ledger.service.domain.FundsCheck;
+import com.jblink.ledger.service.model.Transaction;
+import java.math.BigInteger;
+import java.util.Comparator;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 03 §4 steps 4-9, the part that runs inside the balance lock, as one database transaction (default
+ * READ COMMITTED): check the reference, load both balances, check currency, precision and funds,
+ * write both balances with their version check, and insert the row. {@link TransactionApplier}
+ * holds the lock around this bean, so the commit happens before the lock is released. Ticket 09
+ * adds idempotent replay here, and the outbox tickets their event rows.
+ */
+@Service
+@Transactional
+public class TransactionWriter {
+
+  static final String UQ_TXN_REFERENCE = "uq_txn_reference";
+
+  private final TransactionRepository transactions;
+  private final BalanceRepository balances;
+  private final BalanceWriteRepository balanceWrites;
+
+  public TransactionWriter(
+      TransactionRepository transactions,
+      BalanceRepository balances,
+      BalanceWriteRepository balanceWrites) {
+    this.transactions = transactions;
+    this.balances = balances;
+    this.balanceWrites = balanceWrites;
+  }
+
+  /** Applies {@code t} (source and destination already resolved to balance ids). */
+  public Transaction write(PreparedTransaction t) {
+    if (transactions.existsByReference(t.reference())) {
+      throw duplicateReference(t.reference(), null);
+    }
+    BalanceEntity source = load(t.source());
+    BalanceEntity destination = load(t.destination());
+    checkCurrencyAndPrecision(t, source);
+    checkCurrencyAndPrecision(t, destination);
+    FundsCheck.check(
+        source.getBalance(),
+        source.getInflightDebitBalance(),
+        BigInteger.ZERO,
+        t.preciseAmount(),
+        t.allowOverdraft(),
+        t.overdraftLimit(),
+        t.precision());
+
+    BalanceAmounts debited = amounts(source).debit(t.preciseAmount(), t.inflight());
+    BalanceAmounts credited = amounts(destination).credit(t.preciseAmount(), t.inflight());
+    // Rows are written in the lock order, so even without the lock two writers cannot deadlock.
+    List.of(new Write(source, debited), new Write(destination, credited)).stream()
+        .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
+        .forEach(w -> update(w, t.precision()));
+
+    TransactionEntity saved;
+    try {
+      saved = transactions.saveAndFlush(TransactionRows.toEntity(t));
+    } catch (DataIntegrityViolationException e) {
+      if (Constraints.violates(e, UQ_TXN_REFERENCE)) {
+        throw duplicateReference(t.reference(), e);
+      }
+      throw e;
+    }
+    return TransactionRows.toModel(saved, t.skipQueue());
+  }
+
+  private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
+
+  private void update(Write w, long precision) {
+    BalanceEntity b = w.balance();
+    int rows =
+        balanceWrites.updateAmounts(
+            b.getBalanceId(),
+            b.getVersion(),
+            w.amounts().creditBalance(),
+            w.amounts().debitBalance(),
+            w.amounts().inflightCreditBalance(),
+            w.amounts().inflightDebitBalance(),
+            b.getPrecision() == null ? precision : null);
+    if (rows == 0) {
+      throw new ConflictException(
+          ErrorCode.GEN_CONFLICT,
+          "Optimistic locking failure: balance with ID '%s' may have been updated or deleted by"
+                  .formatted(b.getBalanceId())
+              + " another transaction");
+    }
+  }
+
+  private BalanceEntity load(String balanceId) {
+    return balances
+        .findByBalanceId(balanceId)
+        .orElseThrow(() ->
+            new NotFoundException(
+                ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId)));
+  }
+
+  /** D-1 and D-15 (03 §4 step 6). */
+  private static void checkCurrencyAndPrecision(PreparedTransaction t, BalanceEntity balance) {
+    if (!t.currency().equals(balance.getCurrency())) {
+      throw new ValidationException(
+          ErrorCode.TXN_VALIDATION_ERROR,
+          "currency mismatch: transaction currency %s does not match balance %s currency %s"
+              .formatted(t.currency(), balance.getBalanceId(), balance.getCurrency()));
+    }
+    Long fixed = balance.getPrecision();
+    if (fixed != null && fixed != t.precision()) {
+      throw new ValidationException(
+          ErrorCode.TXN_VALIDATION_ERROR,
+          "precision mismatch: transaction precision %d does not match balance %s precision %d"
+              .formatted(t.precision(), balance.getBalanceId(), fixed));
+    }
+  }
+
+  private static BalanceAmounts amounts(BalanceEntity b) {
+    return new BalanceAmounts(
+        b.getCreditBalance(),
+        b.getDebitBalance(),
+        b.getInflightCreditBalance(),
+        b.getInflightDebitBalance());
+  }
+
+  private static ConflictException duplicateReference(
+      String reference, @Nullable DataIntegrityViolationException cause) {
+    return new ConflictException(
+        ErrorCode.TXN_DUPLICATE_REFERENCE,
+        "reference %s has already been used".formatted(reference),
+        null,
+        cause);
+  }
+}

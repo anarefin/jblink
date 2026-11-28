@@ -92,7 +92,7 @@ CREATE INDEX ON ledger.balances (ledger_id);
 CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
 ```
 - The `bal_eq` and `bal_if_eq` CHECK constraints are new, and enforce BAL-1 and BAL-2 in the database.
-- As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`, `bal_allocation_strategy`). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions` and comes with ticket 08 or later.
+- As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`, `bal_allocation_strategy`). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
 - **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'BLNK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.BLNK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
 
 ### 2.5 accounts
@@ -203,6 +203,8 @@ CREATE TABLE ledger.transaction_journal (
 );
 ```
 This table is filled by an `AFTER INSERT OR UPDATE` trigger on `transactions`.
+
+- As built (`V8.1__transactions_and_journal.sql`, ticket 08): `request_fingerprint` exists from the start (ticket 09 fills it). Extra named CHECKs `txn_status` and `txn_precision_positive`. The immutability trigger `transactions_guard_immutable` compares the whole row minus `meta_data` and the chain columns (`to_jsonb(NEW) - … IS DISTINCT FROM to_jsonb(OLD) - …`), so a column added later is protected without editing it; it is `BEFORE UPDATE OR DELETE`, and a DELETE always raises, even for the superuser. The journal trigger `transactions_journal` runs as the writing role, so the journal row passes RLS with `tenant_id = NEW.tenant_id`; `transaction_journal` has RLS and `ledger_app` gets SELECT and INSERT only. `ledger_app` gets SELECT, INSERT and UPDATE (for `meta_data`) on `transactions`, never DELETE. Balance amounts are written only by `BalanceWriteRepository`'s version-checked native UPDATE, whose SET clause never names `currency` or another key column.
 
 ### 2.9 balance_snapshots (`sql/1740373196.sql`, `1793212597.sql`)
 ```sql
