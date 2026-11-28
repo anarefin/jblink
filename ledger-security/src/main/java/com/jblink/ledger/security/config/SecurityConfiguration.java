@@ -3,10 +3,12 @@ package com.jblink.ledger.security.config;
 import com.jblink.ledger.security.context.LedgerAuthentication;
 import com.jblink.ledger.security.filter.CredentialAuthenticationFilter;
 import com.jblink.ledger.security.filter.GeneratedByFilter;
+import com.jblink.ledger.security.filter.RateLimitFilter;
 import com.jblink.ledger.security.filter.TenantBindingFilter;
 import com.jblink.ledger.security.service.ApiKeyAuthenticator;
 import com.jblink.ledger.security.service.ApiKeyCache;
 import com.jblink.ledger.security.service.JwtCallerConverter;
+import com.jblink.ledger.security.service.RequestRateLimiter;
 import com.jblink.ledger.security.service.ScopeAuthorizationManager;
 import com.jblink.ledger.service.ApiKeyService;
 import com.jblink.ledger.service.TenantService;
@@ -50,7 +52,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
-@EnableConfigurationProperties({LedgerSecurityProperties.class, JwtProperties.class})
+@EnableConfigurationProperties({
+  LedgerSecurityProperties.class,
+  JwtProperties.class,
+  RateLimitProperties.class
+})
 public class SecurityConfiguration {
 
   private static final Logger log = LoggerFactory.getLogger(SecurityConfiguration.class);
@@ -77,19 +83,29 @@ public class SecurityConfiguration {
       ApiKeyAuthenticator apiKeys,
       LedgerSecurityProperties properties,
       JwtProperties jwtProperties,
-      ObjectProvider<JwtDecoder> jwtDecoder,
+      RateLimitProperties rateLimits,
+      ObjectProvider<RequestRateLimiter> rateLimiter,
+      ObjectProvider<Clock> clock,
       Environment environment) {
     boolean secure = enforceAuthentication(properties, environment);
     ErrorEnvelopeWriter errors = new ErrorEnvelopeWriter(json);
-    JwtDecoder decoder = jwtDecoder.getIfAvailable();
+    JwtDecoder decoder = LedgerJwtDecoders.create(environment).orElse(null);
     if (decoder != null) {
-      // 07 §4.2: only when issuer-uri or jwk-set-uri is configured (Boot then defines the decoder).
+      // 07 §4.2: only when issuer-uri or jwk-set-uri is configured; issuer and audience enforced.
       http.oauth2ResourceServer(o ->
           o.bearerTokenResolver(publicPathsIgnored())
               .authenticationEntryPoint(errors.bearerEntryPoint())
               .jwt(j ->
                   j.decoder(decoder)
                       .jwtAuthenticationConverter(new JwtCallerConverter(tenants, jwtProperties))));
+    }
+    RequestRateLimiter limiter = rateLimiter.getIfAvailable();
+    if (limiter != null) {
+      // 07 §6: after every authentication filter, since the bucket is the caller's.
+      http.addFilterAfter(
+          new RateLimitFilter(
+              limiter, tenants, rateLimits, json, clock.getIfAvailable(Clock::systemUTC)),
+          AnonymousAuthenticationFilter.class);
     }
     return http.csrf(AbstractHttpConfigurer::disable)
         .cors(AbstractHttpConfigurer::disable)

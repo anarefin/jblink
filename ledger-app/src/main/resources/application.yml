@@ -15,6 +15,16 @@ ledger:
     # BLNK_SERVER_SECURE. false is honoured only under profile local, and fails start-up under prod.
     secure: true
     # platform-admin-key (X-Platform-Key) has no default: set LEDGER_SECURITY_PLATFORM_ADMIN_KEY.
+    # Bearer JWTs (07 §4.2) are on when spring.security.oauth2.resourceserver.jwt.issuer-uri or
+    # jwk-set-uri is set; start-up then also requires issuer-uri and ...jwt.audiences.
+    jwt:
+      tenant-claim: ledger.tenant_id
+      roles-claim: roles
+      # scopes-claim: an optional claim listing Blnk-style resource:action scopes.
+  # 07 §6 (BLNK_RATE_LIMIT_*): unset rps and burst mean no limit. A tenant's settings.rate_limit
+  # ({"rps": .., "burst": ..}) overrides them.
+  rate-limit:
+    bucket-expiry: 3h
   tenancy:
     # bootstrap.master-key (BLNK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
     # at-rest-encryption-key (base64, 32 bytes) seals tenant webhook secrets.

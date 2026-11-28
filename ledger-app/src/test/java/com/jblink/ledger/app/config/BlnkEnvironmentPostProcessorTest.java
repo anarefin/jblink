@@ -38,6 +38,22 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
+  void mapsTheRateLimitVariables() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_RATE_LIMIT_RPS", "100",
+                "BLNK_RATE_LIMIT_BURST", "10",
+                "BLNK_RATE_LIMIT_CLEANUP_INTERVAL_SEC", "60"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.rate-limit.rps")).isEqualTo("100");
+    assertThat(env.getProperty("ledger.rate-limit.burst")).isEqualTo("10");
+    assertThat(env.getProperty("ledger.rate-limit.bucket-expiry")).isEqualTo("60s");
+  }
+
+  @Test
   void splitsPostgresDsnIntoJdbcUrlAndCredentials() {
     StandardEnvironment env =
         environment(

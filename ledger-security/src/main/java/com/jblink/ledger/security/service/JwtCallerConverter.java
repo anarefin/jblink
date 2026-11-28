@@ -73,6 +73,12 @@ public final class JwtCallerConverter implements Converter<Jwt, AbstractAuthenti
       return LedgerAuthentication.jwt(subject, null, null, platformAdmin);
     }
     requireActiveTenant(tenantId, subject);
+    Instant expiresAt = jwt.getExpiresAt();
+    if (expiresAt == null) {
+      // The decoder already requires exp; never let a token stand for an unbounded caller.
+      throw new BearerRejectedException(
+          ErrorCode.AUTH_INVALID_BEARER_TOKEN, "invalid bearer token", tenantId, subject);
+    }
     Caller caller =
         roles.contains(TENANT_ADMIN)
             ? new Caller.MasterKey()
@@ -80,9 +86,8 @@ public final class JwtCallerConverter implements Converter<Jwt, AbstractAuthenti
                 JWT_ID_PREFIX + subject,
                 subject,
                 scopes(jwt),
-                // The caller is the subject, not this short-lived token: keys it creates are bound
-                // by its scopes (no escalation) but not by the token's exp.
-                Instant.MAX);
+                // Ticket 04's cap: keys this token creates may not outlive it.
+                expiresAt);
     return LedgerAuthentication.jwt(subject, tenantId, caller, platformAdmin);
   }
 

@@ -100,6 +100,14 @@ uses those two to set the passwords of the roles it creates.
 - Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).
 - Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
   never with keys or secrets.
+- **Bearer JWT** (07 §4.2): set `spring.security.oauth2.resourceserver.jwt.issuer-uri` (and
+  optionally `jwk-set-uri`) plus `...jwt.audiences`; start-up fails if JWT is on without both. The
+  tenant comes from claim `ledger.security.jwt.tenant-claim` (`ledger.tenant_id`), scopes from
+  `ledger:<resource>:<action>` values of `scope`/`scp`, roles from `roles` (`tenant_admin` = the
+  master key, `platform_admin` = `/admin/**`).
+- **Rate limits** (07 §6): `ledger.rate-limit.rps` / `burst` (`BLNK_RATE_LIMIT_RPS` / `_BURST`),
+  per tenant and credential in Redis; a tenant's `settings.rate_limit` overrides them. Unset means
+  unlimited. Over the limit: 429 `GEN_RATE_LIMITED` with `Retry-After`.
 
 Compose sets laptop-only defaults for the platform key, the default tenant's secret and the
 encryption key.

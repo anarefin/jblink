@@ -56,6 +56,8 @@ class JwtAuthIT {
   static void jwt(DynamicPropertyRegistry registry) {
     registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", IDP::issuer);
     registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", IDP::jwkSetUri);
+    registry.add(
+        "spring.security.oauth2.resourceserver.jwt.audiences", () -> LocalJwtIssuer.AUDIENCE);
   }
 
   @LocalServerPort int port;
@@ -219,7 +221,12 @@ class JwtAuthIT {
 
   @Test
   void aScopedJwtManagesKeysOwnedByItsSubject() {
-    String token = scoped("subject-7", "ledger:api-keys:*", "ledger:ledgers:read");
+    String token =
+        IDP.token("subject-7")
+            .claim("ledger.tenant_id", tenant)
+            .claim("scope", "ledger:api-keys:* ledger:ledgers:read")
+            .expiresAt(Instant.now().plus(2, ChronoUnit.DAYS))
+            .sign();
 
     createKey(bearer(token), null, List.of("ledgers:read"))
         .statusCode(201)
@@ -227,6 +234,27 @@ class JwtAuthIT {
     bearer(token).get("/api-keys").then().statusCode(200).body("owner_id", hasItem("subject-7"));
     assertError(
         createKey(bearer(token), null, List.of("balances:read")), 403, "AUTH_SCOPE_ESCALATION");
+  }
+
+  /** Ticket 04's parent-expiry cap: a key a JWT creates may not outlive the token. */
+  @Test
+  void aScopedJwtCannotMintAKeyThatOutlivesTheToken() {
+    String shortLived = scoped("subject-8", "ledger:api-keys:*", "ledger:ledgers:read");
+
+    assertError(
+        createKey(bearer(shortLived), null, List.of("ledgers:read")), 400, "GEN_VALIDATION_ERROR");
+  }
+
+  @Test
+  void tokensWithoutExpiryOrForAnotherAudienceAre401InvalidBearerToken() {
+    String noExpiry = tenantAdminToken("user-y").withoutExpiry().sign();
+    String otherAudience = tenantAdminToken("user-y").audience("someone-else").sign();
+    String noAudience = tenantAdminToken("user-y").withoutAudience().sign();
+
+    for (String token : List.of(noExpiry, otherAudience, noAudience)) {
+      assertError(bearer(token).get("/test-probe/tenant").then(), 401, "AUTH_INVALID_BEARER_TOKEN");
+    }
+    bearer(tenantAdminToken("user-y").sign()).get("/test-probe/tenant").then().statusCode(200);
   }
 
   @Test
@@ -294,10 +322,13 @@ class JwtAuthIT {
   }
 
   private String tenantAdmin(String subject) {
+    return tenantAdminToken(subject).sign();
+  }
+
+  private LocalJwtIssuer.Token tenantAdminToken(String subject) {
     return IDP.token(subject)
         .claim("ledger.tenant_id", tenant)
-        .claim("roles", List.of("tenant_admin"))
-        .sign();
+        .claim("roles", List.of("tenant_admin"));
   }
 
   private String scoped(String subject, String... scopes) {

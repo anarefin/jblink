@@ -34,6 +34,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class LocalJwtIssuer implements AutoCloseable {
 
+  /** The audience every token carries unless told otherwise. */
+  public static final String AUDIENCE = "ledger-api";
+
   private static @Nullable LocalJwtIssuer shared;
 
   private final RSAKey key;
@@ -107,11 +110,28 @@ public final class LocalJwtIssuer implements AutoCloseable {
 
     private final Map<String, Object> claims = new LinkedHashMap<>();
     private String tokenIssuer = LocalJwtIssuer.this.issuer();
-    private Instant expiresAt = Instant.now().plus(Duration.ofMinutes(5));
+    private @Nullable Instant expiresAt = Instant.now().plus(Duration.ofMinutes(5));
     private boolean wrongKey;
 
     private Token(String subject) {
       claims.put("sub", subject);
+      claims.put("aud", AUDIENCE);
+    }
+
+    /** Replaces the default {@value LocalJwtIssuer#AUDIENCE} audience. */
+    public Token audience(String value) {
+      claims.put("aud", value);
+      return this;
+    }
+
+    public Token withoutAudience() {
+      claims.remove("aud");
+      return this;
+    }
+
+    public Token withoutExpiry() {
+      expiresAt = null;
+      return this;
     }
 
     /** Any claim: the tenant claim, {@code scope}, {@code roles}... */
@@ -141,8 +161,10 @@ public final class LocalJwtIssuer implements AutoCloseable {
       JWTClaimsSet.Builder set =
           new JWTClaimsSet.Builder()
               .issuer(tokenIssuer)
-              .issueTime(Date.from(Instant.now().minusSeconds(120)))
-              .expirationTime(Date.from(expiresAt));
+              .issueTime(Date.from(Instant.now().minusSeconds(120)));
+      if (expiresAt != null) {
+        set.expirationTime(Date.from(expiresAt));
+      }
       claims.forEach(set::claim);
       RSAKey signing = wrongKey ? stranger : key;
       SignedJWT jwt =
