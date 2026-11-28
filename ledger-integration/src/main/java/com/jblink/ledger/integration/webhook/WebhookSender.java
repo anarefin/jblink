@@ -35,6 +35,9 @@ public class WebhookSender implements WebhookTransport {
 
   private static final Logger log = LoggerFactory.getLogger(WebhookSender.class);
 
+  /** At most this many distinct read timeouts get a cached client; others build one per call. */
+  static final int MAX_CACHED_CLIENTS = 64;
+
   /** How much of an answer's body {@link #post(String, String, String, Map, Duration)} reads. */
   public static final int MAX_ANSWER_BYTES = 64 * 1024;
 
@@ -89,7 +92,13 @@ public class WebhookSender implements WebhookTransport {
       @Nullable String secret,
       Map<String, String> customHeaders,
       Duration readTimeout) {
-    RestClient timed = byReadTimeout.computeIfAbsent(readTimeout, this::clientFor);
+    RestClient timed = byReadTimeout.get(readTimeout);
+    if (timed == null) {
+      timed =
+          byReadTimeout.size() < MAX_CACHED_CLIENTS
+              ? byReadTimeout.computeIfAbsent(readTimeout, this::clientFor)
+              : clientFor(readTimeout);
+    }
     return signed(timed, url, body, secret, customHeaders)
         .exchange((request, response) ->
             new Answer(

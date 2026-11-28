@@ -10,6 +10,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param concurrency consumers of {@code ledger:q:hook} per worker instance
  * @param backoffBase the delay before the first retry of a failed call; it doubles per retry
  * @param backoffMax the longest delay between two attempts
+ * @param visibilityTimeout how long a delivered, unacknowledged call stays with its consumer before
+ *     another may claim it; above the 60 s maximum hook timeout, so a call never outlives it
  * @param preBlocking reserved for synchronous pre-transaction hooks (D-12); only {@code false}, the
  *     Blnk behaviour, is supported
  */
@@ -18,16 +20,18 @@ public record HookQueueProperties(
     @DefaultValue("10") int concurrency,
     @DefaultValue("1s") Duration backoffBase,
     @DefaultValue("1m") Duration backoffMax,
+    @DefaultValue("90s") Duration visibilityTimeout,
     @DefaultValue("false") boolean preBlocking) {
 
   public HookQueueProperties {
     if (concurrency < 1
         || backoffBase.isNegative()
         || backoffBase.isZero()
-        || backoffMax.compareTo(backoffBase) < 0) {
+        || backoffMax.compareTo(backoffBase) < 0
+        || visibilityTimeout.compareTo(Duration.ofSeconds(2)) < 0) {
       throw new IllegalArgumentException(
           "ledger.hooks: concurrency must be >= 1, backoff-base positive and backoff-max >="
-              + " backoff-base");
+              + " backoff-base, visibility-timeout >= 2s");
     }
     if (preBlocking) {
       throw new IllegalArgumentException(

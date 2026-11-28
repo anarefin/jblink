@@ -6,6 +6,7 @@ import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.service.HookService;
 import com.jblink.ledger.service.HookTransport;
 import com.jblink.ledger.service.TenantService;
+import com.jblink.ledger.service.domain.HookRules;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Hook;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -226,11 +227,23 @@ public class HookWorker implements SmartLifecycle {
     headers.put(HookStream.HOOK_ID_HEADER, hook.hookId());
     headers.put(HookStream.HOOK_TYPE_HEADER, hook.type().name());
     try {
-      return t.call(hook.url(), body, secret, headers, Duration.ofSeconds(hook.timeout()))
+      return t.call(
+              hook.url(), body, secret, headers, callTimeout(hook.timeout(), visibilityTimeout))
           .success();
     } catch (RuntimeException e) {
       return false;
     }
+  }
+
+  /**
+   * The timeout of one call: the hook's own, clamped to 1–{@value HookRules#MAX_TIMEOUT_SECONDS} s
+   * and to whole seconds below 90 % of the stream's visibility timeout, so an entry is never
+   * claimed by another consumer while its call is still in flight.
+   */
+  static Duration callTimeout(int hookSeconds, Duration visibilityTimeout) {
+    long belowVisibility = visibilityTimeout.multipliedBy(9).dividedBy(10).toSeconds();
+    long seconds = Math.min(HookRules.effectiveTimeoutSeconds(hookSeconds), belowVisibility);
+    return Duration.ofSeconds(Math.max(1, seconds));
   }
 
   private void outcome(String outcome, String tenant, String hookId, String type) {

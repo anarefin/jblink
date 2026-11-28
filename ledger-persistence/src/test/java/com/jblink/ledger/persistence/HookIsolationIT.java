@@ -127,7 +127,14 @@ class HookIsolationIT {
   }
 
   @Test
-  void theTableRefusesAnUnknownTypeAndARetryCountAboveTen() {
+  void theTableRefusesAnUnknownTypeARetryCountAboveTenAndATimeoutAboveSixty() {
+    assertThatThrownBy(() ->
+            asSuperuser(
+                "INSERT INTO ledger.hooks (tenant_id, hook_id, name, url, type, timeout_seconds)"
+                    + " VALUES (?, ?, 'x', 'http://x', 'PRE_TRANSACTION', 61)",
+                tenantA,
+                "hook_" + UUID.randomUUID()))
+        .hasMessageContaining("check constraint");
     assertThatThrownBy(() ->
             asSuperuser(
                 "INSERT INTO ledger.hooks (tenant_id, hook_id, name, url, type)"

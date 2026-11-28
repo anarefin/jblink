@@ -95,7 +95,7 @@ public class QueueHookConfiguration {
         hookProperties,
         worker.consumerGroup(),
         worker.resolvedInstanceId(),
-        worker.visibilityTimeout(),
+        hookProperties.visibilityTimeout(),
         worker.pollTimeout(),
         worker.shutdownTimeout(),
         clock,

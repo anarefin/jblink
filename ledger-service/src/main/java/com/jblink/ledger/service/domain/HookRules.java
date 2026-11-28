@@ -14,13 +14,20 @@ import org.jspecify.annotations.Nullable;
  * and {@code type} are required, {@code type} is {@code PRE_TRANSACTION} or {@code
  * POST_TRANSACTION}, {@code url} is an absolute http(s) URL, and {@code retry_count} is 0–10.
  * Defaults: {@code active=true}, {@code timeout=30} (also for a non-positive timeout, as in Blnk),
- * {@code retry_count=3}. Unlike Blnk an out-of-range retry count is refused, not clamped.
+ * {@code retry_count=3}. Unlike Blnk an out-of-range retry count is refused, not clamped, and the
+ * timeout is at most {@value #MAX_TIMEOUT_SECONDS} seconds.
  */
 public final class HookRules {
 
   public static final int DEFAULT_TIMEOUT_SECONDS = 30;
   public static final int DEFAULT_RETRY_COUNT = 3;
   public static final int MAX_RETRY_COUNT = 10;
+
+  /**
+   * The longest a hook call may take: one tenant's slow hook must not hold the hook workers shared
+   * by every tenant for long.
+   */
+  public static final int MAX_TIMEOUT_SECONDS = 60;
 
   /** A valid hook definition with its defaults applied. */
   public record Definition(
@@ -50,8 +57,16 @@ public final class HookRules {
     }
     Integer timeout = hook.timeout();
     int timeoutSeconds = timeout == null || timeout <= 0 ? DEFAULT_TIMEOUT_SECONDS : timeout;
+    if (timeoutSeconds > MAX_TIMEOUT_SECONDS) {
+      throw invalid("timeout must be at most " + MAX_TIMEOUT_SECONDS + " seconds");
+    }
     boolean active = hook.active() == null || hook.active();
     return new Definition(name, url, type, active, timeoutSeconds, retryCount);
+  }
+
+  /** {@code seconds} clamped to 1–{@value #MAX_TIMEOUT_SECONDS}, for callers of a stored hook. */
+  public static int effectiveTimeoutSeconds(int seconds) {
+    return Math.clamp(seconds, 1, MAX_TIMEOUT_SECONDS);
   }
 
   private static String required(@Nullable String value, String field) {

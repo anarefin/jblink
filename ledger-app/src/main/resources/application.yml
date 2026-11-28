@@ -140,6 +140,15 @@ ledger:
     max-attempts: 10
     backoff-base: 1s
     backoff-max: 1h
+  hooks:
+    # 08 §2 (ticket 27): consumers of ledger:q:hook per worker; a failed call is retried up to the
+    # hook's own retry_count after backoff-base doubling to backoff-max. visibility-timeout stays
+    # above the 60 s maximum hook timeout. pre-blocking=true (D-12) is not supported yet.
+    concurrency: 10
+    backoff-base: 1s
+    backoff-max: 1m
+    visibility-timeout: 90s
+    pre-blocking: false
   outbox:
     # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
     # lease; max-attempts failures park an event as failed. Completed events are kept retention.

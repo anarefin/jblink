@@ -55,6 +55,19 @@ class HookRulesTest {
         .isEqualTo(30);
   }
 
+  // One tenant's slow hook must not hold the shared hook workers: the timeout is at most 60 s.
+  @Test
+  void theTimeoutIsAtMostSixtySeconds() {
+    assertThat(
+            HookRules.validate(new NewHook("n", "http://h", "PRE_TRANSACTION", null, 60, null))
+                .timeoutSeconds())
+        .isEqualTo(60);
+    assertInvalid(new NewHook("n", "http://h", "PRE_TRANSACTION", null, 61, null), "timeout");
+    assertThat(HookRules.effectiveTimeoutSeconds(120)).isEqualTo(60);
+    assertThat(HookRules.effectiveTimeoutSeconds(0)).isEqualTo(1);
+    assertThat(HookRules.effectiveTimeoutSeconds(7)).isEqualTo(7);
+  }
+
   @Nested
   class RetryCountBounds {
 

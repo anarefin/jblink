@@ -9,7 +9,7 @@ CREATE TABLE ledger.hooks (
   url             TEXT NOT NULL,
   type            TEXT NOT NULL CHECK (type IN ('PRE_TRANSACTION', 'POST_TRANSACTION')),
   active          BOOLEAN NOT NULL DEFAULT TRUE,
-  timeout_seconds INT NOT NULL DEFAULT 30 CHECK (timeout_seconds > 0),
+  timeout_seconds INT NOT NULL DEFAULT 30 CHECK (timeout_seconds BETWEEN 1 AND 60),
   retry_count     INT NOT NULL DEFAULT 3 CHECK (retry_count BETWEEN 0 AND 10),
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_run        TIMESTAMPTZ,

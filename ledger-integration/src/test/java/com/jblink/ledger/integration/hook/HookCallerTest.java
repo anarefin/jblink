@@ -135,12 +135,21 @@ class HookCallerTest {
     server.stubFor(
         post("/hook")
             .willReturn(
-                aResponse().withStatus(200).withBody("{\"success\":true}").withFixedDelay(1500)));
+                aResponse().withStatus(200).withBody("{\"success\":true}").withFixedDelay(2500)));
 
     assertThatThrownBy(() -> caller.call(url(), BODY, "s", HEADERS, Duration.ofMillis(300)))
         .isInstanceOf(RuntimeException.class);
     // The same caller still honours a longer timeout for another hook.
     assertThat(caller.call(url(), BODY, "s", HEADERS, Duration.ofSeconds(5)).success()).isTrue();
+  }
+
+  // The transport never lets a call run past 60 s, and only uses whole seconds (bounded clients).
+  @Test
+  void theTimeoutIsClampedToWholeSecondsWithinOneToSixty() {
+    assertThat(HookCaller.clamp(Duration.ofMinutes(10))).isEqualTo(Duration.ofSeconds(60));
+    assertThat(HookCaller.clamp(Duration.ofMillis(300))).isEqualTo(Duration.ofSeconds(1));
+    assertThat(HookCaller.clamp(Duration.ofMillis(2500))).isEqualTo(Duration.ofSeconds(3));
+    assertThat(HookCaller.clamp(Duration.ZERO)).isEqualTo(Duration.ofSeconds(1));
   }
 
   private void accept(String body) {
