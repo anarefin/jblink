@@ -63,6 +63,12 @@ ledger:
     max-items: 10000
     async-max-concurrent: 100
     mark-ttl: 7d
+    # 03 §7 IF-12, 04 §9 (ticket 24): POST /transactions/inflight/bulk/{commit,void} runs one
+    # request's items on `workers` (4..16) workers; at most `max-concurrent` items per node run at
+    # once (each holds one JDBC connection; capped at spring.datasource.hikari.maximum-pool-size).
+    inflight:
+      workers: 8
+      max-concurrent: 16
   queue:
     # 04 §3.6 hot-pair lane (ruling 8; BLNK_QUEUE_*HOT*): a pair with lock-contention-threshold
     # lock failures within pair-ttl is promoted, once its partition backlog drained, to the one
