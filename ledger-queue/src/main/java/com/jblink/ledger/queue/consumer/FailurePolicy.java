@@ -6,8 +6,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * What a partition consumer does with a message whose processing failed (04 §3.4). Nothing was
  * committed for it. Ticket 14's {@link LeaveUnacknowledged} leaves it pending, so {@code
- * XAUTOCLAIM} redelivers it after the visibility timeout; ticket 15 replaces the bean with the
- * retry, retry-stream and reject policy.
+ * XAUTOCLAIM} redelivers it after the visibility timeout; the default bean is ticket 15's {@link
+ * RetryRejectPolicy}: retry, retry stream, reject and dead letter.
  */
 public interface FailurePolicy {
 
@@ -27,4 +27,15 @@ public interface FailurePolicy {
    */
   Disposition onFailure(
       PartitionMessage message, @Nullable TransactionTask task, RuntimeException failure);
+
+  /**
+   * Handles at most one due message this policy parked for {@code partition} (ticket 15's retry
+   * stream, ADR 0002). The partition's consumer calls it between messages, on its own thread, so
+   * only the lease holder runs it. A Redis failure is thrown, and the parked message stays.
+   *
+   * @return whether a message was handled (the consumer then asks again)
+   */
+  default boolean handleDueRetry(int partition) {
+    return false;
+  }
 }

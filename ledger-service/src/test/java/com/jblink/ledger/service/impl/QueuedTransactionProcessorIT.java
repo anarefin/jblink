@@ -147,7 +147,8 @@ class QueuedTransactionProcessorIT {
     assertThat(get(dst).balance()).isEqualTo(BigInteger.valueOf(5000));
   }
 
-  // Failure outcomes are left for redelivery (ticket 15 adds retry and reject).
+  // The processor writes nothing for a failure; the failure policy rejects it
+  // (QueuedTransactionRejecterIT, RetryRejectPolicyIT).
   @Test
   void anInsufficientFundsTaskFailsWithoutWritingAnything() {
     String src = balance();

@@ -173,8 +173,8 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
   /**
    * 03 §3 step 7 (Blnk {@code processSplitTransactions}): every leg, a zero-amount one included, is
    * stored QUEUED with its own enqueue event, all in one database transaction. A zero-amount leg is
-   * left for the worker, which refuses it (03 §4 step 11; ticket 15 rejects it). Only the legs are
-   * stored; the original is answered QUEUED or SCHEDULED.
+   * left for the worker, which refuses it (03 §4 step 11; the failure policy rejects it). Only the
+   * legs are stored; the original is answered QUEUED or SCHEDULED.
    */
   private void queue(String tenant, List<PreparedTransaction> legs) {
     List<PreparedTransaction> resolved = new ArrayList<>();

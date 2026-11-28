@@ -236,7 +236,8 @@ class PartitionWorkerIT {
   }
 
   // TestProcessTransaction_MalformedPayload: an entry that is not a task is never acknowledged
-  // (ticket 15 dead-letters it), and the partition keeps going.
+  // under ticket 14's LeaveUnacknowledged policy
+  // (RetryRejectPolicyIT covers the dead-lettering), and the partition keeps going.
   @Test
   void aMalformedEntryIsLeftPendingAndThePartitionKeepsGoing() {
     String src = balance();

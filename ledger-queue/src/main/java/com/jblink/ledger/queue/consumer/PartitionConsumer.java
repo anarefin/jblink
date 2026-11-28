@@ -44,6 +44,9 @@ public class PartitionConsumer implements Runnable {
   /** How long to wait for a previous holder's pending entries to become claimable. */
   static final Duration TAKEOVER_BACKOFF = Duration.ofMillis(200);
 
+  /** Due retries handled between two main-stream messages at most. */
+  static final int RETRIES_PER_TURN = 10;
+
   private static final Logger log = LoggerFactory.getLogger(PartitionConsumer.class);
 
   private final PartitionStream stream;
@@ -92,6 +95,7 @@ public class PartitionConsumer implements Runnable {
       stream.ensureGroup();
       while (!stopping && leases.isHeld(partition())) {
         next().ifPresent(this::handle);
+        retries();
       }
     } catch (RuntimeException e) {
       log.warn("consumer of partition {} stopped: {}", partition(), e.toString());
@@ -121,6 +125,18 @@ public class PartitionConsumer implements Runnable {
       return Optional.empty();
     }
     return stream.readNew(pollTimeout);
+  }
+
+  /**
+   * The retry hook (ADR 0002): between messages, up to {@link #RETRIES_PER_TURN} due retries the
+   * failure policy parked for this partition.
+   */
+  void retries() {
+    for (int i = 0;
+        i < RETRIES_PER_TURN && !stopping && failures.handleDueRetry(partition());
+        i++) {
+      // each call handled one
+    }
   }
 
   /** The apply, ack and failure hooks for one message. */
