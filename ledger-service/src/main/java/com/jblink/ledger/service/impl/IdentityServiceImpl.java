@@ -12,18 +12,14 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.IdentityEntity;
 import com.jblink.ledger.persistence.repository.IdentityQueryRepository;
 import com.jblink.ledger.persistence.repository.IdentityRepository;
-import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.service.IdentityService;
 import com.jblink.ledger.service.TokenizationKeyService;
-import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.PiiTokenizer;
 import com.jblink.ledger.service.domain.TokenizableField;
 import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.Identity;
 import com.jblink.ledger.service.model.IdentityFields;
 import com.jblink.ledger.service.model.MetadataUpdated;
-import com.jblink.ledger.service.outbox.OutboxEventType;
-import com.jblink.ledger.service.outbox.OutboxEventsWritten;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -52,7 +48,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class IdentityServiceImpl implements IdentityService {
 
   static final String NOT_FOUND = "Identity not found";
-  static final String CREATED_EVENT = "identity.created";
   static final String AGGREGATE_TYPE = "identity";
   static final String REFERENCED =
       "identity is referenced by a balance or account and cannot be deleted";
@@ -151,8 +146,7 @@ public class IdentityServiceImpl implements IdentityService {
 
   private final IdentityRepository identities;
   private final IdentityQueryRepository queries;
-  private final OutboxEventRepository outbox;
-  private final OutboxProperties outboxProperties;
+  private final LedgerEvents ledgerEvents;
   private final TokenizationKeyService keys;
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
@@ -161,15 +155,13 @@ public class IdentityServiceImpl implements IdentityService {
   public IdentityServiceImpl(
       IdentityRepository identities,
       IdentityQueryRepository queries,
-      OutboxEventRepository outbox,
-      OutboxProperties outboxProperties,
+      LedgerEvents ledgerEvents,
       TokenizationKeyService keys,
       IdGenerator ids,
       ApplicationEventPublisher events) {
     this.identities = identities;
     this.queries = queries;
-    this.outbox = outbox;
-    this.outboxProperties = outboxProperties;
+    this.ledgerEvents = ledgerEvents;
     this.keys = keys;
     this.ids = ids;
     this.events = events;
@@ -185,18 +177,7 @@ public class IdentityServiceImpl implements IdentityService {
     entity.setMetaData(TokenizableField.clientOwned(meta == null ? Map.of() : meta));
     IdentityEntity saved = identities.saveAndFlush(entity);
 
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("event", CREATED_EVENT);
-    payload.put(IDENTITY_ID, saved.getIdentityId());
-    long eventId =
-        outbox.insert(
-            OutboxEventType.WEBHOOK.name(),
-            AGGREGATE_TYPE,
-            saved.getIdentityId(),
-            CREATED_EVENT + ":" + saved.getIdentityId(),
-            payload,
-            outboxProperties.maxAttempts());
-    events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
+    ledgerEvents.identityCreated(saved.getIdentityId());
     AuditLog.event("identity_created")
         .with(TENANT_ID, tenant)
         .with(IDENTITY_ID, saved.getIdentityId())

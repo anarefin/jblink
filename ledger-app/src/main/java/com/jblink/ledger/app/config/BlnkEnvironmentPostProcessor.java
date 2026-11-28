@@ -85,6 +85,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapTransaction(environment, mapped);
     mapCoalescingAndHotLane(environment, mapped);
     mapBackpressure(environment, mapped);
+    mapWebhook(environment, mapped);
     mapTokenization(environment, mapped);
     if (mapped.isEmpty()) {
       return;
@@ -95,6 +96,14 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source);
     } else {
       sources.addLast(source);
+    }
+  }
+
+  /** 09 §1.1: the webhook delivery queue's consumers per worker (ticket 26). */
+  private static void mapWebhook(ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String concurrency = environment.getProperty("BLNK_QUEUE_WEBHOOK_CONCURRENCY");
+    if (concurrency != null && !concurrency.isBlank()) {
+      mapped.put("ledger.queue.webhook-concurrency", concurrency.trim());
     }
   }
 

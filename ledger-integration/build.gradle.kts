@@ -10,4 +10,5 @@ dependencies {
     // aws-kms key provider for PII tokenization (07 §8)
     implementation(libs.awssdk.kms)
     testImplementation(project(":ledger-test-support"))
+    testImplementation(libs.wiremock.standalone)
 }

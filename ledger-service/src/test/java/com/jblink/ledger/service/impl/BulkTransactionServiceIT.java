@@ -786,7 +786,7 @@ class BulkTransactionServiceIT {
   private static String payload(String batchId) {
     return query(
             "SELECT payload::text FROM ledger.outbox_events"
-                + " WHERE event_type = 'WEBHOOK' AND aggregate_id = ?",
+                + " WHERE event_type = 'WEBHOOK' AND aggregate_type = 'bulk' AND aggregate_id = ?",
             batchId)
         .getFirst();
   }

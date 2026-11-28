@@ -126,6 +126,20 @@ ledger:
       move-interval: 500ms
       batch-size: 500
       leader-lease: 10s
+    # 08 §1: consumers of ledger:q:webhook per worker (BLNK_QUEUE_WEBHOOK_CONCURRENCY).
+    webhook-concurrency: 20
+  # 08 §1, 07 §9 webhooks (ticket 26): every catalogued event is a WEBHOOK outbox row committed with
+  # its change; the relay renders {event, data} and adds it to ledger:q:webhook; worker consumers
+  # POST it to the tenant's webhook_url with its webhook_headers, X-Blnk-Timestamp and
+  # X-Blnk-Signature = hex(HMAC_SHA256(webhook_secret, timestamp + "." + body)). A non-2xx answer or
+  # an I/O error is retried from ledger:q:webhook-delayed (backoff-base doubling up to backoff-max);
+  # the max-attempts-th failure goes to ledger:q:webhook:dlq and counts ledger.webhook.failed.
+  webhook:
+    connect-timeout: 5s
+    read-timeout: 30s
+    max-attempts: 10
+    backoff-base: 1s
+    backoff-max: 1h
   outbox:
     # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
     # lease; max-attempts failures park an event as failed. Completed events are kept retention.

@@ -110,6 +110,7 @@ public class QueuedBatchWriter {
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
   private final InflightTimerRecorder inflightTimers;
+  private final LedgerEvents ledgerEvents;
 
   public QueuedBatchWriter(
       TransactionRepository transactions,
@@ -120,7 +121,9 @@ public class QueuedBatchWriter {
       CoalescingProperties properties,
       IdGenerator ids,
       ApplicationEventPublisher events,
-      InflightTimerRecorder inflightTimers) {
+      InflightTimerRecorder inflightTimers,
+      LedgerEvents ledgerEvents) {
+    this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.coalescing = coalescing;
     this.outbox = outbox;
@@ -220,6 +223,11 @@ public class QueuedBatchWriter {
     // Ticket 21: every INFLIGHT copy's auto-void / auto-commit timers commit with the batch.
     inflightTimers.record(leaderCopy);
     appliedCopies.forEach(inflightTimers::record);
+    // Ticket 26: transaction.applied / .inflight of every copy the batch applied.
+    List<PreparedTransaction> appliedRows = new ArrayList<>();
+    appliedRows.add(leaderCopy);
+    appliedRows.addAll(appliedCopies);
+    ledgerEvents.transactions(appliedRows);
 
     List<Long> eventIds = new ArrayList<>();
     for (PreparedTransaction copy : rejectedCopies) {

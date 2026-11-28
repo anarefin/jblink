@@ -297,8 +297,8 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit`, `TestUpdateLedgerMetadata_ConcurrentKeys_RealDB`, `TestUpdateMetadata_SequentialUpdatesPreserveEachCommit` | `MetadataServiceIT.concurrentUpdatesOfOneEntityKeepEveryKey` | Ported (ledger, balance, transaction) |
 | `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
-| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated` | Pending (tickets 26, 33) |
-| Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `IdentityServiceIT.theMetadataEndpointResolvesIdentitiesAndPublishesTheUpdate`, `MetadataEntitiesTest.theEntityComesFromThePrefix` | Ported (ticket 29); the webhook row itself is ticket 26 |
+| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `WebhookOutboxIT.aMetadataUpdateWritesEntityMetadataUpdated` | Webhook ported (ticket 26); index pending (ticket 33) |
+| Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `IdentityServiceIT.theMetadataEndpointResolvesIdentitiesAndPublishesTheUpdate`, `MetadataEntitiesTest.theEntityComesFromThePrefix` | Ported (ticket 29) |
 
 ## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
 
@@ -506,14 +506,33 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) an item-level `dry_run` on a real batch is refused, never ignored | `DryRunIT.anItemLevelDryRunOnARealBatchIsRefused` | New (audit) |
 | (new) the footprint detects real writes | `DryRunIT.theFootprintSeesRealWrites` | New |
 
+## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestSendWebhook`, `TestProcessWebhook_DeliversSignedPayload` | `WebhookSenderTest.aDeliveryIsSignedAndCarriesTheTenantsHeaders`, `WebhookDeliveryIT.aQueuedLifecycleIsDeliveredSignedWithTheTenantsSecret` | Ported; secret, URL and headers are per tenant (07 §3, D-11) |
+| signature vector (`webhooks.go:76-129`) | `WebhookSignerTest.theSignatureMatchesAKnownVector`, `anyChangeToTheBodyTimestampOrSecretChangesTheSignature`, `verifyAcceptsOnlyTheMatchingSignature` | Ported (07 §9) |
+| `TestProcessWebhook_NoSignatureHeadersWithEmptySecret` | `WebhookSenderTest.withoutASecretTheDeliveryIsUnsigned` | Ported (a tenant without `webhook_secret`) |
+| `TestProcessWebhook_NoURLConfiguredIsNoOp`, `TestSendWebhook_NoURLConfiguredSkipsEnqueue` | `WebhookDeliveryIT.aTenantWithoutAWebhookUrlCompletesItsEventsWithoutAnyCall` | Ported; the outbox row completes, no call, no failure counted |
+| `TestProcessWebhook_Non2xxTriggersRetry`, `TestProcessWebhook_ConnectionRefusedReturnsError` | `WebhookSenderTest.aNon2xxAnswerIsReturned`, `aRefusedConnectionThrows`, `WebhookDeliveryIT.aFailedDeliveryIsRetriedWithTheSameBodyUntilItSucceeds` | Ported; backoff 1 s doubling to 1 h, same body on every attempt |
+| `TestProcessWebhook_MalformedTaskPayloadReturnsError` | `WebhookWorker` dead-letters a malformed entry (`outcome=malformed`) | Ported (no dedicated test) |
+| `TestConnectionReuse`, `TestHTTPClientConfiguration`, `TestProcessWebhookWithReusedClient` | `WebhookSenderTest.aSlowAnswerTimesOut` | Ported as the timeout check; one `RestClient` per process |
+| `TestSendWebhook_EnqueuesTaskWithPayloadOnConfiguredQueue` | `OutboxRedisOutageIT.aWebhookCommittedDuringTheOutageReachesTheDeliveryQueueAfterIt` | Ported; `ledger:q:webhook` via the outbox |
+| `TestSendWebhook_UnmarshalablePayloadReturnsError` | n/a | Not applicable (bodies are rendered from service models) |
+| `TestMetadataUpdatedEventName`, `*EmitsWebhook*` (metadata) | `WebhookEventsTest.metadataEventsAreNamedAfterTheEntity`, `WebhookOutboxIT.aMetadataUpdateWritesEntityMetadataUpdated` | Ported (`event_id` per update) |
+| `getEventFromStatus` | `WebhookEventsTest.eachTransactionStatusHasItsEvent`, `aMissingStatusFallsBackToUnknown` | Ported |
+| (new) the event commits with its change, none on rollback (D-2) | `WebhookOutboxIT.*` | New |
+| (new) dead-letter after the last attempt, `ledger.webhook.failed`, logs without secrets | `WebhookDeliveryIT.aDeliveryThatKeepsFailingIsDeadLetteredAfterTheLastAttempt` | New (08 §1, 09 §2) |
+| (new) tenant isolation of deliveries | `WebhookDeliveryIT.eachTenantsEventsGoOnlyToItsOwnUrlWithItsOwnHeadersAndSecret`, `TenantServiceIT.theWebhookTargetCarriesTheDecryptedSecretOfThatTenantOnly` | New (07 §3) |
+
 ## `identity_test.go`, `api/identity_test.go`, `api/identity_tokenization_api_test.go`, `internal/tokenization/tokenization_test.go` (ticket 29)
 
 | Go scenario | Java test | Status |
 |---|---|---|
 | `TestNewTokenizationService`, `TestKeySize`, `TestInvalidKeySize` | `PiiTokenizerTest.onlyA32ByteKeyIsAccepted`, `LocalKeyProviderTest.aSecretThatIsNot32BytesIsRefusedWithoutEchoingIt` | Ported |
 | `TestTokenizeDetokenize_StandardMode`, `TestUTF8Tokenization` | `PiiTokenizerTest.standardTokensRoundTrip`, `aStandardTokenIsBase64OfNonceCiphertextAndTag`, `theNonceIsRandomSoEqualValuesGiveDifferentTokens` | Ported |
-| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensUseBlnksMaskingRules` | Ported; the visible parts are vectors produced by Blnk's own `generateTokenWithFormat` |
-| `TestDetokenize_AutoDetection`, `TestDetokenizeWithMode`, `TestDetokenize_InvalidToken` | `PiiTokenizerTest.formatPreservingTokensUseBlnksMaskingRules`, `malformedTokensAreRefused`, `aTamperedTokenIsDetected`, `aTamperedCiphertextInsideAFormatPreservingTokenIsDetected` | Ported |
+| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit` | Changed (security review): every letter or digit is masked and the HMAC key is HKDF-derived; vectors from an independent Python implementation, plus `noLetterOrDigitOfTheValueSurvivesInTheVisiblePart` |
+| `TestDetokenize_AutoDetection`, `TestDetokenizeWithMode`, `TestDetokenize_InvalidToken` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit`, `malformedTokensAreRefused`, `aTamperedTokenIsDetected`, `aTamperedCiphertextInsideAFormatPreservingTokenIsDetected` | Ported |
 | `TestTokenizableFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` (`category` is refused) | Ported; names are snake_case, camelCase accepted |
 | (new) tenant keys (07 §3), key providers | `PiiTokenizerTest.aTokenDoesNotOpenUnderAnotherKey`, `IdentityServiceIT.eachTenantGetsItsOwnWrappedDataKey`, `aTokenFromAnotherTenantDoesNotDetokenize`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest` (stubbed KMS) | New |
 | `TestCreateIdentity`, `TestGetIdentity` (core and api) | `IdentityServiceIT.createThenGet`, `IdentitiesIT.createReturns201WithAnIdtIdAndEveryBlnkField`, `unknownIdentitiesAre404AndBadBodies400` | Ported; `identity.created` is a WEBHOOK outbox row |
@@ -529,4 +548,5 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestTokenizeAllPII`, `TestConvertToStructFieldName` | Not ported: no endpoint calls `TokenizeAllPII`; field-name aliases are covered by `tokenizeSingleFieldsThenDetokenizeThem` (`firstName`) | Not applicable |
 | (new) a new value for a tokenized field is tokenized again | `IdentityServiceIT.aNewValueForATokenizedFieldIsTokenizedAgain` | New |
 | (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
+| (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
