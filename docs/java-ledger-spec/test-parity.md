@@ -176,7 +176,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) D-14 sync-path guard, worker `enable-queued-checks` (TE-4, TE-5) | `QueuedDebitGuardIT`, `QueuedDebitRuleTest`, `SyncVersusQueuedConcurrencyIT.queuedDebitsAcceptedFirstAreNeverStarvedByConcurrentSyncDebits` | New (10 §4 concurrency row) |
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
-| `TestUpdateBalanceIdentity*`, monitor, snapshot, at-time and lineage tests | Later tickets (`PUT /balances/{id}/identity` and `include[]=identity` were not in ticket 29) | Pending |
+| `TestUpdateBalanceIdentity*`, snapshot, at-time and lineage tests | Later tickets (`PUT /balances/{id}/identity` and `include[]=identity` were not in ticket 29) | Pending (monitors: ticket 28, below) |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyBlnksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
 | (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
@@ -506,6 +506,31 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) an item-level `dry_run` on a real batch is refused, never ignored | `DryRunIT.anItemLevelDryRunOnARealBatchIsRefused` | New (audit) |
 | (new) the footprint detects real writes | `DryRunIT.theFootprintSeesRealWrites` | New |
 
+## `internal/search/*_test.go`, `index_task_test.go`, `index_batch_ordering_test.go`, `api/search_api_test.go` (ticket 33)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestIsMemoryBackpressure` (all cases) | `TypesenseExceptionTest` | Ported; a 503 is backpressure too (08 §4) |
+| `TestTransactionSchemaHasEffectiveDate`, `TestTransactionSchemaHasQueuedParentTransaction`, `TestTransactionSchemaDefaultSortField`, `TestTransactionSchemaTimeFieldsComplete`, `TestAllSchemas`, `TestCollectionConfigsInitialized` | `SearchSchemasTest` | Ported, plus the `tenant_id` facet and `<bigint>_sort` companions |
+| `TestSchemaMigrationFields` | `SearchSchemasTest.migrationAddsMissingFieldsAndRetypesInt64BigIntegers` | Ported; the retired `rate`/`sources`/`destinations` cases are not applicable (no legacy collections) |
+| `TestRequiredLegacyArrayFields`, `TestApplyLegacyArrayFields` | Not applicable: no pre-existing Blnk collections to stay compatible with | — |
+| `TestTypesenseClient_ConvertNumberField_*`, `_NormalizeTimeFields_*`, `_ProcessMetadata_*`, `TestGetDefaultValue`, `TestToMap_*` | `SearchDocumentsTest` | Ported: documents are built from typed models, so the string/float coercions become direct conversions |
+| `TestIndexBatch_*` (dependencies, dedup) | `SearchIndexerTest.testProcessIndexBatch_PrimaryTransactionRereadsPostgres`, `balancesOfTheWholeBatchAreImportedBeforeAnyTransaction` | Ported |
+| `TestProcessIndexRefresh_LedgerUsesLatestDatabaseStateRegardlessOfTaskOrder`, `TestProcessIndexRefresh_BalanceUsesWorkerTimeRead`, `TestProcessIndexBatch_RefreshBeforePrimaryRead` | `SearchIndexerTest.testProcessIndexRefresh_LedgerUsesLatestDatabaseStateRegardlessOfTaskOrder`, `IndexWorkerIT.aQueuedRefreshAbsorbsLaterRefreshesOfTheSameDocumentUntilItRuns`, `SearchIT.aMetadataUpdateRefreshesTheDocument` | Ported: every task re-reads Postgres, so no snapshot can overwrite a newer stamp |
+| `TestProcessIndexRefresh_TransactionScopeHydratesFlags` | `SearchIT.aMetadataUpdateRefreshesTheDocument` (the transaction source re-reads the row and its `parent_transaction` children) | Ported |
+| `TestProcessIndexBatch_FetchErrorDoesNotUpsertStalePrimary`, `TestProcessIndexBatch_UnknownCollectionKeepsSnapshot` | `SearchIndexerTest.aDocumentThatIsGoneIsSkippedAndTheTaskCompletes`, `aCollectionWithNoSourceYetCompletesWithoutIndexing` | Changed: tasks carry no snapshot, so a collection without a source (identities, reconciliations) completes |
+| `TestProcessIndexTask_LegacySnapshotPathUnchanged`, `TestProcessIndexBatch_CustomIndexQueuePrefixStillRereadsTransaction` | Not applicable: no snapshot tasks, no custom index-queue prefix | — |
+| `TestCreateCollection_ServerErrorIsNotSwallowed`, `TestHandleNotification_UpsertServerErrorPropagates`, `TestHandleBatchNotification_FailingDependencyStopsBatch` | `SearchIndexerTest.anOrdinaryTypesenseErrorFailsTheTasksOfThatCollection`, `aRejectedDocumentFailsOnlyTheTasksThatNeedIt`, `IndexWorkerIT.otherFailuresAreRetriedUpToTheAttemptLimitThenDropped` | Ported |
+| (new) backpressure retried every interval without counting an attempt | `IndexWorkerIT.backpressureIsRetriedEveryIntervalWithoutCountingAnAttempt`, `anOutOfMemoryAnswerIsBackpressureToo`, `SearchIndexerTest.aServiceUnavailableAnswerIsBackpressure` | New (08 §4, 09 §2) |
+| `TestSearchValidation`, `TestMultiSearchValidation` | `SearchIT.invalidSearchesAre400SrchQueryInvalid` | Changed: an unreachable Typesense is `SRCH_FAILED` (06 §3), not 400 |
+| `TestSearchWithTypesense` (search 201, multi-search 200) | `SearchIT.theSearchContractMatchesBlnk` (request bodies in `fixtures/blnk/search/`) | Ported; documents are indexed through the outbox instead of a reindex |
+| (new) cross-tenant leak: hostile `filter_by`, `$` joins, `preset`, API-key parameters (10 §5 phase 7) | `SearchIT.tenantBNeverSeesTenantADocuments`, `TypesenseScopedSearchIT.theScopedKeyAloneConfinesASearchToItsTenant`, `TenantFilterTest`, `TypesenseSearchServiceTest`, `SearchSchemasTest.noSharedCollectionReferencesAnother` | New (07 §3) |
+| (new) outbox to Typesense, sync and queued | `SearchIT.aCommittedTransactionBecomesSearchable`, `aQueuedTransactionAndItsQueueCopyAreIndexed`, `aBalanceNamingAnIdentityIsIndexed`, `identitiesAreIndexedUpdatedAndRemoved` | New (D-2) |
+| (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
+| (new) search needs the collection's own read scope too (identity PII) | `SearchIT.searchNeedsSearchReadAndTheCollectionsOwnReadScope` | New (07 §5) |
+| (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
+| `TestReindexProgressLifecycle`, `TestReindexConflictWithTypesense`, `reindex_test.go` | Ticket 34 | Pending |
+
 ## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
 
 | Go scenario | Java test | Status |
@@ -575,6 +600,36 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) dead-letter after the last attempt, `ledger.webhook.failed`, logs without secrets | `WebhookDeliveryIT.aDeliveryThatKeepsFailingIsDeadLetteredAfterTheLastAttempt` | New (08 §1, 09 §2) |
 | (new) tenant isolation of deliveries | `WebhookDeliveryIT.eachTenantsEventsGoOnlyToItsOwnUrlWithItsOwnHeadersAndSecret`, `TenantServiceIT.theWebhookTargetCarriesTheDecryptedSecretOfThatTenantOnly` | New (07 §3) |
 
+## `balance_monitor_*_test.go`, `api/balance_monitor_*_test.go`, `database/balance_monitor_*_test.go` (ticket 28)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `CheckCondition` (every operator and field), `TestCheckCondition_EqualityOperator_RealDB`, `TestBalanceMonitorEdge_EveryOperator`, `_EveryConditionField` | `MonitorConditionsTest.everyOperatorComparesTheFieldWithThePreciseValue`, `comparisonsAreExactOnHugeIntegers` | Ported; exact `BigInteger` comparison (08 §3) |
+| `MonitorPreciseValue`, `TestCreateMonitor_FractionalThreshold_RealDB`, `TestBalanceMonitor_FractionalThresholdBoundary` | `MonitorConditionsTest.thePreciseValueRoundsHalfUp`, `BalanceMonitorServiceIT.aFractionalThresholdIsRoundedHalfUpNotTruncated` | Ported; half-up (AM-8), so 0.29 x 100 is 29, where Blnk's float truncation gives 28 |
+| `NormalizeTrigger`, `TestCreateBalanceMonitor_Trigger`, `TestUpdateBalanceMonitor_Trigger`, `TestCreateMonitor_DefaultsToEdge_RealDB`, `_KeepsAnExplicitTrigger_RealDB` | `MonitorConditionsTest.aMissingTriggerIsEdge`, `anyOtherTriggerIsRefused`, `BalanceMonitorServiceIT.aMonitorIsStoredWithAMonIdAPreciseValueAndTheEdgeDefault`, `anUnknownTriggerFieldOrOperatorIsAValidationError`, `BalanceMonitorApiIT.invalidMonitorsAre400WithTheLegacyErrorsKey` | Ported |
+| `TestGetMonitor_OmitsConditionStateForLevel_RealDB`, `TestBalanceMonitor_GetEndpointsReportTriggerAndState` | `BalanceMonitorServiceIT.aLevelMonitorReportsNoConditionState`, `BalanceMonitorApiIT.aLevelMonitorHasNoConditionState` | Ported |
+| `TestUpdateMonitor_PreservesCallbackURL_RealDB`, call_back_url never serialized | `BalanceMonitorIsolationIT.anUpdateReArmsTheEdgeStateOnlyWhenWhatItWatchesChanges`, `BalanceMonitorApiIT.aMonitorIsCreatedWithItsPreciseValueAndNeverShowsItsCallbackUrl` | Ported (01 §3.5) |
+| `TestUpdateMonitor_RearmsState_RealDB`, `_KeepsStateAndTriggerWhenOnlyTheDescriptionChanges_RealDB` | `BalanceMonitorIsolationIT.anUpdateReArmsTheEdgeStateOnlyWhenWhatItWatchesChanges` | Ported |
+| `TestUpdateMonitor_*` / `TestBalanceMonitor_*OnPut*` (omitted, null and empty description; omitted field, operator, balance; precision without value; value and precision; explicit zero; SDK rename zero; unknown operator) | `BalanceMonitorServiceIT.anOmittedDescriptionIsKeptAndAnEmptyOneClearsIt`, `omittedFieldsKeepTheStoredOnes`, `aPrecisionWithoutAValueKeepsTheStoredLineAndSaysSo`, `aValueAndPrecisionRescaleTheLine`, `anExplicitZeroMovesTheLineButTheSdkRenameShapeDoesNot`, `anUpdateWithAnUnknownOperatorOrTriggerIsAValidationError`, `BalanceMonitorApiIT.putIsAPartialUpdate` | Ported (`null` counts as absent) |
+| `TestUpdateMonitor_InvalidatesBothBalancesWhenMoved`, `_InvalidatesOnceWhenTheBalanceIsUnchanged`, `TestMonitorCache_RoundTripsTheTrigger` | `BalanceMonitorServiceIT.theCacheIsEvictedOnCreateUpdateAndDeleteForEveryBalanceConcerned` | Ported; eviction after commit, key `ledger:{tenant}:monitors:{balanceId}` (ruling 9) |
+| `TestBalanceMonitor_MovedMonitorFollowsItsBalance`, `_MovedLevelMonitorStopsAlertingOnTheOldBalance`, `TestTransitionMonitorState_IgnoresAnotherBalance_RealDB` | `BalanceMonitorServiceIT.aMovedMonitorFollowsItsNewBalance`, `BalanceMonitorIsolationIT.theCasRecordsAVersionOnlyOnceAndNeverGoesBack` | Ported |
+| `TestCheckBalanceMonitors_LevelFiresEveryTime`, `TestBalanceMonitorLevel_EndToEnd` | `BalanceMonitorServiceIT.aLevelMonitorFiresOnEveryEvaluationWhileTheConditionHolds`, `BalanceMonitorApiIT.anEdgeMonitorFiresOneSignedBalanceMonitorWebhookWithTheSnapshot` | Ported |
+| `TestCheckBalanceMonitors_EdgeFiresOnceOnCrossing`, `_EdgeRearmsAndFiresAgain`, `TestBalanceMonitor_AlertCountMatchesTheLedgerWalk`, `_EdgeIsNeverNoisierThanLevel` | `BalanceMonitorServiceIT.anEdgeMonitorFiresOnceOnCrossingAndAgainOnlyAfterReArming`, `transfersAcrossTheLineFireAnEdgeMonitorOnce` | Ported (phase-4 exit: true→false→true fires twice) |
+| `TestCheckBalanceMonitors_EdgeStaleEvaluationDoesNotFire`, `TestTransitionMonitorState_VersionFence_RealDB` | `BalanceMonitorServiceIT.anOlderBalanceVersionArrivingAfterANewerOneNeverFires`, `aStaleFalseEvaluationDoesNotReArmTheMonitor`, `BalanceMonitorIsolationIT.theCasRecordsAVersionOnlyOnceAndNeverGoesBack` | Ported (phase-4 exit CAS test) |
+| `TestTransitionMonitorState_ConcurrentEvaluations_RealDB`, `TestBalanceMonitorEdge_ConcurrentTransactions` | `BalanceMonitorServiceIT.concurrentEvaluationsOfTheSameCrossingFireExactlyOnce`, `concurrentOutOfOrderEvaluationsOfOneTransitionFireExactlyOnce` | Ported (phase-4 exit CAS test) |
+| `TestBalanceMonitorEdge_MixedTriggersOnOneBalance`, `_DuplicateMonitors`, `_ManyMonitorsOnOneBalance` | `BalanceMonitorServiceIT.eachMonitorOfABalanceKeepsItsOwnState` | Ported |
+| `TestBalanceMonitorEdge_CreatedWhileConditionAlreadyHolds`, `TestBalanceMonitor_ZeroThresholdEndToEnd`, `_OverdraftThreshold` | `BalanceMonitorServiceIT.anEdgeMonitorCreatedWhileItsConditionHoldsFiresOnTheFirstWrite`, `BalanceMonitorApiIT.anEdgeMonitorFiresOneSignedBalanceMonitorWebhookWithTheSnapshot` | Ported |
+| `TestBalanceMonitorEdge_DeleteWhileTriggered` | `BalanceMonitorServiceIT.aDeletedMonitorNeverFires` | Ported |
+| `TestBalanceMonitorEdge_WebhookPayload`, `_EndToEnd` | `BalanceMonitorServiceIT.theAlertCarriesTheMonitorAndTheBalanceSnapshotButNoCallbackUrl`, `BalanceMonitorApiIT.anEdgeMonitorFiresOneSignedBalanceMonitorWebhookWithTheSnapshot` | Ported; the payload adds the triggering balance snapshot (08 §3) |
+| `TestBalanceMonitorEdge_InflightCommit`, `_BulkBatch` | `BalanceMonitorServiceIT.anInflightHoldAndItsCommitEachWriteTheirOwnEvaluations`, `aSyncTransferWritesOneMonitorEvaluationPerBalanceAsOfThatWrite`, `QueuedCoalescingIT.aCoalescedBatchWritesOneMonitorEvaluationPerBalanceAsOfTheBatchWrite` | Ported; one `MONITOR_EVAL` row per balance write (sync, worker, coalesced batch, inflight commit/void) |
+| `TestCheckBalanceMonitors_EdgeReleasesWhenTheWebhookCannotBeQueued`, `TestReleaseMonitorState*` | n/a | Not applicable: the CAS and the `balance.monitor` outbox row commit in one DB transaction (08 §3), so there is nothing to release |
+| `TestCheckBalanceMonitors_EdgeTransitionErrorDoesNotFire`, `TestTransitionMonitorState_Error` | `MonitorEvalDispatcher` (a failure rolls back and the relay retries) | Ported (no dedicated test) |
+| `TestCheckBalanceMonitors_UnsetTriggerIsLevel`, `TestMonitorCache_PreUpgradeEntryDecodesAsLevel`, `TestMonitorTriggerMigration_KeepsExistingMonitorsLevel_RealDB`, `TestBalanceMonitor_LegacyRow*`, `TestGetMonitors_ToleratesNullPrecision_RealDB` | n/a | Not applicable (no pre-trigger rows or cache entries; `trigger_type`, `precision` and `precise_value` are NOT NULL) |
+| `TestGetMonitors_ToleratesNullCallbackAndDescription_RealDB`, `TestBalanceMonitor_NullCallbackDoesNotSilenceSiblings` | `BalanceMonitorServiceIT.monitorsAreListedForTheTenantAndPerBalance` | Ported (monitors without a callback) |
+| `TestMonitorTriggerCheckConstraint_RealDB` | `V28.1` CHECK constraints | Ported (no dedicated test) |
+| (new) RLS isolation of `balance_monitors` | `BalanceMonitorIsolationIT.*` | New (10 §6, 07 §2) |
+| (new) a balance the tenant does not have is 404 `BAL_NOT_FOUND`; unknown monitor 404 `BAL_MONITOR_NOT_FOUND` | `BalanceMonitorServiceIT.aMonitorOnABalanceTheTenantDoesNotHaveIs404BalNotFound`, `anUnknownMonitorIs404BalMonitorNotFound`, `BalanceMonitorApiIT.*404*` | New (06 §3) |
+
 ## `identity_test.go`, `api/identity_test.go`, `api/identity_tokenization_api_test.go`, `internal/tokenization/tokenization_test.go` (ticket 29)
 
 | Go scenario | Java test | Status |
@@ -600,3 +655,21 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
 | (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
+
+## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestValidateHook_RetryCountBounds` "leaves an in-range retry count untouched" | `HookRulesTest.RetryCountBounds.leavesAnInRangeRetryCountUntouched` | Ported |
+| `TestValidateHook_RetryCountBounds` "caps an excessive retry count", "defaults a negative retry count" | `HookRulesTest.RetryCountBounds.refusesAnExcessiveRetryCount`, `refusesANegativeRetryCount` | Changed: out of 0–10 is 400 `HOOK_INVALID` (ticket 27), not clamped |
+| `validateHook` URL/type/timeout defaults | `HookRulesTest.*` | Ported; also: the URL must be absolute http(s), the timeout at most 60 s |
+| `TestListHooks` (all, pre, post, empty registry) | `HookServiceIT.listReturnsAllHooksOrThoseOfOneType`, `HooksControllerTest.listReturnsAllHooksOrThoseOfTheGivenType` | Ported |
+| `TestListHooks` "duplicate ID is returned once" | n/a | Not applicable (hooks are rows with a unique `hook_id`, D-5) |
+| `TestExecuteHookSignature` (signs with the secret, unsigned without) | `HookCallerTest.signsWithTheConfiguredSecretAndNamesTheHook`, `sendsNoSignatureWithoutASecret`, `HookDeliveryIT.preAndPostHooksFireForAQueuedTransactionSignedWithTheTenantSecret` | Ported; the secret is the tenant's `webhook_secret` (07 §9), not a server key |
+| `TestEnsureHookManagementAuthorized` (master allowed, API key denied) | `HooksControllerTest.theMasterKeyRegistersAHookWith201`, `anyOtherCallerIsRefusedWithMasterKeyRequired`, `aTenantAdminJwtAndAHooksScopedKeyMayManageHooks` | Ported; `tenant_admin` and `hooks:*` also allowed (07 §5) |
+| `TestRegisterHook` (invalid JSON, valid), `TestUpdateHook` (invalid JSON) | `HooksControllerTest.anUnreadableBodyIsHookInvalidInTheBareShape`, `theMasterKeyRegistersAHookWith201` | Ported (bare envelope, 06 §1) |
+| `TestGetHook` not found, `TestDeleteHook` non-existent | `HooksControllerTest.anUnknownHookIsHookNotFoundInTheBareShape`, `HookServiceIT.anUnknownHookIsHookNotFound` | Ported |
+| (new) RLS isolation of `hooks` | `HookIsolationIT.*`, `HookServiceIT.anotherTenantsHooksAreInvisible` | New (10 §6) |
+| (new) cache TTL 5 m, tenant key, eviction after commit | `HookQueueIT.*`, `HookServiceIT.everyChangeEvictsTheTenantsCacheAfterCommit`, `aChangeThatRollsBackEvictsNothing` | New (08 §2) |
+| (new) pre queued non-blocking, post via outbox in the ledger transaction | `HookEventsIT.*` | New (D-12, 03 §4) |
+| (new) per-hook timeout, retry_count, last_run/last_success, inactive and cross-tenant hooks never called | `HookCallerTest.aSlowerAnswerThanTheHooksTimeoutThrows`, `HookDeliveryIT.*`, `HookWorkerTimeoutTest.*` | New (08 §2, 07 §3) |

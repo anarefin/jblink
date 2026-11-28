@@ -10,6 +10,7 @@ import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.BalanceChecks;
+import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
 import java.util.Comparator;
@@ -38,6 +39,7 @@ public class TransactionWriter {
   private final BalanceWriteRepository balanceWrites;
   private final QueuedDebits queuedDebits;
   private final InflightTimerRecorder inflightTimers;
+  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
   public TransactionWriter(
@@ -46,6 +48,7 @@ public class TransactionWriter {
       BalanceWriteRepository balanceWrites,
       QueuedDebits queuedDebits,
       InflightTimerRecorder inflightTimers,
+      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
@@ -53,6 +56,7 @@ public class TransactionWriter {
     this.balanceWrites = balanceWrites;
     this.queuedDebits = queuedDebits;
     this.inflightTimers = inflightTimers;
+    this.searchIndex = searchIndex;
   }
 
   /** Applies {@code t} (source and destination already resolved to balance ids). */
@@ -109,8 +113,17 @@ public class TransactionWriter {
     }
     // Ticket 21: a hold's auto-void / auto-commit timers commit with it.
     inflightTimers.record(t);
+    // Ticket 33: the row and both balances are re-indexed once this commits.
+    searchIndex.transactionWritten(t.transactionId(), t.source(), t.destination());
     // Ticket 26: transaction.applied / .inflight commits with the row (D-2).
     ledgerEvents.transaction(t);
+    // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
+    ledgerEvents.monitorEvaluations(
+        t.transactionId(),
+        List.of(
+            BalanceSnapshot.of(source.getBalanceId(), source.getVersion() + 1, debited),
+            BalanceSnapshot.of(
+                destination.getBalanceId(), destination.getVersion() + 1, credited)));
     return TransactionRows.toModel(saved, t.skipQueue());
   }
 

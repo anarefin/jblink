@@ -66,4 +66,12 @@ public interface TenantService {
    * @throws IllegalStateException if a stored secret cannot be decrypted with the configured key
    */
   Optional<WebhookTarget> webhookTarget(String tenantId);
+
+  /**
+   * {@code tenantId}'s decrypted {@code webhook_secret}, which also signs its hook calls (ticket
+   * 27, 07 §9), whether or not it has a {@code webhook_url}; empty when unknown or unset.
+   *
+   * @throws IllegalStateException if the stored secret cannot be decrypted with the configured key
+   */
+  Optional<String> signingSecret(String tenantId);
 }

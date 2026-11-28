@@ -110,6 +110,10 @@ services:
       BLNK_MONITORING_DSN: ${BLNK_MONITORING_DSN:-http://jaeger:4318}
       # Jaeger takes traces only; metrics reach Prometheus by scraping /metrics.
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
+      # 08 §4 search: empty (the default) keeps it off. With `--profile search`, set
+      # BLNK_TYPESENSE_DNS=http://typesense:8108 to index into and search the typesense service.
+      BLNK_TYPESENSE_DNS: ${BLNK_TYPESENSE_DNS:-}
+      BLNK_TYPESENSE_KEY: ${TYPESENSE_API_KEY:-ledger_typesense_dev}
     ports:
       - "5001:5001"
     depends_on:

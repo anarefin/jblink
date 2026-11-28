@@ -14,6 +14,7 @@ import com.jblink.ledger.service.SiblingFailurePolicy;
 import com.jblink.ledger.service.config.CoalescingProperties;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.BalanceAmounts;
+import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.outbox.OutboxEventType;
@@ -110,6 +111,7 @@ public class QueuedBatchWriter {
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
   private final InflightTimerRecorder inflightTimers;
+  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
   public QueuedBatchWriter(
@@ -122,6 +124,7 @@ public class QueuedBatchWriter {
       IdGenerator ids,
       ApplicationEventPublisher events,
       InflightTimerRecorder inflightTimers,
+      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
@@ -133,6 +136,7 @@ public class QueuedBatchWriter {
     this.ids = ids;
     this.events = events;
     this.inflightTimers = inflightTimers;
+    this.searchIndex = searchIndex;
   }
 
   /**
@@ -223,11 +227,29 @@ public class QueuedBatchWriter {
     // Ticket 21: every INFLIGHT copy's auto-void / auto-commit timers commit with the batch.
     inflightTimers.record(leaderCopy);
     appliedCopies.forEach(inflightTimers::record);
+    // Ticket 33: every copy and its balances are re-indexed once the batch commits.
+    for (TransactionEntity row : saved) {
+      searchIndex.transactionWritten(row.getTransactionId(), row.getSource(), row.getDestination());
+    }
     // Ticket 26: transaction.applied / .inflight of every copy the batch applied.
     List<PreparedTransaction> appliedRows = new ArrayList<>();
     appliedRows.add(leaderCopy);
     appliedRows.addAll(appliedCopies);
     ledgerEvents.transactions(appliedRows);
+    // Ticket 28: one monitor evaluation per balance the batch wrote, as of the batch's write.
+    ledgerEvents.monitorEvaluations(
+        null,
+        updates.stream()
+            .map(u ->
+                BalanceSnapshot.of(
+                    u.balanceId(),
+                    u.version() + 1,
+                    new BalanceAmounts(
+                        u.creditBalance(),
+                        u.debitBalance(),
+                        u.inflightCreditBalance(),
+                        u.inflightDebitBalance())))
+            .toList());
 
     List<Long> eventIds = new ArrayList<>();
     for (PreparedTransaction copy : rejectedCopies) {
@@ -236,6 +258,8 @@ public class QueuedBatchWriter {
     if (!eventIds.isEmpty()) {
       events.publishEvent(new OutboxEventsWritten(eventIds));
     }
+    // Ticket 27: the rejected copies' POST_TRANSACTION hook rows (the applied ones came above).
+    ledgerEvents.postTransactionHooks(rejectedCopies);
 
     Transaction leaderRow = TransactionRows.toModel(saved.get(0), false);
     List<Transaction> applied = new ArrayList<>();
