@@ -2,7 +2,8 @@
 # Redis 8 (AOF everysec), MinIO, the one-shot migrate job and the ledger app (api + worker
 # profiles). Typesense is available with `--profile search`.
 #
-# The passwords below are local-development defaults; override them in a `.env` file (git-ignored).
+# The passwords below are laptop-only defaults; override them via environment variables or a
+# git-ignored `.env` file. Infrastructure ports are bound to loopback (127.0.0.1) only.
 name: jblink-ledger
 
 x-ledger-env: &ledger-env
@@ -24,7 +25,7 @@ services:
       - postgres-data:/var/lib/postgresql
       - ./ops/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d ledger"]
       interval: 5s
@@ -37,7 +38,7 @@ services:
     volumes:
       - redis-data:/data
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -55,17 +56,17 @@ services:
     volumes:
       - minio-data:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
 
   typesense:
     image: typesense/typesense:30.2
     profiles: ["search"]
-    command: ["--data-dir", "/data", "--api-key", "${TYPESENSE_API_KEY:-ledger_typesense_dev}", "--enable-cors"]
+    command: ["--data-dir", "/data", "--api-key", "${TYPESENSE_API_KEY:-ledger_typesense_dev}"]
     volumes:
       - typesense-data:/data
     ports:
-      - "8108:8108"
+      - "127.0.0.1:8108:8108"
 
   # Applies the Flyway migrations as ledger_owner, then exits. The app waits for it to succeed.
   ledger-migrate:

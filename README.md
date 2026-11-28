@@ -31,8 +31,10 @@ curl localhost:5001/          # "server running..."
 curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the database is unreachable
 ```
 
-The passwords in the compose file are local-development defaults. Override them in a git-ignored
-`.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
+The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
+The Postgres, Redis, MinIO and Typesense ports are bound to loopback (`127.0.0.1`) only, and only
+the app port 5001 is published on all interfaces. Override the defaults through environment
+variables or a git-ignored `.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
 `LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `TYPESENSE_API_KEY`.
 `docker compose down -v` deletes the volumes. Do this after changing `LEDGER_OWNER_PASSWORD`,
 because the init script only runs on an empty data directory.
