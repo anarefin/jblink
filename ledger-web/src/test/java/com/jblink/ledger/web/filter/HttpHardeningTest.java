@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -22,6 +23,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
     properties = "ledger.http.max-request-body-size=1KB")
 @Import({SecurityConfiguration.class, WebHttpConfiguration.class})
 class HttpHardeningTest {
+
+  /** The security filter chain authenticates master keys through it. */
+  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
 
   private static final int LIMIT = 1024;
 

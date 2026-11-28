@@ -162,8 +162,15 @@ Fields Blnk marks `omitempty`: `precise_amount`, `amount_string`, `source`, `des
 | `POST /api-keys` | `{name*, scopes*[], owner*, expires_at*}` | 201 ApiKey (plaintext `key` included **only** here) | 07 §4 |
 | `GET /api-keys?owner=` | — | 200 ApiKey[] (no plaintext) | |
 | `DELETE /api-keys/{id}?owner=` | — | **204** | |
+| `POST /admin/tenants` | `{name*, master_key?, webhook_url?, webhook_secret?, webhook_headers?, settings?}` | 201 `{tenant_id, name, status, master_key, created_at}` (plaintext `master_key` **only** here) | Platform admin only (07 §1) |
+| `GET /admin/tenants?limit=20&offset=0` | — | 200 Tenant[] `{tenant_id, name, status, webhook_url, webhook_secret_set, webhook_headers, settings, created_at}`, newest first | Platform admin only |
+| `GET /admin/tenants/{id}` | — | 200 Tenant, or 404 `TENANT_NOT_FOUND` | Platform admin only |
+| `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `""` clears `webhook_url`/`webhook_secret` | 200 Tenant | Platform admin only |
+| `POST /admin/tenants/{id}/rotate-master-key` | — | 200 `{master_key}`; the old key stops working at once | Platform admin only |
 | `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
 | `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
+
+Tenant responses never carry the master key (outside the 201 above) or the webhook secret, which is stored AES-256-GCM encrypted (`ledger.tenancy.at-rest-encryption-key`). A supplied `master_key` is the secret part only (16 to 72 printable ASCII characters); the key clients send is `mk_<tenant_id>_<secret>` (A-14). Until ticket 12 adds the JWT `platform_admin` role, the platform admin is `X-Platform-Key: <ledger.security.platform-admin-key>`.
 
 Hook responses use the bare error shape `{code, message, details, error_detail}` (06 §1).
 

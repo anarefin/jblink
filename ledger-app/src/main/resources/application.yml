@@ -5,6 +5,20 @@ ledger:
   http:
     # API-8: non-multipart bodies over this are refused with 413 (BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB).
     max-request-body-size: 5MB
+  datasource:
+    admin:
+      # ledger_admin (BYPASSRLS): the tenant admin API and master-key checks (07 §1). The URL
+      # defaults to spring.datasource.url.
+      username: ledger_admin
+      password: ${LEDGER_DB_ADMIN_PASSWORD:}
+  security:
+    # BLNK_SERVER_SECURE. false is honoured only under profile local, and fails start-up under prod.
+    secure: true
+    # platform-admin-key (X-Platform-Key) has no default: set LEDGER_SECURITY_PLATFORM_ADMIN_KEY.
+  tenancy:
+    # bootstrap.master-key (BLNK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
+    # at-rest-encryption-key (base64, 32 bytes) seals tenant webhook secrets.
+    master-key-bcrypt-cost: 10
 
 server:
   port: 5001

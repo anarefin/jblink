@@ -77,6 +77,15 @@ class LedgerArchitectureRulesTest {
     assertViolation(RULES.noFieldInjection(), "LeakyController.repository");
   }
 
+  @Test
+  void repositoriesAreOnlyCalledInsideATransaction() {
+    EvaluationResult result = RULES.repositoriesOnlyCalledInsideTransactions().evaluate(FIXTURES);
+    String report = String.join("\n", result.getFailureReport().getDetails());
+    assertThat(report).contains("UntransactionalService.leaky()");
+    assertThat(report).doesNotContain("UntransactionalService.fine()");
+    assertThat(report).doesNotContain("TransactionalClassService");
+  }
+
   private static void assertViolation(ArchRule rule, String offender) {
     EvaluationResult result = rule.evaluate(FIXTURES);
     assertThat(result.hasViolation()).as(rule.getDescription()).isTrue();

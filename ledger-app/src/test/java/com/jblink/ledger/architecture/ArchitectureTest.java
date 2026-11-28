@@ -47,5 +47,9 @@ class ArchitectureTest {
   static final ArchRule repositoriesOnlyUsedByServiceImpl =
       RULES.repositoriesOnlyUsedByServiceImpl();
 
+  @ArchTest
+  static final ArchRule repositoriesOnlyCalledInsideTransactions =
+      RULES.repositoriesOnlyCalledInsideTransactions();
+
   @ArchTest static final ArchRule noFieldInjection = RULES.noFieldInjection();
 }

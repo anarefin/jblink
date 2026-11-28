@@ -57,6 +57,14 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     if (redis != null && !redis.isBlank()) {
       mapRedis(redis.trim(), mapped);
     }
+    String secretKey = environment.getProperty("BLNK_SERVER_SECRET_KEY");
+    if (secretKey != null && !secretKey.isBlank()) {
+      mapped.put("ledger.tenancy.bootstrap.master-key", secretKey.trim());
+    }
+    String secure = environment.getProperty("BLNK_SERVER_SECURE");
+    if (secure != null && !secure.isBlank()) {
+      mapped.put("ledger.security.secure", secure.trim());
+    }
     String bodyMb = environment.getProperty("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB");
     if (bodyMb != null && !bodyMb.isBlank()) {
       mapped.put(

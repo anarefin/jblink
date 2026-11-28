@@ -170,8 +170,61 @@ final class LedgerArchitectureRules {
         .allowEmptyShould(true);
   }
 
+  /**
+   * 07 §2: tenant tables are touched only inside a Spring transaction, which is what binds {@code
+   * app.tenant_id}. Every method of a {@code service.impl} class that calls a repository must be
+   * {@code @Transactional}, directly or through its class. (RLS fails closed regardless.)
+   */
+  ArchRule repositoriesOnlyCalledInsideTransactions() {
+    return com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits()
+        .that()
+        .areDeclaredInClassesThat()
+        .resideInAPackage(pkg("service.impl"))
+        .should(callRepositoriesOnlyWhenTransactional(base + ".persistence.repository"))
+        .because("app.tenant_id is bound at the start of each transaction (07 §2)")
+        .allowEmptyShould(true);
+  }
+
   ArchRule noFieldInjection() {
     return GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
+  }
+
+  private static ArchCondition<JavaCodeUnit> callRepositoriesOnlyWhenTransactional(
+      String repositoryPackage) {
+    return new ArchCondition<>("call repositories only inside @Transactional") {
+      @Override
+      public void check(JavaCodeUnit unit, ConditionEvents events) {
+        if (!unit.isMethod()) {
+          return;
+        }
+        boolean callsRepository =
+            unit.getMethodCallsFromSelf().stream()
+                .anyMatch(call ->
+                    call.getTargetOwner().getPackageName().startsWith(repositoryPackage)
+                        && !call.getTargetOwner()
+                            .isAnnotatedWith(repositoryPackage + ".TouchesNoTenantTable"));
+        if (!callsRepository) {
+          return;
+        }
+        boolean transactional =
+            isTransactional(unit.getOwner().getAnnotations())
+                || isTransactional(unit.getAnnotations());
+        events.add(
+            new SimpleConditionEvent(
+                unit,
+                transactional,
+                unit.getFullName() + " calls a repository outside @Transactional"));
+      }
+    };
+  }
+
+  private static boolean isTransactional(
+      Set<? extends com.tngtech.archunit.core.domain.JavaAnnotation<?>> annotations) {
+    return annotations.stream()
+        .map(a -> a.getRawType().getName())
+        .anyMatch(n ->
+            n.equals("org.springframework.transaction.annotation.Transactional")
+                || n.equals("jakarta.transaction.Transactional"));
   }
 
   private static ArchCondition<JavaMethod> returnATypeIn(String packageName) {

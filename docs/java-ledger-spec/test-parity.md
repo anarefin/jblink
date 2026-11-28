@@ -34,3 +34,15 @@ scenario whose mechanism the Java design removes on purpose.
 | `body over the limit cannot be fully read` | `HttpHardeningTest.bodyOverTheLimitIsRejectedBeforeTheController`, `RequestSizeLimitFilterTest.aChunkedBodyOverTheLimitCannotBeFullyRead`, `HttpHardeningIT.anOversizedBodyIsRefusedWith413BeforeAuthentication` | Ported |
 | `multipart uploads are not capped by this middleware` | `HttpHardeningTest.multipartUploadsAreNotCappedByThisFilter` | Ported |
 | `non-positive limit disables the cap` | `RequestSizeLimitFilterTest.aNonPositiveLimitDisablesTheCap` | Ported |
+
+## `api/middleware/auth.go`, master-key branch (ticket 03)
+
+Blnk's single global master key becomes a per-tenant `mk_<tenant_id>_<secret>` (D-8, A-14), so these
+are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go` belong to ticket 04.
+
+| Scenario | Java test | Status |
+|---|---|---|
+| Missing key is 401 | `TenantAdminAndAuthIT.badCredentialsGetBlnkStyleAuthErrors` | New (`AUTH_MISSING_API_KEY`) |
+| Wrong master key is 401 | `TenantAdminAndAuthIT.badCredentialsGetBlnkStyleAuthErrors`, `TenantServiceIT.masterKeyAuthenticationRefusesBadKeysAndSuspendedTenants` | New (`AUTH_INVALID_API_KEY`) |
+| `BLNK_SERVER_SECURE=false` skips auth | `SecureModeTest`, `InsecureLocalModeIT` | Ported, restricted to profile `local` (07 §4.1) |
+| Tenant isolation (RLS) | `TenantIsolationIT` | New (07 §2, 10 §4) |

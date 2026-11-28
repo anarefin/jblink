@@ -25,6 +25,19 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
+  void mapsTheServerSecretKeyOntoTheBootstrapMasterKeyAndSecureFlag() {
+    StandardEnvironment env =
+        environment(
+            Map.of("BLNK_SERVER_SECRET_KEY", "blnk-secret-key-1", "BLNK_SERVER_SECURE", "false"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.tenancy.bootstrap.master-key"))
+        .isEqualTo("blnk-secret-key-1");
+    assertThat(env.getProperty("ledger.security.secure")).isEqualTo("false");
+  }
+
+  @Test
   void splitsPostgresDsnIntoJdbcUrlAndCredentials() {
     StandardEnvironment env =
         environment(

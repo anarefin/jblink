@@ -1,0 +1,68 @@
+package com.jblink.ledger.security.filter;
+
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.security.config.ErrorEnvelopeWriter;
+import com.jblink.ledger.security.context.LedgerAuthentication;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Optional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Binds the authenticated tenant into {@link TenantContext} once per request, around the rest of
+ * the chain and the controller (07 §2). An authenticated caller with no tenant (the platform admin)
+ * outside {@code /admin/**} gets 401 {@code AUTH_MISSING_PRINCIPAL} (07 §1).
+ */
+public final class TenantBindingFilter extends OncePerRequestFilter {
+
+  static final String MISSING_PRINCIPAL = "no tenant could be resolved for this request";
+
+  private final ErrorEnvelopeWriter errors;
+
+  public TenantBindingFilter(ErrorEnvelopeWriter errors) {
+    this.errors = errors;
+  }
+
+  @Override
+  protected void doFilterInternal(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (!(authentication instanceof LedgerAuthentication caller)) {
+      chain.doFilter(request, response);
+      return;
+    }
+    Optional<String> tenant = caller.tenantId();
+    if (tenant.isEmpty()) {
+      if (isAdminPath(request)) {
+        chain.doFilter(request, response);
+      } else {
+        errors.reject(request, response, ErrorCode.AUTH_MISSING_PRINCIPAL, MISSING_PRINCIPAL);
+      }
+      return;
+    }
+    try {
+      TenantContext.callAs(
+          tenant.get(),
+          () -> {
+            chain.doFilter(request, response);
+            return null;
+          });
+    } catch (IOException | ServletException | RuntimeException | Error e) {
+      throw e;
+    } catch (Throwable e) {
+      throw new ServletException(e);
+    }
+  }
+
+  static boolean isAdminPath(HttpServletRequest request) {
+    String path = request.getRequestURI().substring(request.getContextPath().length());
+    return path.equals("/admin") || path.startsWith("/admin/");
+  }
+}

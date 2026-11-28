@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
@@ -22,6 +23,9 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(LedgerErrorController.class)
 @Import({SecurityConfiguration.class, WebHttpConfiguration.class})
 class LedgerErrorControllerTest {
+
+  /** The security filter chain authenticates master keys through it. */
+  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
 
   @Autowired MockMvcTester mvc;
 

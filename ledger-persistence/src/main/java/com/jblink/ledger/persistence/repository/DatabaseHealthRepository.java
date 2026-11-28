@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 /** Database reachability probe behind {@code GET /health} (Blnk {@code cmd/server.go:180-202}). */
 @Repository
+@TouchesNoTenantTable
 public class DatabaseHealthRepository {
 
   private static final Logger log = LoggerFactory.getLogger(DatabaseHealthRepository.class);

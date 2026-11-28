@@ -19,6 +19,9 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @Import(SecurityConfiguration.class)
 class RootControllerTest {
 
+  /** The security filter chain authenticates master keys through it. */
+  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
+
   @Autowired MockMvcTester mvc;
 
   @MockitoBean HealthService healthService;
