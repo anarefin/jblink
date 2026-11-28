@@ -7,10 +7,14 @@ dependencies {
     implementation(project(":ledger-web"))
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    implementation("io.micrometer:micrometer-tracing-bridge-otel")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
+    // JDBC spans (09 §2).
+    runtimeOnly(libs.datasource.micrometer)
     testImplementation(project(":ledger-test-support"))
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation(libs.rest.assured)
+    testImplementation("io.opentelemetry:opentelemetry-sdk-trace")
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {

@@ -31,6 +31,25 @@ curl localhost:5001/          # "server running..."
 curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the database is unreachable
 ```
 
+### Observability (09 §2, §5)
+
+```sh
+curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics  # Prometheus scrape
+curl localhost:5001/actuator/health/readiness   # db, redis (+ typesense when search is on)
+BLNK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d  # Jaeger UI on :16686
+docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :3000
+```
+
+- `/metrics` (alias of `/actuator/prometheus`) needs `ledger.security.metrics-bearer-token`
+  (`BLNK_METRICS_BEARER_TOKEN`). Without one, secure mode answers 403 `AUTH_METRICS_DISABLED`.
+- Metric names start with `ledger.`; build them with `LedgerMetrics` (`ledger-service`). The `tenant`
+  tag is dropped unless `ledger.metrics.tenant-tag-enabled=true`.
+- Spans (HTTP, JDBC) are always created with W3C propagation. `BLNK_ENABLE_OBSERVABILITY`
+  (`management.tracing.export.otlp.enabled`) exports them over OTLP/HTTP to `BLNK_MONITORING_DSN`
+  (a base URL; `/v1/traces` is appended).
+- Outside profile `local`, logs are ECS JSON with the MDC keys `request_id`, `tenant_id`,
+  `principal`, `trace_id` and `span_id`. Never log credentials, PII or identity request bodies.
+
 The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
 The Postgres, Redis, MinIO and Typesense ports are bound to loopback (`127.0.0.1`) only, and only
 the app port 5001 is published on all interfaces. Override the defaults through environment
