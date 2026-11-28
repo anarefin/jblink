@@ -191,6 +191,13 @@ ledger:
     schema-attempts: 5
     schema-retry-backoff: 2s
     refresh-dedup-ttl: 1h
+    reindex:
+      # 08 §4 reindex (ticket 34): POST /search/reindex and --ledger.command=reindex rebuild the
+      # documents from Postgres; a job still running after timeout stops as failed. With
+      # auto-on-startup the leader that migrated the schema fills an empty Typesense once when
+      # Postgres has data. Progress: ledger:{tenant}:reindex:progress.
+      timeout: 30m
+      auto-on-startup: true
   recovery:
     # 04 §6 stuck-transaction recovery, leader-elected on worker instances (ledger:lock:job:recovery):
     # every interval, per tenant, up to batch-size QUEUED rows older than stuck-threshold with no

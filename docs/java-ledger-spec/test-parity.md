@@ -529,7 +529,22 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
 | (new) search needs the collection's own read scope too (identity PII) | `SearchIT.searchNeedsSearchReadAndTheCollectionsOwnReadScope` | New (07 §5) |
 | (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
-| `TestReindexProgressLifecycle`, `TestReindexConflictWithTypesense`, `reindex_test.go` | Ticket 34 | Pending |
+| `TestReindexProgressLifecycle` | `SearchReindexIT.progressIsNotFoundBeforeTheFirstStartAndAvailableAfter`, `SearchReindexControllerTest` (202/404/200), `SearchReindexerIT.noProgressBeforeTheFirstReindex` | Ported (ticket 34) |
+| `TestReindexConflictWithTypesense` | `SearchReindexIT.twoConcurrentStartsGiveOne202AndOne409`, `SearchReindexerIT.twoConcurrentStartsStartOneJobAndTheOtherSeesItsProgress`, `SearchReindexControllerTest.aStartWhileOneRunsIs409WithTheRunningProgress` | Ported; the conflict is per scope (tenant, or all tenants), claimed atomically in Redis |
+| `TestNewReindexService_ClampsBatchSize` | `SearchReindexerIT.aMissingBatchSizeMeansOneThousand`, `SearchReindexControllerTest.noBodyOrNoBatchSizeUsesTheDefault` | Ported |
+| `TestGetProgress_ReturnsCopy` | Not applicable: progress is a JSON value in Redis, read fresh each time | — |
+| `TestStartReindex_HappyPath` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes`, `SearchReindexIT.droppedCollectionsAreRefilledWithIdenticalContent` (10 §4 E2E) | Changed: collections are never dropped (they are shared by tenants); the job ensures they exist and upserts |
+| `TestStartReindex_DataSourceFailureMarksFailed`, `TestStartReindex_TypesenseDownFails`, `TestStartReindex_FallbackAbortsWhenTypesenseIsDown` | `SearchReindexerIT.anUnreachableTypesenseFailsTheJob` | Ported |
+| `TestStartReindex_RejectedDocumentIsRecordedNotFatal` | `SearchReindexerIT.aRefusedDocumentIsRecordedWithoutFailingTheJob` | Ported |
+| `TestRetryWithMemoryBackpressurePausesAndResumes`, `TestStartReindex_PausesOnOutOfMemoryThenResumes` | `SearchReindexerIT.memoryBackpressurePausesTheJobUntilTypesenseRecovers` | Ported |
+| `TestRetryWithMemoryBackpressureRespectsContextCancellation` | `SearchReindexerIT.aJobPastItsTimeoutStopsAsFailed` | Changed: the bound is the 30 min job timeout (08 §4) |
+| `TestStartReindex_IndexesPagesInChunks` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes` (batch 2) | Ported |
+| `TestStartReindex_BulkFailureFallsBackToSingleDocuments` | Not ported: an import answers per document, so refused documents are recorded individually without a fallback | — |
+| `TestShouldReindex`, `TestTryReindexIfNeeded_NilArgsAreSafe` | `SearchReindexIT.anEmptyTypesenseIsFilledAtStartUp` | Ported; runs on the leader that migrated the schema |
+| (new) tenant isolation of progress and documents (07 §3) | `SearchReindexIT.aTenantsReindexTouchesNeitherAnotherTenantsDocumentsNorProgress`, `SearchReindexerIT.oneTenantsReindexNeitherBlocksNorShowsInAnothersProgress` | New |
+| (new) platform admin all-tenants reindex (08 §4) | `SearchReindexIT.thePlatformAdminReindexesEveryTenant`, `SearchReindexerIT.anAllTenantsReindexReadsEveryTenantUnderItsOwnContext`, `SearchReindexControllerTest.thePlatformAdminStartsAndWatchesTheAllTenantsReindex` | New |
+| (new) `reindex` CLI (09 §5) | `SearchReindexIT.theReindexCommandRefillsATenantAndFailsForAnUnknownOne`, `ReindexCommandTest` | New |
+| (new) reindex while search is disabled: 503 `SRCH_FAILED` | `SearchReindexControllerTest.bothEndpointsAre503WhileSearchIsDisabled`, `SearchDisabledIT.reindexEndpointsAnswer503SrchFailed` | New (08 §4) |
 
 ## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
 

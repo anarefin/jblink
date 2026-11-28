@@ -164,6 +164,12 @@ As built (ticket 11):
 - Collections: `ledgers`, `balances`, `transactions`, `reconciliations`, `identities`.
 - **Tenant isolation:** the server **always** appends `&& tenant_id:=<tenant>` to `filter_by`. Clients cannot override this (07 §3).
 
+As built (ticket 34):
+- `POST /search/reindex` needs `search:write`, `GET /search/reindex` `search:read`. A tenant caller reindexes and watches its own tenant; the platform admin (`X-Platform-Key`, no tenant) the all-tenants scope, a separate scope. `batch_size` absent, non-positive or unreadable means 1000.
+- 409 body: the standard envelope (`error` = `"A reindex operation is already in progress"`, `error_detail.details` = the progress) plus a top-level `progress`, as in Blnk.
+- Progress: `{status: in_progress|completed|failed, phase, total_records, processed_records, errors?, started_at, completed_at?, paused, pause_reason?, paused_at?, batch_size}`. It is kept in Redis under `ledger:{tenant}:reindex:progress` (`ledger:reindex:all:progress` for all tenants). The job never drops a collection (they are shared); it ensures they exist and upserts. Refused documents are recorded in `errors` (ids only); memory backpressure pauses it; the timeout (`ledger.search.reindex.timeout`, 30 min) or any other failure stops it as `failed`.
+- CLI: `--ledger.command=reindex [--tenant=<id>] [--batch-size=<n>]` waits and exits non-zero unless the job completed.
+
 ## 11. Reconciliation
 | Method & path | Request | Success |
 |---|---|---|

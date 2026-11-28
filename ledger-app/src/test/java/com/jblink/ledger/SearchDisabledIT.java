@@ -69,6 +69,20 @@ class SearchDisabledIT {
         .body("error_detail.code", equalTo("SRCH_FAILED"));
   }
 
+  // 08 §4, ticket 34.
+  @Test
+  void reindexEndpointsAnswer503SrchFailed() {
+    as().body("{}")
+        .post("/search/reindex")
+        .then()
+        .statusCode(503)
+        .body("error_detail.code", equalTo("SRCH_FAILED"));
+    as().get("/search/reindex")
+        .then()
+        .statusCode(503)
+        .body("error_detail.code", equalTo("SRCH_FAILED"));
+  }
+
   @Test
   void indexEventsAreWrittenAndCompleteWithoutIndexing() {
     String ledger =
