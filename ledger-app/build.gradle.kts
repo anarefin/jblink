@@ -10,7 +10,7 @@ dependencies {
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     testImplementation(project(":ledger-test-support"))
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testImplementation("io.rest-assured:rest-assured")
+    testImplementation(libs.rest.assured)
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {

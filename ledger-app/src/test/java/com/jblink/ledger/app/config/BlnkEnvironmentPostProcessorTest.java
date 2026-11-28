@@ -1,0 +1,141 @@
+package com.jblink.ledger.app.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.SpringApplication;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
+
+class BlnkEnvironmentPostProcessorTest {
+
+  private final BlnkEnvironmentPostProcessor processor = new BlnkEnvironmentPostProcessor();
+
+  @Test
+  void mapsBlnkServerPortOntoServerPort() {
+    StandardEnvironment env = environment(Map.of("BLNK_SERVER_PORT", "6001"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("server.port")).isEqualTo("6001");
+  }
+
+  @Test
+  void splitsPostgresDsnIntoJdbcUrlAndCredentials() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_DATA_SOURCE_DNS",
+                "postgres://ledger_app:p%40ss:word@db.internal:5433/blnk?sslmode=disable"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("spring.datasource.url"))
+        .isEqualTo("jdbc:postgresql://db.internal:5433/blnk?sslmode=disable");
+    assertThat(env.getProperty("spring.datasource.username")).isEqualTo("ledger_app");
+    assertThat(env.getProperty("spring.datasource.password")).isEqualTo("p@ss:word");
+  }
+
+  @Test
+  void acceptsPostgresqlSchemeAndDefaultPort() {
+    StandardEnvironment env =
+        environment(Map.of("BLNK_DATA_SOURCE_DNS", "postgresql://u@localhost/blnk"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("spring.datasource.url"))
+        .isEqualTo("jdbc:postgresql://localhost:5432/blnk");
+    assertThat(env.getProperty("spring.datasource.username")).isEqualTo("u");
+    assertThat(env.containsProperty("spring.datasource.password")).isFalse();
+  }
+
+  @Test
+  void rejectsANonPostgresDsnWithoutEchoingIt() {
+    StandardEnvironment env =
+        environment(Map.of("BLNK_DATA_SOURCE_DNS", "mysql://root:topsecret@db/blnk"));
+
+    assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+        .hasMessageContaining("BLNK_DATA_SOURCE_DNS")
+        .hasMessageNotContaining("topsecret");
+  }
+
+  @Test
+  void mapsBareRedisAddressOntoRedisUrl() {
+    StandardEnvironment env = environment(Map.of("BLNK_REDIS_DNS", "redis:6379"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("spring.data.redis.url")).isEqualTo("redis://redis:6379");
+  }
+
+  @Test
+  void keepsRedisUrlWithSchemeAndTls() {
+    StandardEnvironment env = environment(Map.of("BLNK_REDIS_DNS", "rediss://:pw@cache:6380/0"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("spring.data.redis.url")).isEqualTo("rediss://:pw@cache:6380/0");
+  }
+
+  @Test
+  void severalRedisAddressesBecomeClusterNodes() {
+    StandardEnvironment env = environment(Map.of("BLNK_REDIS_DNS", "r1:6379, r2:6379"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("spring.data.redis.cluster.nodes")).isEqualTo("r1:6379,r2:6379");
+    assertThat(env.containsProperty("spring.data.redis.url")).isFalse();
+  }
+
+  @Test
+  void nativeEnvironmentVariablesTakePrecedence() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_SERVER_PORT", "6001",
+                "SERVER_PORT", "7001",
+                "BLNK_REDIS_DNS", "legacy:6379",
+                "SPRING_DATA_REDIS_URL", "redis://native:6379"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("server.port")).isEqualTo("7001");
+    assertThat(env.getProperty("spring.data.redis.url")).isEqualTo("redis://native:6379");
+  }
+
+  @Test
+  void blnkVariablesOverrideApplicationYamlDefaults() {
+    StandardEnvironment env = environment(Map.of("BLNK_SERVER_PORT", "6001"));
+    env.getPropertySources()
+        .addLast(new MapPropertySource("application.yml", Map.of("server.port", "5001")));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("server.port")).isEqualTo("6001");
+  }
+
+  @Test
+  void addsNothingWhenNoBlnkVariablesAreSet() {
+    StandardEnvironment env = environment(Map.of());
+    int before = env.getPropertySources().size();
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getPropertySources().size()).isEqualTo(before);
+  }
+
+  private static StandardEnvironment environment(Map<String, String> variables) {
+    StandardEnvironment env = new StandardEnvironment();
+    Map<String, Object> source = new HashMap<>(variables);
+    env.getPropertySources()
+        .replace(
+            StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+            new SystemEnvironmentPropertySource(
+                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source));
+    return env;
+  }
+}

@@ -7,4 +7,6 @@ dependencies {
     api("org.testcontainers:testcontainers-postgresql")
     api("org.testcontainers:testcontainers-junit-jupiter")
     api("org.postgresql:postgresql")
+    api("org.flywaydb:flyway-core")
+    api("org.flywaydb:flyway-database-postgresql")
 }
