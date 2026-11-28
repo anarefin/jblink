@@ -111,9 +111,16 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     }
   }
 
-  /** 09 §1.1: the balance-lock wait and lease (04 §2). */
+  /**
+   * 09 §1.1: the balance-lock wait and lease (04 §2), and the worker-path queued-debit check (the
+   * sync path always checks, D-14).
+   */
   private static void mapTransaction(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String queuedChecks = environment.getProperty("BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS");
+    if (queuedChecks != null && !queuedChecks.isBlank()) {
+      mapped.put("ledger.transaction.enable-queued-checks", queuedChecks.trim());
+    }
     for (Map.Entry<String, String> e :
         Map.of(
                 "BLNK_TRANSACTION_LOCK_DURATION", "ledger.transaction.lock-duration",
