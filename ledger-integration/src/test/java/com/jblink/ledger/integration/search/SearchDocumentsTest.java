@@ -20,6 +20,29 @@ class SearchDocumentsTest {
 
   static final Instant CREATED = Instant.parse("2026-01-02T03:04:05.678Z");
 
+  // Item 18: a reconciliation run carries Blnk's fields, epoch times and its tenant; an unfinished
+  // run's completed_at defaults to 0 (required in the schema).
+  @Test
+  void aReconciliationHasItsCountsAndEpochTimes() {
+    Instant started = Instant.parse("2026-11-28T10:00:00Z");
+    Map<String, Object> doc =
+        SearchDocuments.reconciliation(
+            new com.jblink.ledger.service.model.Reconciliation(
+                "recon_1", "upload_1", "in_progress", 2, 3, false, started, null),
+            "tnt_a");
+
+    assertThat(doc)
+        .containsEntry("id", "recon_1")
+        .containsEntry("reconciliation_id", "recon_1")
+        .containsEntry("upload_id", "upload_1")
+        .containsEntry("status", "in_progress")
+        .containsEntry("matched_transactions", 2)
+        .containsEntry("unmatched_transactions", 3)
+        .containsEntry("started_at", started.getEpochSecond())
+        .containsEntry("completed_at", 0L)
+        .containsEntry(TenantFilter.FIELD, "tnt_a");
+  }
+
   @Test
   void aLedgerCarriesItsTenantAndAnEpochCreatedAt() {
     Map<String, Object> doc =

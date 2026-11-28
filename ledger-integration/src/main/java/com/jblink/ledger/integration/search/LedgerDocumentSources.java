@@ -9,6 +9,7 @@ import com.jblink.ledger.common.filter.SortOrder;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
+import com.jblink.ledger.service.ReconciliationService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.domain.SearchCollections;
 import com.jblink.ledger.service.model.Transaction;
@@ -18,9 +19,10 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The {@link SearchDocumentSource}s of ledgers, balances and transactions, reading through the
- * services (so under RLS in the bound tenant). A transaction refresh also re-reads the rows whose
- * {@code parent_transaction} is the id, because a metadata update stamps them too (05 §9).
+ * The {@link SearchDocumentSource}s of ledgers, balances, identities, reconciliations and
+ * transactions, reading through the services (so under RLS in the bound tenant). A transaction
+ * refresh also re-reads the rows whose {@code parent_transaction} is the id, because a metadata
+ * update stamps them too (05 §9).
  */
 final class LedgerDocumentSources {
 
@@ -47,6 +49,15 @@ final class LedgerDocumentSources {
         SearchCollections.IDENTITIES,
         (id, refresh) ->
             one(() -> SearchDocuments.identity(identities.get(id), TenantContext.require())));
+  }
+
+  /** Item 18: a reconciliation run, as {@code GET /reconciliation/{id}} reads it. */
+  static SearchDocumentSource reconciliations(ReconciliationService reconciliations) {
+    return source(
+        SearchCollections.RECONCILIATIONS,
+        (id, refresh) ->
+            one(() ->
+                SearchDocuments.reconciliation(reconciliations.get(id), TenantContext.require())));
   }
 
   static SearchDocumentSource transactions(TransactionQueryService transactions) {

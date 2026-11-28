@@ -40,6 +40,12 @@ public class SearchReindexConfiguration {
   }
 
   @Bean
+  SearchReindexSource reconciliationReindexSource(
+      com.jblink.ledger.service.ReconciliationService reconciliations) {
+    return ReindexSources.reconciliations(reconciliations);
+  }
+
+  @Bean
   SearchReindexSource transactionReindexSource(TransactionQueryService transactions) {
     return ReindexSources.transactions(transactions);
   }

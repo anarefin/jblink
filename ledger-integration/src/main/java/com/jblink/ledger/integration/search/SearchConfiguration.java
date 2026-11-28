@@ -57,6 +57,12 @@ public class SearchConfiguration {
   }
 
   @Bean
+  SearchDocumentSource reconciliationSearchDocuments(
+      com.jblink.ledger.service.ReconciliationService reconciliations) {
+    return LedgerDocumentSources.reconciliations(reconciliations);
+  }
+
+  @Bean
   SearchDocumentSource transactionSearchDocuments(TransactionQueryService transactions) {
     return LedgerDocumentSources.transactions(transactions);
   }

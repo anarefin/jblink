@@ -1,5 +1,6 @@
 package com.jblink.ledger.service;
 
+import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.InstantExternalRecord;
 import com.jblink.ledger.service.model.Reconciliation;
 import com.jblink.ledger.service.model.StartReconciliation;
@@ -41,4 +42,10 @@ public interface ReconciliationService {
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code RECON_NOT_FOUND}
    */
   Reconciliation get(String reconciliationId);
+
+  /**
+   * A page of the bound tenant's runs, oldest first, for the search reindex (08 §4, item 18);
+   * {@code withCount} also returns the total.
+   */
+  FilteredPage<Reconciliation> list(int limit, int offset, boolean withCount);
 }
