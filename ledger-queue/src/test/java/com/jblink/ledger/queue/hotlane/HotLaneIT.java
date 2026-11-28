@@ -61,12 +61,18 @@ import org.springframework.context.annotation.Import;
     properties = {
       "spring.flyway.enabled=false",
       "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.queue.number-of-queues=4",
+      "ledger.queue.number-of-queues=" + HotLaneIT.PARTITIONS,
       "ledger.queue.hot-lane.enabled=true",
       "ledger.queue.hot-lane.pair-ttl=7s"
     })
 @Import({LedgerContainersConfiguration.class, HotLaneIT.Meters.class})
 class HotLaneIT {
+
+  /**
+   * More partitions than the other queue ITs use (4), and every source here hashes past them, so
+   * no partition worker of another cached context applies these tasks behind the test's back.
+   */
+  static final int PARTITIONS = 9;
 
   @Autowired HotPairs pairs;
   @Autowired LockContentionListener contention;
@@ -142,7 +148,7 @@ class HotLaneIT {
   // Ticket 15's lock-contention hook feeds the pair's counter (ledger.hotpairs.contention.total).
   @Test
   void lockFailuresOfQueuedTasksCountAgainstTheirPair() {
-    String src = balance();
+    String src = source();
     String dst = balance();
     Transaction parent = queue(src, dst);
     TransactionTask task = taskOn(parent);
@@ -161,16 +167,16 @@ class HotLaneIT {
   // TestAssignQueueLaneDefaultsToNormal.
   @Test
   void aNormalPairIsEnqueuedToItsPartition() {
-    String src = balance();
+    String src = source();
     Transaction parent = queue(src, balance());
 
-    assertThat(laneOf(parent)).isEqualTo(Partitions.stream(Partitions.of(src, 4)));
+    assertThat(laneOf(parent)).isEqualTo(Partitions.stream(Partitions.of(src, PARTITIONS)));
   }
 
   // TestResolveQueueLanePromotesOnlyAfterNormalDrain, then TestEnqueue_HotLaneRoutingAndLookup.
   @Test
   void aPromotingPairMovesToTheHotLaneOnlyOnceItsPartitionBacklogIsDone() {
-    String src = balance();
+    String src = source();
     String dst = balance();
     String pair = HotPairs.pairKey(src, dst, "USD");
     Transaction first = queue(src, dst);
@@ -179,7 +185,7 @@ class HotLaneIT {
     }
 
     Transaction second = queue(src, dst);
-    String partition = Partitions.stream(Partitions.of(src, 4));
+    String partition = Partitions.stream(Partitions.of(src, PARTITIONS));
     assertThat(laneOf(second)).isEqualTo(partition);
     assertThat(pairs.state(tenant, pair)).isEqualTo(HotPairs.State.PROMOTING);
 
@@ -200,7 +206,7 @@ class HotLaneIT {
   // Cooling down: contention stopped, so the pair drains its hot backlog, then returns.
   @Test
   void aHotPairWithoutContentionCoolsDownThroughItsHotBacklog() {
-    String src = balance();
+    String src = source();
     String dst = balance();
     String pair = HotPairs.pairKey(src, dst, "USD");
     pairs.activateHot(tenant, pair);
@@ -215,7 +221,7 @@ class HotLaneIT {
     processor.process(taskOn(hot));
     processor.process(taskOn(behind));
     Transaction after = queue(src, dst);
-    assertThat(laneOf(after)).isEqualTo(Partitions.stream(Partitions.of(src, 4)));
+    assertThat(laneOf(after)).isEqualTo(Partitions.stream(Partitions.of(src, PARTITIONS)));
     assertThat(pairs.state(tenant, pair)).isEqualTo(HotPairs.State.NORMAL);
   }
 
@@ -223,7 +229,7 @@ class HotLaneIT {
   // second instance waits for the lease.
   @Test
   void theHotLaneIsConsumedByOneInstanceAtATime() {
-    String src = balance();
+    String src = source();
     String dst = balance();
     pairs.activateHot(tenant, HotPairs.pairKey(src, dst, "USD"));
     Transaction one = queue(src, dst);
@@ -287,7 +293,7 @@ class HotLaneIT {
   }
 
   private @Nullable String findLane(String parentId) {
-    for (int p = 0; p <= 4; p++) {
+    for (int p = 0; p <= PARTITIONS; p++) {
       String stream = Partitions.stream(p);
       if (entry(stream, parentId).isPresent()) {
         return stream;
@@ -336,6 +342,16 @@ class HotLaneIT {
                 null,
                 null,
                 Map.of())));
+  }
+
+  /** A balance whose partition no other test context consumes. */
+  private String source() {
+    while (true) {
+      String id = balance();
+      if (Partitions.of(id, PARTITIONS) > 4) {
+        return id;
+      }
+    }
   }
 
   private String balance() {

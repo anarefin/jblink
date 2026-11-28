@@ -191,6 +191,7 @@ abstract class CoalescingSupport {
     private boolean allowOverdraft;
     private boolean atomic;
     private boolean inflight;
+    private @Nullable Instant expiresAt;
 
     Txn(String amount, String source, String destination) {
       this.amount = amount;
@@ -215,6 +216,11 @@ abstract class CoalescingSupport {
 
     Txn inflight() {
       inflight = true;
+      return this;
+    }
+
+    Txn expiresAt(Instant value) {
+      expiresAt = value;
       return this;
     }
 
@@ -245,7 +251,7 @@ abstract class CoalescingSupport {
           skipQueue,
           null,
           null,
-          null,
+          expiresAt,
           null,
           Map.of());
     }

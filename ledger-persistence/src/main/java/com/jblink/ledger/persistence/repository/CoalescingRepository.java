@@ -38,13 +38,13 @@ public class CoalescingRepository {
 
   /**
    * Siblings a batch may admit: pending, not a split leg or refund ({@code parent_transaction} is
-   * null), not atomic, not inflight, not scheduled, in the leader's currency, created after it.
+   * null), not atomic, not scheduled, in the leader's currency, created after it.
    */
   private static final String ELIGIBLE =
       PENDING
           + """
 
-          AND t.parent_transaction IS NULL AND t.atomic = FALSE AND t.inflight = FALSE
+          AND t.parent_transaction IS NULL AND t.atomic = FALSE
           AND t.scheduled_for IS NULL AND t.currency = :currency
           AND t.transaction_id <> :leader
           AND (t.created_at, t.id) > (CAST(:createdAt AS timestamptz), :leaderRowId)\

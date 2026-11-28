@@ -11,15 +11,19 @@ import org.springframework.transaction.annotation.Transactional;
  * 04 §3.5 step 2 in a read-only transaction of the bound tenant (Blnk {@code
  * buildQueuedCoalescingBatch}): the leader's QUEUED siblings, trying the scopes same pair, same
  * source, then same destination, and keeping the first that finds any. Siblings share the leader's
- * currency and are not atomic, inflight, scheduled or split legs. They are only candidates: the
- * batch re-checks them under the lock.
+ * currency and are not atomic, scheduled or split legs. They are only candidates: the batch
+ * re-checks them under the lock.
  */
 @Service
 @Transactional(readOnly = true)
 public class QueuedBatchReader {
 
-  /** The siblings found and the scope that found them; empty siblings when none did. */
-  public record Candidates(CoalescingRepository.Scope scope, List<TransactionEntity> siblings) {}
+  /**
+   * The siblings found and the scope that found them; empty siblings when none did.
+   *
+   * @param scope {@code pair}, {@code source} or {@code destination}
+   */
+  public record Candidates(String scope, List<TransactionEntity> siblings) {}
 
   private final CoalescingRepository repository;
 
@@ -43,9 +47,9 @@ public class QueuedBatchReader {
               leader.getCreatedAt(),
               limit);
       if (!siblings.isEmpty()) {
-        return new Candidates(scope, siblings);
+        return new Candidates(scope.tag(), siblings);
       }
     }
-    return new Candidates(last, List.of());
+    return new Candidates(last.tag(), List.of());
   }
 }

@@ -109,6 +109,7 @@ public class QueuedBatchWriter {
   private final CoalescingProperties properties;
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
+  private final InflightTimerRecorder inflightTimers;
 
   public QueuedBatchWriter(
       TransactionRepository transactions,
@@ -118,7 +119,8 @@ public class QueuedBatchWriter {
       QueuedDebits queuedDebits,
       CoalescingProperties properties,
       IdGenerator ids,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      InflightTimerRecorder inflightTimers) {
     this.transactions = transactions;
     this.coalescing = coalescing;
     this.outbox = outbox;
@@ -127,6 +129,7 @@ public class QueuedBatchWriter {
     this.properties = properties;
     this.ids = ids;
     this.events = events;
+    this.inflightTimers = inflightTimers;
   }
 
   /**
@@ -201,13 +204,22 @@ public class QueuedBatchWriter {
       throw new NothingToCoalesce();
     }
 
-    balances.write(coalescing);
+    List<CoalescingRepository.BalanceUpdate> updates = balances.updates();
+    if (coalescing.updateBalances(updates).size() != updates.size()) {
+      throw new ConflictException(
+          ErrorCode.GEN_CONFLICT,
+          "Optimistic locking failure: a balance of the coalesced batch was updated by another"
+              + " transaction");
+    }
 
     List<TransactionEntity> rows = new ArrayList<>();
     rows.add(TransactionRows.toEntity(leaderCopy));
     appliedCopies.forEach(c -> rows.add(TransactionRows.toEntity(c)));
     rejectedCopies.forEach(c -> rows.add(TransactionRows.toEntity(c)));
     List<TransactionEntity> saved = transactions.saveAllAndFlush(rows);
+    // Ticket 21: every INFLIGHT copy's auto-void / auto-commit timers commit with the batch.
+    inflightTimers.record(leaderCopy);
+    appliedCopies.forEach(inflightTimers::record);
 
     List<Long> eventIds = new ArrayList<>();
     for (PreparedTransaction copy : rejectedCopies) {
@@ -436,8 +448,8 @@ public class QueuedBatchWriter {
       return b;
     }
 
-    /** Writes every changed balance, version-checked; a stale one fails the batch. */
-    void write(CoalescingRepository repository) {
+    /** The version-checked writes of every changed balance, in balance id order. */
+    List<CoalescingRepository.BalanceUpdate> updates() {
       Map<String, CoalescingRepository.BalanceUpdate> updates = new TreeMap<>();
       for (String id : changed) {
         BalanceEntity b = Objects.requireNonNull(loaded.get(id));
@@ -455,13 +467,7 @@ public class QueuedBatchWriter {
       }
       List<CoalescingRepository.BalanceUpdate> ordered = new ArrayList<>(updates.values());
       ordered.sort(Comparator.comparing(CoalescingRepository.BalanceUpdate::balanceId));
-      Set<String> written = repository.updateBalances(ordered);
-      if (written.size() != ordered.size()) {
-        throw new ConflictException(
-            ErrorCode.GEN_CONFLICT,
-            "Optimistic locking failure: a balance of the coalesced batch was updated by another"
-                + " transaction");
-      }
+      return ordered;
     }
   }
 }

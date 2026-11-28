@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
  * on the single-transaction path, which gives the leader its own ticket 15 outcome. Off when {@code
  * ledger.transaction.enable-coalescing=false} (D-6).
  *
- * <p>Inflight transactions are not coalesced, so ticket 20's inflight handling stays on one path.
+ * <p>An inflight member becomes an INFLIGHT copy with its ticket 21 timers, as on the single path.
  */
 @Component
 public class QueuedBatchApplier {
@@ -74,7 +74,6 @@ public class QueuedBatchApplier {
     return parent.getStatus() == TransactionStatus.QUEUED
         && parent.getParentTransaction() == null
         && !parent.isAtomic()
-        && !parent.isInflight()
         && parent.getScheduledFor() == null
         && parent.getSource() != null
         && parent.getDestination() != null
@@ -174,7 +173,7 @@ public class QueuedBatchApplier {
     log.info(
         "coalesced batch of {} ({} scope) led by {}",
         written.size(),
-        candidates.scope().tag(),
+        candidates.scope(),
         task.transactionId());
     return Optional.of(TaskOutcome.applied(leaderCopy));
   }
@@ -183,7 +182,7 @@ public class QueuedBatchApplier {
     log.info(
         "coalescing failed open ({}, {} scope, {} candidates); applying the leader alone",
         reason,
-        candidates.scope().tag(),
+        candidates.scope(),
         candidates.siblings().size());
     result("failure");
     return Optional.empty();

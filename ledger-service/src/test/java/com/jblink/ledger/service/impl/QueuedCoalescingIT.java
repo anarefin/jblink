@@ -141,21 +141,62 @@ class QueuedCoalescingIT extends CoalescingSupport {
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(-1000));
   }
 
-  // TestCanCoalesceQueuedOriginal_Coverage: atomic and inflight rows never join, nor follow.
+  // TestCanCoalesceQueuedOriginal_Coverage: an atomic row never joins.
   @Test
-  void atomicAndInflightSiblingsAreNotCoalesced() {
+  void anAtomicSiblingIsNotCoalesced() {
     String src = balance();
     String dst = balance();
     Transaction leader = queue(txn("1", src, dst).allowOverdraft());
     Transaction atomic = queue(txn("1", src, dst).allowOverdraft().atomic());
-    Transaction inflight = storeLike(leader, "USD", true); // ticket 20 opens inflight to the API
 
     process(leader);
 
     assertThat(copyStatus(atomic)).isNull();
-    assertThat(copyStatus(inflight)).isNull();
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(100));
     assertThat(process(atomic).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+  }
+
+  // Tickets 20 and 21 in a batch: an inflight sibling is held (an INFLIGHT copy, inflight sums)
+  // and its expiry timer event commits with the batch, as on the single path.
+  @Test
+  void anInflightSiblingIsHeldWithItsTimerInTheBatch() {
+    String src = balance();
+    String dst = balance();
+    java.time.Instant expiry = java.time.Instant.parse("2031-01-01T00:00:00Z");
+    Transaction leader = queue(txn("1", src, dst).allowOverdraft());
+    Transaction hold = queue(txn("2", src, dst).allowOverdraft().inflight().expiresAt(expiry));
+
+    process(leader);
+
+    Transaction copy = byReference(hold.reference() + "_q");
+    assertThat(copy.status()).isEqualTo(TransactionStatus.INFLIGHT);
+    assertThat(get(dst).inflightCreditBalance()).isEqualTo(BigInteger.valueOf(200));
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(100));
+    assertThat(timerEvents(copy.transactionId()))
+        .containsExactly(copy.transactionId() + ":expiry|void|" + expiry);
+    assertThat(process(hold).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+  }
+
+  /** {@code task_id|action|due_at} of the INFLIGHT_TIMER outbox rows of {@code transactionId}. */
+  private static List<String> timerEvents(String transactionId) {
+    String sql =
+        "SELECT (payload->>'task_id') || '|' || (payload->>'action') || '|' || (payload->>'due_at')"
+            + " FROM ledger.outbox_events WHERE event_type = 'INFLIGHT_TIMER'"
+            + " AND payload->>'transaction_id' = ?";
+    try (java.sql.Connection c =
+            com.jblink.ledger.testsupport.LedgerContainers.superuserConnection();
+        java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+      ps.setString(1, transactionId);
+      List<String> rows = new ArrayList<>();
+      try (java.sql.ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          rows.add(rs.getString(1));
+        }
+      }
+      return rows;
+    } catch (java.sql.SQLException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   // 03 §14, ticket 15: a sibling that fails its funds check is rejected on its own; the others
