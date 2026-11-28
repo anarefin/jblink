@@ -47,6 +47,7 @@ RequestIdFilter → RequestSizeLimitFilter → RateLimitFilter (Bucket4j) → Se
 Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
 - **Generation:** 32 random bytes from `SecureRandom`, base64url-encoded. The stored record holds `key_prefix` (the first 16 characters) and `key_hash` (bcrypt cost 10–12). The plaintext is returned only at creation.
 - **Lookup:** find candidates by `key_prefix` using the SECURITY DEFINER function, then run `BCrypt.matches`. Check `is_revoked` and `expires_at`. Cache the verified key under `apikey:{prefix}` for 5 minutes (Redisson `RMapCache`). Evict the cache on revoke.
+  - *As built (ticket 04):* one Redisson string bucket per key, `ledger:apikey:{prefix}` (the global `ledger:` prefix of ruling 9), TTL 5 minutes. The entry holds the key's id, tenant, owner, scopes, expiry and a SHA-256 digest of the key (never the plaintext or the bcrypt hash), so a hit is checked without bcrypt. Revocation replaces the entry with a 5-minute tombstone after commit, so a verification racing the revoke cannot re-cache the key.
 - `last_used_at` is updated asynchronously, batched or debounced to at most once a minute per key.
 - **Master key** (per tenant): compared in constant time (`MessageDigest.isEqual`) against the bcrypt hash or an HMAC of the secret. It grants all scopes in its tenant.
 - **Key management rules:**

@@ -1,7 +1,7 @@
 package com.jblink.ledger.web.advice;
 
+import static com.jblink.ledger.web.TestCallers.user;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.security.config.SecurityConfiguration;
@@ -30,6 +30,8 @@ class LedgerExceptionHandlerTest {
 
   /** The security filter chain authenticates master keys through it. */
   @MockitoBean com.jblink.ledger.service.TenantService tenantService;
+
+  @MockitoBean com.jblink.ledger.service.ApiKeyService apiKeyService;
 
   @Autowired MockMvcTester mvc;
 
