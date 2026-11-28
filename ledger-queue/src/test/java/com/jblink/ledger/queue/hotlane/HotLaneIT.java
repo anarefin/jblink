@@ -180,6 +180,8 @@ class HotLaneIT {
     String dst = balance();
     String pair = HotPairs.pairKey(src, dst, "USD");
     Transaction first = queue(src, dst);
+    // Enqueued (after commit) before the pair heats up, so it sits on the partition.
+    assertThat(laneOf(first)).isEqualTo(Partitions.stream(Partitions.of(src, PARTITIONS)));
     for (int i = 0; i < 3; i++) {
       pairs.recordContention(tenant, pair);
     }
