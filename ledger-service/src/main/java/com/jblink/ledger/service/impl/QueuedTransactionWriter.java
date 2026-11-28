@@ -48,13 +48,16 @@ public class QueuedTransactionWriter {
   private final OutboxEventRepository outbox;
   private final OutboxProperties outboxProperties;
   private final ApplicationEventPublisher events;
+  private final LedgerEvents ledgerEvents;
 
   public QueuedTransactionWriter(
       TransactionRepository transactions,
       BalanceRepository balances,
       OutboxEventRepository outbox,
       OutboxProperties outboxProperties,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      LedgerEvents ledgerEvents) {
+    this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.balances = balances;
     this.outbox = outbox;
@@ -145,6 +148,8 @@ public class QueuedTransactionWriter {
             task.transactionId(),
             withPair(payload(task, partitionBalanceId, parent.scheduledFor()), parent),
             outboxProperties.maxAttempts());
+    // Ticket 26: transaction.queued / .scheduled, after the ENQUEUE event of the same commit.
+    ledgerEvents.transaction(parent);
     return new Written(TransactionRows.toModel(saved, false), eventId);
   }
 
