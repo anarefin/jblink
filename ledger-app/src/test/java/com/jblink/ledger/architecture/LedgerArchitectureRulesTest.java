@@ -89,6 +89,11 @@ class LedgerArchitectureRulesTest {
     assertThat(report).doesNotContain("TransactionalClassService");
   }
 
+  @Test
+  void errorsAreTranslatedByTheOneAdviceOnly() {
+    assertViolation(RULES.singleErrorAdvice(), "StrayErrorAdvice");
+  }
+
   private static void assertViolation(ArchRule rule, String offender) {
     EvaluationResult result = rule.evaluate(FIXTURES);
     assertThat(result.hasViolation()).as(rule.getDescription()).isTrue();

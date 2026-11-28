@@ -4,6 +4,7 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.service.HookService;
 import com.jblink.ledger.service.model.HookType;
+import com.jblink.ledger.web.advice.ErrorShape;
 import com.jblink.ledger.web.dto.request.HookRequest;
 import com.jblink.ledger.web.dto.response.HookResponse;
 import com.jblink.ledger.web.mapper.HookMapper;
@@ -26,9 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Hooks (05 §12, 08 §2; port of Blnk {@code api/hooks.go}). Only the tenant master key, a {@code
  * tenant_admin} JWT or an API key with {@code hooks:*} gets here (ScopeMatrix, 07 §5); errors use
- * the bare shape ({@link HookErrorAdvice}, 06 §1).
+ * the bare shape ({@link ErrorShape.Shape#BARE}, 06 §1).
  */
 @RestController
+@ErrorShape(ErrorShape.Shape.BARE)
 @RequestMapping("/hooks")
 public class HooksController {
 

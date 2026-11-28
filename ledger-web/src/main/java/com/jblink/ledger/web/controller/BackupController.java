@@ -1,6 +1,7 @@
 package com.jblink.ledger.web.controller;
 
 import com.jblink.ledger.service.BackupService;
+import com.jblink.ledger.web.advice.ErrorShape;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
  * answer the JSON string {@code "backup successful"}, as Blnk does.
  */
 @RestController
+@ErrorShape(ErrorShape.Shape.NESTED)
 public class BackupController {
 
   static final String SUCCESSFUL = "\"backup successful\"";

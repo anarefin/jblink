@@ -52,4 +52,6 @@ class ArchitectureTest {
       RULES.repositoriesOnlyCalledInsideTransactions();
 
   @ArchTest static final ArchRule noFieldInjection = RULES.noFieldInjection();
+
+  @ArchTest static final ArchRule singleErrorAdvice = RULES.singleErrorAdvice();
 }
