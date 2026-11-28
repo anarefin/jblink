@@ -317,7 +317,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestInflightCommitRejectsNonPositivePreciseAmount` | `InflightTransactionsIT.aNonPositivePreciseAmountIsRefused` | Ported |
 | `api/inflight_reference_test.go` (all seven) | `InflightTransactionsIT.aRepeatedCommitReferenceIsReplayed`, `aReusedReferenceWithAnotherAmountIs409`, `distinctReferencesBothApply`, `aQueuedRepeatOfASettledReferenceIsAnsweredSynchronously`, `aQueuedReuseWithAnotherAmountIs409`, `concurrentRepeatsApplyOnce`, `aRepeatedVoidReferenceIsReplayed` | Ported |
 | `TestInflightCommit_QueuedByDefault` | `InflightTransactionsIT.aCommitIsQueuedByDefault` | Ported |
-| `TestInflightCommit_QueuedMultiSourceParent`, `_QueuedMultiDestinationParent` | `InflightTransactionsIT.aQueuedCommitOfASplitParentIsAccepted`, `InflightServiceIT.anActionOnASplitSettlesEveryLeg` | Ported; `_QueuedBulkBatchParent` is ticket 24 |
+| `TestInflightCommit_QueuedMultiSourceParent`, `_QueuedMultiDestinationParent` | `InflightTransactionsIT.aQueuedCommitOfASplitParentIsAccepted`, `InflightServiceIT.anActionOnASplitSettlesEveryLeg` | Ported; `_QueuedBulkBatchParent` in ticket 24 (below) |
 | `TestRunInflightActionByParent_PartialCommitIdempotent` | `InflightServiceIT.aRedeliveredQueuedPartialCommitAppliesOnce` | Ported |
 | (new) N identical commits with one reference | `InflightServiceIT.concurrentIdenticalCommitsApplyOnce`, `aQueuedActionAndASyncRepeatOfItsReferenceApplyOnce` | New (10 §4) |
 | (new) outbox rows and metrics per commit/void | `InflightServiceIT.commitsAndVoidsWriteTheirOutboxRowsAndAreCounted` | New (09 §2) |
@@ -462,3 +462,19 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) a batch failed by the worker mid-request applies no later sync item; failed after its last item it is rolled back | `BulkTransactionServiceIT.aMixedAtomicBatchAppliesNoSyncItemOnceAQueuedItemFailed`, `aBatchFailedAfterItsLastItemIsRolledBack` | New |
 | (new) a failed-batch mark that cannot be saved never reports success | `BulkTransactionServiceIT.aMarkThatCannotBeSavedIsReportedAsAnIncompleteRollback` | New |
 | (new) an acceptance failure of a queued atomic batch rejects its queued items | `BulkTransactionServiceIT.anAcceptanceFailureOfAQueuedAtomicBatchRejectsItsQueuedItems` | New |
+
+## `transaction_inflight_bulk_test.go`, `api/transaction_bulk_inflight_test.go`, `api/inflight_queue_test.go` bulk-parent case (ticket 24)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestClassifyInflightError` (all cases) | `BulkInflightServiceIT.aMixedCommitBatchReportsEveryItemAndSettlesTheValidOnes`, `aMixedVoidBatchReportsEveryItem`, `aLockedItemIsReportedWhileTheOthersSucceed` | Ported as observed codes: the code comes from `ErrorCode` (`BulkInflightCode.failure`), not from the message (D-3) |
+| `TestBulkInflightUpdate_InputValidation` | `BulkInflightServiceIT.anEmptyOrOversizedRequestIsRefusedAndActsOnNothing` | Ported (also 101 items, BK-7) |
+| `TestBulkVoidInflight_RejectsEmptyList`, `_RejectsOversizedList`, `_RejectsMalformedJSON`, `TestBulkCommitInflight_RejectsEmptyList`, `_RejectsOversizedList` | `BulkInflightTransactionsIT.emptyOversizedAndMalformedRequestsAre400` | Ported |
+| `queueBulkInflight` (QUEUED, ALREADY_QUEUED) | `BulkInflightServiceIT.queuedModeQueuesEachItemAndReportsTheAlreadyQueuedOnes`, `BulkInflightTransactionsIT.aQueuedVoidBatchReportsQueuedAndAlreadyQueued` | Ported |
+| `TestInflightCommit_QueuedBulkBatchParent` | `BulkInflightTransactionsIT.aQueuedCommitOfABulkBatchIdIsAccepted`, `BulkInflightServiceIT.aBulkBatchIdVoidsEveryInflightLegOnTheQueuedPath` | Ported (IF-10) |
+| `InflightWorker` amount on a parent (`transaction_inflight.go`) | `BulkInflightServiceIT.anAmountWithABulkBatchIdIsCommittedOnEveryLeg` | Ported: the one amount is committed on every leg; a leg that cannot take it is skipped (ticket 20's multi-leg rule) where Blnk answers an error after committing the others |
+| (new) bulk-parent commit and void with skip_queue | `BulkInflightServiceIT.aBulkBatchIdCommitsEveryInflightLeg`, `BulkInflightTransactionsIT.aBulkBatchIdIsCommittedAndThenHasNothingLeftToVoid`, `aBulkBatchIdIsVoided` | New (IF-10) |
+| (new) Money bounds per item, dry_run refused | `BulkInflightTransactionsIT.aBadAmountOrADryRunRefusesTheWholeRequest` | New; dry_run is ticket 25 |
+| (new) tenant scoping | `BulkInflightServiceIT.anotherTenantsHoldIsNotFound` | New (07 §2) |
+| (new) expiry timer racing a bulk void or commit | `BulkInflightServiceIT.anExpiryTimerRacingABulkVoidAppliesOnce`, `anExpiryTimerRacingABulkCommitAppliesOnce` | New (ticket 21 x 24) |
+| (new) pool of 4-16 workers capped by the JDBC pool | `BulkInflightPropertiesTest` | New (04 §9) |

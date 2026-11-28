@@ -176,6 +176,12 @@ Port of `transaction_inflight.go`.
 | IF-11 | **Auto-expiry:** at `inflight_expiry_date` the remainder is voided. **Auto-commit:** at `inflight_commit_date` the remainder is committed. Both are delayed Redisson tasks (04 §5). Non-retryable failures (for example, already voided) are acknowledged, not retried |
 | IF-12 | **Bulk inflight:** `POST /transactions/inflight/bulk/{commit\|void}`, at most 100 items. Runs on a bounded pool of 4–16 workers. Per-item result codes: `NOT_FOUND`, `ALREADY_VOIDED`, `ALREADY_COMMITTED`, `NOT_INFLIGHT`, `INVALID_AMOUNT`, `LOCKED`, `INTERNAL_ERROR`, `QUEUED`, `ALREADY_QUEUED` |
 
+**As built (ticket 24):**
+- IF-10: a `bulk_…` id names every INFLIGHT leg whose `parent_transaction` is the batch (and the queue copies of its QUEUED items), as any parent does (ticket 20). Each leg follows the single-action rules; an `amount` or `precise_amount` is committed on **every** leg (Blnk `InflightWorker`), converted with each leg's precision; a leg that cannot take it is skipped while the others settle (Blnk answers an error after committing them).
+- IF-12: each item is one single action without a reference (its own action lock, balance locks, DB transaction, child, outbox rows and `ledger.inflight.commit.total`/`.void.total`). Codes come from the error code: `TXN_NOT_FOUND`→`NOT_FOUND`, `TXN_ALREADY_VOIDED`, `TXN_ALREADY_COMMITTED`, `TXN_NOT_INFLIGHT`, `TXN_INVALID_AMOUNT`/`TXN_COMMIT_AMOUNT_EXCEEDED`→`INVALID_AMOUNT`, `GEN_RESOURCE_LOCKED`→`LOCKED`, anything else `INTERNAL_ERROR`. Queued mode: `queued`/`QUEUED`, or `ALREADY_QUEUED` when an action is pending; both count as succeeded. An id of another tenant is `NOT_FOUND`.
+- Pool (04 §9): `ledger.bulk.inflight.workers` (8, 4–16) per request, and at most `ledger.bulk.inflight.max-concurrent` (16, capped at the Hikari pool size) items per node at once. Metric `ledger.inflight.bulk.items.total{action,result}`.
+- The request is refused whole (400) when it has 0 or more than 100 items, an item has no id, or a commit amount fails the single-commit checks (`Money.isBounded` first; `transactions[i]: …`, `details.index`). `dry_run` is refused with 400 until ticket 25.
+
 ## 8. Refunds (`POST /refund-transaction/{id}`)
 Port of `transaction_refunds.go`.
 
