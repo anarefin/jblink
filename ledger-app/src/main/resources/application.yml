@@ -128,6 +128,13 @@ ledger:
       leader-lease: 10s
     # 08 §1: consumers of ledger:q:webhook per worker (BLNK_QUEUE_WEBHOOK_CONCURRENCY).
     webhook-concurrency: 20
+    # 08 §3, 04 §9 balance monitors (ticket 28): every balance write commits a MONITOR_EVAL outbox
+    # row with the balance as of that write; the relay evaluates its monitors, at most concurrency
+    # at once per instance (a delivery waiting longer than acquire-timeout is retried). Monitors
+    # are cached under ledger:{tenant}:monitors:{balanceId} for 5m, evicted on change.
+    monitor:
+      concurrency: 32
+      acquire-timeout: 5s
   # 08 §1, 07 §9 webhooks (ticket 26): every catalogued event is a WEBHOOK outbox row committed with
   # its change; the relay renders {event, data} and adds it to ledger:q:webhook; worker consumers
   # POST it to the tenant's webhook_url with its webhook_headers, X-Blnk-Timestamp and

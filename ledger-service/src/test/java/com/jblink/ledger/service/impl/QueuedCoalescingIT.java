@@ -86,6 +86,43 @@ class QueuedCoalescingIT extends CoalescingSupport {
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(888));
   }
 
+  // Ticket 28 (03 §4 step 9): a coalesced batch writes one MONITOR_EVAL row per balance it wrote,
+  // carrying the amounts and version of that single batch write.
+  @Test
+  void aCoalescedBatchWritesOneMonitorEvaluationPerBalanceAsOfTheBatchWrite() {
+    String src = balance();
+    String dst = balance();
+    Transaction leader = queue(txn("5.55", src, dst).allowOverdraft());
+    queue(txn("3.33", src, dst).allowOverdraft());
+
+    process(leader);
+
+    assertThat(monitorEvaluations(src)).containsExactly("2|-888|888");
+    assertThat(monitorEvaluations(dst)).containsExactly("2|888|0");
+  }
+
+  /** {@code version|balance|debit_balance} of the MONITOR_EVAL rows of {@code balanceId}. */
+  private static List<String> monitorEvaluations(String balanceId) {
+    String sql =
+        "SELECT (payload->>'version') || '|' || (payload->>'balance') || '|'"
+            + " || (payload->>'debit_balance') FROM ledger.outbox_events"
+            + " WHERE event_type = 'MONITOR_EVAL' AND aggregate_id = ? ORDER BY id";
+    try (java.sql.Connection c =
+            com.jblink.ledger.testsupport.LedgerContainers.superuserConnection();
+        java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+      ps.setString(1, balanceId);
+      List<String> rows = new ArrayList<>();
+      try (java.sql.ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          rows.add(rs.getString(1));
+        }
+      }
+      return rows;
+    } catch (java.sql.SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   // TestTryRecordQueuedTransactionBatchSkipsWithoutSiblingTransactions.
   @Test
   void aLeaderWithoutSiblingsIsAppliedAlone() {

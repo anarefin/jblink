@@ -3,7 +3,9 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.service.config.OutboxProperties;
+import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.WebhookEvents;
+import com.jblink.ledger.service.model.BalanceMonitor;
 import com.jblink.ledger.service.model.MetadataUpdated;
 import com.jblink.ledger.service.outbox.OutboxEventType;
 import com.jblink.ledger.service.outbox.OutboxEventsWritten;
@@ -12,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -48,6 +51,13 @@ public class LedgerEvents {
 
   static final String LEDGER_AGGREGATE = "ledger";
   static final String IDENTITY_AGGREGATE = "identity";
+
+  /**
+   * Ticket 28: monitor evaluations and alerts get their own aggregate type, so a failing one never
+   * holds back a balance's ENQUEUE events (ordered on {@code balance}).
+   */
+  static final String MONITOR_AGGREGATE = "balance_monitor";
+
   static final String EVENT = "event";
 
   private final OutboxEventRepository outbox;
@@ -140,6 +150,63 @@ public class LedgerEvents {
                 event + ":" + eventId,
                 payload,
                 properties.maxAttempts())));
+  }
+
+  /**
+   * Ticket 28 (08 §3, 03 §4 step 9): one {@code MONITOR_EVAL} row per balance a commit wrote,
+   * carrying its amounts and {@code version} as of that write, so the relay evaluates its monitors
+   * against exactly that balance. The dedup key {@code <balance>:<version>} names the write.
+   *
+   * @param transactionId the row the write applied, when there is a single one (for tracing)
+   */
+  public List<Long> monitorEvaluations(
+      @Nullable String transactionId, List<BalanceSnapshot> balances) {
+    if (balances.isEmpty()) {
+      return List.of();
+    }
+    List<Long> written = new ArrayList<>(balances.size());
+    for (BalanceSnapshot b : balances) {
+      Map<String, Object> payload = new LinkedHashMap<>(b.toMap());
+      if (transactionId != null) {
+        payload.put("transaction_id", transactionId);
+      }
+      written.add(
+          outbox.insert(
+              OutboxEventType.MONITOR_EVAL.name(),
+              MONITOR_AGGREGATE,
+              b.balanceId(),
+              b.balanceId() + ":" + b.version(),
+              payload,
+              properties.maxAttempts()));
+    }
+    return publish(written);
+  }
+
+  /**
+   * Ticket 28: {@code balance.monitor} for a monitor that fired on {@code balance}, written in the
+   * evaluation's transaction (the edge CAS commits with it, 08 §3). The body is frozen here: the
+   * monitor (never its {@code call_back_url}) plus the balance snapshot that triggered it. Dedup
+   * {@code balance.monitor:<monitor>:<balance version>}.
+   */
+  public long balanceMonitor(BalanceMonitor monitor, BalanceSnapshot balance) {
+    Map<String, Object> payload = payload(WebhookEvents.BALANCE_MONITOR);
+    payload.put("monitor_id", monitor.monitorId());
+    payload.put("balance_id", balance.balanceId());
+    payload.put("data", BalanceMonitorJson.webhookData(monitor, balance));
+    return publish(
+            List.of(
+                outbox.insert(
+                    OutboxEventType.WEBHOOK.name(),
+                    MONITOR_AGGREGATE,
+                    monitor.monitorId(),
+                    WebhookEvents.BALANCE_MONITOR
+                        + ":"
+                        + monitor.monitorId()
+                        + ":"
+                        + balance.version(),
+                    payload,
+                    properties.maxAttempts())))
+        .getFirst();
   }
 
   private long transactionRow(PreparedTransaction row) {

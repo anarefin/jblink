@@ -10,6 +10,7 @@ import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.BalanceChecks;
+import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
 import java.util.Comparator;
@@ -116,6 +117,13 @@ public class TransactionWriter {
     searchIndex.transactionWritten(t.transactionId(), t.source(), t.destination());
     // Ticket 26: transaction.applied / .inflight commits with the row (D-2).
     ledgerEvents.transaction(t);
+    // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
+    ledgerEvents.monitorEvaluations(
+        t.transactionId(),
+        List.of(
+            BalanceSnapshot.of(source.getBalanceId(), source.getVersion() + 1, debited),
+            BalanceSnapshot.of(
+                destination.getBalanceId(), destination.getVersion() + 1, credited)));
     return TransactionRows.toModel(saved, t.skipQueue());
   }
 

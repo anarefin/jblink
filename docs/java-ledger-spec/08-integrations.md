@@ -34,6 +34,7 @@ Port of `internal/hooks/`, with D-5 and D-12.
 Port of `balance.go:79-172` and `database/balance.go:1469`.
 - **Evaluation:** after each committed balance write, through the `MONITOR_EVAL` outbox events (D-2). Blnk evaluates in a goroutine with a pool of 32.
 - The monitors for a balance are cached as `monitors:{tenant}:{balanceId}` (TTL 5 m) and evicted on monitor create, update or delete.
+  - As built (ticket 28, ruling 9) the key is `ledger:{tenant}:monitors:{balanceId}`. Each `MONITOR_EVAL` row carries the balance's amounts and `version` as of the write (dedup key `<balanceId>:<version>`, aggregate type `balance_monitor`); the dispatcher runs at most `ledger.queue.monitor.concurrency` (32) evaluations at once.
 - **Condition:** `compare(balance.<field>, precise_value, operator)`, evaluated on BigInteger values.
 - **`level` trigger:** fires `balance.monitor` every time the condition holds.
 - **`edge` trigger:** fires only on a false→true transition. This is a compare-and-swap:
