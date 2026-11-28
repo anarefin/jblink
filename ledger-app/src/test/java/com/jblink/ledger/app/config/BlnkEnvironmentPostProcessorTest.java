@@ -119,6 +119,34 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
+  void mapsMaxRequestBodySizeInMegabytes() {
+    StandardEnvironment env = environment(Map.of("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB", "10"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.http.max-request-body-size")).isEqualTo("10MB");
+  }
+
+  @Test
+  void mapsMaxUploadSizeOntoTheMultipartLimits() {
+    StandardEnvironment env = environment(Map.of("BLNK_SERVER_MAX_UPLOAD_SIZE_MB", " 512 "));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("spring.servlet.multipart.max-file-size")).isEqualTo("512MB");
+    assertThat(env.getProperty("spring.servlet.multipart.max-request-size")).isEqualTo("512MB");
+  }
+
+  @Test
+  void rejectsANonNumericSize() {
+    StandardEnvironment env = environment(Map.of("BLNK_SERVER_MAX_UPLOAD_SIZE_MB", "lots"));
+
+    assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("BLNK_SERVER_MAX_UPLOAD_SIZE_MB");
+  }
+
+  @Test
   void addsNothingWhenNoBlnkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());
     int before = env.getPropertySources().size();

@@ -25,6 +25,21 @@ class ApplicationDefaultsTest {
   }
 
   @Test
+  void requestAndUploadSizeLimitsDefaultTo5And256Megabytes() throws IOException {
+    PropertySource<?> yaml =
+        new YamlPropertySourceLoader()
+            .load("application", new ClassPathResource("application.yml"))
+            .getFirst();
+
+    assertThat(String.valueOf(yaml.getProperty("ledger.http.max-request-body-size")))
+        .isEqualTo("5MB");
+    assertThat(String.valueOf(yaml.getProperty("spring.servlet.multipart.max-file-size")))
+        .isEqualTo("256MB");
+    assertThat(String.valueOf(yaml.getProperty("spring.servlet.multipart.max-request-size")))
+        .isEqualTo("256MB");
+  }
+
+  @Test
   void noConnectionDefaultsAreShippedSoTheyMustBeConfigured() throws IOException {
     PropertySource<?> yaml =
         new YamlPropertySourceLoader()

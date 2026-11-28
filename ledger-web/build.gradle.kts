@@ -9,4 +9,5 @@ dependencies {
     annotationProcessor(libs.mapstruct.processor)
     testImplementation(project(":ledger-test-support"))
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 }
