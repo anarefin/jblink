@@ -127,9 +127,10 @@ class BulkTransactionsIT {
         .body("error", nullValue())
         .body("errors.'transactions[0]'", containsString("not supported in a bulk request"));
 
-    bulk(Map.of("dry_run", true, "transactions", List.of(item(src, dst, 10))))
+    // A dry run is held to the same rules: an invalid item is still 400 (ticket 25).
+    bulk(Map.of("dry_run", true, "transactions", List.of(split)))
         .statusCode(400)
-        .body("error", containsString("dry_run"));
+        .body("errors.'transactions[0]'", containsString("not supported in a bulk request"));
     balanceOf(dst).body("balance", equalTo(0));
   }
 

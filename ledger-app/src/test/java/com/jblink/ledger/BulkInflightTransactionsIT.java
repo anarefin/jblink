@@ -173,9 +173,9 @@ class BulkInflightTransactionsIT {
   }
 
   // Money bounds and the single-commit amount rules apply to each item; one bad item refuses the
-  // whole request and nothing is acted on. dry_run waits for ticket 25.
+  // whole request and nothing is acted on, dry run or not (ticket 25).
   @Test
-  void aBadAmountOrADryRunRefusesTheWholeRequest() {
+  void aBadAmountRefusesTheWholeRequestDryRunOrNot() {
     String h = hold();
     as().body(
             "{\"skip_queue\":true,\"transactions\":[{\"transaction_id\":\""
@@ -203,11 +203,18 @@ class BulkInflightTransactionsIT {
         .then()
         .statusCode(400)
         .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"));
-    as().body(Map.of("transaction_ids", List.of(h), "skip_queue", true, "dry_run", true))
-        .post("/transactions/inflight/bulk/void")
+    as().body(
+            Map.of(
+                "skip_queue",
+                true,
+                "dry_run",
+                true,
+                "transactions",
+                List.of(Map.of("transaction_id", h, "amount", -1))))
+        .post("/transactions/inflight/bulk/commit")
         .then()
         .statusCode(400)
-        .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"));
+        .body("error_detail.code", equalTo("TXN_INVALID_AMOUNT"));
     as().get("/transactions/" + h).then().body("status", equalTo("INFLIGHT"));
     balanceOf(src).body("balance", equalTo(0)).body("inflight_balance", equalTo(-10_000));
   }

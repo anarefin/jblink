@@ -48,7 +48,7 @@ import org.springframework.stereotype.Service;
 public class RefundServiceImpl implements RefundService {
 
   static final String REFUND_METRIC = "ledger.refund.total";
-  static final String DRY_RUN_UNSUPPORTED = "dry_run is not supported for refunds yet";
+  static final String DRY_RUN_REFUSED = "a dry run is previewed, never refunded";
 
   private final RefundTargets targets;
   private final TransactionPreparer preparer;
@@ -85,8 +85,8 @@ public class RefundServiceImpl implements RefundService {
   public Transaction refund(RefundRequest request) {
     String tenant = tenant();
     if (request.dryRun()) {
-      // Ticket 25 (03 §10) previews the reversal here; never refund for real on a dry run.
-      throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_UNSUPPORTED);
+      // DryRunService previews dry runs (03 §10); never refund for real on one.
+      throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_REFUSED);
     }
     MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, request.transactionId());
     try {

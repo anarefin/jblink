@@ -3,12 +3,13 @@ package com.jblink.ledger.web.controller;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.service.BulkInflightService;
+import com.jblink.ledger.service.DryRunService;
 import com.jblink.ledger.service.model.BulkInflightItem;
 import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.web.dto.request.BulkInflightCommitRequest;
 import com.jblink.ledger.web.dto.request.BulkInflightVoidRequest;
-import com.jblink.ledger.web.dto.response.BulkInflightResponse;
 import com.jblink.ledger.web.mapper.BulkInflightMapper;
+import com.jblink.ledger.web.mapper.PreviewMapper;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -22,37 +23,36 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code POST /transactions/inflight/bulk/{commit|void}} (05 §5, 03 §7 IF-12), a port of Blnk
  * {@code BulkCommitInflight} and {@code BulkVoidInflight} ({@code api/transactions.go:838,910}).
  * The size (1–100, BK-7) and every item are checked before anything is acted on; then 200 with one
- * result per item, whatever the items' outcomes. Scope: {@code transactions:write} (07 §5).
+ * result per item, whatever the items' outcomes; with {@code dry_run}, 200 with one preview per
+ * item. Scope: {@code transactions:write} (07 §5).
  */
 @RestController
 @RequestMapping("/transactions/inflight/bulk")
 public class BulkInflightController {
 
-  static final String DRY_RUN_UNSUPPORTED =
-      "dry_run is not supported for bulk inflight actions yet";
-
   private final BulkInflightService bulk;
+  private final DryRunService dryRuns;
 
-  public BulkInflightController(BulkInflightService bulk) {
+  public BulkInflightController(BulkInflightService bulk, DryRunService dryRuns) {
     this.bulk = bulk;
+    this.dryRuns = dryRuns;
   }
 
   @PostMapping("/commit")
-  public ResponseEntity<BulkInflightResponse> commit(
-      @RequestBody BulkInflightCommitRequest request) {
+  public ResponseEntity<?> commit(@RequestBody BulkInflightCommitRequest request) {
     List<BulkInflightCommitRequest.@Nullable Item> items =
         request.transactions() == null ? List.of() : request.transactions();
     checkSize(items.size(), "transactions");
     List<BulkInflightItem> mapped = new ArrayList<>(items.size());
     for (int i = 0; i < items.size(); i++) {
-      mapped.add(BulkInflightMapper.commitItem(i, items.get(i)));
+      mapped.add(
+          BulkInflightMapper.commitItem(i, items.get(i), Boolean.TRUE.equals(request.dryRun())));
     }
     return run(InflightAction.COMMIT, mapped, request.skipQueue(), request.dryRun());
   }
 
   @PostMapping("/void")
-  public ResponseEntity<BulkInflightResponse> voidAll(
-      @RequestBody BulkInflightVoidRequest request) {
+  public ResponseEntity<?> voidAll(@RequestBody BulkInflightVoidRequest request) {
     List<@Nullable String> ids =
         request.transactionIds() == null ? List.of() : request.transactionIds();
     checkSize(ids.size(), "transaction_ids");
@@ -63,14 +63,16 @@ public class BulkInflightController {
     return run(InflightAction.VOID, mapped, request.skipQueue(), request.dryRun());
   }
 
-  private ResponseEntity<BulkInflightResponse> run(
+  private ResponseEntity<?> run(
       InflightAction action,
       List<BulkInflightItem> items,
       @Nullable Boolean skipQueue,
       @Nullable Boolean dryRun) {
     if (Boolean.TRUE.equals(dryRun)) {
-      // Ticket 25 (03 §10) previews the items here; never settle or queue on a dry run.
-      throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_UNSUPPORTED);
+      // 03 §10: validated like a real request above, then projected; nothing is settled.
+      return ResponseEntity.ok(
+          PreviewMapper.toResponse(
+              dryRuns.bulkInflight(action, items, Boolean.TRUE.equals(skipQueue))));
     }
     return ResponseEntity.ok(
         BulkInflightMapper.toResponse(bulk.act(action, items, Boolean.TRUE.equals(skipQueue))));

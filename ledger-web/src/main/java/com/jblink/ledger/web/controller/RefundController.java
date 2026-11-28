@@ -1,9 +1,10 @@
 package com.jblink.ledger.web.controller;
 
+import com.jblink.ledger.service.DryRunService;
 import com.jblink.ledger.service.RefundService;
 import com.jblink.ledger.service.model.RefundRequest;
 import com.jblink.ledger.web.dto.request.RefundTransactionRequest;
-import com.jblink.ledger.web.dto.response.TransactionResponse;
+import com.jblink.ledger.web.mapper.PreviewMapper;
 import com.jblink.ledger.web.mapper.TransactionMapper;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -23,14 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class RefundController {
 
   private final RefundService refunds;
+  private final DryRunService dryRuns;
 
-  public RefundController(RefundService refunds) {
+  public RefundController(RefundService refunds, DryRunService dryRuns) {
     this.refunds = refunds;
+    this.dryRuns = dryRuns;
   }
 
-  /** 201 with the refund (for a split or bulk parent, the first leg's refund). */
+  /**
+   * 201 with the refund (for a split or bulk parent, the first leg's refund); with {@code dry_run}
+   * 200 with the projected reversal, and nothing is written (03 §10).
+   */
   @PostMapping("/refund-transaction/{id}")
-  public ResponseEntity<TransactionResponse> refund(
+  public ResponseEntity<?> refund(
       @PathVariable("id") String transactionId,
       @RequestBody(required = false) @Nullable RefundTransactionRequest request) {
     RefundRequest model =
@@ -42,6 +48,9 @@ public class RefundController {
                 request.description(),
                 request.metaData() == null ? Map.of() : request.metaData(),
                 Boolean.TRUE.equals(request.dryRun()));
+    if (model.dryRun()) {
+      return ResponseEntity.ok(PreviewMapper.toResponse(dryRuns.refund(model)));
+    }
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(TransactionMapper.toResponse(refunds.refund(model)));
   }

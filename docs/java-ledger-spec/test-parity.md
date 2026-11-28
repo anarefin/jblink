@@ -404,7 +404,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestRefundParentCompletesAfterOneSplitLegRefundedQueued` | `RefundServiceIT.refundingAQueuedSplitRefundsTheAppliedLegCopies`, `RefundWorkerIT.aQueuedSplitIsRefundedThroughTheQueue` | Ported; legs are found by `parent_transaction`, never `meta_data` |
 | `TestRefundWithoutBodyStillWorks` | `RefundsIT.aRefundWithoutABodyIsQueued` | Ported |
 | `TestGetRefundableTransactionsByParentID_*`, `TestIsTransactionRefunded_*` (sqlmock) | Covered by the `RefundServiceIT` scenarios against PostgreSQL | Not applicable (no SQL mocks) |
-| `TestDryRunRefundProjectsReversal` | Ticket 25; `RefundServiceIT.aDryRunIsRefusedUntilItIsSupported` keeps the hook | Pending (ticket 25) |
+| `TestDryRunRefundProjectsReversal` | `DryRunIT.aRefundDryRunProjectsTheReversalAndLeavesItRefundable`, `DryRunServiceIT.refundsAreProjectedAsTheRealRefund`; `RefundServiceIT.aDryRunIsNeverRefundedForReal` | Ported (ticket 25) |
 | `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 (see the ticket 23 section) | Ported |
 | (new) a refund queued behind a QUEUED original waits for it and is rejected with it (CG-4) | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundBehindARejectedOriginalIsRejected`, `RefundWorkerIT.aRefundRightBehindItsQueuedOriginalIsAppliedAfterIt` | New |
 | (new) `transactions:write` scope (07 §5) | `RefundsIT.aReadOnlyKeyCannotRefund` | New |
@@ -457,7 +457,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch` | Not ported: an async queued batch is reported when its items are queued (03 §11 as built) | Deviation |
 | `TestBulkMissingBalanceReportsBalanceNotFound` | `BulkTransactionsIT.aMissingBalanceReportsBalanceNotFoundWithTheBatchId` | Ported |
 | (carry-over) atomic split rolls back its legs (`transaction_queue.go:281`) | `BulkTransactionServiceIT.anAtomicSplitRollsBackItsEarlierLegsWhenALegFails`, `aNonAtomicSplitKeepsItsEarlierLegs` | Ported |
-| (new) BK-1 limits, item validation, split items and `dry_run` refused, `transactions:write` | `BulkTransactionServiceIT.anEmptyOrOversizedBatchIsRefusedAndWritesNothing`, `BulkTransactionsIT.invalidBatchesAreRefusedBeforeAnythingIsWritten`, `aReadOnlyKeyCannotSubmitABatch` | New |
+| (new) BK-1 limits, item validation (dry run or not), split items refused, `transactions:write` | `BulkTransactionServiceIT.anEmptyOrOversizedBatchIsRefusedAndWritesNothing`, `BulkTransactionsIT.invalidBatchesAreRefusedBeforeAnythingIsWritten`, `aReadOnlyKeyCannotSubmitABatch` | New |
 | (new) duplicate item reference fails the item | `BulkTransactionServiceIT.aDuplicateItemReferenceFailsThatItem` | New |
 | (new) a batch failed by the worker mid-request applies no later sync item; failed after its last item it is rolled back | `BulkTransactionServiceIT.aMixedAtomicBatchAppliesNoSyncItemOnceAQueuedItemFailed`, `aBatchFailedAfterItsLastItemIsRolledBack` | New |
 | (new) a failed-batch mark that cannot be saved never reports success | `BulkTransactionServiceIT.aMarkThatCannotBeSavedIsReportedAsAnIncompleteRollback` | New |
@@ -474,7 +474,33 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestInflightCommit_QueuedBulkBatchParent` | `BulkInflightTransactionsIT.aQueuedCommitOfABulkBatchIdIsAccepted`, `BulkInflightServiceIT.aBulkBatchIdVoidsEveryInflightLegOnTheQueuedPath` | Ported (IF-10) |
 | `InflightWorker` amount on a parent (`transaction_inflight.go`) | `BulkInflightServiceIT.anAmountWithABulkBatchIdIsCommittedOnEveryLeg` | Ported: the one amount is committed on every leg; a leg that cannot take it is skipped (ticket 20's multi-leg rule) where Blnk answers an error after committing the others |
 | (new) bulk-parent commit and void with skip_queue | `BulkInflightServiceIT.aBulkBatchIdCommitsEveryInflightLeg`, `BulkInflightTransactionsIT.aBulkBatchIdIsCommittedAndThenHasNothingLeftToVoid`, `aBulkBatchIdIsVoided` | New (IF-10) |
-| (new) Money bounds per item, dry_run refused | `BulkInflightTransactionsIT.aBadAmountOrADryRunRefusesTheWholeRequest` | New; dry_run is ticket 25 |
+| (new) Money bounds per item, dry run or not | `BulkInflightTransactionsIT.aBadAmountRefusesTheWholeRequestDryRunOrNot` | New |
 | (new) tenant scoping | `BulkInflightServiceIT.anotherTenantsHoldIsNotFound` | New (07 §2) |
 | (new) expiry timer racing a bulk void or commit | `BulkInflightServiceIT.anExpiryTimerRacingABulkVoidAppliesOnce`, `anExpiryTimerRacingABulkCommitAppliesOnce` | New (ticket 21 x 24) |
 | (new) pool of 4-16 workers capped by the JDBC pool | `BulkInflightPropertiesTest` | New (04 §9) |
+
+## `transaction_dryrun_test.go`, `api/transaction_dryrun*_test.go` (ticket 25)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestPreviewTransactionProjectsWithoutWriting`, `TestDryRunTransactionReturns200AndWritesNothing` | `DryRunIT.aSyncDebitDryRunProjectsBalancesAndWritesNothing`, `DryRunServiceIT.aSyncTransferIsProjectedAndNothingIsWritten` | Ported; row, outbox, version and Redis footprint asserted |
+| `TestDryRunTransactionDoesNotConsumeReference` | `DryRunIT.aSyncDebitDryRunProjectsBalancesAndWritesNothing` (real post after the preview is 201) | Ported |
+| `TestPreviewTransactionDoesNotMutateCallerTransaction`, `TestNormalizePreviewStatus`, `TestPreviewTransactionRequiresTransaction` | Records are immutable; `PreviewMapperTest` (status rules) | Not applicable (no mutable model) |
+| `TestPreviewTransactionRejectsInsufficientFunds`, `TestDryRunTransactionProjectsRejection`, `TestDryRunRejectedPreviewReportsNoStatus`, `TestDryRunAcceptedPreviewStillReportsStatus` | `DryRunIT.aFailingOverdraftIsAProjectedRejection`, `PreviewMapperTest` | Ported |
+| `TestPreviewTransactionZeroAmountIsRejected` | `DryRunServiceIT.amountAndReferenceFailuresAreRejections` | Ported (`TXN_INVALID_AMOUNT`) |
+| `TestPreviewTransactionAvailabilityHonoursInflight`, `TestAvailableBalanceMatchesEnforcement` | `DryRunServiceIT.aSyncTransferIsProjectedAndNothingIsWritten`, `PreviewBalancesTest.theFundsCheckSeesQueuedDebitsOnlyWhenAsked` | Ported; available also subtracts the path's queued debit (D-14) |
+| `TestPreviewTransactionVirtualIndicatorIsNotCreated` | `DryRunIT.aMissingIndicatorIsProjectedVirtualAndNotCreated`, `DryRunServiceIT.indicatorsAreVirtualUntilTheyExist` | Ported |
+| `TestPreviewTransactionRejectsReferenceInUse` | `DryRunIT.currencyPrecisionAndReferenceFailuresAreRejections`, `DryRunServiceIT.amountAndReferenceFailuresAreRejections` | Ported with D-13: a same-request reference is a replay note, a different one `TXN_IDEMPOTENCY_MISMATCH` |
+| `TestPreviewTransactionNotesCurrencyMismatch` | `DryRunIT.currencyPrecisionAndReferenceFailuresAreRejections` | Changed by D-1: a mismatch is a `TXN_VALIDATION_ERROR` rejection, not a note |
+| `TestDryRunTransactionOverridesSkipQueue` | `DryRunIT.aQueuedDebitDryRunStoresAndEnqueuesNothing` | Ported |
+| `TestDryRunAndRealAgreeOnMissingBalance`, `TestDryRunAndRealAgreeOnValidationFailure` | `DryRunIT.requestAndLookupFailuresAgreeWithTheRealCall` | Ported |
+| `TestRefundWithoutBodyStillWorks` | `RefundsIT.aRefundWithoutABodyIsQueued` | Ported |
+| `TestDryRunInflightCommitProjectsSettlement`, `TestDryRunInflightWritesNothing`, `TestDryRunInflightReportsStatusAndAmount` | `DryRunIT.anInflightDryRunSettlesNothing`, `DryRunServiceIT.inflightActionsAreProjectedAsTheRealSettlement` | Ported (the ticket 24 bug: it used to settle for real) |
+| `TestDryRunInflightVoidIgnoresAmount`, `TestDryRunInflightRejectsOverLimitAmount`, `TestDryRunInflightRejectsUnknownStatus` | `DryRunIT.inflightDryRunsProjectRejectionsAsTheRealPath` | Ported |
+| `TestDryRunBulkCumulativeCatchesIntraBatchShortfall`, `TestDryRunBulkIndependentWhenQueued`, `TestDryRunBulkWritesNothing`, `TestDryRunBulkAtomicNotesCompensation` | `DryRunIT.aCumulativeBulkDryRunCatchesAnIntraBatchShortfall`, `DryRunServiceIT.bulkBatchesAreProjectedInOrder` | Ported; a cumulative projection stops at the first failing item, as the real batch does |
+| `TestDryRunBulkInflightWritesNothing`, `TestDryRunBulkInflightReportsRepeatedID` | `DryRunIT.aBulkInflightDryRunSettlesNothing`, `DryRunServiceIT.bulkInflightItemsAreProjectedIndependently` | Ported |
+| (new) sync projection honours the queued-debit guard (ticket 16, D-14) | `DryRunIT.theSyncProjectionSubtractsQueuedDebits`, `DryRunServiceIT.theSyncProjectionHonoursTheQueuedDebitGuard` | New |
+| (new) split legs sum to the total; sync split stops at a failing leg; queued legs independent | `DryRunIT.aSplitDryRunListsEveryLegAndWritesNothing`, `aSyncSplitStopsAtTheFirstFailingLeg`, `DryRunServiceIT.syncSplitsAreProjectedLegByLeg`, `queuedSplitsAreProjectedLegsIndependently` | New (SP-1) |
+| (new) preview contract shape | `DryRunIT.thePreviewShapeIsStable` | New (API-4) |
+| (new) an item-level `dry_run` on a real batch is refused, never ignored | `DryRunIT.anItemLevelDryRunOnARealBatchIsRefused` | New (audit) |
+| (new) the footprint detects real writes | `DryRunIT.theFootprintSeesRealWrites` | New |
