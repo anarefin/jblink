@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.UnauthorizedException;
-import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.config.TransactionProperties;
@@ -74,7 +73,6 @@ public class TransactionServiceImpl implements TransactionService {
     String tenant = tenant();
     long started = System.nanoTime();
     try {
-      requireAvailableMode(request);
       RecordedTransaction recorded = queued.accept(tenant, request, idempotentReplay);
       if (!recorded.replayed()) {
         LedgerMetrics.counter(
@@ -95,8 +93,10 @@ public class TransactionServiceImpl implements TransactionService {
     String tenant = tenant();
     long started = System.nanoTime();
     try {
-      requireAvailableMode(request);
-      PreparedTransaction prepared = preparer.prepare(request, TransactionStatus.APPLIED);
+      // IF-1, TE-3: a hold is stored INFLIGHT; the writer moves the inflight sums.
+      PreparedTransaction prepared =
+          preparer.prepare(
+              request, request.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED);
       MDC.put(MDC_TRANSACTION_ID, prepared.transactionId());
       byte[] fingerprint =
           RequestFingerprint.of(request, prepared.preciseAmount(), prepared.precision());
@@ -132,14 +132,6 @@ public class TransactionServiceImpl implements TransactionService {
       LedgerMetrics.timer(meters, DURATION_METRIC, "path", "direct")
           .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
       MDC.remove(MDC_TRANSACTION_ID);
-    }
-  }
-
-  /** Holds arrive with ticket 20; refuse them until then. */
-  private static void requireAvailableMode(NewTransaction request) {
-    if (request.inflight()) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR, "inflight transactions are not available yet");
     }
   }
 

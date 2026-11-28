@@ -58,6 +58,7 @@ class TransactionPreparationTest {
     meta.put("allow_overdraft", false);
     meta.put("overdraft_limit", 99);
     meta.put("kept", "v");
+    meta.put("QUEUED_PARENT_TRANSACTION", "txn_someone_else");
 
     Map<String, Object> result =
         ServerOwnedFlags.apply(meta, true, false, true, new BigDecimal("50.5"));
@@ -67,7 +68,8 @@ class TransactionPreparationTest {
         .containsEntry("allow_overdraft", true)
         .containsEntry("overdraft_limit", new BigDecimal("50.5"))
         .containsEntry("kept", "v")
-        .doesNotContainKey("atomic");
+        .doesNotContainKey("atomic")
+        .doesNotContainKey("QUEUED_PARENT_TRANSACTION");
   }
 
   @Test

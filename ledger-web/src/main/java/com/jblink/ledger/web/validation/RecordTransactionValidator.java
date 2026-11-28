@@ -31,7 +31,7 @@ public class RecordTransactionValidator
       "please format the scheduled date as 'YYYY-MM-DDTHH:MM:SS+00:00'"
           + " (e.g., 2024-04-22T15:28:03+00:00)";
 
-  static final String OUT_OF_RANGE = " is outside the accepted range";
+  public static final String OUT_OF_RANGE = " is outside the accepted range";
 
   private static final BigDecimal MAX_PRECISION = BigDecimal.valueOf(Long.MAX_VALUE);
 
