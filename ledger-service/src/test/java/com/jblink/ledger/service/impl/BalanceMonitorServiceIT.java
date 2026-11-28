@@ -529,6 +529,15 @@ class BalanceMonitorServiceIT {
     assertThat(held.debitBalance()).isZero();
     assertThat(committed.inflightDebitBalance()).isZero();
     assertThat(committed.debitBalance()).isEqualTo(BigInteger.valueOf(500));
+    // Item 12: the hold's and the commit's evaluations share one ordering key per balance (so the
+    // relay delivers them in write order and the CAS never sees v3 before v2), and that key is not
+    // the balance's ENQUEUE key ("balance"), so a parked evaluation never holds back its tasks.
+    assertThat(
+            rows(
+                "SELECT DISTINCT aggregate_type FROM ledger.outbox_events WHERE tenant_id = ?"
+                    + " AND event_type = 'MONITOR_EVAL' AND aggregate_id = ?",
+                watched))
+        .containsExactly("balance_monitor");
   }
 
   // The whole path: a monitor, two transfers, the evaluations they wrote.
