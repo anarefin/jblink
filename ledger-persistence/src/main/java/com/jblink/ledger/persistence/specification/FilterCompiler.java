@@ -7,6 +7,7 @@ import com.jblink.ledger.common.filter.FilterProblem;
 import com.jblink.ledger.common.filter.FilterQuery;
 import com.jblink.ledger.common.filter.LogicalOperator;
 import com.jblink.ledger.common.filter.SortOrder;
+import com.jblink.ledger.common.util.Money;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -102,7 +103,7 @@ public final class FilterCompiler {
   }
 
   private @Nullable String condition(FilterCondition f) {
-    if (!checkArity(f)) {
+    if (!checkArity(f) || !checkBounded(f)) {
       return null;
     }
     if (f.field().startsWith(META_PREFIX)) {
@@ -181,6 +182,30 @@ public final class FilterCompiler {
         yield true;
       }
     };
+  }
+
+  /**
+   * Every numeric operand must pass {@link Money#isBounded} before it is converted, bound or
+   * printed: {@code 1E+999999999} would otherwise become a billion-digit string or overflow the
+   * database's numeric.
+   */
+  private boolean checkBounded(FilterCondition f) {
+    List<@Nullable Object> operands = new ArrayList<>(f.values());
+    operands.add(f.value());
+    for (Object operand : operands) {
+      BigDecimal number =
+          switch (operand) {
+            case BigDecimal d -> d;
+            case BigInteger i -> new BigDecimal(i);
+            case String s when NUMBER.matcher(s.trim()).matches() -> new BigDecimal(s.trim());
+            case null, default -> null;
+          };
+      if (number != null && !Money.isBounded(number)) {
+        problem(f, "invalid value for field '" + f.field() + "': number out of range");
+        return false;
+      }
+    }
+    return true;
   }
 
   private @Nullable String columnCondition(FilterSchema.Column c, FilterCondition f) {

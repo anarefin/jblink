@@ -207,3 +207,29 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) currency and precision mismatch (D-1, D-15) | `TransactionsIT.currencyAndPrecisionMismatchesAreValidationErrors`, `TransactionServiceIT.aCurrencyMismatchIsRejectedAndNothingMoves`, `aPrecisionMismatchIsRejected` | New |
 | (new) immutability, journal, reference uniqueness, RLS (TXN-1, TXN-4, 02 §2.7-§2.8) | `TransactionSchemaIT` | New (10 §4, §6) |
 | (new) metrics (09 §2) | `TransactionServiceIT.appliedAndRejectedTransactionsAreCounted`, `aLockTimeoutIsResourceLockedAndPersistsNothing` | New |
+
+## `api/transaction_query_api_test.go`, `database/transactions_test.go` get/filter cases (ticket 11)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetAllTransactionsAPI` (default pagination, bad limit coerced, query param filter, malformed filter) | `TransactionQueriesIT.theListPagesByTwentyWithQueryFilters` | Ported; a limit above 100 is clamped to 100 |
+| `TestGetTransactionByID` (existing, nonexistent) | `TransactionQueriesIT.aTransactionIsReadBackById`, `anInflightFlagInMetaDataIsLiftedToTheTopLevel` | Ported |
+| `TestGetTransactionByReference` (existing, unknown) | `TransactionQueriesIT.aTransactionIsReadBackByItsExactReference` | Ported; adds the `<ref>_q` queue-copy lookup (11 §6) |
+| `TestFilterTransactions` (reference eq, include count, malformed body, invalid operator) | `TransactionQueriesIT.theFilterAppliesTheTransactionWhitelist` | Ported |
+| `TestGetTransaction_NullParentDoesNotFailScan`, `TestGetTransactionByRef_NullParentDoesNotFailScan`, `TestGetAllTransactions_NullParentDoesNotFailScan` | `TransactionQueriesIT.aTransactionIsReadBackById`, `theListPagesByTwentyWithQueryFilters` | Ported (`parent_transaction` is `""`) |
+| `TestGetAllTransactionsWithFilterAndOptions_ReturnsPrecision`, `_IncludeCountReturnsPrecision`, `_ReturnsParentTransaction` | `TransactionQueriesIT.theFilterAppliesTheTransactionWhitelist`, `theListPagesByTwentyWithQueryFilters` | Ported |
+| `TestBuildBalanceIdCondition`, `buildIndicatorCondition` | `TransactionFilterSchemaTest`, `TransactionQueriesIT.theIndicatorFieldMatchesEitherSidesBalance` | Ported |
+| (new) RLS on reads and metadata, scopes (07 §5), bounded numeric filter operands | `TransactionQueriesIT.anotherTenantSeesNoneOfIt`, `scopesGateTheReadsAndTheMetadataPath`, `TransactionFilterSchemaTest.numbersOutsideTheBoundedWindowAreRefused` | New |
+
+## `metadata_test.go`, `api/metadata_test.go`, `database/metadata_test.go` (ticket 11)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestGetEntityTypeFromID` | `MetadataEntitiesTest.theEntityComesFromThePrefix`, `anUnknownOrUnwiredPrefixIsUnsupported`, `aMalformedIdIsInvalid` | Ported; `idt_`/`bulk_` are `META_UNSUPPORTED_ENTITY` until tickets 29 and 23; an unknown prefix is `META_UNSUPPORTED_ENTITY` (05 §9), not Blnk's message-classified `META_INVALID_ENTITY_ID` |
+| `TestMergeMetadata`, `TestMergeMetadataDoesNotMutateInputs` | `MetadataServiceIT.aLedgerPatchIsMergedOverTheStoredKeys`, `aBalancePatchIsMergedShallowly`, `thePatchIsNotModified`, `MetadataEntitiesTest.transactionPatchesLoseTheServerOwnedFlagsWithoutMutatingTheInput` | Ported (the merge runs in SQL) |
+| `TestUpdateMetadata_TransactionIgnoresOverdraftLimit`, `TestUpdateTransactionMetadata_ExecutionFlagsStay_RealDB` | `MetadataServiceIT.aTransactionPatchCannotChangeTheServerOwnedFlags`, `TransactionQueriesIT.metadataIsMergedOverTheStoredKeys` | Ported |
+| `TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit`, `TestUpdateLedgerMetadata_ConcurrentKeys_RealDB`, `TestUpdateMetadata_SequentialUpdatesPreserveEachCommit` | `MetadataServiceIT.concurrentUpdatesOfOneEntityKeepEveryKey` | Ported (ledger, balance, transaction) |
+| `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
+| api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
+| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated` | Pending (tickets 26, 33) |
+| Identity scenarios | Ticket 29 | Pending |

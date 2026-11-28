@@ -65,11 +65,11 @@ class MetadataEntitiesTest {
     assertThat(MetadataEntities.patchFor(MetadataEntities.Type.LEDGER, patch)).isEqualTo(patch);
   }
 
-  // A number Jackson accepts but no store can hold is refused before it is serialized.
+  // fix/08 bounds (Money.isBounded): a number Jackson accepts is refused before it is serialized.
   @Test
   void anOutOfRangeNumberAnywhereInThePatchIsRefused() {
     Map<String, Object> patch =
-        Map.of("nested", Map.of("list", List.of(1, new BigDecimal("1E+999999999"))));
+        Map.of("nested", Map.of("list", List.of(1, new BigDecimal("1E-999999999"))));
     assertThatThrownBy(() -> MetadataEntities.patchFor(MetadataEntities.Type.BALANCE, patch))
         .isInstanceOfSatisfying(
             LedgerException.class,

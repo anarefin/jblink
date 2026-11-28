@@ -2,6 +2,7 @@ package com.jblink.ledger.service.domain;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.Money;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -28,9 +29,6 @@ public final class MetadataEntities {
    * yet: {@code idt_} (ticket 29) and {@code bulk_} (ticket 23).
    */
   private static final Pattern ID = Pattern.compile("([a-z]+)_([A-Za-z0-9][A-Za-z0-9_-]{0,127})");
-
-  /** Metadata numbers beyond this scale are refused before anything serializes them. */
-  static final int MAX_NUMBER_SCALE = 1000;
 
   /** D-9, 03 §15: execution flags a metadata update must not replace or clear. */
   private static final List<String> SERVER_OWNED_TRANSACTION_KEYS =
@@ -81,7 +79,7 @@ public final class MetadataEntities {
 
   private static void checkNumbers(Object value) {
     switch (value) {
-      case BigDecimal d when Math.abs((long) d.scale()) > MAX_NUMBER_SCALE ->
+      case BigDecimal d when !Money.isBounded(d) ->
           throw new ValidationException(
               ErrorCode.GEN_VALIDATION_ERROR, "meta_data contains a number out of range");
       case Map<?, ?> map ->

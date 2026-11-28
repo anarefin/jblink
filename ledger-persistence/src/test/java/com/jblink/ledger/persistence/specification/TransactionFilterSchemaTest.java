@@ -92,6 +92,33 @@ class TransactionFilterSchemaTest {
     }
   }
 
+  // fix/08 bounds: an operand outside Money.isBounded is refused before any toPlainString.
+  @Test
+  void numbersOutsideTheBoundedWindowAreRefused() {
+    String huge = "9".repeat(100);
+    for (Object value :
+        List.<Object>of(
+            new java.math.BigDecimal("1E+999999999"),
+            new java.math.BigDecimal("1E-999999999"),
+            huge,
+            new java.math.BigInteger(huge))) {
+      for (String field : List.of("amount", "reference", "meta_data.n")) {
+        assertThat(problems(FilterCondition.of(field, FilterOperator.GT, value)))
+            .extracting(FilterProblem::message)
+            .containsExactly("invalid value for field '" + field + "': number out of range");
+      }
+      assertThat(
+              problems(new FilterCondition("amount", FilterOperator.IN, null, List.of(1, value))))
+          .hasSize(1);
+    }
+    assertThat(
+            compile(
+                    FilterCondition.of(
+                        "amount", FilterOperator.GT, new java.math.BigDecimal("1.5")))
+                .parameters())
+        .containsEntry("p1", new java.math.BigDecimal("1.5"));
+  }
+
   private static FilterQuery sorted(String field) {
     return new FilterQuery(List.of(), LogicalOperator.AND, 20, 0, field, SortOrder.ASC, false);
   }
