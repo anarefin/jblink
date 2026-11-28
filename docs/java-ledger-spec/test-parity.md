@@ -428,7 +428,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestCoalescingBalancesForTransaction_Coverage`, `TestCollectQueuedCoalescingBalanceIDs_Coverage` | Covered by the `QueuedCoalescingIT` batches | Not applicable (internal helpers) |
 | `TestRestoreTransactionFlagsFromMetadata`, `TestOverdraftLimitSurvivesMetadataRoundTrip`, `TestUnlimitedOverdraftStoresNoLimit`, `TestCallerMetadataCannotSetOverdraftLimit` | Not applicable: flags are stored columns (D-9) | — |
 | (new) ticket 16 queued checks inside a batch; ticket 15 outcomes; D-4 order; worker killed mid-batch; contention (10 §4) | `QueuedCoalescingIT.queuedChecksInABatchCountOnlyDebitsStillPending`, `aLeaderFailingItsQueuedCheckFallsBackToItsOwnFailure`, `aSiblingLeftQueuedHoldsBackTheLaterSiblingsOfItsSource`, `aSiblingWhoseSourceHasAnEarlierPendingRowIsNotCoalesced`, `aWorkerDyingMidBatchCommitsNothingAndRedeliveryAppliesEachOnce`, `coalescingUnderContentionNeverDoubleSpends`, `CoalescingModesIT`, `ClassifiedSiblingFailuresTest` | New |
-| `queue_recovery_test.go` `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay` | Ticket 17: recovery replays through `QueuedTransactionProcessor.process`, which tries the batch first | Pending (ticket 17) |
+| `queue_recovery_test.go` `TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay` | `CoalescingRecoveryIT.recoveryReplaysStuckRowsAsOneBatch`, `aBatchKilledMidWayIsRecoveredOnceWithoutDoubleApplying`, `HotLaneRecoveryIT` | Ported |
 
 ## `internal/hotpairs/hotpairs_test.go`, `queue_enqueue_test.go` (ticket 19)
 

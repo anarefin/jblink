@@ -1,0 +1,136 @@
+package com.jblink.ledger.service.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
+
+import com.jblink.ledger.ServiceTestApplication;
+import com.jblink.ledger.common.enums.TransactionStatus;
+import com.jblink.ledger.persistence.repository.CoalescingRepository;
+import com.jblink.ledger.service.QueuedTransactionRecovery;
+import com.jblink.ledger.service.model.RecoveryRun;
+import com.jblink.ledger.service.model.Transaction;
+import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
+import com.jblink.ledger.testsupport.MutableClock;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.math.BigInteger;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+/**
+ * Coalescing with ticket 17's recovery (04 §3.5 step 8, §6): recovery replays stuck QUEUED rows
+ * through the processor, which tries a batch before the single path (Blnk {@code
+ * TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay}), and a worker that died mid-batch
+ * is recovered with every transaction applied exactly once.
+ */
+@SpringBootTest(
+    classes = ServiceTestApplication.class,
+    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+@Import({
+  LedgerContainersConfiguration.class,
+  CoalescingSupport.Policy.class,
+  CoalescingRecoveryIT.Clocks.class
+})
+class CoalescingRecoveryIT extends CoalescingSupport {
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Clocks {
+    @Bean
+    @Primary
+    MutableClock testClock() {
+      return new MutableClock(Instant.now());
+    }
+  }
+
+  @MockitoSpyBean CoalescingRepository coalescing;
+  @Autowired QueuedTransactionRecovery recovery;
+  @Autowired MutableClock clock;
+  @Autowired MeterRegistry meters;
+
+  @BeforeEach
+  void setUp() {
+    reset(coalescing);
+    clock.set(Instant.now());
+    tenant(Map.of());
+  }
+
+  // TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay.
+  @Test
+  void recoveryReplaysStuckRowsAsOneBatch() {
+    String src = balance();
+    String dst = balance();
+    List<Transaction> parents =
+        List.of(
+            queue(txn("1", src, dst).allowOverdraft()),
+            queue(txn("2", src, dst).allowOverdraft()),
+            queue(txn("3", src, dst).allowOverdraft()));
+    double batches = successfulBatches();
+
+    clock.advance(Duration.ofMinutes(10));
+    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+
+    assertThat(run.failed()).isZero();
+    assertThat(successfulBatches()).isEqualTo(batches + 1);
+    assertThat(parents.stream().map(this::copyStatus).toList())
+        .containsOnly(TransactionStatus.APPLIED);
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(600));
+    assertThat(as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5))).examined()).isZero();
+  }
+
+  // A worker that dies mid-batch commits nothing; recovery later applies each row once, and the
+  // redelivered tasks find their children.
+  @Test
+  void aBatchKilledMidWayIsRecoveredOnceWithoutDoubleApplying() {
+    String src = balance();
+    String dst = balance();
+    Transaction leader = queue(txn("1", src, dst).allowOverdraft());
+    Transaction second = queue(txn("2", src, dst).allowOverdraft());
+    Transaction third = queue(txn("3", src, dst).allowOverdraft());
+    doAnswer(
+            invocation -> {
+              invocation.callRealMethod();
+              throw new QueuedCoalescingIT.WorkerKilled();
+            })
+        .when(coalescing)
+        .updateBalances(any());
+    assertThatThrownBy(() -> process(leader)).isInstanceOf(QueuedCoalescingIT.WorkerKilled.class);
+    reset(coalescing);
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.ZERO);
+
+    clock.advance(Duration.ofMinutes(10));
+    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+
+    assertThat(run.failed()).isZero();
+    assertThat(List.of(leader, second, third).stream().map(this::copyStatus).toList())
+        .containsOnly(TransactionStatus.APPLIED);
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(600));
+    assertThat(process(leader).kind())
+        .isEqualTo(com.jblink.ledger.service.model.TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(process(third).kind())
+        .isEqualTo(com.jblink.ledger.service.model.TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(600));
+  }
+
+  private double successfulBatches() {
+    return meters
+        .find(QueuedBatchApplier.BATCH_TOTAL_METRIC)
+        .tag("result", "success")
+        .counters()
+        .stream()
+        .mapToDouble(c -> c.count())
+        .sum();
+  }
+}
