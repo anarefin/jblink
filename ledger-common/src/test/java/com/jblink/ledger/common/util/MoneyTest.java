@@ -2,9 +2,11 @@ package com.jblink.ledger.common.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -111,5 +113,67 @@ class MoneyTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> Money.amount(BigInteger.ONE, -1))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  // Amount bounds: a short JSON exponent must not become a billion-digit string or BigInteger.
+  @ParameterizedTest
+  @CsvSource({
+    "1e999999999",
+    "1e-999999999",
+    "-1e999999999",
+    "1e101",
+    "1e-101",
+    "1e78",
+    "1234567890123456789012345678901234567890123456789012345678901234567890123456789",
+    "1000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  })
+  void anAmountOutsideTheWindowIsUnbounded(String value) {
+    assertTimeoutPreemptively(
+        Duration.ofMillis(500), () -> assertThat(Money.isBounded(new BigDecimal(value))).isFalse());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "0",
+    "0E+999999999",
+    "0E-999999999",
+    "1",
+    "100.25",
+    "1e-100",
+    "1e77",
+    "-1e77",
+    "99999999999999999999999999999999999999999999999999999999999999999999999999999",
+    "1234567890123456789012.3456789",
+    "1.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  })
+  void anAmountInsideTheWindowIsBounded(String value) {
+    assertThat(Money.isBounded(new BigDecimal(value))).isTrue();
+  }
+
+  @Test
+  void unboundedInputIsRefusedBeforeAnyExpansion() {
+    BigDecimal huge = new BigDecimal("1e999999999");
+    assertTimeoutPreemptively(
+        Duration.ofMillis(500),
+        () -> {
+          assertThatThrownBy(() -> Money.significantDigits(huge))
+              .isInstanceOf(IllegalArgumentException.class);
+          assertThatThrownBy(() -> Money.preciseAmount(huge, 100))
+              .isInstanceOf(IllegalArgumentException.class);
+          assertThatThrownBy(() -> Money.preciseAmount(new BigDecimal("1e-999999999"), 100))
+              .isInstanceOf(IllegalArgumentException.class);
+        });
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1e14, 15", "1e-100, 1", "1.5e-7, 2", "0, 0", "-12.50, 3", "1E+2, 3"})
+  void significantDigitsNeedNoPlainString(String amount, int digits) {
+    assertThat(Money.significantDigits(new BigDecimal(amount))).isEqualTo(digits);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1, 1", "12.5, 2", "1e77, 78", "0, 1", "0.001, 1", "1e-100, 1"})
+  void integerDigitsCountTheWholePart(String amount, int digits) {
+    assertThat(Money.integerDigits(new BigDecimal(amount))).isEqualTo(digits);
   }
 }
