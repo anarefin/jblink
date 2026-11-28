@@ -1,6 +1,7 @@
 package com.jblink.ledger.security.config;
 
 import com.jblink.ledger.security.context.LedgerAuthentication;
+import com.jblink.ledger.security.filter.AuthFailureRateLimitFilter;
 import com.jblink.ledger.security.filter.CredentialAuthenticationFilter;
 import com.jblink.ledger.security.filter.GeneratedByFilter;
 import com.jblink.ledger.security.filter.RateLimitFilter;
@@ -29,6 +30,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
@@ -106,6 +108,14 @@ public class SecurityConfiguration {
           new RateLimitFilter(
               limiter, tenants, rateLimits, json, clock.getIfAvailable(Clock::systemUTC)),
           AnonymousAuthenticationFilter.class);
+      // 07 §4.1: refused credentials are limited per address before any filter checks one.
+      rateLimits
+          .authFailures()
+          .rateLimit()
+          .ifPresent(authFailures ->
+              http.addFilterBefore(
+                  new AuthFailureRateLimitFilter(limiter, authFailures, json),
+                  BearerTokenAuthenticationFilter.class));
     }
     return http.csrf(AbstractHttpConfigurer::disable)
         .cors(AbstractHttpConfigurer::disable)

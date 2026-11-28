@@ -97,7 +97,7 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     if (limit.isPresent()) {
       Optional<Duration> wait = acquire(key, limit.get());
       if (wait.isPresent()) {
-        reject(response, wait.get());
+        reject(json, response, wait.get());
         return;
       }
     }
@@ -134,7 +134,9 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     return limit;
   }
 
-  private void reject(HttpServletResponse response, Duration wait) throws IOException {
+  /** 429 {@code GEN_RATE_LIMITED} in the standard envelope, {@code Retry-After} in seconds. */
+  static void reject(JsonMapper json, HttpServletResponse response, Duration wait)
+      throws IOException {
     long seconds = Math.max(1, (wait.toNanos() + 999_999_999L) / 1_000_000_000L);
     ErrorCode code = ErrorCode.GEN_RATE_LIMITED;
     response.setStatus(code.status());

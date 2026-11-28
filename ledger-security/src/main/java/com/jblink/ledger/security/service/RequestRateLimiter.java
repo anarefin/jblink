@@ -3,7 +3,7 @@ package com.jblink.ledger.security.service;
 import java.time.Duration;
 import java.util.Optional;
 
-/** Takes one token from the bucket under {@code key} (07 §6). */
+/** Takes, or looks for, one token in the bucket under {@code key} (07 §6). */
 public interface RequestRateLimiter {
 
   /**
@@ -12,4 +12,11 @@ public interface RequestRateLimiter {
    * @return empty when the request may proceed, else how long until a token is available
    */
   Optional<Duration> tryAcquire(String key, RateLimit limit);
+
+  /**
+   * Checks for a token without consuming it.
+   *
+   * @return empty when a token is available, else how long until one is
+   */
+  Optional<Duration> peek(String key, RateLimit limit);
 }

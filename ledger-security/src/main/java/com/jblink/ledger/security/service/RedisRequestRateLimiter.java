@@ -4,7 +4,9 @@ import com.jblink.ledger.security.config.RateLimitProperties;
 import io.github.bucket4j.BandwidthBuilder;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
+import io.github.bucket4j.EstimationProbe;
 import io.github.bucket4j.TokensInheritanceStrategy;
+import io.github.bucket4j.distributed.BucketProxy;
 import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
 import io.github.bucket4j.distributed.proxy.ProxyManager;
 import io.github.bucket4j.redis.redisson.Bucket4jRedisson;
@@ -36,15 +38,25 @@ public class RedisRequestRateLimiter implements RequestRateLimiter {
 
   @Override
   public Optional<Duration> tryAcquire(String key, RateLimit limit) {
-    ConsumptionProbe probe =
-        buckets
-            .builder()
-            .withImplicitConfigurationReplacement(version(limit), TokensInheritanceStrategy.RESET)
-            .build(key, () -> configuration(limit))
-            .tryConsumeAndReturnRemaining(1);
+    ConsumptionProbe probe = bucket(key, limit).tryConsumeAndReturnRemaining(1);
     return probe.isConsumed()
         ? Optional.empty()
         : Optional.of(Duration.ofNanos(probe.getNanosToWaitForRefill()));
+  }
+
+  @Override
+  public Optional<Duration> peek(String key, RateLimit limit) {
+    EstimationProbe probe = bucket(key, limit).estimateAbilityToConsume(1);
+    return probe.canBeConsumed()
+        ? Optional.empty()
+        : Optional.of(Duration.ofNanos(probe.getNanosToWaitForRefill()));
+  }
+
+  private BucketProxy bucket(String key, RateLimit limit) {
+    return buckets
+        .builder()
+        .withImplicitConfigurationReplacement(version(limit), TokensInheritanceStrategy.RESET)
+        .build(key, () -> configuration(limit));
   }
 
   /** {@code burst} tokens, one more every {@code 1/rps} seconds. */
