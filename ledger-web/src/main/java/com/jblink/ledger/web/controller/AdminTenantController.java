@@ -7,6 +7,7 @@ import com.jblink.ledger.web.dto.response.CreatedTenantResponse;
 import com.jblink.ledger.web.dto.response.MasterKeyResponse;
 import com.jblink.ledger.web.dto.response.TenantResponse;
 import com.jblink.ledger.web.mapper.TenantMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,6 +39,7 @@ public class AdminTenantController {
     this.tenants = tenants;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<CreatedTenantResponse> create(
       @Valid @RequestBody CreateTenantRequest request) {

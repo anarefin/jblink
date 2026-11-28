@@ -7,6 +7,7 @@ import com.jblink.ledger.service.model.HookType;
 import com.jblink.ledger.web.dto.request.HookRequest;
 import com.jblink.ledger.web.dto.response.HookResponse;
 import com.jblink.ledger.web.mapper.HookMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -39,6 +40,7 @@ public class HooksController {
     this.hooks = hooks;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<HookResponse> create(@RequestBody HookRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)

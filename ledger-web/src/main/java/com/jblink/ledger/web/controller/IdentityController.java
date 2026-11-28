@@ -11,6 +11,7 @@ import com.jblink.ledger.web.dto.request.IdentityRequest;
 import com.jblink.ledger.web.dto.response.IdentityResponse;
 import com.jblink.ledger.web.mapper.FilterMapper;
 import com.jblink.ledger.web.mapper.IdentityMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -48,6 +49,7 @@ public class IdentityController {
     this.identities = identities;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<IdentityResponse> create(@RequestBody IdentityRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)

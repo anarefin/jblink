@@ -8,8 +8,13 @@ import com.jblink.ledger.service.model.BulkInflightItem;
 import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.web.dto.request.BulkInflightCommitRequest;
 import com.jblink.ledger.web.dto.request.BulkInflightVoidRequest;
+import com.jblink.ledger.web.dto.response.BulkInflightResponse;
+import com.jblink.ledger.web.dto.response.BulkPreviewResponse;
 import com.jblink.ledger.web.mapper.BulkInflightMapper;
 import com.jblink.ledger.web.mapper.PreviewMapper;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -38,6 +43,12 @@ public class BulkInflightController {
     this.dryRuns = dryRuns;
   }
 
+  @ApiResponse(
+      responseCode = "200",
+      description = "Per-item results, or a dry_run preview",
+      content =
+          @Content(
+              schema = @Schema(oneOf = {BulkInflightResponse.class, BulkPreviewResponse.class})))
   @PostMapping("/commit")
   public ResponseEntity<?> commit(@RequestBody BulkInflightCommitRequest request) {
     List<BulkInflightCommitRequest.@Nullable Item> items =
@@ -51,6 +62,12 @@ public class BulkInflightController {
     return run(InflightAction.COMMIT, mapped, request.skipQueue(), request.dryRun());
   }
 
+  @ApiResponse(
+      responseCode = "200",
+      description = "Per-item results, or a dry_run preview",
+      content =
+          @Content(
+              schema = @Schema(oneOf = {BulkInflightResponse.class, BulkPreviewResponse.class})))
   @PostMapping("/void")
   public ResponseEntity<?> voidAll(@RequestBody BulkInflightVoidRequest request) {
     List<@Nullable String> ids =

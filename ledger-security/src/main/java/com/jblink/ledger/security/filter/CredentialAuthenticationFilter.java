@@ -84,19 +84,29 @@ public final class CredentialAuthenticationFilter extends OncePerRequestFilter {
     return LedgerAuthentication.apiKey(verified.tenantId(), verified.caller());
   }
 
+  /** The springdoc OpenAPI document (05 API-10). */
+  public static final String API_DOCS = "/v3/api-docs";
+
   /** Public paths (07 §4.1) ignore credentials, so a stale key never breaks a health probe. */
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
     return isPublicPath(request);
   }
 
-  /** {@code GET /}, {@code /health}, {@code /actuator/health/**} (07 §4.1). */
+  /**
+   * {@code GET /}, {@code /health}, {@code /actuator/health/**} (07 §4.1), and the OpenAPI document
+   * {@code /v3/api-docs/**} (05 API-10; a 404 when springdoc is off, as under {@code prod}).
+   */
   public static boolean isPublicPath(HttpServletRequest request) {
     if (!"GET".equals(request.getMethod())) {
       return false;
     }
     String path = request.getRequestURI().substring(request.getContextPath().length());
-    return path.equals("/") || path.equals("/health") || path.startsWith("/actuator/health");
+    return path.equals("/")
+        || path.equals("/health")
+        || path.startsWith("/actuator/health")
+        || path.equals(API_DOCS)
+        || path.startsWith(API_DOCS + "/");
   }
 
   /** Constant time, and independent of the configured key's length. */
