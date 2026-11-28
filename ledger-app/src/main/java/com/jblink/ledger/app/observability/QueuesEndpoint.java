@@ -12,8 +12,9 @@ import org.springframework.stereotype.Component;
 /**
  * {@code GET /actuator/queues} (09 §2), Blnk's asynqmon replacement: per partition stream, the
  * depth (entries not yet acknowledged), how many are delivered and pending, and the instance that
- * holds the partition lease. Guarded like {@code /metrics}, by the metrics bearer token. Retry and
- * dead-letter counts join with ticket 15.
+ * holds the partition lease, plus (ticket 15) the due retries on its retry stream and the messages
+ * it dead-lettered; overall, the retries still backing off and the size of the dead-letter stream.
+ * Guarded like {@code /metrics}, by the metrics bearer token.
  */
 @Component
 @Endpoint(id = "queues")
@@ -36,12 +37,16 @@ public class QueuesEndpoint {
               row.put("depth", p.depth());
               row.put("pending", p.pending());
               row.put("lease_owner", p.leaseOwner());
+              row.put("retry", p.retrying());
+              row.put("dead_lettered", p.deadLettered());
               return row;
             })
             .toList();
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("number_of_queues", inspector.numberOfQueues());
     body.put("partitions", partitions);
+    body.put("retry_backing_off", inspector.retriesBackingOff());
+    body.put("dlq", inspector.deadLetters());
     return body;
   }
 }

@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 
 import com.jblink.ledger.queue.consumer.PartitionConsumer;
@@ -149,8 +150,8 @@ class QueuedWorkerIT {
     as().get("/balances/" + dst).then().body("balance", equalTo(1000));
   }
 
-  // 09 §2: /actuator/queues shows each partition's depth and lease owner, behind the metrics
-  // token; the worker metrics are exported.
+  // 09 §2: /actuator/queues shows each partition's depth, lease owner, retry and dead-letter
+  // counts, behind the metrics token; the worker metrics are exported.
   @Test
   void operatorsSeeThePartitionsAndTheWorkerMetrics() {
     as().body(queued("m_" + UUID.randomUUID(), balance(), balance())).post("/transactions");
@@ -165,7 +166,11 @@ class QueuedWorkerIT {
         .body("number_of_queues", equalTo(20))
         .body("partitions", hasSize(20))
         .body("partitions[0].stream", equalTo("ledger:q:txn:1"))
-        .body("partitions[0].lease_owner", equalTo(INSTANCE));
+        .body("partitions[0].lease_owner", equalTo(INSTANCE))
+        .body("partitions[0].retry", greaterThanOrEqualTo(0))
+        .body("partitions[0].dead_lettered", greaterThanOrEqualTo(0))
+        .body("retry_backing_off", greaterThanOrEqualTo(0))
+        .body("dlq", greaterThanOrEqualTo(0));
 
     await()
         .atMost(Duration.ofSeconds(10))
