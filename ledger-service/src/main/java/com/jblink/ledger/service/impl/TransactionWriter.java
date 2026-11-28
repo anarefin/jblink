@@ -117,6 +117,8 @@ public class TransactionWriter {
     searchIndex.transactionWritten(t.transactionId(), t.source(), t.destination());
     // Ticket 26: transaction.applied / .inflight commits with the row (D-2).
     ledgerEvents.transaction(t);
+    // Ticket 37: the lineage work of a tracked balance commits with the row (08 §6, D-2).
+    ledgerEvents.lineage(t, source, destination);
     // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
     ledgerEvents.monitorEvaluations(
         t.transactionId(),

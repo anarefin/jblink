@@ -76,6 +76,8 @@ public final class MetadataEntities {
     Map<String, Object> copy = new LinkedHashMap<>(patch);
     if (type == Type.TRANSACTION) {
       SERVER_OWNED_TRANSACTION_KEYS.forEach(copy::remove);
+      // Ticket 37: lineage keys are written by the lineage processor only.
+      Lineage.stripServerOwned(copy);
     }
     if (type == Type.IDENTITY) {
       copy.remove(TokenizableField.META_KEY);

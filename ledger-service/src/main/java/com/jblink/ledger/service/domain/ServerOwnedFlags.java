@@ -34,6 +34,8 @@ public final class ServerOwnedFlags {
       BigDecimal overdraftLimit) {
     Map<String, Object> result = new LinkedHashMap<>(metaData);
     result.remove(QUEUED_PARENT_TRANSACTION);
+    // Ticket 37: only the lineage processor writes the lineage keys.
+    Lineage.stripServerOwned(result);
     flag(result, INFLIGHT, inflight);
     flag(result, ATOMIC, atomic);
     flag(result, ALLOW_OVERDRAFT, allowOverdraft);
