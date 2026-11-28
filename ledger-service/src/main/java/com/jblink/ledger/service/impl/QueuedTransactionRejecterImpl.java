@@ -23,11 +23,13 @@ import org.springframework.stereotype.Service;
 public class QueuedTransactionRejecterImpl implements QueuedTransactionRejecter {
 
   private final QueuedRejectionWriter writer;
+  private final AtomicBatches batches;
   private final MeterRegistry meters;
 
   public QueuedTransactionRejecterImpl(
-      QueuedRejectionWriter writer, ObjectProvider<MeterRegistry> meters) {
+      QueuedRejectionWriter writer, AtomicBatches batches, ObjectProvider<MeterRegistry> meters) {
     this.writer = writer;
+    this.batches = batches;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -39,7 +41,11 @@ public class QueuedTransactionRejecterImpl implements QueuedTransactionRejecter 
   private RejectionOutcome rejectBound(TransactionTask task, String reason, String reasonTag) {
     MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, task.transactionId());
     try {
-      RejectionOutcome outcome = writer.reject(task, reason);
+      // 03 §11 BK-4 (ticket 23): an item of an atomic batch fails its batch before it is recorded,
+      // and the batch is rolled back after; a failed rollback is retried with the rejection.
+      var batch = batches.beforeRejection(task.tenantId(), task.parentTransactionId());
+      RejectionOutcome outcome = write(task, reason);
+      batch.ifPresent(b -> batches.afterRejection(task.tenantId(), b));
       if (outcome.kind() == RejectionOutcome.Kind.REJECTED) {
         LedgerMetrics.counter(meters, TransactionServiceImpl.REJECTED_METRIC, "reason", reasonTag)
             .increment();
@@ -51,13 +57,19 @@ public class QueuedTransactionRejecterImpl implements QueuedTransactionRejecter 
             .increment();
       }
       return outcome;
+    } finally {
+      MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);
+    }
+  }
+
+  private RejectionOutcome write(TransactionTask task, String reason) {
+    try {
+      return writer.reject(task, reason);
     } catch (ConflictException e) {
       if (e.code() == ErrorCode.TXN_DUPLICATE_REFERENCE) {
         return RejectionOutcome.alreadyProcessed();
       }
       throw e;
-    } finally {
-      MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);
     }
   }
 }
