@@ -129,40 +129,6 @@ class SplitTransactionServiceIT {
             e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_VALIDATION_ERROR));
   }
 
-  @Test
-  void scheduledSplitsAreNotAvailableYet() {
-    NewTransaction queued = TransactionServiceIT.txn("1", "bln_a", "").skipQueue(false).build();
-    NewTransaction scheduled =
-        new NewTransaction(
-            queued.amount(),
-            queued.preciseAmount(),
-            queued.precision(),
-            queued.reference(),
-            queued.description(),
-            queued.currency(),
-            queued.source(),
-            queued.destination(),
-            queued.allowOverdraft(),
-            queued.overdraftLimit(),
-            queued.inflight(),
-            queued.atomic(),
-            queued.skipQueue(),
-            null,
-            java.time.Instant.now().plusSeconds(3600),
-            null,
-            null,
-            queued.metaData());
-    for (NewTransaction base : List.of(scheduled)) {
-      assertThatThrownBy(() ->
-              as(() ->
-                  splits.record(
-                      new NewSplitTransaction(base, List.of(), List.of(dist("bln_b", "left"))))))
-          .isInstanceOfSatisfying(
-              LedgerException.class,
-              e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_VALIDATION_ERROR));
-    }
-  }
-
   /** The @World balance's id, created by funding a balance from it. */
   private String transactionsFund() {
     transactions.record(

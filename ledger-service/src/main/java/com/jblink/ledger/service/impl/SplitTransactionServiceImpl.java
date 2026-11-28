@@ -38,9 +38,9 @@ import org.springframework.stereotype.Service;
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
  * precision and funds checks); a failing leg stops the split with its own error, and the legs
  * before it stay applied, as in Blnk (ticket 23 adds atomic rollback). On the queued path (ticket
- * 14) every leg is stored QUEUED with its own enqueue event, in one database transaction, and the
- * worker applies each leg's {@code <ref>_<n>_q}. Not {@code @Transactional}, for the same reason as
- * {@link TransactionServiceImpl}.
+ * 14) every leg is stored QUEUED (SCHEDULED with {@code scheduled_for}) with its own enqueue event,
+ * in one database transaction, and the worker applies each leg's {@code <ref>_<n>_q}. Not
+ * {@code @Transactional}, for the same reason as {@link TransactionServiceImpl}.
  */
 @Service
 public class SplitTransactionServiceImpl implements SplitTransactionService {
@@ -81,8 +81,12 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
     long started = System.nanoTime();
     try {
       NewTransaction base = request.transaction();
-      requireAvailableMode(base);
-      PreparedTransaction prepared = preparer.prepare(base, initialStatus(base));
+      PreparedTransaction prepared =
+          preparer.prepare(
+              base,
+              base.skipQueue()
+                  ? (base.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED)
+                  : QueuedTransactionAcceptor.queuedStatus(base));
       // Queued: as in Blnk, the legs share the original's metadata, QUEUED_PARENT_TRANSACTION too.
       PreparedTransaction original =
           base.skipQueue() ? prepared : QueueCopies.markedAsQueuedParent(prepared);
@@ -170,7 +174,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
    * 03 §3 step 7 (Blnk {@code processSplitTransactions}): every leg, a zero-amount one included, is
    * stored QUEUED with its own enqueue event, all in one database transaction. A zero-amount leg is
    * left for the worker, which refuses it (03 §4 step 11; ticket 15 rejects it). Only the legs are
-   * stored; the original is answered QUEUED.
+   * stored; the original is answered QUEUED or SCHEDULED.
    */
   private void queue(String tenant, List<PreparedTransaction> legs) {
     List<PreparedTransaction> resolved = new ArrayList<>();
@@ -221,22 +225,6 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         o.inflightExpiryDate(),
         o.inflightCommitDate(),
         o.metaData());
-  }
-
-  /** Scheduled splits arrive with ticket 18; refuse them until then. */
-  private static void requireAvailableMode(NewTransaction request) {
-    if (!request.skipQueue() && request.scheduledFor() != null) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR, "scheduled transactions are not available yet");
-    }
-  }
-
-  /** Sync legs are APPLIED, or INFLIGHT for a hold (IF-1); queued legs are QUEUED. */
-  private static TransactionStatus initialStatus(NewTransaction request) {
-    if (!request.skipQueue()) {
-      return TransactionStatus.QUEUED;
-    }
-    return request.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED;
   }
 
   private static String tenant() {
