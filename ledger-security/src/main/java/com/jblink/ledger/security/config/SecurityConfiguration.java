@@ -6,6 +6,7 @@ import com.jblink.ledger.security.filter.GeneratedByFilter;
 import com.jblink.ledger.security.filter.TenantBindingFilter;
 import com.jblink.ledger.security.service.ApiKeyAuthenticator;
 import com.jblink.ledger.security.service.ApiKeyCache;
+import com.jblink.ledger.security.service.JwtCallerConverter;
 import com.jblink.ledger.security.service.ScopeAuthorizationManager;
 import com.jblink.ledger.service.ApiKeyService;
 import com.jblink.ledger.service.TenantService;
@@ -23,6 +24,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
@@ -46,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
-@EnableConfigurationProperties(LedgerSecurityProperties.class)
+@EnableConfigurationProperties({LedgerSecurityProperties.class, JwtProperties.class})
 public class SecurityConfiguration {
 
   private static final Logger log = LoggerFactory.getLogger(SecurityConfiguration.class);
@@ -72,9 +76,21 @@ public class SecurityConfiguration {
       TenantService tenants,
       ApiKeyAuthenticator apiKeys,
       LedgerSecurityProperties properties,
+      JwtProperties jwtProperties,
+      ObjectProvider<JwtDecoder> jwtDecoder,
       Environment environment) {
     boolean secure = enforceAuthentication(properties, environment);
     ErrorEnvelopeWriter errors = new ErrorEnvelopeWriter(json);
+    JwtDecoder decoder = jwtDecoder.getIfAvailable();
+    if (decoder != null) {
+      // 07 §4.2: only when issuer-uri or jwk-set-uri is configured (Boot then defines the decoder).
+      http.oauth2ResourceServer(o ->
+          o.bearerTokenResolver(publicPathsIgnored())
+              .authenticationEntryPoint(errors.bearerEntryPoint())
+              .jwt(j ->
+                  j.decoder(decoder)
+                      .jwtAuthenticationConverter(new JwtCallerConverter(tenants, jwtProperties))));
+    }
     return http.csrf(AbstractHttpConfigurer::disable)
         .cors(AbstractHttpConfigurer::disable)
         .headers(AbstractHttpConfigurer::disable)
@@ -106,6 +122,13 @@ public class SecurityConfiguration {
             e.authenticationEntryPoint(errors.entryPoint())
                 .accessDeniedHandler(errors.accessDeniedHandler()))
         .build();
+  }
+
+  /** Public paths (07 §4.1) ignore bearer tokens too, so a stale token never breaks a probe. */
+  private static BearerTokenResolver publicPathsIgnored() {
+    DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+    return request ->
+        CredentialAuthenticationFilter.isPublicPath(request) ? null : delegate.resolve(request);
   }
 
   /**

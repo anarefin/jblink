@@ -42,7 +42,7 @@ public final class RequestLoggingFilter extends OncePerRequestFilter {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     Optional<String> tenant = TenantContext.current();
     if (authentication instanceof LedgerAuthentication caller) {
-      MDC.put(PRINCIPAL, String.valueOf(caller.getPrincipal()));
+      MDC.put(PRINCIPAL, caller.getName());
       if (tenant.isEmpty()) {
         tenant = caller.tenantId();
       }

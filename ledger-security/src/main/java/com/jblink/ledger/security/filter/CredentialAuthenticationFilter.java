@@ -87,6 +87,11 @@ public final class CredentialAuthenticationFilter extends OncePerRequestFilter {
   /** Public paths (07 §4.1) ignore credentials, so a stale key never breaks a health probe. */
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
+    return isPublicPath(request);
+  }
+
+  /** {@code GET /}, {@code /health}, {@code /actuator/health/**} (07 §4.1). */
+  public static boolean isPublicPath(HttpServletRequest request) {
     if (!"GET".equals(request.getMethod())) {
       return false;
     }
