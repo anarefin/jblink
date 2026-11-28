@@ -176,4 +176,22 @@ class MoneyTest {
   void integerDigitsCountTheWholePart(String amount, int digits) {
     assertThat(Money.integerDigits(new BigDecimal(amount))).isEqualTo(digits);
   }
+
+  @Test
+  void aPreciseAmountIsConvertedOnlyWhenBoundedAndWhole() {
+    assertThat(Money.preciseInteger(new BigDecimal("1500"))).isEqualTo(BigInteger.valueOf(1500));
+    assertThat(Money.preciseInteger(new BigDecimal("1.5E+3"))).isEqualTo(BigInteger.valueOf(1500));
+    assertThat(Money.preciseInteger(new BigDecimal("12.000"))).isEqualTo(BigInteger.valueOf(12));
+    assertThat(Money.preciseInteger(BigDecimal.ZERO)).isZero();
+    assertThat(Money.isPreciseInteger(new BigDecimal("12.5"))).isFalse();
+    assertThat(Money.isPreciseInteger(new BigDecimal("1e78"))).isFalse();
+    assertThat(Money.isPreciseInteger(new BigDecimal("1e77"))).isTrue();
+    for (String bad : new String[] {"12.5", "1e78", "1e999999999", "1e-999999999"}) {
+      assertTimeoutPreemptively(
+          Duration.ofMillis(500),
+          () ->
+              assertThatThrownBy(() -> Money.preciseInteger(new BigDecimal(bad)))
+                  .isInstanceOf(IllegalArgumentException.class));
+    }
+  }
 }

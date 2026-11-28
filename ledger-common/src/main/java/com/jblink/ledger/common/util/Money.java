@@ -75,6 +75,36 @@ public final class Money {
   }
 
   /**
+   * A request's {@code precise_amount} as minor units: the bounded conversion every caller shares.
+   * Whether it is bounded, integral and at most {@link #MAX_INTEGER_DIGITS} digits ({@code
+   * NUMERIC(78,0)}) is read before any {@link BigInteger} is built, so an unvalidated {@code
+   * 1e999999999} cannot expand.
+   *
+   * @throws IllegalArgumentException when {@code precise} is out of range or not an integer; the
+   *     web validation refuses such input first, with its own message
+   */
+  public static BigInteger preciseInteger(BigDecimal precise) {
+    if (!isBounded(precise) || integerDigits(precise) > MAX_INTEGER_DIGITS) {
+      throw new IllegalArgumentException("precise amount outside the accepted range");
+    }
+    if (precise.signum() == 0) {
+      return BigInteger.ZERO;
+    }
+    BigDecimal trimmed = precise.stripTrailingZeros();
+    if (trimmed.scale() > 0) {
+      throw new IllegalArgumentException("precise amount must be an integer");
+    }
+    return trimmed.toBigIntegerExact();
+  }
+
+  /** Whether {@code precise} is bounded and a whole number (see {@link #preciseInteger}). */
+  public static boolean isPreciseInteger(BigDecimal precise) {
+    return isBounded(precise)
+        && integerDigits(precise) <= MAX_INTEGER_DIGITS
+        && (precise.signum() == 0 || precise.stripTrailingZeros().scale() <= 0);
+  }
+
+  /**
    * AM-5: {@code precise / precision} as an exact decimal; a non-terminating quotient (precision 3)
    * is rounded to 34 significant digits.
    */

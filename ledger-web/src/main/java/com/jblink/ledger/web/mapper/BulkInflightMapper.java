@@ -14,9 +14,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Maps the items of a bulk commit or void (05 §5). A commit item's amounts pass exactly the checks
- * of {@code PUT /transactions/inflight/{txID}} ({@link InflightMapper}: {@code Money.isBounded}
- * first, then a positive integer {@code precise_amount}, a non-negative {@code amount}); a failing
- * item refuses the whole request, naming {@code transactions[i]}, before anything is acted on.
+ * of {@code PUT /transactions/inflight/{txID}} ({@link
+ * com.jblink.ledger.web.validation.InflightUpdateValidator}: {@code Money.isBounded} first, then a
+ * positive integer {@code precise_amount}, a non-negative {@code amount}); a failing item refuses
+ * the whole request, naming {@code transactions[i]}, before anything is acted on.
  */
 public final class BulkInflightMapper {
 

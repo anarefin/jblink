@@ -12,7 +12,6 @@ import com.jblink.ledger.web.dto.response.DistributionResponse;
 import com.jblink.ledger.web.dto.response.TransactionResponse;
 import com.jblink.ledger.web.validation.RecordTransactionValidator;
 import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -57,7 +56,7 @@ public final class TransactionMapper {
     return new NewTransaction(
         // Go's zero value: amount 0 means "not sent".
         amount == null || amount.signum() == 0 ? null : amount,
-        precise == null ? null : preciseAmount(precise),
+        precise == null ? null : Money.preciseInteger(precise),
         precision == null ? 0 : precision.longValueExact(),
         Objects.requireNonNull(r.reference()),
         Objects.requireNonNull(r.description()),
@@ -128,19 +127,6 @@ public final class TransactionMapper {
         t.inflightExpiryDate(),
         t.inflightCommitDate(),
         meta.isEmpty() ? null : meta);
-  }
-
-  /**
-   * At most {@link Money#MAX_INTEGER_DIGITS} digits ({@code NUMERIC(78,0)}), checked before the
-   * {@link BigInteger} is built so an unvalidated {@code 1e999999999} cannot expand.
-   */
-  private static BigInteger preciseAmount(BigDecimal precise) {
-    if (!Money.isBounded(precise) || Money.integerDigits(precise) > Money.MAX_INTEGER_DIGITS) {
-      throw new IllegalArgumentException("unvalidated precise_amount");
-    }
-    return precise.signum() == 0
-        ? BigInteger.ZERO
-        : precise.stripTrailingZeros().toBigIntegerExact();
   }
 
   private static List<Distribution> distributions(@Nullable List<DistributionRequest> list) {
