@@ -199,6 +199,21 @@ class TenantServiceIT {
     assertThat(tenants.webhookTarget("ten_missing")).isEmpty();
   }
 
+  // Ticket 27: hooks are signed with the tenant secret (07 §9), with or without a webhook_url.
+  @Test
+  void theSigningSecretIsTheDecryptedWebhookSecretEvenWithoutAUrl() {
+    String urlless =
+        tenants
+            .create(new NewTenant("Signs", null, null, "whsec_hooks", Map.of(), Map.of()))
+            .tenant()
+            .tenantId();
+    String unsigned = tenants.create(NewTenant.named("Unsigned", null)).tenant().tenantId();
+
+    assertThat(tenants.signingSecret(urlless)).contains("whsec_hooks");
+    assertThat(tenants.signingSecret(unsigned)).isEmpty();
+    assertThat(tenants.signingSecret("ten_missing")).isEmpty();
+  }
+
   @Test
   void listShowsNewestFirstAndUnknownTenantsAreNotFound() {
     Tenant first = tenants.create(NewTenant.named("First", null)).tenant();

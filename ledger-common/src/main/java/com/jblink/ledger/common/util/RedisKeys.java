@@ -90,6 +90,11 @@ public final class RedisKeys {
     return tenant(tenantId, "apikeys-suspended");
   }
 
+  /** The cached active hooks of one type (ticket 27, 08 §2); {@code type} is the hook type. */
+  public static String activeHooks(String tenantId, String type) {
+    return tenant(tenantId, "hooks:active:" + type);
+  }
+
   /** Keys that are not per tenant (ruling 9): {@code ledger:} without a tenant. */
   public static final class Global {
 
