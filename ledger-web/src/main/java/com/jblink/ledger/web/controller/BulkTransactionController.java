@@ -13,10 +13,14 @@ import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.web.dto.request.BulkTransactionRequest;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
 import com.jblink.ledger.web.dto.response.BulkAcceptedResponse;
+import com.jblink.ledger.web.dto.response.BulkPreviewResponse;
 import com.jblink.ledger.web.dto.response.BulkTransactionResponse;
 import com.jblink.ledger.web.mapper.BulkInflightMapper;
 import com.jblink.ledger.web.mapper.PreviewMapper;
 import com.jblink.ledger.web.mapper.TransactionMapper;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.ArrayList;
@@ -74,6 +78,18 @@ public class BulkTransactionController {
    * batch_id, status: "processing"}}; a failed batch answers the failing item's code with {@code
    * {error, batch_id, error_detail}}.
    */
+  @ApiResponse(
+      responseCode = "201",
+      description = "Batch recorded",
+      content = @Content(schema = @Schema(implementation = BulkTransactionResponse.class)))
+  @ApiResponse(
+      responseCode = "202",
+      description = "run_async: processing",
+      content = @Content(schema = @Schema(implementation = BulkAcceptedResponse.class)))
+  @ApiResponse(
+      responseCode = "200",
+      description = "dry_run preview",
+      content = @Content(schema = @Schema(implementation = BulkPreviewResponse.class)))
   @PostMapping("/bulk")
   public ResponseEntity<?> submit(@RequestBody BulkTransactionRequest request) {
     List<@Nullable RecordTransactionRequest> items =

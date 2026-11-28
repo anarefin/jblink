@@ -11,6 +11,7 @@ import com.jblink.ledger.web.dto.request.FilterRequest;
 import com.jblink.ledger.web.dto.response.AccountResponse;
 import com.jblink.ledger.web.mapper.AccountMapper;
 import com.jblink.ledger.web.mapper.FilterMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,7 @@ public class AccountController {
     this.accounts = accounts;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<AccountResponse> create(
       @Valid @RequestBody CreateAccountRequest request,

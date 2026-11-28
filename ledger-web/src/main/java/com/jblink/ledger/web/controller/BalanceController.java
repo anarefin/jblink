@@ -8,6 +8,7 @@ import com.jblink.ledger.web.dto.request.FilterRequest;
 import com.jblink.ledger.web.dto.response.BalanceResponse;
 import com.jblink.ledger.web.mapper.BalanceMapper;
 import com.jblink.ledger.web.mapper.FilterMapper;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.stream.Stream;
@@ -46,6 +47,7 @@ public class BalanceController {
     this.queued = queued;
   }
 
+  @ApiResponse(responseCode = "201", description = "Created")
   @PostMapping
   public ResponseEntity<BalanceResponse> create(@Valid @RequestBody CreateBalanceRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)

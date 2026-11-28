@@ -15,6 +15,12 @@
 | API-10 | OpenAPI 3.1 is published by springdoc at `/v3/api-docs` (when enabled), generated from the controllers. It MUST be compared against this document in CI |
 | API-11 | **POST bodies with non-master API keys:** the server injects `meta_data.BLNK_GENERATED_BY = <api_key_id>`. With a JWT it injects `<sub>` |
 
+As built (ticket 40, API-10):
+- `/v3/api-docs` is public while `springdoc.api-docs.enabled` is true (the default) and off under profile `prod`, where the path answers 404. Swagger UI is off. `/metrics` and `/error` are left out of the document.
+- Success codes come from `@ApiResponse` on the handlers that answer anything but a lone 200 (springdoc cannot see a status picked inside a `ResponseEntity`); a new handler with another success code needs one too.
+- Response DTOs (`web.dto.response`) list every property without an omitting `@JsonInclude` as `required` (API-5). `X-Blnk-Key` and `BearerJWT` are the default credentials; `GET /` and `GET /health` have none; `/admin/**` takes `X-Platform-Key` or a bearer JWT and is tagged `extension`. Every operation's `default` response is the 06 §1 envelope (`ErrorResponse`, with the legacy `errors` key), or `BareErrorResponse` on `/hooks`.
+- The baseline derived from this document is `ledger-app/src/test/resources/contract/blnk-contract.json`; `OpenApiPublishingIT` (in `./gradlew check`) diffs the generated document against it and fails on a missing or extra operation, a changed success code, credential, tag or body type, and a renamed, retyped, newly required or no-longer-required field. Endpoints listed here but not built yet are `pending` entries (reported, not failed); once one lands its success code, credential and tag are checked at once, and its ticket replaces the entry with the generated one from `ledger-app/build/contract/generated-contract.json`. An API change therefore updates this document and the baseline together.
+
 Every controller uses `@RestController`, `@Validated` request DTOs (records with Jakarta Bean Validation plus custom validators for the cross-field rules), and returns `ResponseEntity<…>` with the status codes below.
 
 ## 2. Ledgers

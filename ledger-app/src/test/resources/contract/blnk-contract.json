@@ -1,0 +1,1778 @@
+{
+  "operations": {
+    "DELETE /api-keys/{id}": {
+      "success": [
+        "204"
+      ],
+      "auth": true,
+      "responses": {
+        "204": "none"
+      }
+    },
+    "DELETE /balance-monitors/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<any>"
+      }
+    },
+    "DELETE /hooks/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "DELETE /identities/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "DELETE /reconciliation/matching-rules/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "GET /": {
+      "success": [
+        "200"
+      ],
+      "responses": {
+        "200": "string"
+      }
+    },
+    "GET /accounts": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#AccountResponse>"
+      }
+    },
+    "GET /accounts/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#AccountResponse"
+      }
+    },
+    "GET /admin/tenants": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "array<#TenantResponse>"
+      }
+    },
+    "GET /admin/tenants/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "#TenantResponse"
+      }
+    },
+    "GET /admin/verify-chain": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "#ChainVerificationResponse"
+      }
+    },
+    "GET /api-keys": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#ApiKeyResponse>"
+      }
+    },
+    "GET /backup": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "pending": true,
+      "ticket": "39"
+    },
+    "GET /backup-s3": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "pending": true,
+      "ticket": "39"
+    },
+    "GET /balance-monitors": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#BalanceMonitorResponse>"
+      }
+    },
+    "GET /balance-monitors/balances/{balanceId}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#BalanceMonitorResponse>"
+      }
+    },
+    "GET /balance-monitors/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#BalanceMonitorResponse"
+      }
+    },
+    "GET /balances": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#BalanceResponse>"
+      }
+    },
+    "GET /balances/indicator/{indicator}/currency/{currency}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#BalanceResponse"
+      }
+    },
+    "GET /balances/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#BalanceResponse"
+      }
+    },
+    "GET /balances/{id}/at": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#BalanceAtTimeResponse"
+      }
+    },
+    "GET /balances/{id}/lineage": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#BalanceLineageResponse"
+      }
+    },
+    "GET /health": {
+      "success": [
+        "200"
+      ],
+      "responses": {
+        "200": "#HealthResponse"
+      }
+    },
+    "GET /hooks": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#HookResponse>"
+      }
+    },
+    "GET /hooks/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#HookResponse"
+      }
+    },
+    "GET /identities": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#IdentityResponse>"
+      }
+    },
+    "GET /identities/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#IdentityResponse"
+      }
+    },
+    "GET /identities/{id}/detokenize/{field}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "GET /identities/{id}/tokenized-fields": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<array<string>>"
+      }
+    },
+    "GET /ledgers": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#LedgerResponse>"
+      }
+    },
+    "GET /ledgers/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#LedgerResponse"
+      }
+    },
+    "GET /mocked-account": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "GET /reconciliation/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#ReconciliationResponse"
+      }
+    },
+    "GET /search/reindex": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "object"
+      }
+    },
+    "GET /transactions": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#TransactionResponse>"
+      }
+    },
+    "GET /transactions/reference/{reference}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#TransactionResponse"
+      }
+    },
+    "GET /transactions/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#TransactionResponse"
+      }
+    },
+    "GET /transactions/{id}/lineage": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#TransactionLineageResponse"
+      }
+    },
+    "PATCH /admin/tenants/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "request": "#UpdateTenantRequest",
+      "responses": {
+        "200": "#TenantResponse"
+      }
+    },
+    "POST /accounts": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#CreateAccountRequest",
+      "responses": {
+        "201": "#AccountResponse"
+      }
+    },
+    "POST /accounts/filter": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#FilterRequest",
+      "responses": {
+        "200": "object"
+      }
+    },
+    "POST /admin/tenants": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "extension": true,
+      "request": "#CreateTenantRequest",
+      "responses": {
+        "201": "#CreatedTenantResponse"
+      }
+    },
+    "POST /admin/tenants/{id}/rotate-master-key": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "#MasterKeyResponse"
+      }
+    },
+    "POST /api-keys": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#CreateApiKeyRequest",
+      "responses": {
+        "201": "#ApiKeyResponse"
+      }
+    },
+    "POST /balance-monitors": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#CreateBalanceMonitorRequest",
+      "responses": {
+        "201": "#BalanceMonitorResponse"
+      }
+    },
+    "POST /balances": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#CreateBalanceRequest",
+      "responses": {
+        "201": "#BalanceResponse"
+      }
+    },
+    "POST /balances-snapshots": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "POST /balances/filter": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#FilterRequest",
+      "responses": {
+        "200": "object"
+      }
+    },
+    "POST /hooks": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#HookRequest",
+      "responses": {
+        "201": "#HookResponse"
+      }
+    },
+    "POST /identities": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#IdentityRequest",
+      "responses": {
+        "201": "#IdentityResponse"
+      }
+    },
+    "POST /identities/filter": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#FilterRequest",
+      "responses": {
+        "200": "object"
+      }
+    },
+    "POST /identities/{id}/detokenize": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#IdentityFieldsRequest",
+      "responses": {
+        "200": "map<map<string>>"
+      }
+    },
+    "POST /identities/{id}/tokenize": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#IdentityFieldsRequest",
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "POST /identities/{id}/tokenize/{field}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "POST /ledgers": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#CreateLedgerRequest",
+      "responses": {
+        "201": "#LedgerResponse"
+      }
+    },
+    "POST /ledgers/filter": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#FilterRequest",
+      "responses": {
+        "200": "object"
+      }
+    },
+    "POST /multi-search": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "string",
+      "responses": {
+        "200": "object"
+      }
+    },
+    "POST /reconciliation/matching-rules": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "#MatchingRuleRequest",
+      "responses": {
+        "201": "#MatchingRuleResponse"
+      }
+    },
+    "POST /reconciliation/start": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#StartReconciliationRequest",
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "POST /reconciliation/start-instant": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#InstantReconciliationRequest",
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "POST /reconciliation/upload": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#UploadUrlRequest",
+      "responses": {
+        "200": "#UploadResponse"
+      }
+    },
+    "POST /refund-transaction/{id}": {
+      "success": [
+        "200",
+        "201"
+      ],
+      "auth": true,
+      "request": "#RefundTransactionRequest",
+      "responses": {
+        "200": "#TransactionPreviewResponse",
+        "201": "#TransactionResponse"
+      }
+    },
+    "POST /search/reindex": {
+      "success": [
+        "202"
+      ],
+      "auth": true,
+      "request": "string",
+      "responses": {
+        "202": "object"
+      }
+    },
+    "POST /search/{collection}": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "request": "string",
+      "responses": {
+        "201": "object"
+      }
+    },
+    "POST /transactions": {
+      "success": [
+        "200",
+        "201"
+      ],
+      "auth": true,
+      "request": "#RecordTransactionRequest",
+      "responses": {
+        "200": "oneOf(#TransactionPreviewResponse|#TransactionResponse)",
+        "201": "#TransactionResponse"
+      }
+    },
+    "POST /transactions/bulk": {
+      "success": [
+        "200",
+        "201",
+        "202"
+      ],
+      "auth": true,
+      "request": "#BulkTransactionRequest",
+      "responses": {
+        "200": "#BulkPreviewResponse",
+        "201": "#BulkTransactionResponse",
+        "202": "#BulkAcceptedResponse"
+      }
+    },
+    "POST /transactions/filter": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#FilterRequest",
+      "responses": {
+        "200": "object"
+      }
+    },
+    "POST /transactions/inflight/bulk/commit": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#BulkInflightCommitRequest",
+      "responses": {
+        "200": "oneOf(#BulkInflightResponse|#BulkPreviewResponse)"
+      }
+    },
+    "POST /transactions/inflight/bulk/void": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#BulkInflightVoidRequest",
+      "responses": {
+        "200": "oneOf(#BulkInflightResponse|#BulkPreviewResponse)"
+      }
+    },
+    "POST /transactions/recover": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#RecoverResponse"
+      }
+    },
+    "POST /{entityId}/metadata": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#UpdateMetadataRequest",
+      "responses": {
+        "200": "map<any>"
+      }
+    },
+    "PUT /balance-monitors/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "object",
+      "responses": {
+        "200": "map<any>"
+      }
+    },
+    "PUT /balances/{id}/identity": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "pending": true,
+      "ticket": "none"
+    },
+    "PUT /hooks/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#HookRequest",
+      "responses": {
+        "200": "#HookResponse"
+      }
+    },
+    "PUT /identities/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#IdentityRequest",
+      "responses": {
+        "200": "map<string>"
+      }
+    },
+    "PUT /ledgers/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#UpdateLedgerRequest",
+      "responses": {
+        "200": "#LedgerResponse"
+      }
+    },
+    "PUT /reconciliation/matching-rules/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#MatchingRuleRequest",
+      "responses": {
+        "200": "#MatchingRuleResponse"
+      }
+    },
+    "PUT /transactions/inflight/{txID}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#InflightUpdateRequest",
+      "responses": {
+        "200": "oneOf(#TransactionResponse|#QueuedInflightResponse|#TransactionPreviewResponse)"
+      }
+    }
+  },
+  "schemas": {
+    "AccountResponse": {
+      "properties": {
+        "account_id": "string",
+        "balance": "#BalanceResponse",
+        "balance_id": "string",
+        "bank_name": "string",
+        "created_at": "string:date-time",
+        "currency": "string",
+        "identity": "#IdentityResponse",
+        "identity_id": "string",
+        "ledger": "#LedgerResponse",
+        "ledger_id": "string",
+        "meta_data": "map<any>",
+        "name": "string",
+        "number": "string"
+      },
+      "required": [
+        "account_id",
+        "balance",
+        "balance_id",
+        "bank_name",
+        "created_at",
+        "currency",
+        "identity",
+        "identity_id",
+        "ledger",
+        "ledger_id",
+        "meta_data",
+        "name",
+        "number"
+      ]
+    },
+    "Amounts": {
+      "properties": {
+        "balance": "integer",
+        "balance_id": "string",
+        "credit_balance": "integer",
+        "currency": "string",
+        "debit_balance": "integer"
+      },
+      "required": [
+        "balance",
+        "balance_id",
+        "credit_balance",
+        "currency",
+        "debit_balance"
+      ]
+    },
+    "ApiKeyResponse": {
+      "properties": {
+        "api_key_id": "string",
+        "created_at": "string:date-time",
+        "expires_at": "string:date-time",
+        "is_revoked": "boolean",
+        "key": "string",
+        "last_used_at": "string:date-time",
+        "name": "string",
+        "owner_id": "string",
+        "revoked_at": "string:date-time",
+        "scopes": "array<string>"
+      },
+      "required": [
+        "api_key_id",
+        "created_at",
+        "expires_at",
+        "is_revoked",
+        "last_used_at",
+        "name",
+        "owner_id",
+        "scopes"
+      ]
+    },
+    "Balance": {
+      "properties": {
+        "balance_id": "string",
+        "currency": "string",
+        "current_available": "integer",
+        "current_balance": "integer",
+        "current_credit_balance": "integer",
+        "current_debit_balance": "integer",
+        "current_inflight_credit_balance": "integer",
+        "current_inflight_debit_balance": "integer",
+        "resulting_available": "integer",
+        "resulting_balance": "integer",
+        "resulting_credit_balance": "integer",
+        "resulting_debit_balance": "integer",
+        "resulting_inflight_credit_balance": "integer",
+        "resulting_inflight_debit_balance": "integer",
+        "role": "string",
+        "virtual": "boolean"
+      },
+      "required": [
+        "balance_id",
+        "currency",
+        "current_available",
+        "current_balance",
+        "current_credit_balance",
+        "current_debit_balance",
+        "current_inflight_credit_balance",
+        "current_inflight_debit_balance",
+        "resulting_available",
+        "resulting_balance",
+        "resulting_credit_balance",
+        "resulting_debit_balance",
+        "resulting_inflight_credit_balance",
+        "resulting_inflight_debit_balance",
+        "role",
+        "virtual"
+      ]
+    },
+    "BalanceAtTimeResponse": {
+      "properties": {
+        "balance": "#Amounts",
+        "from_source": "boolean",
+        "timestamp": "string:date-time"
+      },
+      "required": [
+        "balance",
+        "from_source",
+        "timestamp"
+      ]
+    },
+    "BalanceLineageResponse": {
+      "properties": {
+        "aggregate_balance_id": "string",
+        "balance_id": "string",
+        "providers": "array<#Provider>",
+        "total_with_lineage": "integer"
+      },
+      "required": [
+        "aggregate_balance_id",
+        "balance_id",
+        "providers",
+        "total_with_lineage"
+      ]
+    },
+    "BalanceMonitorResponse": {
+      "properties": {
+        "balance_id": "string",
+        "condition": "#Condition",
+        "condition_state": "boolean",
+        "created_at": "string:date-time",
+        "description": "string",
+        "monitor_id": "string",
+        "trigger": "string"
+      },
+      "required": [
+        "balance_id",
+        "condition",
+        "created_at",
+        "monitor_id",
+        "trigger"
+      ]
+    },
+    "BalanceResponse": {
+      "properties": {
+        "allocation_strategy": "string",
+        "balance": "integer",
+        "balance_id": "string",
+        "created_at": "string:date-time",
+        "credit_balance": "integer",
+        "currency": "string",
+        "debit_balance": "integer",
+        "identity_id": "string",
+        "indicator": "string",
+        "inflight_balance": "integer",
+        "inflight_credit_balance": "integer",
+        "inflight_debit_balance": "integer",
+        "inflight_expires_at": "string:date-time",
+        "ledger": "#LedgerResponse",
+        "ledger_id": "string",
+        "meta_data": "map<any>",
+        "precision": "integer:int64",
+        "queued_credit_balance": "integer",
+        "queued_debit_balance": "integer",
+        "track_fund_lineage": "boolean",
+        "version": "integer:int64"
+      },
+      "required": [
+        "balance",
+        "balance_id",
+        "created_at",
+        "credit_balance",
+        "currency",
+        "debit_balance",
+        "identity_id",
+        "inflight_balance",
+        "inflight_credit_balance",
+        "inflight_debit_balance",
+        "inflight_expires_at",
+        "ledger_id",
+        "meta_data",
+        "track_fund_lineage",
+        "version"
+      ]
+    },
+    "BareErrorResponse": {
+      "properties": {
+        "code": "string",
+        "details": "any",
+        "error_detail": "#ErrorDetail",
+        "message": "string"
+      },
+      "required": [
+        "code",
+        "details",
+        "error_detail",
+        "message"
+      ]
+    },
+    "BulkAcceptedResponse": {
+      "properties": {
+        "batch_id": "string",
+        "message": "string",
+        "status": "string"
+      },
+      "required": [
+        "batch_id",
+        "message",
+        "status"
+      ]
+    },
+    "BulkInflightCommitRequest": {
+      "properties": {
+        "dry_run": "boolean",
+        "skip_queue": "boolean",
+        "transactions": "array<#Item>"
+      },
+      "required": []
+    },
+    "BulkInflightResponse": {
+      "properties": {
+        "failed": "integer:int32",
+        "results": "array<#Result>",
+        "succeeded": "integer:int32"
+      },
+      "required": [
+        "failed",
+        "results",
+        "succeeded"
+      ]
+    },
+    "BulkInflightVoidRequest": {
+      "properties": {
+        "dry_run": "boolean",
+        "skip_queue": "boolean",
+        "transaction_ids": "array<string>"
+      },
+      "required": []
+    },
+    "BulkPreviewResponse": {
+      "properties": {
+        "atomic": "boolean",
+        "balances": "array<#Balance>",
+        "cumulative": "boolean",
+        "dry_run": "boolean",
+        "notes": "array<string>",
+        "results": "array<#TransactionPreviewResponse>",
+        "would_apply": "boolean"
+      },
+      "required": [
+        "atomic",
+        "balances",
+        "cumulative",
+        "dry_run",
+        "notes",
+        "results",
+        "would_apply"
+      ]
+    },
+    "BulkTransactionRequest": {
+      "properties": {
+        "atomic": "boolean",
+        "dry_run": "boolean",
+        "inflight": "boolean",
+        "run_async": "boolean",
+        "skip_queue": "boolean",
+        "transactions": "array<#RecordTransactionRequest>"
+      },
+      "required": []
+    },
+    "BulkTransactionResponse": {
+      "properties": {
+        "batch_id": "string",
+        "status": "string",
+        "transaction_count": "integer:int32"
+      },
+      "required": [
+        "batch_id",
+        "status",
+        "transaction_count"
+      ]
+    },
+    "ChainVerificationResponse": {
+      "properties": {
+        "tenants": "array<#TenantChain>",
+        "verified": "boolean"
+      },
+      "required": [
+        "tenants",
+        "verified"
+      ]
+    },
+    "Condition": {
+      "properties": {
+        "field": "string",
+        "operator": "string",
+        "precision": "number",
+        "value": "number"
+      },
+      "required": []
+    },
+    "CreateAccountRequest": {
+      "properties": {
+        "balance_id": "string",
+        "bank_name": "string",
+        "currency": "string",
+        "identity_id": "string",
+        "ledger_id": "string",
+        "meta_data": "map<any>",
+        "name": "string",
+        "number": "string"
+      },
+      "required": []
+    },
+    "CreateApiKeyRequest": {
+      "properties": {
+        "expires_at": "string:date-time",
+        "name": "string",
+        "owner": "string",
+        "scopes": "array<string>"
+      },
+      "required": [
+        "expires_at",
+        "name",
+        "scopes"
+      ]
+    },
+    "CreateBalanceMonitorRequest": {
+      "properties": {
+        "balance_id": "string",
+        "call_back_url": "string",
+        "condition": "#Condition",
+        "description": "string",
+        "trigger": "string"
+      },
+      "required": []
+    },
+    "CreateBalanceRequest": {
+      "properties": {
+        "allocation_strategy": "string",
+        "currency": "string",
+        "identity_id": "string",
+        "indicator": "string",
+        "ledger_id": "string",
+        "meta_data": "map<any>",
+        "precision": "number",
+        "track_fund_lineage": "boolean"
+      },
+      "required": [
+        "currency",
+        "ledger_id"
+      ]
+    },
+    "CreateLedgerRequest": {
+      "properties": {
+        "meta_data": "map<any>",
+        "name": "string"
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "CreateTenantRequest": {
+      "properties": {
+        "master_key": "string",
+        "name": "string",
+        "settings": "map<any>",
+        "webhook_headers": "map<string>",
+        "webhook_secret": "string",
+        "webhook_url": "string"
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "CreatedTenantResponse": {
+      "properties": {
+        "created_at": "string:date-time",
+        "master_key": "string",
+        "name": "string",
+        "status": "string",
+        "tenant_id": "string"
+      },
+      "required": [
+        "created_at",
+        "master_key",
+        "name",
+        "status",
+        "tenant_id"
+      ]
+    },
+    "Criterion": {
+      "properties": {
+        "allowable_drift": "number",
+        "field": "string",
+        "operator": "string",
+        "pattern": "string",
+        "value": "string"
+      },
+      "required": []
+    },
+    "DistributionRequest": {
+      "properties": {
+        "distribution": "string",
+        "identifier": "string",
+        "precise_distribution": "string"
+      },
+      "required": []
+    },
+    "DistributionResponse": {
+      "properties": {
+        "distribution": "string",
+        "identifier": "string",
+        "precise_distribution": "string",
+        "transaction_id": "string"
+      },
+      "required": [
+        "distribution",
+        "identifier",
+        "transaction_id"
+      ]
+    },
+    "ErrorDetail": {
+      "properties": {
+        "code": "string",
+        "details": "any",
+        "message": "string"
+      },
+      "required": [
+        "code",
+        "details",
+        "message"
+      ]
+    },
+    "ErrorResponse": {
+      "properties": {
+        "error": "string",
+        "error_detail": "#ErrorDetail",
+        "errors": "oneOf(array<any>|object)"
+      },
+      "required": [
+        "error_detail"
+      ]
+    },
+    "ExternalTransaction": {
+      "properties": {
+        "amount": "number",
+        "currency": "string",
+        "date": "string:date-time",
+        "description": "string",
+        "id": "string",
+        "reference": "string",
+        "source": "string"
+      },
+      "required": []
+    },
+    "Filter": {
+      "properties": {
+        "field": "string",
+        "operator": "string",
+        "value": "object",
+        "values": "array<object>"
+      },
+      "required": []
+    },
+    "FilterRequest": {
+      "properties": {
+        "filters": "array<#Filter>",
+        "include_count": "boolean",
+        "limit": "integer:int32",
+        "logical_operator": "string",
+        "offset": "integer:int32",
+        "sort_by": "string",
+        "sort_order": "string"
+      },
+      "required": []
+    },
+    "HealthResponse": {
+      "properties": {
+        "status": "string"
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "HookRequest": {
+      "properties": {
+        "active": "boolean",
+        "name": "string",
+        "retry_count": "integer:int32",
+        "timeout": "integer:int32",
+        "type": "string",
+        "url": "string"
+      },
+      "required": []
+    },
+    "HookResponse": {
+      "properties": {
+        "active": "boolean",
+        "created_at": "string:date-time",
+        "id": "string",
+        "last_run": "string:date-time",
+        "last_success": "string:date-time",
+        "name": "string",
+        "retry_count": "integer:int32",
+        "timeout": "integer:int32",
+        "type": "string",
+        "url": "string"
+      },
+      "required": [
+        "active",
+        "created_at",
+        "id",
+        "last_run",
+        "last_success",
+        "name",
+        "retry_count",
+        "timeout",
+        "type",
+        "url"
+      ]
+    },
+    "IdentityFieldsRequest": {
+      "properties": {
+        "fields": "array<string>"
+      },
+      "required": []
+    },
+    "IdentityRequest": {
+      "properties": {
+        "category": "string",
+        "city": "string",
+        "country": "string",
+        "dob": "string",
+        "email_address": "string",
+        "first_name": "string",
+        "gender": "string",
+        "identity_type": "string",
+        "last_name": "string",
+        "meta_data": "map<any>",
+        "nationality": "string",
+        "organization_name": "string",
+        "other_names": "string",
+        "phone_number": "string",
+        "post_code": "string",
+        "state": "string",
+        "street": "string"
+      },
+      "required": []
+    },
+    "IdentityResponse": {
+      "properties": {
+        "category": "string",
+        "city": "string",
+        "country": "string",
+        "created_at": "string:date-time",
+        "dob": "string:date-time",
+        "email_address": "string",
+        "first_name": "string",
+        "gender": "string",
+        "identity_id": "string",
+        "identity_type": "string",
+        "last_name": "string",
+        "meta_data": "map<any>",
+        "nationality": "string",
+        "organization_name": "string",
+        "other_names": "string",
+        "phone_number": "string",
+        "post_code": "string",
+        "state": "string",
+        "street": "string"
+      },
+      "required": [
+        "category",
+        "city",
+        "country",
+        "created_at",
+        "dob",
+        "email_address",
+        "first_name",
+        "gender",
+        "identity_id",
+        "identity_type",
+        "last_name",
+        "meta_data",
+        "nationality",
+        "organization_name",
+        "other_names",
+        "phone_number",
+        "post_code",
+        "state",
+        "street"
+      ]
+    },
+    "InflightUpdateRequest": {
+      "properties": {
+        "amount": "number",
+        "dry_run": "boolean",
+        "precise_amount": "number",
+        "reference": "string",
+        "skip_queue": "boolean",
+        "status": "string"
+      },
+      "required": []
+    },
+    "InstantReconciliationRequest": {
+      "properties": {
+        "dry_run": "boolean",
+        "external_transactions": "array<#ExternalTransaction>",
+        "grouping_criteria": "string",
+        "matching_rule_ids": "array<string>",
+        "strategy": "string"
+      },
+      "required": []
+    },
+    "Item": {
+      "properties": {
+        "amount": "number",
+        "dry_run": "boolean",
+        "precise_amount": "number",
+        "transaction_id": "string"
+      },
+      "required": []
+    },
+    "LedgerResponse": {
+      "properties": {
+        "created_at": "string:date-time",
+        "ledger_id": "string",
+        "meta_data": "map<any>",
+        "name": "string"
+      },
+      "required": [
+        "created_at",
+        "ledger_id",
+        "meta_data",
+        "name"
+      ]
+    },
+    "Leg": {
+      "properties": {
+        "amount": "number",
+        "identifier": "string",
+        "precise_amount": "integer",
+        "reference": "string",
+        "role": "string"
+      },
+      "required": [
+        "amount",
+        "identifier",
+        "precise_amount",
+        "reference",
+        "role"
+      ]
+    },
+    "MasterKeyResponse": {
+      "properties": {
+        "master_key": "string"
+      },
+      "required": [
+        "master_key"
+      ]
+    },
+    "MatchingRuleRequest": {
+      "properties": {
+        "criteria": "array<#Criterion>",
+        "description": "string",
+        "name": "string"
+      },
+      "required": []
+    },
+    "MatchingRuleResponse": {
+      "properties": {
+        "created_at": "string:date-time",
+        "criteria": "array<#Criterion>",
+        "description": "string",
+        "name": "string",
+        "rule_id": "string",
+        "updated_at": "string:date-time"
+      },
+      "required": [
+        "created_at",
+        "criteria",
+        "description",
+        "name",
+        "rule_id",
+        "updated_at"
+      ]
+    },
+    "Provider": {
+      "properties": {
+        "amount": "integer",
+        "available": "integer",
+        "provider": "string",
+        "shadow_balance_id": "string",
+        "spent": "integer"
+      },
+      "required": [
+        "amount",
+        "available",
+        "provider",
+        "shadow_balance_id",
+        "spent"
+      ]
+    },
+    "QueuedInflightResponse": {
+      "properties": {
+        "allow_overdraft": "boolean",
+        "amount": "number",
+        "amount_string": "string",
+        "atomic": "boolean",
+        "created_at": "string:date-time",
+        "currency": "string",
+        "description": "string",
+        "destination": "string",
+        "destinations": "array<#DistributionResponse>",
+        "effective_date": "string:date-time",
+        "hash": "string",
+        "inflight": "boolean",
+        "inflight_commit_date": "string:date-time",
+        "inflight_expiry_date": "string:date-time",
+        "meta_data": "map<any>",
+        "overdraft_limit": "number",
+        "parent_transaction": "string",
+        "precise_amount": "integer",
+        "precision": "integer:int64",
+        "queued": "boolean",
+        "reference": "string",
+        "scheduled_for": "string:date-time",
+        "skip_queue": "boolean",
+        "source": "string",
+        "sources": "array<#DistributionResponse>",
+        "status": "string",
+        "transaction_id": "string"
+      },
+      "required": [
+        "queued"
+      ]
+    },
+    "ReconciliationResponse": {
+      "properties": {
+        "completed_at": "string:date-time",
+        "is_dry_run": "boolean",
+        "matched_transactions": "integer:int32",
+        "reconciliation_id": "string",
+        "started_at": "string:date-time",
+        "status": "string",
+        "unmatched_transactions": "integer:int32",
+        "upload_id": "string"
+      },
+      "required": [
+        "completed_at",
+        "is_dry_run",
+        "matched_transactions",
+        "reconciliation_id",
+        "started_at",
+        "status",
+        "unmatched_transactions",
+        "upload_id"
+      ]
+    },
+    "RecordTransactionRequest": {
+      "properties": {
+        "allow_overdraft": "boolean",
+        "amount": "number",
+        "atomic": "boolean",
+        "currency": "string",
+        "description": "string",
+        "destination": "string",
+        "destinations": "array<#DistributionRequest>",
+        "dry_run": "boolean",
+        "effective_date": "string",
+        "inflight": "boolean",
+        "inflight_commit_date": "string",
+        "inflight_expiry_date": "string",
+        "meta_data": "map<any>",
+        "overdraft_limit": "number",
+        "precise_amount": "number",
+        "precision": "number",
+        "reference": "string",
+        "scheduled_for": "string",
+        "skip_queue": "boolean",
+        "source": "string",
+        "sources": "array<#DistributionRequest>"
+      },
+      "required": []
+    },
+    "RecoverResponse": {
+      "properties": {
+        "recovered": "integer:int32",
+        "threshold": "string"
+      },
+      "required": [
+        "recovered",
+        "threshold"
+      ]
+    },
+    "RefundTransactionRequest": {
+      "properties": {
+        "description": "string",
+        "dry_run": "boolean",
+        "meta_data": "map<any>",
+        "skip_queue": "boolean"
+      },
+      "required": []
+    },
+    "Rejection": {
+      "properties": {
+        "code": "string",
+        "message": "string",
+        "reason": "string"
+      },
+      "required": [
+        "code",
+        "message",
+        "reason"
+      ]
+    },
+    "Result": {
+      "properties": {
+        "code": "string",
+        "message": "string",
+        "status": "string",
+        "transaction_id": "string"
+      },
+      "required": [
+        "status",
+        "transaction_id"
+      ]
+    },
+    "StartReconciliationRequest": {
+      "properties": {
+        "dry_run": "boolean",
+        "grouping_criteria": "string",
+        "matching_rule_ids": "array<string>",
+        "strategy": "string",
+        "upload_id": "string"
+      },
+      "required": []
+    },
+    "TenantChain": {
+      "properties": {
+        "broken_seq": "integer:int64",
+        "broken_transaction_id": "string",
+        "head_hash": "string",
+        "last_seq": "integer:int64",
+        "reason": "string",
+        "tenant_id": "string",
+        "verified": "boolean"
+      },
+      "required": [
+        "broken_seq",
+        "broken_transaction_id",
+        "head_hash",
+        "last_seq",
+        "reason",
+        "tenant_id",
+        "verified"
+      ]
+    },
+    "TenantResponse": {
+      "properties": {
+        "created_at": "string:date-time",
+        "name": "string",
+        "settings": "map<any>",
+        "status": "string",
+        "tenant_id": "string",
+        "webhook_headers": "map<string>",
+        "webhook_secret_set": "boolean",
+        "webhook_url": "string"
+      },
+      "required": [
+        "created_at",
+        "name",
+        "settings",
+        "status",
+        "tenant_id",
+        "webhook_headers",
+        "webhook_secret_set",
+        "webhook_url"
+      ]
+    },
+    "TransactionLineageResponse": {
+      "properties": {
+        "fund_allocation": "array<map<any>>",
+        "shadow_transactions": "array<#TransactionResponse>",
+        "transaction_id": "string"
+      },
+      "required": [
+        "shadow_transactions",
+        "transaction_id"
+      ]
+    },
+    "TransactionPreviewResponse": {
+      "properties": {
+        "amount": "number",
+        "balances": "array<#Balance>",
+        "currency": "string",
+        "dry_run": "boolean",
+        "legs": "array<#Leg>",
+        "notes": "array<string>",
+        "operation": "string",
+        "precise_amount": "integer",
+        "precision": "integer:int64",
+        "reference": "string",
+        "rejection": "#Rejection",
+        "status": "string",
+        "would_apply": "boolean"
+      },
+      "required": [
+        "amount",
+        "balances",
+        "currency",
+        "dry_run",
+        "legs",
+        "notes",
+        "operation",
+        "precise_amount",
+        "precision",
+        "reference",
+        "rejection",
+        "status",
+        "would_apply"
+      ]
+    },
+    "TransactionResponse": {
+      "properties": {
+        "allow_overdraft": "boolean",
+        "amount": "number",
+        "amount_string": "string",
+        "atomic": "boolean",
+        "created_at": "string:date-time",
+        "currency": "string",
+        "description": "string",
+        "destination": "string",
+        "destinations": "array<#DistributionResponse>",
+        "effective_date": "string:date-time",
+        "hash": "string",
+        "inflight": "boolean",
+        "inflight_commit_date": "string:date-time",
+        "inflight_expiry_date": "string:date-time",
+        "meta_data": "map<any>",
+        "overdraft_limit": "number",
+        "parent_transaction": "string",
+        "precise_amount": "integer",
+        "precision": "integer:int64",
+        "reference": "string",
+        "scheduled_for": "string:date-time",
+        "skip_queue": "boolean",
+        "source": "string",
+        "sources": "array<#DistributionResponse>",
+        "status": "string",
+        "transaction_id": "string"
+      },
+      "required": [
+        "allow_overdraft",
+        "amount",
+        "atomic",
+        "created_at",
+        "currency",
+        "hash",
+        "inflight",
+        "overdraft_limit",
+        "parent_transaction",
+        "precision",
+        "reference",
+        "skip_queue",
+        "status",
+        "transaction_id"
+      ]
+    },
+    "UpdateLedgerRequest": {
+      "properties": {
+        "name": "string"
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "UpdateMetadataRequest": {
+      "properties": {
+        "meta_data": "map<any>"
+      },
+      "required": [
+        "meta_data"
+      ]
+    },
+    "UpdateTenantRequest": {
+      "properties": {
+        "settings": "map<any>",
+        "status": "string",
+        "webhook_headers": "map<string>",
+        "webhook_secret": "string",
+        "webhook_url": "string"
+      },
+      "required": []
+    },
+    "UploadResponse": {
+      "properties": {
+        "record_count": "integer:int64",
+        "source": "string",
+        "upload_id": "string"
+      },
+      "required": [
+        "record_count",
+        "source",
+        "upload_id"
+      ]
+    },
+    "UploadUrlRequest": {
+      "properties": {
+        "source": "string",
+        "url": "string"
+      },
+      "required": []
+    }
+  }
+}

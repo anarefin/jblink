@@ -330,6 +330,20 @@ spring:
       app_password: ${LEDGER_DB_APP_PASSWORD:}
       admin_password: ${LEDGER_DB_ADMIN_PASSWORD:}
 
+# 05 API-10 (ticket 40): the OpenAPI 3.1 document at /v3/api-docs, generated from the controllers
+# and public while enabled (off under prod, where the path answers 404). The contract test in
+# ledger-app diffs it against src/test/resources/contract/blnk-contract.json (spec 05).
+springdoc:
+  api-docs:
+    enabled: true
+    version: openapi_3_1
+  swagger-ui:
+    enabled: false
+  # Error responses come from the documented error envelope (06 §1), not from the advice classes.
+  override-with-generic-response: false
+  paths-to-exclude: /metrics,/error
+  default-produces-media-type: application/json
+
 management:
   endpoints:
     web:
@@ -391,3 +405,13 @@ logging:
   structured:
     format:
       console: ecs
+
+---
+# 05 API-10: no OpenAPI document in production (/v3/api-docs answers 404).
+spring:
+  config:
+    activate:
+      on-profile: prod
+springdoc:
+  api-docs:
+    enabled: false
