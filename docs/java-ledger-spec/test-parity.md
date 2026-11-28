@@ -533,6 +533,29 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
 | (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
 
+## `reconciliation_test.go`, `reconciliation_matching_test.go`, `reconciliation_engine_test.go`, `api/reconciliation_api_test.go` run cases (ticket 36)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestMatchingRules` (amount/date drift, partial description and reference, currency, multiple criteria, non-matching) | `ReconciliationMatcherTest.amountMatchingWithDrift`, `dateMatchingWithDrift`, `descriptionAndReferencePartialMatching`, `currencyExactMatching`, `multipleCriteriaMatching`, `nonMatchingRule` | Ported |
+| `TestRecon_MatchesGroupAmount_*`, `TestRecon_AmountDriftFractionSemantics`, `TestRecon_NegativeAmountsMatchWithinDrift` | `ReconciliationMatcherTest.amountEqualsBoundaries`, `amountGreaterAndLessThanAreStrictAndContainsNeverMatches` | Changed: drift scales the **external** amount (`|ext − int| ≤ drift × |ext|`, ticket 36), so the boundary rows are restated against the external side |
+| `TestRecon_MatchesGroupDate_*`, `TestRecon_DateDriftComparesFractionalSeconds`, `TestRecon_DateOperatorsAlignedWithValidation` | `ReconciliationMatcherTest.dateEqualsBoundaries`, `dateGreaterAndLessThanCompareTheExternalDateStrictly` | Ported (`after`/`before` are not valid operators here; `greater_than`/`less_than` are) |
+| `TestRecon_MatchesString_*`, `TestRecon_MatchesCurrency`, `TestRecon_DominantCurrency` | `ReconciliationMatcherTest.stringEqualsIsCaseInsensitiveAndMatchesAnyGroupPart`, `containsUsesContainmentThenLevenshteinSimilarity`, `currencyIsCaseInsensitiveAndAMixedGroupPasses` | Ported (Levenshtein over code points, not bytes) |
+| `TestRecon_MatchesRules_EdgeCases`, `TestRecon_MatchesGroup_SumAndEarliestDate` | `ReconciliationMatcherTest.ruleSetEdgeCases`, `aGroupSumsAmountsTakesTheEarliestDateAndJoinsTexts` | Ported |
+| `TestRecon_CalculateMatchingBounds` | `ReconciliationMatcherTest.boundsWidenAcrossRulesAndAreDroppedWhenARuleHasNoSuchCriterion` | Changed: a bound is dropped when some rule lacks that criterion (Blnk would wrongly exclude that rule's matches) |
+| `TestRecon_OneToOne_ExactMatchAndQueryBounds`, `TestRecon_OneToOne_DriftBoundary`, `TestReconciliationEdgeCases` (no internal match) | `ReconciliationRunIT.oneToOneMatchesWithinDriftOnceEachAndStampsMetadata`, `aDriftOfZeroNeedsTheExactAmountAndCurrencyMustAgree` | Ported |
+| `TestOneToManyReconciliation`, `TestOneToManyReconciliationNoMatches`, `TestRecon_OneToManyReportsUnmatchedWhenNoGroupsExist`, `TestRecon_MatchSingleTransaction_ConsumesGroupAndOrientsIDs` | `ReconciliationRunIT.oneToManyMatchesAGroupBySummedAmount`, `oneToManyWithNoMatchingGroupLeavesTheExternalUnmatched` | Ported (`meta_data.<key>` grouping is new) |
+| `TestManyToOneReconciliationUsesUploadID`, `TestRecon_ProcessTransactions_UsesInternalSourceForManyToOne` | `ReconciliationRunIT.manyToOneMatchesAGroupOfExternalsToOneInternal` | Changed: external **groups** are the unit (08 §5.3), so misses are external ids |
+| `TestRecon_Process_DryRunSkipsPersistence`, `TestRecon_StartReconciliation_DryRunCompletes`, `TestRecon_FinalizeReconciliation_DryRun` | `ReconciliationRunIT.aDryRunCountsButLeavesTransactionMetadataUntouched` | Changed: a dry run still records matches and misses (counts, resume); only the metadata stamp is skipped |
+| `TestRecon_Process_RecordsMatchesUnmatchedAndMetadata`, `TestRecon_FinalizeReconciliation_NonDryRun` | `ReconciliationRunIT.oneToOneMatchesWithinDriftOnceEachAndStampsMetadata` | Ported |
+| `TestRecon_Process_SavesProgressAtInterval`, `TestRecon_LoadReconciliationProgress`, `TestRecon_InitializeReconciliationProgress` | `ReconciliationRunIT.aRunKilledMidWayResumesFromItsCheckpointWithoutDoubleCounting` | Ported; the checkpoint commits with its step, so a kill mid-step redoes only that step |
+| `TestRecon_StartReconciliation_ProcessFailureMarksFailed`, `TestRecon_ProcessReconciliation_TransactionFetchError` | `ReconciliationRunIT.aRunWhoseStepKeepsFailingIsMarkedFailedAfterTheRetries` | Ported (after `max-retries`) |
+| `TestRecon_ProcessReconciliation_RuleFetchError`, `TestStartReconciliation` (missing rules / unknown rule) | `ReconciliationRunIT.startValidatesItsRequest` | Changed: rules are loaded (and snapshotted) at start, so an unknown rule is 404 `RECON_RULE_NOT_FOUND` at once |
+| `TestInstantReconciliation` (empty list, missing rules), `TestRecon_StartInstantReconciliation_*` | `ReconciliationRunIT.startInstantValidatesItsRequestAndDefaultsTheStrategy`, `ReconciliationWorkerIT.anInstantRunIsReconciledAsynchronously` | Ported; an omitted strategy is `default-strategy` |
+| `TestGetReconciliation` | `ReconciliationRunIT.getIsTenantScoped` | Ported (`RECON_NOT_FOUND`, also for another tenant's id) |
+| `TestRecon_ProcessTransactionInBatches`-style worker run (10 §4 reconciliation-run E2E) | `ReconciliationWorkerIT.anUploadedStatementIsReconciledAsynchronously` | Ported as a full-stack Testcontainers IT (no compose E2E harness exists) |
+| `TestRecon_CreateReconciler_Dispatch`, `TestRecon_CreateTransactionProcessor`, `TestRecon_GetResults`, `TestRecon_Process_Record*ErrorPropagates`, `TestRecon_ProgressSaveErrorIsNonFatal` | — | Not applicable: mock-level internals; each step is one transaction, so any write error fails (and retries) the step |
+
 ## `webhooks_test.go`, `webhooks_process_test.go`, metadata webhook cases (ticket 26)
 
 | Go scenario | Java test | Status |

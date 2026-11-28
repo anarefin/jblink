@@ -179,6 +179,18 @@ ledger:
     upload-domain-whitelist: []
     upload-url-timeout: 30s
     max-download-size: ${spring.servlet.multipart.max-file-size}
+    # 08 §5.4 (ticket 36): runs are processed by the worker role, up to `workers` at once per
+    # instance; each worker polls every poll-interval for runs to start or resume (after a crash a
+    # run resumes from its last checkpoint, written every progress-interval external transactions).
+    # A failing step is tried max-retries times, retry-delay apart, before the run is marked
+    # failed. An instant run with no strategy uses default-strategy (BLNK_RECONCILIATION_*).
+    default-strategy: one_to_one
+    progress-interval: 100
+    max-retries: 3
+    retry-delay: 5s
+    workers: 4
+    poll-interval: 2s
+    max-instant-transactions: 10000
   tokenization:
     # 07 §8 PII tokenization. Each tenant gets its own 32-byte data key on first use, wrapped by
     # the provider's master key into tenants.tokenization_key_ref. provider: local (local-secret,

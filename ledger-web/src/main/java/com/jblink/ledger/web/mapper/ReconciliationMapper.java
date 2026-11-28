@@ -1,14 +1,25 @@
 package com.jblink.ledger.web.mapper;
 
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.service.model.InstantExternalRecord;
 import com.jblink.ledger.service.model.MatchingCriterion;
 import com.jblink.ledger.service.model.MatchingRule;
 import com.jblink.ledger.service.model.NewMatchingRule;
+import com.jblink.ledger.service.model.Reconciliation;
+import com.jblink.ledger.service.model.StartReconciliation;
 import com.jblink.ledger.service.model.UploadResult;
+import com.jblink.ledger.web.dto.request.InstantReconciliationRequest;
 import com.jblink.ledger.web.dto.request.MatchingRuleRequest;
+import com.jblink.ledger.web.dto.request.StartReconciliationRequest;
 import com.jblink.ledger.web.dto.response.MatchingRuleResponse;
+import com.jblink.ledger.web.dto.response.ReconciliationResponse;
 import com.jblink.ledger.web.dto.response.UploadResponse;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /** Reconciliation DTOs to and from service models (hand-written: flat records). */
@@ -56,6 +67,84 @@ public final class ReconciliationMapper {
         orEmpty(c.value()),
         orEmpty(c.pattern()),
         drift == null ? BigDecimal.ZERO : drift);
+  }
+
+  public static ReconciliationResponse toResponse(Reconciliation r) {
+    return new ReconciliationResponse(
+        r.reconciliationId(),
+        r.uploadId(),
+        r.status(),
+        r.matchedTransactions(),
+        r.unmatchedTransactions(),
+        r.dryRun(),
+        r.startedAt(),
+        r.completedAt());
+  }
+
+  public static StartReconciliation toModel(StartReconciliationRequest request) {
+    return new StartReconciliation(
+        request.strategy(),
+        ruleIds(request.matchingRuleIds()),
+        request.groupingCriteria(),
+        Boolean.TRUE.equals(request.dryRun()));
+  }
+
+  public static StartReconciliation toModel(InstantReconciliationRequest request) {
+    String strategy = request.strategy();
+    return new StartReconciliation(
+        strategy == null || strategy.isBlank() ? null : strategy,
+        ruleIds(request.matchingRuleIds()),
+        request.groupingCriteria(),
+        Boolean.TRUE.equals(request.dryRun()));
+  }
+
+  /**
+   * The inline external transactions, each checked before any arithmetic: an amount is required
+   * with at most 18 decimal places and 30 integer digits (as in uploads), and a date is required.
+   *
+   * @throws ValidationException {@code GEN_VALIDATION_ERROR} naming the first bad entry
+   */
+  public static List<InstantExternalRecord> toRecords(
+      List<InstantReconciliationRequest.ExternalTransaction> externals) {
+    List<InstantExternalRecord> records = new ArrayList<>(externals.size());
+    for (int i = 0; i < externals.size(); i++) {
+      InstantReconciliationRequest.ExternalTransaction e = externals.get(i);
+      String where = "external_transactions[" + i + "]";
+      if (e == null) {
+        throw invalid(where + ": must be an object");
+      }
+      BigDecimal amount = e.amount();
+      if (amount == null
+          || amount.scale() > MAX_SCALE
+          || amount.precision() - amount.scale() > MAX_INTEGER_DIGITS) {
+        throw invalid(where + ": invalid amount");
+      }
+      Instant date = e.date();
+      if (date == null) {
+        throw invalid(where + ": date is required");
+      }
+      records.add(
+          new InstantExternalRecord(
+              e.id(),
+              amount,
+              orEmpty(e.currency()),
+              orEmpty(e.reference()),
+              orEmpty(e.description()),
+              date,
+              orEmpty(e.source())));
+    }
+    return records;
+  }
+
+  private static final int MAX_SCALE = 18;
+  private static final int MAX_INTEGER_DIGITS = 30;
+
+  private static List<String> ruleIds(@Nullable List<String> ids) {
+    return ids == null ? List.of() : ids.stream().filter(Objects::nonNull).toList();
+  }
+
+  private static ValidationException invalid(String message) {
+    return new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, message);
   }
 
   private static String orEmpty(@Nullable String s) {

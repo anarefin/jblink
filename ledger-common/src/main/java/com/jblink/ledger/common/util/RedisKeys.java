@@ -90,6 +90,11 @@ public final class RedisKeys {
     return tenant(tenantId, "apikeys-suspended");
   }
 
+  /** The lease of the worker processing one reconciliation run (08 §5.4, ticket 36). */
+  public static String reconciliationLock(String tenantId, String reconciliationId) {
+    return tenant(tenantId, "lock:reconciliation:" + reconciliationId);
+  }
+
   /** Keys that are not per tenant (ruling 9): {@code ledger:} without a tenant. */
   public static final class Global {
 
