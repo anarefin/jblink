@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
-import com.jblink.ledger.persistence.repository.BulkBatchRepository;
 import com.jblink.ledger.service.AtomicBatchMarks;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.RefundService;
@@ -195,7 +194,7 @@ public class BatchRollback {
   private Result reverseBatch(String batchId) {
     List<String> applied = new ArrayList<>();
     List<String> held = new ArrayList<>();
-    for (BulkBatchRepository.Item item : items.of(batchId)) {
+    for (BatchItems.Item item : items.of(batchId)) {
       String effective = effectiveStatus(item);
       if (TransactionStatus.APPLIED.name().equals(effective)) {
         applied.add(item.transactionId());
@@ -207,7 +206,7 @@ public class BatchRollback {
   }
 
   /** The item's own status, or for a queued item that of its queue copy (none yet: null). */
-  private static @Nullable String effectiveStatus(BulkBatchRepository.Item item) {
+  private static @Nullable String effectiveStatus(BatchItems.Item item) {
     String status = item.status();
     if (TransactionStatus.QUEUED.name().equals(status)
         || TransactionStatus.SCHEDULED.name().equals(status)) {

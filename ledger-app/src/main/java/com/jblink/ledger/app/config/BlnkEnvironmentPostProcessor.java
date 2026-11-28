@@ -83,6 +83,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     mapObservability(environment, mapped);
     mapRateLimit(environment, mapped);
     mapTransaction(environment, mapped);
+    mapCoalescingAndHotLane(environment, mapped);
     mapBackpressure(environment, mapped);
     if (mapped.isEmpty()) {
       return;
@@ -132,6 +133,34 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       if (value != null && !value.isBlank()) {
         mapped.put(e.getValue(), goDuration(e.getKey(), value.trim()).toMillis() + "ms");
       }
+    }
+  }
+
+  /** 09 §1.1, ticket 19: coalescing (04 §3.5) and the hot-pair lane (04 §3.6, ruling 8). */
+  private static void mapCoalescingAndHotLane(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    for (Map.Entry<String, String> e :
+        Map.of(
+                "BLNK_TRANSACTION_ENABLE_COALESCING", "ledger.transaction.enable-coalescing",
+                "BLNK_TRANSACTION_BATCH_SIZE", "ledger.transaction.batch-size",
+                "BLNK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK",
+                    "ledger.transaction.disable-batch-reference-check",
+                "BLNK_QUEUE_ENABLE_HOT_LANE", "ledger.queue.hot-lane.enabled",
+                "BLNK_QUEUE_HOT_QUEUE_NAME", "ledger.queue.hot-lane.queue-name",
+                "BLNK_QUEUE_HOT_QUEUE_CONCURRENCY", "ledger.queue.hot-lane.concurrency",
+                "BLNK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD",
+                    "ledger.queue.hot-lane.lock-contention-threshold")
+            .entrySet()) {
+      String value = environment.getProperty(e.getKey());
+      if (value != null && !value.isBlank()) {
+        mapped.put(e.getValue(), value.trim());
+      }
+    }
+    String pairTtl = environment.getProperty("BLNK_QUEUE_HOT_PAIR_TTL");
+    if (pairTtl != null && !pairTtl.isBlank()) {
+      mapped.put(
+          "ledger.queue.hot-lane.pair-ttl",
+          goDuration("BLNK_QUEUE_HOT_PAIR_TTL", pairTtl.trim()).toMillis() + "ms");
     }
   }
 

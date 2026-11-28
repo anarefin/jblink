@@ -42,19 +42,22 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
   private final QueuedTaskReader reader;
   private final TransactionApplier applier;
   private final RefundTargets refunds;
-  private final AtomicBatches batches;
+  private final AtomicBatches atomicBatches;
   private final MeterRegistry meters;
+  private final QueuedBatchApplier batches;
 
   public QueuedTransactionProcessorImpl(
       QueuedTaskReader reader,
       TransactionApplier applier,
       RefundTargets refunds,
-      AtomicBatches batches,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      QueuedBatchApplier batches,
+      AtomicBatches atomicBatches) {
     this.reader = reader;
     this.applier = applier;
     this.refunds = refunds;
     this.batches = batches;
+    this.atomicBatches = atomicBatches;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
@@ -95,11 +98,24 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
       if (waiting.isPresent()) {
         return TaskOutcome.failed(waiting.get());
       }
+      // 04 §3.5 (ticket 19): with its siblings when it can; else, or on any batch failure, alone.
+      Optional<TaskOutcome> batched = batches.tryApply(task, work.get().parent());
+      if (batched.isPresent()) {
+        if (batched.get().kind() == TaskOutcome.Kind.APPLIED) {
+          LedgerMetrics.counter(
+                  meters,
+                  TransactionServiceImpl.TOTAL_METRIC,
+                  "status",
+                  TransactionStatus.APPLIED.name())
+              .increment();
+        }
+        return batched.get();
+      }
       PreparedTransaction copy = QueueCopies.applied(parent, task.transactionId());
       // 03 §11 BK-4 (ticket 23): an item of an atomic batch lands under the batch lock, and is
       // refused once its batch has failed.
       Transaction applied =
-          batches.apply(
+          atomicBatches.apply(
               task.tenantId(),
               parent,
               () -> applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER));

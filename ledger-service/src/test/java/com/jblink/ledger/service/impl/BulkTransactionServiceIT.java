@@ -343,6 +343,21 @@ class BulkTransactionServiceIT {
     assertThat(items(result.batchId())).containsExactly("QUEUED|1|3000");
   }
 
+  // Ticket 19: an item of a batch carries parent_transaction, so it never coalesces; each item
+  // lands on its own task, under the batch lock when atomic.
+  @Test
+  void queuedBatchItemsAreNeverCoalesced() {
+    for (boolean atomic : List.of(true, false)) {
+      BulkResult result =
+          submit(atomic, false, false, false, pay("1", src, dst), pay("2", src, dst));
+      List<String> ids = itemIds(result.batchId());
+
+      assertThat(process(ids.get(0)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+      assertThat(children(ids.get(1))).as("atomic=%s", atomic).isEmpty();
+      assertThat(process(ids.get(1)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+    }
+  }
+
   // TestRejectTransaction_AtomicBatchItemWaitsForTheMark: no mark, no rejection, no rollback.
   @Test
   void aRejectionWaitsForTheBatchMark() {

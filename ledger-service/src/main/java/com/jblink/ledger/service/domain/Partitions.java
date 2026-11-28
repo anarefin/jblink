@@ -36,8 +36,14 @@ public final class Partitions {
     return (int) (fnv1a32(sourceBalanceId) % numberOfQueues) + 1;
   }
 
-  /** The stream of {@code partition}. */
+  /**
+   * The pseudo-partition of the hot-pair lane {@code ledger:q:txn:hot} (04 §3.6, ticket 19): its
+   * consumer, lease, retry stream and dead-letter count use this number.
+   */
+  public static final int HOT_LANE = 0;
+
+  /** The stream of {@code partition}; {@link #HOT_LANE} is {@code ledger:q:txn:hot}. */
   public static String stream(int partition) {
-    return STREAM_PREFIX + partition;
+    return partition == HOT_LANE ? STREAM_PREFIX + "hot" : STREAM_PREFIX + partition;
   }
 }
