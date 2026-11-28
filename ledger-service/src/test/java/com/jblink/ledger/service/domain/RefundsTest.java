@@ -101,7 +101,9 @@ class RefundsTest {
     // Status, dates and the schedule are reset: the refund follows the normal record flow now.
     assertThat(refund.scheduledFor()).isNull();
     assertThat(refund.effectiveDate()).isNull();
+    // No inflight dates either, so an inflight refund (of a VOID) gets no timers (ticket 21).
     assertThat(refund.inflightExpiryDate()).isNull();
+    assertThat(refund.inflightCommitDate()).isNull();
   }
 
   // TestPrepareRefundAppliesDescription, TestPrepareRefundEmptyOverridesAreIgnored.
