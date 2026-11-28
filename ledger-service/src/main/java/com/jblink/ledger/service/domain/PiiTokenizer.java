@@ -18,12 +18,19 @@ import javax.crypto.spec.SecretKeySpec;
  *       nonce and no associated data, exactly as Blnk seals it.
  *   <li>Format-preserving: {@code FPT:<visible>:<standard token>}. {@code visible} keeps the
  *       value's shape: each code point at position {@code i} becomes, from byte {@code i mod 32} of
- *       {@code HMAC-SHA256(key, value)}, an upper-case letter for an upper-case ASCII letter, a
- *       lower-case one for a lower-case ASCII letter, a digit for a digit; anything else is kept.
+ *       {@code HMAC-SHA256(hmacKey, value)}, an ASCII upper-case letter for an upper-case letter,
+ *       an ASCII lower-case letter for any other letter, an ASCII digit for any digit; anything
+ *       else (punctuation, spaces, symbols) is kept.
  * </ul>
  *
- * Keys are per tenant, so a token of one tenant never opens under another's key (07 §3). Messages
- * never carry a value, a token or the key.
+ * Two deliberate departures from Blnk (security review of ticket 29): Blnk copies non-ASCII letters
+ * and digits through unchanged, which leaks them; here every code point for which {@link
+ * Character#isLetterOrDigit} holds is masked. And Blnk reuses the AES key as the HMAC key; here
+ * {@code hmacKey = HKDF-SHA256(data key, salt = none, info = "jblink-ledger/fpt-hmac/v1", L = 32)}
+ * (RFC 5869), so the two uses never share a key.
+ *
+ * <p>Keys are per tenant, so a token of one tenant never opens under another's key (07 §3).
+ * Messages never carry a value, a token or the key.
  */
 public final class PiiTokenizer {
 
@@ -35,11 +42,18 @@ public final class PiiTokenizer {
   private static final int TAG_BITS = 128;
   private static final int TAG_BYTES = TAG_BITS / 8;
 
+  /** HKDF {@code info} for the format-preserving HMAC key. */
+  static final byte[] FPT_HMAC_INFO = "jblink-ledger/fpt-hmac/v1".getBytes(StandardCharsets.UTF_8);
+
   private final SecretKeySpec key;
+  private final SecretKeySpec hmacKey;
   private final Random random;
 
   private PiiTokenizer(byte[] key, Random random) {
     this.key = new SecretKeySpec(key, "AES");
+    byte[] derived = hkdfSha256(key, FPT_HMAC_INFO);
+    this.hmacKey = new SecretKeySpec(derived, "HmacSHA256");
+    Arrays.fill(derived, (byte) 0);
     this.random = random;
   }
 
@@ -115,25 +129,48 @@ public final class PiiTokenizer {
   private byte[] hmac(String value) {
     try {
       Mac mac = Mac.getInstance("HmacSHA256");
-      mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+      mac.init(hmacKey);
       return mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("tokenization failed", e);
     }
   }
 
-  /** Blnk {@code generateTokenWithFormat}: Go ranges over runes, so this walks code points. */
+  /**
+   * RFC 5869 HKDF-SHA256 with no salt (a hash-length string of zeros) and one output block: {@code
+   * PRK = HMAC(0^32, ikm)}, {@code OKM = HMAC(PRK, info || 0x01)}.
+   */
+  static byte[] hkdfSha256(byte[] ikm, byte[] info) {
+    try {
+      Mac extract = Mac.getInstance("HmacSHA256");
+      extract.init(new SecretKeySpec(new byte[32], "HmacSHA256"));
+      byte[] prk = extract.doFinal(ikm);
+      Mac expand = Mac.getInstance("HmacSHA256");
+      expand.init(new SecretKeySpec(prk, "HmacSHA256"));
+      Arrays.fill(prk, (byte) 0);
+      expand.update(info);
+      expand.update((byte) 1);
+      return expand.doFinal();
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException("key derivation failed", e);
+    }
+  }
+
+  /**
+   * The shape-keeping mask, after Blnk {@code generateTokenWithFormat} (which ranges over runes, so
+   * this walks code points), but masking every letter and digit, not only ASCII ones.
+   */
   static String visible(byte[] seed, String value) {
     StringBuilder out = new StringBuilder(value.length());
     int[] codePoints = value.codePoints().toArray();
     for (int i = 0; i < codePoints.length; i++) {
       int c = codePoints[i];
       int b = seed[i % seed.length] & 0xFF;
-      if (c >= 'A' && c <= 'Z') {
+      if (Character.isUpperCase(c)) {
         out.append((char) ('A' + b % 26));
-      } else if (c >= 'a' && c <= 'z') {
+      } else if (Character.isLetter(c)) {
         out.append((char) ('a' + b % 26));
-      } else if (c >= '0' && c <= '9') {
+      } else if (Character.isDigit(c)) {
         out.append((char) ('0' + b % 10));
       } else {
         out.appendCodePoint(c);

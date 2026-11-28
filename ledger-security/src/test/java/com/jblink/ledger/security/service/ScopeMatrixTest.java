@@ -139,6 +139,32 @@ class ScopeMatrixTest {
   }
 
   // Fail closed: a path that is not in canonical decoded form is never granted, to any caller.
+  // Ticket 29 (07 §8): detokenizing returns plaintext PII, so both routes need identities:write
+  // (or the master key); a read-only key gets 403 on either.
+  @ParameterizedTest(name = "{0} {1} needs identities:write")
+  @CsvSource({
+    "GET, /identities/idt_1/detokenize/first_name",
+    "POST, /identities/idt_1/detokenize",
+  })
+  void detokenizingNeedsWriteScope(String method, String path) {
+    ScopeMatrix.Decision readOnly = ScopeMatrix.decide(key("identities:read"), method, path);
+    assertThat(readOnly.granted()).isFalse();
+    assertThat(readOnly.code()).isEqualTo(ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS);
+    assertThat(ScopeMatrix.decide(key("identities:write"), method, path).granted()).isTrue();
+    assertThat(ScopeMatrix.decide(new Caller.MasterKey(), method, path).granted()).isTrue();
+    assertThat(ScopeMatrix.actionFor(method, path)).contains("write");
+  }
+
+  @Test
+  void otherIdentityReadsStayReads() {
+    assertThat(
+            ScopeMatrix.decide(key("identities:read"), "GET", "/identities/idt_1/tokenized-fields")
+                .granted())
+        .isTrue();
+    assertThat(ScopeMatrix.decide(key("identities:read"), "GET", "/identities/idt_1").granted())
+        .isTrue();
+  }
+
   @ParameterizedTest(name = "{0} is refused")
   @CsvSource({
     "/ledgers/../hooks",

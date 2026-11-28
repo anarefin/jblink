@@ -14,6 +14,8 @@ import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -273,6 +275,31 @@ class IdentitiesIT {
         "IDT_FIELD_NOT_TOKENIZED");
   }
 
+  // Security review: detokenizing returns plaintext, so a read-only key may not do it on either
+  // route; identities:write may.
+  @Test
+  void aReadOnlyKeyCannotDetokenize() {
+    String id = createdId();
+    as(master).post("/identities/" + id + "/tokenize/first_name").then().statusCode(200);
+    String reader = apiKey(List.of("identities:read"));
+    String writer = apiKey(List.of("identities:write"));
+
+    as(reader).get("/identities/" + id).then().statusCode(200);
+    assertError(
+        as(reader).get("/identities/" + id + "/detokenize/first_name").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    assertError(
+        json(reader).body(Map.of()).post("/identities/" + id + "/detokenize").then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    as(writer)
+        .get("/identities/" + id + "/detokenize/first_name")
+        .then()
+        .statusCode(200)
+        .body("value", equalTo(FIRST));
+  }
+
   // TestTokenizeIdentityBatch, TestDetokenizeIdentityBatch
   @Test
   void batchTokenizeAndDetokenize() {
@@ -439,6 +466,15 @@ class IdentitiesIT {
 
   private ValidatableResponse create(Map<String, Object> body) {
     return json(master).body(body).post("/identities").then();
+  }
+
+  private String apiKey(List<String> scopes) {
+    Map<String, Object> body = new HashMap<>();
+    body.put("name", "identities-it");
+    body.put("owner", "owner_identities");
+    body.put("scopes", scopes);
+    body.put("expires_at", Instant.now().plus(1, ChronoUnit.DAYS).toString());
+    return json(master).body(body).post("/api-keys").then().statusCode(201).extract().path("key");
   }
 
   private RequestSpecification as(String key) {

@@ -13,8 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * 07 §8: AES-256-GCM tokens and Blnk's format-preserving tokens. Ports Blnk {@code
- * internal/tokenization/tokenization_test.go}; the visible-part vectors were produced by Blnk's own
- * {@code generateTokenWithFormat} with the same key.
+ * internal/tokenization/tokenization_test.go}.
  */
 class PiiTokenizerTest {
 
@@ -56,26 +55,43 @@ class PiiTokenizerTest {
     assertThat(tokenizer.tokenize("same")).isNotEqualTo(tokenizer.tokenize("same"));
   }
 
-  // TestTokenizeDetokenize_FormatPreservingMode, TestUTF8FormatPreservation
+  // TestTokenizeDetokenize_FormatPreservingMode, TestUTF8FormatPreservation, with two changes
+  // from Blnk (security review): every letter or digit is masked, not only ASCII ones, and the HMAC
+  // key is HKDF-SHA256(data key, info "jblink-ledger/fpt-hmac/v1") rather than the AES key. The
+  // expected values come from an independent Python implementation of those rules.
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',
       value = {
-        "John Doe|Ipqn Oaw",
-        "john.doe@example.com|jzmx.hou@otkfaay.xzo",
-        "+1-555-123-4567|+1-214-409-2990",
-        "Müller|Jüarnt",
-        "北京|北京",
+        "John Doe|Hypn Jux",
+        "john.doe@example.com|eqrh.eca@uhxyodl.nky",
+        "+1-555-123-4567|+6-398-503-0749",
+        "Müller|Btifnq",
+        "北京|ty",
+        "москва|ufftyr",
+        "٣٤٥-12|372-72",
         "This is a longer value with more than thirty-two characters 0123456789"
-            + "|Ezhm qx j bxxecc foepu hdet fyxe zhmc xtjwbx-ecc foepuhhdet 7418617408"
+            + "|Dewd kc v rnqesl eiicn xmqz xrcg ewdk cvvirn-esl eiicnqxmqz 5528940522"
       })
-  void formatPreservingTokensUseBlnksMaskingRules(String original, String visible) {
+  void formatPreservingTokensMaskEveryLetterAndDigit(String original, String visible) {
     String token = tokenizer.tokenizeFormatPreserving(original);
 
     assertThat(token).startsWith("FPT:" + visible + ":");
     String standard = token.substring(("FPT:" + visible + ":").length());
     assertThat(tokenizer.detokenize(standard)).isEqualTo(original);
     assertThat(tokenizer.detokenize(token)).isEqualTo(original);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Müller", "北京", "москва", "José Ñúñez", "٣٤٥", "Ωmega"})
+  void noLetterOrDigitOfTheValueSurvivesInTheVisiblePart(String original) {
+    String token = tokenizer.tokenizeFormatPreserving(original);
+    String visible = token.substring(4, token.lastIndexOf(':'));
+
+    assertThat(visible.codePointCount(0, visible.length()))
+        .isEqualTo(original.codePointCount(0, original.length()));
+    assertThat(visible.codePoints().filter(Character::isLetterOrDigit)).allMatch(c -> c < 128);
+    assertThat(visible).doesNotContain(original);
   }
 
   // TestDetokenize_InvalidToken
