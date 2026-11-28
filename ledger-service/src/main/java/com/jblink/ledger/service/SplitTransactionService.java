@@ -5,19 +5,27 @@ import com.jblink.ledger.service.model.SplitTransaction;
 
 /**
  * Split transactions of the bound tenant (03 §5), a port of Blnk {@code SplitTransactionPrecise}
- * and the {@code skip_queue} branch of {@code processTxns}. Queued splits arrive with ticket 14.
+ * and {@code processTxns}: the {@code skip_queue} branch (ticket 10) and the queued one (ticket
+ * 14).
  */
 public interface SplitTransactionService {
 
   /**
-   * Splits the transaction into one leg per balance ({@code <ref>_1}, {@code <ref>_2}, ...) and
-   * applies each leg in order as a sync transaction under its own locks. Only the legs are stored;
-   * a zero-amount leg is dropped. The original comes back APPLIED.
+   * Splits the transaction into one leg per balance ({@code <ref>_1}, {@code <ref>_2}, ...). Only
+   * the legs are stored.
+   *
+   * <ul>
+   *   <li>With {@code skip_queue}, each leg is applied in order as a sync transaction under its own
+   *       locks, a zero-amount leg is dropped, and the original comes back APPLIED.
+   *   <li>Otherwise every leg is stored QUEUED with its own enqueue event, all or none, on the
+   *       partition of its own source; the worker writes each leg's {@code <ref>_<n>_q}. The
+   *       original comes back QUEUED.
+   * </ul>
    *
    * @throws com.jblink.ledger.common.exception.ValidationException {@code TXN_INVALID_DISTRIBUTION}
    *     when the distributions cannot be allocated, or any error of {@link
-   *     TransactionService#record} for the first leg that fails; earlier legs stay applied (atomic
-   *     rollback is ticket 23)
+   *     TransactionService#record} for the first leg that fails; on the sync path earlier legs stay
+   *     applied (atomic rollback is ticket 23), on the queued path nothing is stored
    */
   SplitTransaction record(NewSplitTransaction transaction);
 }

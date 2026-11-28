@@ -130,11 +130,30 @@ class SplitTransactionServiceIT {
   }
 
   @Test
-  void queuedAndInflightSplitsAreNotAvailableYet() {
+  void scheduledAndInflightSplitsAreNotAvailableYet() {
+    NewTransaction queued = TransactionServiceIT.txn("1", "bln_a", "").skipQueue(false).build();
+    NewTransaction scheduled =
+        new NewTransaction(
+            queued.amount(),
+            queued.preciseAmount(),
+            queued.precision(),
+            queued.reference(),
+            queued.description(),
+            queued.currency(),
+            queued.source(),
+            queued.destination(),
+            queued.allowOverdraft(),
+            queued.overdraftLimit(),
+            queued.inflight(),
+            queued.atomic(),
+            queued.skipQueue(),
+            null,
+            java.time.Instant.now().plusSeconds(3600),
+            null,
+            null,
+            queued.metaData());
     for (NewTransaction base :
-        List.of(
-            TransactionServiceIT.txn("1", "bln_a", "").skipQueue(false).build(),
-            TransactionServiceIT.txn("1", "bln_a", "").inflight().build())) {
+        List.of(scheduled, TransactionServiceIT.txn("1", "bln_a", "").inflight().build())) {
       assertThatThrownBy(() ->
               as(() ->
                   splits.record(

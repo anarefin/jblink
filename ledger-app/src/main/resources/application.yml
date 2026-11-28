@@ -47,6 +47,17 @@ ledger:
     # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
     number-of-queues: 20
+    # 04 §3.3, §4 partition worker, on under profile worker. Each instance leases at most
+    # ceil(N / instances) + 1 partitions (ledger:lease:txn:{p}, renewed by Redisson's watchdog) and
+    # runs one consumer per lease; an unacknowledged message is redelivered after visibility-timeout.
+    worker:
+      enabled: false
+      consumer-group: ledger-workers
+      visibility-timeout: 30s
+      poll-timeout: 1s
+      rebalance-interval: 5s
+      heartbeat-ttl: 15s
+      shutdown-timeout: 25s
   outbox:
     # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
     # lease; max-attempts failures park an event as failed. Completed events are kept retention.
@@ -108,8 +119,9 @@ management:
   endpoints:
     web:
       exposure:
-        # /actuator/prometheus (aliased as /metrics) needs the metrics bearer token (07 §7).
-        include: health,prometheus
+        # /actuator/prometheus (aliased as /metrics) and /actuator/queues need the metrics bearer
+        # token (07 §7, 09 §2).
+        include: health,prometheus,queues
   endpoint:
     health:
       probes:
@@ -141,6 +153,17 @@ management:
     export:
       otlp:
         enabled: false
+
+---
+# 09 §5: the worker role runs the partition consumers (combine with api for a single node).
+spring:
+  config:
+    activate:
+      on-profile: worker
+ledger:
+  queue:
+    worker:
+      enabled: true
 
 ---
 # 09 §2: structured JSON logs everywhere but the laptop.

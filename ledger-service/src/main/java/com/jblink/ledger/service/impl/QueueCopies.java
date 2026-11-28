@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.enums.TransactionStatus;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -38,12 +39,53 @@ public final class QueueCopies {
         new LinkedHashMap<>(parent.metaData()));
   }
 
+  /**
+   * The queue copy as the worker stores it (03 §2, Blnk {@code transaction_execution.go:199}):
+   * {@link #of} with the parent's status mapped by {@link #workerStatus}.
+   */
+  public static PreparedTransaction applied(PreparedTransaction parent, String copyId) {
+    return withIdentity(
+        parent,
+        copyId,
+        parent.transactionId(),
+        parent.reference() + REFERENCE_SUFFIX,
+        new LinkedHashMap<>(parent.metaData()),
+        workerStatus(parent.status(), parent.inflight()));
+  }
+
+  /**
+   * 03 §2: QUEUED, SCHEDULED and APPLIED become APPLIED, VOID stays VOID, and any of them becomes
+   * INFLIGHT when the inflight flag is set.
+   *
+   * @throws IllegalArgumentException for a status the worker never applies (INFLIGHT, REJECTED)
+   */
+  public static TransactionStatus workerStatus(TransactionStatus status, boolean inflight) {
+    TransactionStatus mapped =
+        switch (status) {
+          case QUEUED, SCHEDULED, APPLIED -> TransactionStatus.APPLIED;
+          case VOID -> TransactionStatus.VOID;
+          case INFLIGHT, REJECTED ->
+              throw new IllegalArgumentException("a " + status + " transaction is not applied");
+        };
+    return inflight ? TransactionStatus.INFLIGHT : mapped;
+  }
+
   private static PreparedTransaction withIdentity(
       PreparedTransaction t,
       String transactionId,
       @Nullable String parentTransaction,
       String reference,
       Map<String, Object> metaData) {
+    return withIdentity(t, transactionId, parentTransaction, reference, metaData, t.status());
+  }
+
+  private static PreparedTransaction withIdentity(
+      PreparedTransaction t,
+      String transactionId,
+      @Nullable String parentTransaction,
+      String reference,
+      Map<String, Object> metaData,
+      TransactionStatus status) {
     return new PreparedTransaction(
         transactionId,
         parentTransaction,
@@ -60,7 +102,7 @@ public final class QueueCopies {
         t.inflight(),
         t.atomic(),
         t.skipQueue(),
-        t.status(),
+        status,
         t.hash(),
         t.createdAt(),
         t.effectiveDate(),

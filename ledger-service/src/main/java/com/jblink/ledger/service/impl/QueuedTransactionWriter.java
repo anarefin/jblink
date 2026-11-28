@@ -13,9 +13,11 @@ import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
 import com.jblink.ledger.service.outbox.OutboxEventType;
 import com.jblink.ledger.service.outbox.OutboxEventsWritten;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -65,6 +67,38 @@ public class QueuedTransactionWriter {
    * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when the reference won a race
    */
   public Transaction persist(PreparedTransaction parent, byte[] fingerprint, TransactionTask task) {
+    Written written = insert(parent, fingerprint, task);
+    events.publishEvent(new OutboxEventsWritten(List.of(written.eventId())));
+    return written.row();
+  }
+
+  /**
+   * The legs of a queued split (03 §3 step 7), each with its own enqueue event, all in this one
+   * database transaction: either every leg is queued or none is. {@code tasks.get(i)} enqueues
+   * {@code legs.get(i)}; legs carry no fingerprint (03 §3.1).
+   *
+   * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when a leg's reference is taken
+   */
+  public List<Transaction> persistLegs(
+      List<PreparedTransaction> legs, List<TransactionTask> tasks) {
+    if (legs.size() != tasks.size()) {
+      throw new IllegalArgumentException("one task per leg");
+    }
+    List<Transaction> rows = new ArrayList<>();
+    List<Long> eventIds = new ArrayList<>();
+    for (int i = 0; i < legs.size(); i++) {
+      Written written = insert(legs.get(i), null, tasks.get(i));
+      rows.add(written.row());
+      eventIds.add(written.eventId());
+    }
+    events.publishEvent(new OutboxEventsWritten(eventIds));
+    return rows;
+  }
+
+  private record Written(Transaction row, long eventId) {}
+
+  private Written insert(
+      PreparedTransaction parent, byte @Nullable [] fingerprint, TransactionTask task) {
     TransactionWriter.checkCurrencyAndPrecision(parent, load(parent.source()));
     TransactionWriter.checkCurrencyAndPrecision(parent, load(parent.destination()));
 
@@ -92,8 +126,7 @@ public class QueuedTransactionWriter {
             task.transactionId(),
             payload(task, parent.source()),
             outboxProperties.maxAttempts());
-    events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
-    return TransactionRows.toModel(saved, false);
+    return new Written(TransactionRows.toModel(saved, false), eventId);
   }
 
   private BalanceEntity load(String balanceId) {

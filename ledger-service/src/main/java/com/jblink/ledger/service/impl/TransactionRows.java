@@ -3,6 +3,7 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.service.model.Transaction;
+import java.math.BigDecimal;
 
 /** Maps prepared transactions to rows and rows to the service model. */
 public final class TransactionRows {
@@ -35,6 +36,45 @@ public final class TransactionRows {
     e.setInflightCommitDate(t.inflightCommitDate());
     e.setMetaData(t.metaData());
     return e;
+  }
+
+  /**
+   * A stored row as a {@link PreparedTransaction} again, so a worker can derive the rows it writes
+   * (queue copy, ticket 14) from what Postgres holds rather than from a queue payload.
+   *
+   * @throws IllegalStateException when the row has no source or destination
+   */
+  public static PreparedTransaction toPrepared(TransactionEntity e) {
+    String source = e.getSource();
+    String destination = e.getDestination();
+    if (source == null || destination == null) {
+      throw new IllegalStateException(
+          "transaction " + e.getTransactionId() + " has no source or destination");
+    }
+    return new PreparedTransaction(
+        e.getTransactionId(),
+        e.getParentTransaction(),
+        e.getReference(),
+        e.getAmount(),
+        e.getPreciseAmount(),
+        e.getPrecision(),
+        e.getCurrency(),
+        e.getDescription() == null ? "" : e.getDescription(),
+        source,
+        destination,
+        e.isAllowOverdraft(),
+        e.getOverdraftLimit() == null ? BigDecimal.ZERO : e.getOverdraftLimit(),
+        e.isInflight(),
+        e.isAtomic(),
+        false,
+        e.getStatus(),
+        e.getHash() == null ? "" : e.getHash(),
+        e.getCreatedAt(),
+        e.getEffectiveDate(),
+        e.getScheduledFor(),
+        e.getInflightExpiryDate(),
+        e.getInflightCommitDate(),
+        e.getMetaData());
   }
 
   /**
