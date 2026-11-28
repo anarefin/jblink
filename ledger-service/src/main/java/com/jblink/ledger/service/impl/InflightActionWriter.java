@@ -130,15 +130,17 @@ public class InflightActionWriter {
       throw new ValidationException(ErrorCode.TXN_NOT_INFLIGHT, InflightSettlement.NOT_INFLIGHT);
     }
     boolean voided = inflight.voided(leg.transactionId());
+    BigInteger remaining =
+        voided
+            ? BigInteger.ZERO
+            : InflightSettlement.remaining(
+                stored.getPreciseAmount(), inflight.committed(leg.transactionId()));
     BigInteger x =
         InflightSettlement.settleAmount(
             action == InflightAction.COMMIT,
             voided,
             stored.getPreciseAmount(),
-            voided
-                ? BigInteger.ZERO
-                : InflightSettlement.remaining(
-                    stored.getPreciseAmount(), inflight.committed(leg.transactionId())),
+            remaining,
             requested,
             leg.currency(),
             leg.precision());
@@ -187,6 +189,15 @@ public class InflightActionWriter {
             .toList());
     // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
     ledgerEvents.postTransactionHooks(List.of(child));
+    // Ticket 38: the leg's lineage shadows follow this commit or void (08 §6).
+    ledgerEvents.shadowWork(
+        leg,
+        child,
+        action == InflightAction.COMMIT,
+        x,
+        action == InflightAction.VOID || remaining.subtract(x).signum() <= 0,
+        source,
+        destination);
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 
