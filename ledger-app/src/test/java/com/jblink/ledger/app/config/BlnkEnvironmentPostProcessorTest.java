@@ -53,6 +53,45 @@ class BlnkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.rate-limit.bucket-expiry")).isEqualTo("60s");
   }
 
+  // 09 §1.1: Go durations (envconfig time.ParseDuration) become Spring durations.
+  @Test
+  void mapsTheTransactionLockSettings() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_TRANSACTION_LOCK_DURATION", "1m30s",
+                "BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT", "1500ms"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.transaction.lock-duration")).isEqualTo("90000ms");
+    assertThat(env.getProperty("ledger.transaction.lock-wait-timeout")).isEqualTo("1500ms");
+  }
+
+  // Blnk config.go:432: a value below one second is read as seconds (a bare 12 means 12s).
+  @Test
+  void aTransactionLockValueWithoutUnitOrBelowOneSecondMeansSeconds() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "BLNK_TRANSACTION_LOCK_DURATION", "300",
+                "BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT", "12ns"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.transaction.lock-duration")).isEqualTo("300000ms");
+    assertThat(env.getProperty("ledger.transaction.lock-wait-timeout")).isEqualTo("12000ms");
+  }
+
+  @Test
+  void anUnparseableTransactionLockValueFailsStartUp() {
+    StandardEnvironment env = environment(Map.of("BLNK_TRANSACTION_LOCK_DURATION", "soon"));
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> processor.postProcessEnvironment(env, new SpringApplication()))
+        .hasMessageContaining("BLNK_TRANSACTION_LOCK_DURATION");
+  }
+
   @Test
   void splitsPostgresDsnIntoJdbcUrlAndCredentials() {
     StandardEnvironment env =

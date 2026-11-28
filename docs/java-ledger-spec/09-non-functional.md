@@ -103,6 +103,7 @@
 | `ledger.hotpairs.contention.total`, `.lane.routed.total` | counter | |
 | `ledger.worker.retries.total` | counter | reason |
 | `ledger.lock.wait`, `ledger.lock.failed.total` | timer / counter | path=sync\|worker |
+| `ledger.lock.release.lost.total` | counter | (a balance lock no longer held at release; 04 §2) |
 | `ledger.transaction.idempotent_replay.total` | counter | outcome=replayed\|mismatch (D-13) |
 | `ledger.outbox.pending`, `ledger.outbox.failed.total`, `ledger.outbox.lag` | gauge / counter / timer | event_type |
 | `ledger.webhook.delivery.total` | counter | outcome |

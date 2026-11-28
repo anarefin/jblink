@@ -169,8 +169,8 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestFilterBalances` (all cases) | `BalancesIT.filterAppliesTheBalanceWhitelistWithNumericAmountComparisons`, `generalLedgerFiltersUseThePublicId` | Ported |
 | `TestGetValidFieldsForTable` (balances) | `FilterCompilerTest.theBalanceWhitelistIsExactlyThatOf05Section13WithNumericAmounts` | Ported |
 | `TestGetBalanceByID_WithQueuedTransactions*`, `_WithoutQueuedTransactions` | Ticket 16 (`with_queued`) | Pending |
-| `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | Ticket 08 (version-checked balance writes) | Pending |
-| `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | Ticket 08 (engine reads) | Pending |
+| `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
+| `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
 | `TestUpdateBalanceIdentity*`, monitor, snapshot, at-time and lineage tests | Tickets 29, 21–25 and later | Pending |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyBlnksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
@@ -179,3 +179,31 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) BAL-1..3 CHECK constraints | `BalanceSchemaIT.theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations` | New |
 | (new) immutable currency, created metric | `BalanceSchemaIT.currencyNeverChangesAfterCreation`, `BalancesIT.currencyIsNotAnUpdatableField`, `everyCreatedBalanceIsCounted` | New (01 §3.2, 09 §2) |
 | Tenant isolation (RLS) | `BalanceSchemaIT.tenantsCannotSeeOrChangeEachOthersBalances` | New (10 §6) |
+
+## `model/model_test.go`, `model/precision_edge_test.go` (ticket 08)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestApplyPrecision`, `TestApplyPrecisionWithEmptyAmount`, `TestApplyPrecision_EdgeCases` (all cases) | `MoneyTest.anAmountConvertsExactlyToMinorUnits`, `aFinerAmountRoundsHalfAwayFromZero`, `aMissingOrZeroPrecisionMeansOne`, `theDecimalAmountIsExactAndPlain`, `aRoundTripThroughTheDecimalAmountIsLossless` | Ported; "amount finer than precision" rounds half away from zero (AM-4) instead of Blnk's suspected corruption. "negative precise amount" is refused at validation (AM-7) |
+| `TestTransaction_HashTxn`, `TestHashTxn_StabilityAndSensitivity` | `TransactionPreparationTest.theHashIsSha256HexOfTheConcatenatedFields`, `theAmountIsHashedAsGoFormatsItsFloat`, `theHashIsDeterministicAndSensitiveToEachField` | Ported; amounts differing beyond 6 decimals do not collide |
+| `TestCanProcessTransaction`, `TestCanProcessTransaction_OverdraftBoundary` (all cases) | `FundsCheckTest.theFundsCheckFollows03Section6` | Ported; the "float-hostile overdraft limit" case passes (AM-8 decimal math). Queued debits (D-14) are subtracted on the sync path by ticket 16 |
+| `TestUpdateBalances`, `TestUpdateBalances_CreditEqualsDebit`, `TestUpdateBalances_Conservation` | `BalanceAmountsTest` (incl. the jqwik BAL-1/BAL-2 conservation property) | Ported |
+| `TestTransaction_Validate` | `TransactionsIT.anInvalidRequestIs400WithTheLegacyErrorsKey` (zero and negative amounts) | Ported |
+| `TestPrecisionBankersRound`, split and distribution tests | Ticket 10 | Pending |
+
+## `api/transaction_api_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` (ticket 08: sync path)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| Record with `skip_queue` (applied row, both balances moved) | `TransactionsIT.aSyncTransactionAnswers201WithTheAppliedRow`, `aPreciseAmountComesBackWithItsExactDecimal`, `TransactionServiceIT.aSyncTransferIsAppliedToBothBalancesInOneStep` | Ported |
+| Validation cases (`ValidateRecordTransaction`: amounts, precision, required fields, same balance, dates) | `TransactionsIT.anInvalidRequestIs400WithTheLegacyErrorsKey`, `blnksAmountMessagesAreKept` | Ported; codes per ticket 08 (`TXN_INVALID_AMOUNT`, `TXN_PRECISION_NOT_INTEGER`, else `TXN_VALIDATION_ERROR`) |
+| Insufficient funds / overdraft limit | `TransactionsIT.fundsAndOverdraftFailuresUseBlnksMessages`, `TransactionServiceIT.insufficientFundsPersistNothing` | Ported; message per ruling 6 |
+| Duplicate reference | `TransactionsIT.aReusedReferenceIs409`, `TransactionServiceIT.aDuplicateReferenceIsRefusedWithBlnksMessage` | Ported; replay (D-13) is ticket 09 |
+| `getOrCreateBalanceByIndicator` (indicator source/destination, race) | `TransactionsIT.anIndicatorSourceIsCreatedInTheGeneralLedger`, `TransactionServiceIT.concurrentFirstUsesOfAnIndicatorShareOneBalance` | Ported |
+| `setTransactionMetadata` (server-owned flags) | `TransactionPreparationTest.flagsThatAreOnAreSetTrueAndFlagsThatAreOffAreRemoved`, `theOverdraftLimitIsStoredOnlyWithAllowOverdraftAndAPositiveLimit`, `TransactionsIT.aSyncTransactionAnswers201WithTheAppliedRow` | Ported |
+| Lock contention (`acquireLock`, `internal/lock/lock_test.go`) | `RedissonBalanceLockerIT`, `TransactionsIT.aBalanceLockedElsewhereIs423WithRetryAfterAndNothingIsPersisted`, `TransactionServiceIT.aLockTimeoutIsResourceLockedAndPersistsNothing` | Ported; 423 with `Retry-After: 1` is new (04 §2) |
+| Concurrent sync debits / crossing pairs / hot destination | `TransactionConcurrencyIT` | Ported (10 §4) |
+| Queued, inflight, split, refund, bulk, dry-run and hook scenarios | Tickets 09-20 | Pending |
+| (new) currency and precision mismatch (D-1, D-15) | `TransactionsIT.currencyAndPrecisionMismatchesAreValidationErrors`, `TransactionServiceIT.aCurrencyMismatchIsRejectedAndNothingMoves`, `aPrecisionMismatchIsRejected` | New |
+| (new) immutability, journal, reference uniqueness, RLS (TXN-1, TXN-4, 02 §2.7-§2.8) | `TransactionSchemaIT` | New (10 §4, §6) |
+| (new) metrics (09 §2) | `TransactionServiceIT.appliedAndRejectedTransactionsAreCounted`, `aLockTimeoutIsResourceLockedAndPersistsNothing` | New |

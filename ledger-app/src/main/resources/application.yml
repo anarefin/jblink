@@ -35,6 +35,11 @@ ledger:
     # bootstrap.master-key (BLNK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
     # at-rest-encryption-key (base64, 32 bytes) seals tenant webhook secrets.
     master-key-bcrypt-cost: 10
+  transaction:
+    # 04 §2 balance locks (BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT, BLNK_TRANSACTION_LOCK_DURATION):
+    # a skip_queue request waits this long for its locks, then answers 423 with Retry-After: 1.
+    lock-wait-timeout: 3s
+    lock-duration: 5m
 
 server:
   port: 5001

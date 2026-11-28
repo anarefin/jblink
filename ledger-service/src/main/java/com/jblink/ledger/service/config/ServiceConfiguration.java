@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 
 /** Shared service collaborators (10 §3: inject {@link Clock} and {@link IdGenerator}). */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(TenancyProperties.class)
+@EnableConfigurationProperties({TenancyProperties.class, TransactionProperties.class})
 public class ServiceConfiguration {
 
   @Bean

@@ -1,0 +1,56 @@
+package com.jblink.ledger.service.domain;
+
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.util.Money;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+
+/**
+ * The funds and overdraft check against the source balance (03 §6), a port of Blnk {@code
+ * canProcessTransaction} ({@code model/model.go:160}). Indicator sources such as {@code @World} get
+ * no special treatment.
+ */
+public final class FundsCheck {
+
+  /** 06 §4. */
+  public static final String INSUFFICIENT_FUNDS = "insufficient funds in source balance";
+
+  /** 06 §4 wording (ruling 6), not 03 §6's. */
+  public static final String OVERDRAFT_LIMIT_EXCEEDED = "transaction exceeds overdraft limit";
+
+  private FundsCheck() {}
+
+  /**
+   * Passes or throws {@code TXN_INSUFFICIENT_FUNDS}.
+   *
+   * @param queuedDebit the source's {@code queued_debit} (03 §9) to subtract, or zero; ticket 16
+   *     supplies it on the sync path (D-14)
+   * @param overdraftLimit in major units (AM-8); a positive limit applies even when {@code
+   *     allowOverdraft} is false
+   */
+  public static void check(
+      BigInteger balance,
+      BigInteger inflightDebitBalance,
+      BigInteger queuedDebit,
+      BigInteger amount,
+      boolean allowOverdraft,
+      BigDecimal overdraftLimit,
+      long precision) {
+    if (allowOverdraft && overdraftLimit.signum() == 0) {
+      return;
+    }
+    BigInteger available = balance.subtract(inflightDebitBalance).subtract(queuedDebit);
+    if (available.compareTo(amount) >= 0) {
+      return;
+    }
+    if (overdraftLimit.signum() > 0) {
+      BigInteger limit = Money.preciseAmount(overdraftLimit, precision);
+      if (available.subtract(amount).compareTo(limit.negate()) >= 0) {
+        return;
+      }
+      throw new ValidationException(ErrorCode.TXN_INSUFFICIENT_FUNDS, OVERDRAFT_LIMIT_EXCEEDED);
+    }
+    throw new ValidationException(ErrorCode.TXN_INSUFFICIENT_FUNDS, INSUFFICIENT_FUNDS);
+  }
+}

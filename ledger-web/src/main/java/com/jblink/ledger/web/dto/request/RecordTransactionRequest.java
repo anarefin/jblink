@@ -1,0 +1,37 @@
+package com.jblink.ledger.web.dto.request;
+
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.web.validation.ValidRecordTransaction;
+import com.jblink.ledger.web.validation.ValidationEnvelope;
+import java.math.BigDecimal;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * {@code POST /transactions} (05 §6.1, Blnk {@code api/model.RecordTransaction}). Numbers are read
+ * as decimals, never {@code double} (AM-6), so a fractional {@code precision} or {@code
+ * precise_amount} can be refused rather than truncated. Dates stay strings until they are checked
+ * as RFC 3339. Failures use the legacy {@code errors} key (06 §1); the validator picks the code.
+ * The split lists (ticket 10) and {@code dry_run} (ticket 19) come later.
+ */
+@ValidationEnvelope(code = ErrorCode.TXN_VALIDATION_ERROR, legacyErrorsKey = true)
+@ValidRecordTransaction
+public record RecordTransactionRequest(
+    @Nullable BigDecimal amount,
+    @Nullable BigDecimal preciseAmount,
+    @Nullable BigDecimal precision,
+    @Nullable String reference,
+    @Nullable String description,
+    @Nullable String currency,
+    @Nullable String source,
+    @Nullable String destination,
+    @Nullable Boolean allowOverdraft,
+    @Nullable BigDecimal overdraftLimit,
+    @Nullable Boolean inflight,
+    @Nullable Boolean skipQueue,
+    @Nullable Boolean atomic,
+    @Nullable String effectiveDate,
+    @Nullable String scheduledFor,
+    @Nullable String inflightExpiryDate,
+    @Nullable String inflightCommitDate,
+    @Nullable Map<String, Object> metaData) {}
