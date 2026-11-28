@@ -43,6 +43,10 @@ ledger:
     # D-13: a resent POST /transactions with a used reference and the same request answers 200
     # with the stored row (Idempotent-Replayed: true); false gives Blnk's 409 duplicate reference.
     idempotent-replay: true
+    # 03 §6 (BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS): the worker's funds check also subtracts the
+    # source's other pending queued debits. A tenant's settings.enable_queued_checks overrides it.
+    # The skip_queue path always subtracts them, whatever this says (D-14).
+    enable-queued-checks: false
   queue:
     # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
