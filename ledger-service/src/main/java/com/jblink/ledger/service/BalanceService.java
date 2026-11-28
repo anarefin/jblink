@@ -43,4 +43,13 @@ public interface BalanceService {
    *     balance whitelist
    */
   FilteredPage<Balance> list(FilterQuery query);
+
+  /**
+   * Links the balance to an identity of the tenant (05 §3 {@code PUT /balances/{id}/identity}; Blnk
+   * {@code UpdateBalanceIdentity}). The identity is checked first, then the balance.
+   *
+   * @throws com.jblink.ledger.common.exception.NotFoundException {@code IDT_NOT_FOUND}, {@code
+   *     BAL_NOT_FOUND}
+   */
+  void updateIdentity(String balanceId, String identityId);
 }

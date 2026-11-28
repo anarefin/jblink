@@ -695,8 +695,10 @@
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "none"
+      "request": "#UpdateBalanceIdentityRequest",
+      "responses": {
+        "200": "map<string>"
+      }
     },
     "PUT /hooks/{id}": {
       "success": [
@@ -1730,6 +1732,12 @@
         "status",
         "transaction_id"
       ]
+    },
+    "UpdateBalanceIdentityRequest": {
+      "properties": {
+        "identity_id": "string"
+      },
+      "required": []
     },
     "UpdateLedgerRequest": {
       "properties": {
