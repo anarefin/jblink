@@ -281,3 +281,26 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
 | Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated` | Pending (tickets 26, 33) |
 | Identity scenarios | Ticket 29 | Pending |
+
+## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestInflightTransactionFlowWithSkipQueue` | `TransactionsIT.aSyncHoldAnswers201Inflight`, `TransactionServiceIT.aSyncHoldIsStoredInflightAndMovesOnlyTheInflightSums` | Ported (IF-1, TE-3) |
+| `…ThenCommit` | `InflightServiceIT.aFullCommitWritesAnAppliedChildAndMovesTheHoldIntoTheBalances` | Ported |
+| `…ThenPartialCommit` | `InflightServiceIT.partialCommitsSettleTheHoldStepByStep` | Ported |
+| `…ThenPartialCommitThenVoid` | `InflightServiceIT.aVoidAfterAPartialCommitReleasesTheRemainder` | Ported |
+| `…ThenVoid` | `InflightServiceIT.aVoidReleasesTheWholeHold` | Ported |
+| `TestTwoInflightTransactionsCommitOneVoidCommitted` | `InflightServiceIT.twoHoldsCommitOneVoidTheOtherAndTheCommittedOneCannotBeVoided` | Ported |
+| `TestInflightTransactionWithOvercommitValidation`, `…WithPartialOvercommitValidation` | `InflightServiceIT.overcommitsAreRefusedAndChangeNothing`, `InflightSettlementTest` | Ported |
+| `TestInflightTransactionWithOverdraftOnCommit` | `InflightServiceIT.aQueuedHoldThatWasNeverAppliedCannotBeCommitted` | Ported; the REJECTED copy itself is ticket 15 |
+| `TestCommitWorkerFullFlow`, `TestVoidWorkerFullFlow` | `InflightServiceIT.aQueuedCommitIsAppliedByTheWorkerAndASecondOneWhilePendingIs409`, `aQueuedVoidIsAppliedByTheWorker`, `InflightWorkerIT` | Ported onto `ledger:q:inflight-commit` |
+| `TestInflightTransactionFlowAsyncPolled` | `InflightWorkerIT.aQueuedHoldIsCommittedAndVoidedByTheWorkers`, `InflightServiceIT.aQueuedHoldIsCommittedThroughItsParentsId` | Ported |
+| `TestInflightCommitRejectsNonPositivePreciseAmount` | `InflightTransactionsIT.aNonPositivePreciseAmountIsRefused` | Ported |
+| `api/inflight_reference_test.go` (all seven) | `InflightTransactionsIT.aRepeatedCommitReferenceIsReplayed`, `aReusedReferenceWithAnotherAmountIs409`, `distinctReferencesBothApply`, `aQueuedRepeatOfASettledReferenceIsAnsweredSynchronously`, `aQueuedReuseWithAnotherAmountIs409`, `concurrentRepeatsApplyOnce`, `aRepeatedVoidReferenceIsReplayed` | Ported |
+| `TestInflightCommit_QueuedByDefault` | `InflightTransactionsIT.aCommitIsQueuedByDefault` | Ported |
+| `TestInflightCommit_QueuedMultiSourceParent`, `_QueuedMultiDestinationParent` | `InflightTransactionsIT.aQueuedCommitOfASplitParentIsAccepted`, `InflightServiceIT.anActionOnASplitSettlesEveryLeg` | Ported; `_QueuedBulkBatchParent` is ticket 24 |
+| `TestRunInflightActionByParent_PartialCommitIdempotent` | `InflightServiceIT.aRedeliveredQueuedPartialCommitAppliesOnce` | Ported |
+| (new) N identical commits with one reference | `InflightServiceIT.concurrentIdenticalCommitsApplyOnce`, `aQueuedActionAndASyncRepeatOfItsReferenceApplyOnce` | New (10 §4) |
+| (new) outbox rows and metrics per commit/void | `InflightServiceIT.commitsAndVoidsWriteTheirOutboxRowsAndAreCounted` | New (09 §2) |
+| (new) client-planted `QUEUED_PARENT_TRANSACTION` | `InflightServiceIT.aClientPlantedQueuedParentLinkHasNoEffectOnAnotherHoldsAction`, `MetadataEntitiesTest`, `TransactionPreparationTest` | New (security) |
