@@ -57,7 +57,7 @@ Balance response: Blnk's `model.Balance` fields in Blnk's order. `indicator`, `l
 | Method & path | Request | Success |
 |---|---|---|
 | `POST /transactions` | RecordTransaction (§6.1) | 201 Transaction (QUEUED, SCHEDULED, APPLIED or INFLIGHT). With `dry_run`: 200 Preview. Repeated reference with a matching fingerprint: 200 stored Transaction with header `Idempotent-Replayed: true`; with a different fingerprint: 409 `TXN_IDEMPOTENCY_MISMATCH` (D-13, 03 §3.1). Lock timeout on `skip_queue`: 423 with `Retry-After` |
-| `POST /transactions/bulk` | `{transactions*[] (≤10000), inflight, atomic, run_async, skip_queue, dry_run}` | 201 `{batch_id, status, transaction_count}`. With `run_async`: 202 `{message, batch_id, status:"processing"}`. With `dry_run`: 200 bulk preview |
+| `POST /transactions/bulk` | `{transactions*[] (≤10000), inflight, atomic, run_async, skip_queue, dry_run}` | 201 `{batch_id, status, transaction_count}`. With `run_async`: 202 `{message, batch_id, status:"processing"}`. With `dry_run`: 200 bulk preview (ticket 25; refused with 400 until then). Split items are refused (03 §11 as built) |
 | `POST /transactions/filter` | FilterRequest | 200 |
 | `POST /refund-transaction/{id}` | Optional `{skip_queue, description, meta_data, dry_run}` | 201 Transaction (the refund) |
 | `GET /transactions` | `limit` (20), `offset`, filters | 200 Transaction[] |

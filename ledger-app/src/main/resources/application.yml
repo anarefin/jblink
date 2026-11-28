@@ -50,6 +50,13 @@ ledger:
     # source's other pending queued debits. A tenant's settings.enable_queued_checks overrides it.
     # The skip_queue path always subtracts them, whatever this says (D-14).
     enable-queued-checks: false
+  # 03 §11, 04 §9 (ticket 23): POST /transactions/bulk. max-items bounds one request (BK-1);
+  # async-max-concurrent run_async batches per node, beyond that 429 (BK-6); mark-ttl keeps an
+  # atomic batch's failed/rolled-back marks (ledger:{tenant}:atomic-batch*) past its queued items.
+  bulk:
+    max-items: 10000
+    async-max-concurrent: 100
+    mark-ttl: 7d
   queue:
     # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.

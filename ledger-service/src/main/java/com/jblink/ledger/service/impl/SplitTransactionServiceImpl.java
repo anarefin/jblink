@@ -39,11 +39,11 @@ import org.springframework.stereotype.Service;
  * {@link SplitAllocation}. On the sync path it then applies each leg in order exactly as {@link
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
  * precision and funds checks); a failing leg stops the split with its own error, and the legs
- * before it stay applied, as in Blnk, unless the split is {@code atomic}: then they are rolled back first
- * (ticket 23). On the queued path (ticket
- * 14) every leg is stored QUEUED (SCHEDULED with {@code scheduled_for}) with its own enqueue event,
- * in one database transaction, and the worker applies each leg's {@code <ref>_<n>_q}. Not
- * {@code @Transactional}, for the same reason as {@link TransactionServiceImpl}.
+ * before it stay applied, as in Blnk, unless the split is {@code atomic}: then they are rolled back
+ * first (ticket 23). On the queued path (ticket 14) every leg is stored QUEUED (SCHEDULED with
+ * {@code scheduled_for}) with its own enqueue event, in one database transaction, and the worker
+ * applies each leg's {@code <ref>_<n>_q}. Not {@code @Transactional}, for the same reason as {@link
+ * TransactionServiceImpl}.
  */
 @Service
 public class SplitTransactionServiceImpl implements SplitTransactionService {
@@ -176,16 +176,14 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       }
       try {
         String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
-        String destination =
-            indicators.resolve(leg.destination(), leg.currency(), leg.precision());
+        String destination = indicators.resolve(leg.destination(), leg.currency(), leg.precision());
         if (source.equals(destination)) {
           throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
         }
         applier.apply(tenant, leg.between(source, destination), TransactionApplier.Path.SYNC);
       } catch (RuntimeException e) {
         if (original.atomic() && !(applied.isEmpty() && held.isEmpty())) {
-          BatchRollback.Result reversed =
-              rollback.reverse(applied, held, original.transactionId());
+          BatchRollback.Result reversed = rollback.reverse(applied, held, original.transactionId());
           if (reversed.error() != null) {
             log.error(
                 "atomic split {} could not be fully rolled back: {}",

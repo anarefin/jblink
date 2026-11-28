@@ -53,15 +53,16 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
 
   static final String BULK_METRIC = "ledger.bulk.total";
   static final String SEQUENCE = "sequence";
-  static final String RATE_LIMITED =
-      "too many async bulk operations in progress, try again later";
+  static final String RATE_LIMITED = "too many async bulk operations in progress, try again later";
 
   private final TransactionPreparer preparer;
   private final IndicatorResolver indicators;
   private final TransactionApplier applier;
   private final QueuedTransactionAcceptor queued;
   private final BatchRollback rollback;
+  private final AtomicBatches batches;
   private final AtomicBatchMarks marks;
+  private final EnqueueAdmission admission;
   private final IdGenerator ids;
   private final BulkProperties properties;
   private final Semaphore asyncSlots;
@@ -74,7 +75,9 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       TransactionApplier applier,
       QueuedTransactionAcceptor queued,
       BatchRollback rollback,
+      AtomicBatches batches,
       AtomicBatchMarks marks,
+      EnqueueAdmission admission,
       IdGenerator ids,
       BulkProperties properties,
       ObjectProvider<MeterRegistry> meters) {
@@ -83,7 +86,9 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     this.applier = applier;
     this.queued = queued;
     this.rollback = rollback;
+    this.batches = batches;
     this.marks = marks;
+    this.admission = admission;
     this.ids = ids;
     this.properties = properties;
     this.asyncSlots = new Semaphore(properties.asyncMaxConcurrent());
@@ -102,6 +107,11 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
           ErrorCode.TXN_BULK_LIMIT_EXCEEDED,
           "too many transactions; max is " + properties.maxItems());
     }
+    if (request.transactions().stream().anyMatch(t -> !(t.skipQueue() || request.skipQueue()))) {
+      // 04 §7, 07 §3: refused before anything is written or a background batch starts; each
+      // queued item is admitted again as it is queued.
+      admission.check();
+    }
     String batchId = ids.next(BulkBatches.PREFIX);
     if (!request.runAsync()) {
       BulkResult result = process(tenant, batchId, request);
@@ -118,10 +128,12 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
           if (mdc != null) {
             MDC.setContextMap(mdc);
           }
-          TenantContext.callAs(tenant, () -> {
-            runAsync(tenant, batchId, request);
-            return null;
-          });
+          TenantContext.callAs(
+              tenant,
+              () -> {
+                runAsync(tenant, batchId, request);
+                return null;
+              });
         } finally {
           MDC.clear();
           asyncSlots.release();
@@ -143,9 +155,6 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       BulkResult.Failure failure = result.failure();
       if (failure != null) {
         rollback.report(batchId, failure.message());
-      } else if (request.atomic() && marks.isFailed(tenant, batchId)) {
-        // A worker rejected a queued item meanwhile; its rollback reports the batch as failed.
-        log.info("async bulk batch {} failed in the worker; not reported as applied", batchId);
       } else {
         rollback.publish(batchId, result.status(), result.transactionCount(), null);
       }
@@ -161,17 +170,31 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     for (int i = 0; i < items.size(); i++) {
       NewTransaction item = item(items.get(i), i, request);
       try {
-        record(tenant, batchId, item);
+        if (request.atomic()) {
+          // BK-4: once the batch has failed (a worker rejected one of its queued items), no item
+          // lands, sync or queued; the batch lock orders this against the worker.
+          batches.guard(
+              tenant,
+              batchId,
+              () -> {
+                record(tenant, batchId, item);
+                return null;
+              });
+        } else {
+          record(tenant, batchId, item);
+        }
       } catch (RuntimeException e) {
         return failed(tenant, batchId, request, i, item, e);
       }
     }
+    if (request.atomic() && marks.isFailed(tenant, batchId)) {
+      // A worker rejected a queued item after the last item was recorded: the batch failed.
+      return failed(
+          tenant, batchId, request, ErrorCode.TXN_VALIDATION_ERROR, BulkBatches.BATCH_FAILED);
+    }
     log.info("completed bulk batch {} with {} transactions", batchId, items.size());
     return new BulkResult(
-        batchId,
-        request.inflight() ? BulkResult.INFLIGHT : BulkResult.APPLIED,
-        items.size(),
-        null);
+        batchId, request.inflight() ? BulkResult.INFLIGHT : BulkResult.APPLIED, items.size(), null);
   }
 
   /**
@@ -251,6 +274,13 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     String error =
         "failed to queue transactions[%d] (Reference: %s, Source: %s, Destination: %s): %s"
             .formatted(index, item.reference(), item.source(), item.destination(), cause);
+    log.info("bulk batch {} failed at item {} with {}", batchId, index, code);
+    return failed(tenant, batchId, request, code, error);
+  }
+
+  /** The batch failed with {@code error}: an atomic one is rolled back first (BK-4, BK-5). */
+  private BulkResult failed(
+      String tenant, String batchId, NewBulkTransaction request, ErrorCode code, String error) {
     String message;
     if (request.atomic()) {
       BatchRollback.Result reversed = rollback.rollBack(tenant, batchId);
@@ -266,7 +296,6 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     } else {
       message = BulkBatches.nonAtomicFailure(error);
     }
-    log.info("bulk batch {} failed at item {} with {}", batchId, index, code);
     return BulkResult.failed(batchId, new BulkResult.Failure(code, message));
   }
 

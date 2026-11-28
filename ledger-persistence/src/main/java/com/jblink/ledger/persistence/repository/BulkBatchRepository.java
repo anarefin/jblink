@@ -48,8 +48,6 @@ public class BulkBatchRepository {
             .createNativeQuery(ITEMS, Object[].class)
             .setParameter("batch", batchId)
             .getResultList();
-    return rows.stream()
-        .map(r -> new Item((String) r[0], (String) r[1], (String) r[2]))
-        .toList();
+    return rows.stream().map(r -> new Item((String) r[0], (String) r[1], (String) r[2])).toList();
   }
 }

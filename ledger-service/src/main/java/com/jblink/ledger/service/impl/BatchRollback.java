@@ -79,25 +79,52 @@ public class BatchRollback {
 
   /**
    * Fails batch {@code batchId} of the bound tenant and reverses every item it applied. The mark is
-   * saved first, so no queued item is applied after it; the reversal then runs under the batch lock,
-   * which a worker holds while it applies an item, so it sees every item applied before the mark.
+   * saved first, so no queued item is applied after it; the reversal then runs under the batch
+   * lock, which a worker holds while it applies an item, so it sees every item applied before the
+   * mark.
    */
   public Result rollBack(String tenantId, String batchId) {
-    try {
-      marks.markFailed(tenantId, batchId);
-    } catch (RuntimeException e) {
-      log.error("failed to mark atomic batch {} as failed", batchId, e);
-      return new Result(0, 0, "the batch could not be marked as failed");
-    }
+    boolean marked = mark(tenantId, batchId);
     try (BalanceLocker.Held held = acquire(tenantId, batchId)) {
+      // Fail closed: what this request applied is reversed even when the mark was not saved, and
+      // the result then says the rollback is incomplete, since queued items may still land.
       Result result = reverseBatch(batchId);
+      if (!marked) {
+        String unmarked = MARK_FAILED + "; queued transactions of this batch may still be applied";
+        return new Result(
+            result.refunded(),
+            result.voided(),
+            result.error() == null ? unmarked : result.error() + "; " + unmarked);
+      }
       if (result.error() == null) {
         marks.markRolledBack(tenantId, batchId);
       }
       return result;
     } catch (LedgerException e) {
-      return new Result(0, 0, e.getMessage());
+      return new Result(0, 0, marked ? e.getMessage() : MARK_FAILED + "; " + e.getMessage());
     }
+  }
+
+  static final String MARK_FAILED = "the batch could not be marked as failed";
+
+  private static final int MARK_ATTEMPTS = 3;
+
+  /** Saves the failed mark, retrying a few times; {@code false} when it could not be saved. */
+  private boolean mark(String tenantId, String batchId) {
+    for (int attempt = 1; attempt <= MARK_ATTEMPTS; attempt++) {
+      try {
+        marks.markFailed(tenantId, batchId);
+        return true;
+      } catch (RuntimeException e) {
+        log.error(
+            "failed to mark atomic batch {} as failed (attempt {} of {})",
+            batchId,
+            attempt,
+            MARK_ATTEMPTS,
+            e);
+      }
+    }
+    return false;
   }
 
   /**
@@ -135,7 +162,9 @@ public class BatchRollback {
     }
   }
 
-  /** Reverses {@code transactionIds} in order (the legs of an atomic split, 03 §5). */
+  /**
+   * Refunds {@code applied} and voids {@code held}, in order (the legs of an atomic split, 03 §5).
+   */
   public Result reverse(List<String> applied, List<String> held, String actionId) {
     List<String> errors = new ArrayList<>();
     int refunded = 0;

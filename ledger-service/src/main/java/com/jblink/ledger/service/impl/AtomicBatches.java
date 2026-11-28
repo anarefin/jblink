@@ -2,6 +2,7 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
+import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.service.AtomicBatchMarks;
 import com.jblink.ledger.service.config.TransactionProperties;
@@ -18,10 +19,11 @@ import org.springframework.stereotype.Component;
  * WithQueuedAtomicBatch}, {@code RejectTransaction}). A queued item of an atomic batch is applied
  * under the batch lock, and refused once the batch is marked failed; a rejected item marks the
  * batch failed before anything is recorded, and then the batch is rolled back. Any other
- * transaction passes straight through.
+ * transaction passes straight through. Recovery (04 §6) asks {@link #failed} before it replays a
+ * stuck row, and rejects the rest of a failed batch instead.
  */
 @Component
-public class AtomicBatches {
+public class AtomicBatches implements QueuedTransactionRecoveryImpl.AtomicBatchCheck {
 
   private final AtomicBatchMarks marks;
   private final BalanceLocker locker;
@@ -66,11 +68,23 @@ public class AtomicBatches {
     if (batch.isEmpty()) {
       return apply.get();
     }
+    return guard(tenantId, batch.get(), apply);
+  }
+
+  /**
+   * Runs {@code apply} under the lock of atomic batch {@code batchId}, unless the batch already
+   * failed. Every item of an atomic batch lands through here: queued ones in the worker, and sync
+   * ones (and the queueing of queued ones) in the bulk request.
+   *
+   * @throws ValidationException {@code TXN_VALIDATION_ERROR} ({@value BulkBatches#BATCH_FAILED})
+   * @throws com.jblink.ledger.common.exception.ResourceLockedException when the batch lock is busy
+   */
+  public <T> T guard(String tenantId, String batchId, Supplier<T> apply) {
     BalanceLocker.Held held;
     try {
       held =
           locker.tryAcquire(
-              List.of(BulkBatches.lock(tenantId, batch.get())),
+              List.of(BulkBatches.lock(tenantId, batchId)),
               properties.lockWaitTimeout(),
               properties.lockDuration());
     } catch (InterruptedException e) {
@@ -81,11 +95,29 @@ public class AtomicBatches {
       throw BatchRollback.locked(null);
     }
     try (held) {
-      if (marks.isFailed(tenantId, batch.get())) {
+      if (marks.isFailed(tenantId, batchId)) {
         throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, BulkBatches.BATCH_FAILED);
       }
       return apply.get();
     }
+  }
+
+  /**
+   * Whether the stuck QUEUED row {@code transactionId} of the bound tenant is an item of an atomic
+   * batch that already failed (ticket 17's recovery hook).
+   */
+  @Override
+  public boolean failed(String transactionId) {
+    String tenant = TenantContext.current().orElse("");
+    if (tenant.isEmpty()) {
+      return false;
+    }
+    return reader
+        .load(transactionId)
+        .map(QueuedTaskReader.QueuedWork::parent)
+        .flatMap(AtomicBatches::pending)
+        .map(p -> marks.isFailed(tenant, p.batchId()))
+        .orElse(false);
   }
 
   /** A rejection about to be written for the queued row {@code parentTransactionId}. */
@@ -109,7 +141,8 @@ public class AtomicBatches {
 
   /** After the rejection is written: rolls the batch back (once) and reports it. */
   public void afterRejection(String tenantId, PendingRejection pending) {
-    rollback.afterRejection(tenantId, pending.batchId(), "transaction rejected", pending.inflight());
+    rollback.afterRejection(
+        tenantId, pending.batchId(), "transaction rejected", pending.inflight());
   }
 
   private static Optional<PendingRejection> pending(TransactionEntity row) {
