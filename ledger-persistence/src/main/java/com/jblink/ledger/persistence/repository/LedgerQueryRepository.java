@@ -60,7 +60,8 @@ public class LedgerQueryRepository {
     return entityManager.unwrap(Session.class);
   }
 
-  private static void bind(NativeQuery<?> sql, CompiledFilter filter) {
+  /** Binds every compiled parameter; shared by the other filtered repositories. */
+  static void bind(NativeQuery<?> sql, CompiledFilter filter) {
     filter
         .parameters()
         .forEach((name, value) -> {

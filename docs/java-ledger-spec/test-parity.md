@@ -153,3 +153,29 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestGetValidFieldsForTable` (ledgers) | `FilterCompilerTest.theLedgerWhitelistIsExactlyThatOf05Section13` | Ported; the other entities register their lists with their tickets |
 | `TestBuildBalanceIdCondition` | `FilterCompilerTest.aVirtualFieldMatchesAnyOfItsColumns`, `aVirtualFieldRefusesOperatorsItDoesNotImplement` (on a transactions schema registered in the test) | Ported |
 | `TestBuildIndicatorCondition` | Ticket 11 (transactions) | Pending |
+
+## `api/balance_api_test.go`, `balance_test.go`, `database/balance_test.go` (ticket 07)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestCreateBalance` (Valid Balance), `balance_test TestCreateBalance`, `TestCreateBalance_Success` | `BalancesIT.createReturns201WithAnEmptyVersionOneBalance`, `BalanceSchemaIT.aNewBalanceStartsEmptyAtVersionOneAndKeepsExactAmounts` | Ported |
+| `TestCreateBalance` (Missing Ledger ID / Missing Currency) | `BalancesIT.aMissingLedgerOrCurrencyIs400WithTheLegacyErrorsKey` | Ported; the code is `BAL_VALIDATION_ERROR` (ticket 07) |
+| `CreateBalance` foreign_key_violation ("Invalid ledger ID") | `BalancesIT.anUnknownLedgerIsRejectedAsBlnkDoes`, `BalanceSchemaIT.aBalanceMustReferenceAnExistingLedger` | Ported; another tenant's ledger is unknown too |
+| `TestCreateBalance_WithIndicator` (all cases), `TestCreateBalance_DuplicateIndicatorCurrency` | `BalancesIT.indicatorsLiveOnlyInTheGeneralLedgerUniquePerTenantAndCurrency`, `surroundingWhitespaceIsTrimmedFromTheIndicator`, `BalanceSchemaIT.indicatorAndCurrencyAreUniquePerTenant` | Ported; uniqueness is per tenant (D-10) |
+| `TestCreateBalance_UniqueViolation` (balance_id) | Not applicable: ids are server-generated UUIDv7 | — |
+| `TestGetBalance`, `TestGetBalanceWithIncludes` (ledger), `TestGetBalanceByID`, `TestGetBalanceByID_Success`, `TestGetBalanceByID_NotFound` | `BalancesIT.getReturnsTheBalanceEmbeddingTheLedgerOnRequestOr404` | Ported; `include[]=identity` is ticket 29 |
+| `TestGetBalanceByIndicator` (api and balance_test), `TestGetBalanceByIndicator_Success`, `_NotFound` | `BalancesIT.getByIndicatorAndCurrencyFindsTheGeneralLedgerBalance` | Ported |
+| `TestGetBalances`, `TestGetAllBalances`, `TestGetAllBalances_Success`, `TestGetAllBalances_Empty` | `BalancesIT.listPagesByTenWithQueryFilters`, `aFreshTenantListsNoBalances` | Ported |
+| `TestFilterBalances` (all cases) | `BalancesIT.filterAppliesTheBalanceWhitelistWithNumericAmountComparisons`, `generalLedgerFiltersUseThePublicId` | Ported |
+| `TestGetValidFieldsForTable` (balances) | `FilterCompilerTest.theBalanceWhitelistIsExactlyThatOf05Section13WithNumericAmounts` | Ported |
+| `TestGetBalanceByID_WithQueuedTransactions*`, `_WithoutQueuedTransactions` | Ticket 16 (`with_queued`) | Pending |
+| `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | Ticket 08 (version-checked balance writes) | Pending |
+| `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | Ticket 08 (engine reads) | Pending |
+| `TestUpdateBalanceIdentity*`, monitor, snapshot, at-time and lineage tests | Tickets 29, 21–25 and later | Pending |
+| `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
+| (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyBlnksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
+| (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
+| (new) allocation strategy and lineage rules (01 §3.2) | `BalancesIT.allocationStrategyIsUppercasedAndLineageNeedsAnIdentity`, `BalanceSchemaIT.allocationStrategyIsOneOfTheThree` | New |
+| (new) BAL-1..3 CHECK constraints | `BalanceSchemaIT.theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations` | New |
+| (new) immutable currency, created metric | `BalanceSchemaIT.currencyNeverChangesAfterCreation`, `BalancesIT.currencyIsNotAnUpdatableField`, `everyCreatedBalanceIsCounted` | New (01 §3.2, 09 §2) |
+| Tenant isolation (RLS) | `BalanceSchemaIT.tenantsCannotSeeOrChangeEachOthersBalances` | New (10 §6) |
