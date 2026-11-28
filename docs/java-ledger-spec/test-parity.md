@@ -61,7 +61,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `scoped key without metadata:write gets insufficient permissions not unknown resource` | `ScopeMatrixTest.scopedKeyWithoutMetadataWriteGetsInsufficientPermissionsNotUnknownResource` | Ported |
 | `Invalid API key`, `Expired API key`, `Revoked API key`, `Missing API key` | `ScopeMatrixApiTest.invalidAndExpiredKeysAreUnauthorized`, `ApiKeysIT.badKeysGetBlnkStyleAuthErrors`, `ApiKeysIT.aRevokedKeyStopsWorkingImmediately` | Ported; a revoked key is `AUTH_INVALID_API_KEY` (ticket 04), not Blnk's expired code |
 | `Valid master key`, `Near-miss master key is rejected` | `TenantAdminAndAuthIT` (ticket 03) | Per-tenant master key (A-14) |
-| `TestInjectAPIKeyToMetadata` | `ScopeMatrixApiTest.postBodiesFromAnApiKeyAreStampedWithTheKeyId`, `aMissingOrNonObjectMetaDataIsReplaced`, `masterKeyBodiesAndNonJsonBodiesAreLeftAlone` | Ported (API-11); the JWT `sub` variant is ticket 12 |
+| `TestInjectAPIKeyToMetadata` | `ScopeMatrixApiTest.postBodiesFromAnApiKeyAreStampedWithTheKeyId`, `aMissingOrNonObjectMetaDataIsReplaced`, `masterKeyBodiesAndNonJsonBodiesAreLeftAlone` | Ported (API-11); the JWT `sub` variant is in the ticket 12 section |
 | `HasPermission`, `ScopeCovers`, `CanGrantScopes` | `ScopesTest` | Ported |
 
 ## `api/apikeys_test.go`, `api/apikeys_http_test.go` (ticket 04)
@@ -96,7 +96,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestMetricsAuth_TokenInQueryStringIsNotAccepted` | `MetricsBearerTokenFilterTest.tokenInQueryStringIsNotAccepted`, `ObservabilityIT.aTokenInTheQueryStringIsNotAccepted` | Ported |
 | `TestMetricsAuthHandler_TokenMatrix` | Covered by `tokenMatrix`: the worker's monitoring port serves the same Actuator endpoint behind the same filter chain | Ported |
 | `TestMetricsAuthHandler_LockdownResponseIsJSON` | `MetricsBearerTokenFilterTest.lockdownResponseIsTheBlnkJsonEnvelope` | Ported (the envelope adds `details: null`, 06 §1) |
-| `TestSecurityHeaders_*`, `TestRateLimitMiddleware_*` | Security headers: ticket 02 (`HttpHardeningTest`); rate limits: their own ticket | — |
+| `TestSecurityHeaders_*`, `TestRateLimitMiddleware_*` | Security headers: ticket 02 (`HttpHardeningTest`); rate limits: see the ticket 12 section below | — |
 
 ## `api/api_logging_test.go` (ticket 05)
 
@@ -104,6 +104,16 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 |---|---|---|
 | `TestLogrusAccessLoggerDropsQueryString` | `ObservabilityIT.aRequestsLogLinesCarryItsRequestIdTenantPrincipalAndTraceIds` | Ported, plus the 09 §2 MDC keys (`request_id`, `tenant_id`, `principal`, `trace_id`, `span_id`) |
 | (new) no credential in logs | `ObservabilityIT.noCredentialEverReachesTheLogs` | New (09 §2, 10 §4) |
+
+## `api/middleware/auth_test.go`, rate limit and JWT (ticket 12)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestRateLimitMiddleware`: "Rate limiting disabled when config is nil" | `RateLimitTest.unsetMeansBlnksEffectivelyUnlimitedDefault` | Ported: no limit configured means no bucket is consulted |
+| `TestRateLimitMiddleware`: "Rate limiting enabled" (rps 100, burst 10) | `RateLimitTest.bothSetAreTakenAsTheyAre`, `RateLimitIT.aCredentialsBurstIsSharedByBothInstancesThen429WithRetryAfter` | Ported; buckets are per tenant and credential in Redis, shared by two app instances |
+| (new) rps/burst defaults, tenant overrides, isolation, IP fallback | `RateLimitTest`, `RateLimitIT.oneTenantOrKeyNeverConsumesAnothersCapacity`, `bearerCallersAreLimitedPerSubject`, `aTenantsOwnSettingsOverrideTheGlobalLimit`, `unauthenticatedRequestsAreLimitedByClientIpButHealthProbesNever`, `bucketsAreStoredUnderTheTenantsRedisPrefix` | New (07 §3, §6; 09 §1) |
+| `TestInjectAPIKeyToMetadata` (JWT variant) | `JwtAuthIT.postBodiesFromAJwtAreStampedWithItsSubject`, `existingMetaDataKeepsItsKeysAndGainsTheStamp`, `masterKeyBodiesAreNotStamped` | Ported (API-11) |
+| (new) JWT auth matrix | `JwtAuthIT` (valid, nested tenant claim, expired / wrong issuer / wrong key / malformed, no `exp`, wrong or missing audience, missing or unknown tenant, suspended tenant, equal-scope parity with API keys, `tenant_admin`, `platform_admin`, public paths), `LedgerJwtDecodersTest` | New (07 §1, §4.2) |
 
 ## `api/ledger_api_test.go`, `ledger_test.go`, `database/ledger_test.go` (ticket 06)
 

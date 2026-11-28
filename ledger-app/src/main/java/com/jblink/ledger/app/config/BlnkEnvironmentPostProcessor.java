@@ -78,6 +78,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       mapped.put("spring.servlet.multipart.max-request-size", size);
     }
     mapObservability(environment, mapped);
+    mapRateLimit(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -87,6 +88,23 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source);
     } else {
       sources.addLast(source);
+    }
+  }
+
+  /** 09 §1.1: rate limits; Blnk's cleanup interval (seconds) becomes the idle-bucket expiry. */
+  private static void mapRateLimit(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String rps = environment.getProperty("BLNK_RATE_LIMIT_RPS");
+    if (rps != null && !rps.isBlank()) {
+      mapped.put("ledger.rate-limit.rps", rps.trim());
+    }
+    String burst = environment.getProperty("BLNK_RATE_LIMIT_BURST");
+    if (burst != null && !burst.isBlank()) {
+      mapped.put("ledger.rate-limit.burst", burst.trim());
+    }
+    String cleanup = environment.getProperty("BLNK_RATE_LIMIT_CLEANUP_INTERVAL_SEC");
+    if (cleanup != null && !cleanup.isBlank()) {
+      mapped.put("ledger.rate-limit.bucket-expiry", cleanup.trim() + "s");
     }
   }
 

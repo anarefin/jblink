@@ -42,6 +42,12 @@ RequestIdFilter → RequestSizeLimitFilter → RateLimitFilter (Bucket4j) → Se
 - Spring Boot `spring.security.oauth2.resourceserver.jwt.issuer-uri` or `jwk-set-uri`.
 - Scopes are read from `scope`/`scp`, with values of the form `ledger:<resource>:<action>`, or from a configurable claim holding a list of Blnk-style `resource:action` scopes.
 - A JWT with role `tenant_admin` is equivalent to the tenant master key.
+- *As built (ticket 12):*
+  - JWT is on when `issuer-uri` or `jwk-set-uri` is set, and start-up then requires both `issuer-uri` (`iss` is validated) and `spring.security.oauth2.resourceserver.jwt.audiences` (`aud` must contain one). Tokens must carry `exp`. Bad, expired, foreign-issuer or foreign-audience tokens → 401 `AUTH_INVALID_BEARER_TOKEN`.
+  - Claims are looked up literally, then as a dotted path (`ledger.tenant_id` matches `{"ledger":{"tenant_id":…}}` too). Roles come from `ledger.security.jwt.roles-claim` (default `roles`); Blnk-style scopes from the optional `ledger.security.jwt.scopes-claim`.
+  - An unknown tenant → 401 `AUTH_MISSING_PRINCIPAL`; a suspended one → 403 `TENANT_SUSPENDED` (read on every request).
+  - A scoped JWT is judged as an API key owned by its `sub` with the token's scopes and `exp`, so the scope table, scope-escalation and parent-expiry rules of §4.3 apply unchanged. `platform_admin` without a tenant reaches only `/admin/**`.
+  - `BLNK_GENERATED_BY` is the JWT `sub`; logs and audit lines carry `sub` as the principal.
 
 ### 4.3 API keys
 Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
@@ -73,6 +79,7 @@ Port of `api/middleware/scope.go`.
   - Key: `tenant:apiKey`, falling back to the client IP.
   - Config: `ledger.rate-limit.rps` and `burst`. Blnk defaults to effectively unlimited (5M rps and 10M burst when unset). If only `burst` is set, rps = burst/2; if only `rps` is set, burst = 2×rps.
   - 429 `GEN_RATE_LIMITED`, with a `Retry-After` header.
+  - *As built (ticket 12):* the filter runs after authentication (the bucket needs the credential), not before it as §4.1 draws. Keys (ruling 9): `ledger:<tenant>:ratelimit:<api_key_id | master_key | jwt sub>`, `ledger:ratelimit:principal:platform_admin`, `ledger:ratelimit:ip:<remote addr>` for unauthenticated requests. Requests refused by a credential filter (bad key) are not counted. A tenant's `settings.rate_limit` (`{"rps":…, "burst":…}`) overrides the global values, cached 30 s per instance (`ledger.rate-limit.tenant-settings-ttl`). Idle buckets expire after `ledger.rate-limit.bucket-expiry` (3h). Unset limits consult no bucket at all. Health probes are never limited. If Redis fails, the request is allowed and a warning logged.
 - **Request size:** `server.tomcat.max-swallow-size` together with a filter that enforces `max-request-body-size`. Multipart is exempt and limited by `spring.servlet.multipart.max-file-size`.
 - **CORS:** disabled by default.
 
