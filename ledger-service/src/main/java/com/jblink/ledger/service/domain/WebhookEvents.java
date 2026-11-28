@@ -16,6 +16,7 @@ public final class WebhookEvents {
   public static final String LEDGER_CREATED = "ledger.created";
   public static final String IDENTITY_CREATED = "identity.created";
   public static final String METADATA_UPDATED_SUFFIX = ".metadata.updated";
+  public static final String BALANCE_MONITOR = "balance.monitor";
 
   private WebhookEvents() {}
 

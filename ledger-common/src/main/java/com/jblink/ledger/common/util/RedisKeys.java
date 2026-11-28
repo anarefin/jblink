@@ -90,6 +90,11 @@ public final class RedisKeys {
     return tenant(tenantId, "apikeys-suspended");
   }
 
+  /** The cached monitors of one balance (08 §3, ticket 28; spec {@code monitors:{t}:{b}}). */
+  public static String monitors(String tenantId, String balanceId) {
+    return tenant(tenantId, "monitors:" + balanceId);
+  }
+
   /** Keys that are not per tenant (ruling 9): {@code ledger:} without a tenant. */
   public static final class Global {
 
