@@ -123,8 +123,8 @@ public class TransactionWriter {
                 ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId)));
   }
 
-  /** D-1 and D-15 (03 §4 step 6). */
-  private static void checkCurrencyAndPrecision(PreparedTransaction t, BalanceEntity balance) {
+  /** D-1 and D-15 (03 §4 step 6); also run when a queued transaction is accepted. */
+  static void checkCurrencyAndPrecision(PreparedTransaction t, BalanceEntity balance) {
     if (!t.currency().equals(balance.getCurrency())) {
       throw new ValidationException(
           ErrorCode.TXN_VALIDATION_ERROR,

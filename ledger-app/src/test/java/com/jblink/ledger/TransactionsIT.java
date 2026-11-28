@@ -424,18 +424,11 @@ class TransactionsIT {
     as(master).body(body).post("/transactions").then().statusCode(201);
   }
 
-  // Ticket 13 and 20 add these modes.
+  // Ticket 20 adds holds (the queued path is covered by QueuedTransactionsIT, ticket 13).
   @Test
-  void queuedAndInflightRequestsAreRefusedUntilTheirTickets() {
+  void inflightRequestsAreRefusedUntilTheirTicket() {
     Map<String, Object> body = txn(balance("USD"), balance("USD"), "ref_" + UUID.randomUUID());
     body.put("amount", 1);
-    body.put("skip_queue", false);
-    as(master)
-        .body(body)
-        .post("/transactions")
-        .then()
-        .statusCode(400)
-        .body("error_detail.code", equalTo("TXN_VALIDATION_ERROR"));
     body.put("skip_queue", true);
     body.put("inflight", true);
     as(master)

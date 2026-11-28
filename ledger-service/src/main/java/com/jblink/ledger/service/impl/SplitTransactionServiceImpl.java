@@ -179,12 +179,15 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         o.metaData());
   }
 
-  /** Queued splits arrive with ticket 13 and holds with ticket 20; refuse them until then. */
+  /**
+   * Queued splits (legs {@code <ref>_n}, each with its own {@code _q} copy) arrive with ticket 14
+   * and holds with ticket 20; refuse them until then.
+   */
   private static void requireAvailableMode(NewTransaction request) {
     if (!request.skipQueue()) {
       throw new ValidationException(
           ErrorCode.TXN_VALIDATION_ERROR,
-          "queued transactions are not available yet; send skip_queue: true");
+          "queued split transactions are not available yet; send skip_queue: true");
     }
     if (request.inflight()) {
       throw new ValidationException(

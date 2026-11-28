@@ -43,6 +43,20 @@ ledger:
     # D-13: a resent POST /transactions with a used reference and the same request answers 200
     # with the stored row (Idempotent-Replayed: true); false gives Blnk's 409 duplicate reference.
     idempotent-replay: true
+  queue:
+    # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
+    # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
+    number-of-queues: 20
+  outbox:
+    # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
+    # lease; max-attempts failures park an event as failed. Completed events are kept retention.
+    # relay-enabled: false stops this instance polling (the after-commit fast path still runs).
+    poll-interval: 1s
+    batch-size: 100
+    lease: 30s
+    max-attempts: 5
+    retention: 7d
+    relay-enabled: true
 
 server:
   port: 5001
@@ -104,7 +118,7 @@ management:
         liveness:
           include: livenessState
         readiness:
-          # typesense joins when ledger.search.typesense.url is set; ticket 13 adds outboxLag.
+          # typesense joins when ledger.search.typesense.url is set; an outboxLag check is not wired yet (ledger.outbox.lag is a metric).
           include: readinessState,db,redis
           # Probes are anonymous: they see only the aggregate status, never component names.
           show-components: never

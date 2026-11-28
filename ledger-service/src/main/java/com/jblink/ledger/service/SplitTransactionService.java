@@ -5,7 +5,7 @@ import com.jblink.ledger.service.model.SplitTransaction;
 
 /**
  * Split transactions of the bound tenant (03 §5), a port of Blnk {@code SplitTransactionPrecise}
- * and the {@code skip_queue} branch of {@code processTxns}. Queued splits arrive with ticket 13.
+ * and the {@code skip_queue} branch of {@code processTxns}. Queued splits arrive with ticket 14.
  */
 public interface SplitTransactionService {
 

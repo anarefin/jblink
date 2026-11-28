@@ -41,6 +41,7 @@ public class TransactionServiceImpl implements TransactionService {
   private final IndicatorResolver indicators;
   private final TransactionApplier applier;
   private final TransactionReplays replays;
+  private final QueuedTransactionAcceptor queued;
   private final boolean idempotentReplay;
   private final MeterRegistry meters;
 
@@ -49,18 +50,48 @@ public class TransactionServiceImpl implements TransactionService {
       IndicatorResolver indicators,
       TransactionApplier applier,
       TransactionReplays replays,
+      QueuedTransactionAcceptor queued,
       TransactionProperties properties,
       ObjectProvider<MeterRegistry> meters) {
     this.preparer = preparer;
     this.indicators = indicators;
     this.applier = applier;
     this.replays = replays;
+    this.queued = queued;
     this.idempotentReplay = properties.idempotentReplay();
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
   @Override
   public RecordedTransaction submit(NewTransaction request) {
+    return request.skipQueue() ? submitSync(request) : submitQueued(request);
+  }
+
+  /**
+   * 03 §3 step 6 (ticket 13): the QUEUED parent and its ENQUEUE outbox event, committed together.
+   */
+  private RecordedTransaction submitQueued(NewTransaction request) {
+    String tenant = tenant();
+    long started = System.nanoTime();
+    try {
+      requireAvailableMode(request);
+      RecordedTransaction recorded = queued.accept(tenant, request, idempotentReplay);
+      if (!recorded.replayed()) {
+        LedgerMetrics.counter(
+                meters, TOTAL_METRIC, "status", recorded.transaction().status().name())
+            .increment();
+      }
+      return recorded;
+    } catch (LedgerException e) {
+      LedgerMetrics.counter(meters, REJECTED_METRIC, "reason", e.code().name()).increment();
+      throw e;
+    } finally {
+      LedgerMetrics.timer(meters, DURATION_METRIC, "path", "queued")
+          .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+    }
+  }
+
+  private RecordedTransaction submitSync(NewTransaction request) {
     String tenant = tenant();
     long started = System.nanoTime();
     try {
@@ -104,13 +135,8 @@ public class TransactionServiceImpl implements TransactionService {
     }
   }
 
-  /** The queued path arrives with ticket 13 and holds with ticket 20; refuse them until then. */
+  /** Holds arrive with ticket 20; refuse them until then. */
   private static void requireAvailableMode(NewTransaction request) {
-    if (!request.skipQueue()) {
-      throw new ValidationException(
-          ErrorCode.TXN_VALIDATION_ERROR,
-          "queued transactions are not available yet; send skip_queue: true");
-    }
     if (request.inflight()) {
       throw new ValidationException(
           ErrorCode.TXN_VALIDATION_ERROR, "inflight transactions are not available yet");
