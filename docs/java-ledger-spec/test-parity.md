@@ -191,6 +191,21 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestTransaction_Validate` | `TransactionsIT.anInvalidRequestIs400WithTheLegacyErrorsKey` (zero and negative amounts) | Ported |
 | `TestPrecisionBankersRound`, split and distribution tests | Ticket 10 | Pending |
 
+## `api/transaction_queue_durability_test.go`, `queue_test.go`, `queue_recovery_test.go` (ticket 13: queued accept and outbox)
+
+| Go scenario | Java test | Status |
+|---|---|---|
+| `TestQueuedTransactionIsSavedBeforeAnswer` | `QueuedTransactionsIT.aQueuedTransactionIsSavedBeforeTheAnswer`, `QueuedTransactionServiceIT.aQueuedTransferIsSavedWithItsEnqueueEventBeforeItReturns` | Ported; the ENQUEUE outbox row commits with the QUEUED parent (TE-1) |
+| `TestQueuedTransactionDuplicateReferenceConflicts` | `QueuedTransactionsIT.aRepeatedReferenceReplaysOrConflicts`, `QueuedTransactionServiceIT.aRepeatedReferenceReplaysTheQueuedParentOrConflicts`, `concurrentIdenticalRequestsStoreOneParent` | Ported with D-13: the same body replays (200), a different body is 409 `TXN_IDEMPOTENCY_MISMATCH` |
+| `TestQueuedTransactionWithUnknownBalanceIsNotAccepted` | `QueuedTransactionsIT.aTransactionWithAnUnknownBalanceIsNotAccepted`, `QueuedTransactionServiceIT.aRequestTheSyncPathWouldRefusePersistsNothing` | Ported |
+| `TestEnqueueImmediateTransactionSuccess` | `QueuedTransactionEnqueueIT.anAcceptedTransferIsPublishedToItsSourcePartition` | Ported onto the Redis Stream `ledger:q:txn:{p}` (ADR 0001) |
+| `TestCreateQueueCopyDoesNotShareMetadata` | `QueueCopiesTest.theQueueCopyDoesNotShareMetadata` | Ported |
+| `hashBalanceID` partitioning | `PartitionsTest` | Ported; unsigned FNV-1a as in Go |
+| (new) atomic QUEUED row and outbox row | `QueuedTransactionServiceIT.theQueuedRowAndItsEventCommitOrRollBackTogether` | New (TE-1, D-2) |
+| (new) outbox delivers after commit when the immediate publish failed | `OutboxRedisOutageIT` (Toxiproxy) | New (10 §4, CG-5) |
+| (new) relay claim, backoff, failed, order, purge, metrics | `OutboxRelayIT` (two concurrent relays never double-claim) | New (04 §8) |
+| (new) outbox RLS and dedup | `OutboxSchemaIT` | New (10 §6) |
+
 ## `api/transaction_api_test.go`, `transaction_core_coverage_test.go`, `transaction_test.go` (ticket 08: sync path)
 
 | Go scenario | Java test | Status |

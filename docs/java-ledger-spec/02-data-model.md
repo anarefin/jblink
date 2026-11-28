@@ -343,6 +343,7 @@ CREATE INDEX ON ledger.outbox_events (status) WHERE status = 'failed';
 ```
 - Lineage entries use `event_type='LINEAGE'`, and their `payload` carries `lineage_type` (`credit`, `debit`, `both`, `shadow_commit` or `shadow_void`), `source_balance_id`, `destination_balance_id`, `provider` and `inflight`.
 - Completed rows are purged after `ledger.outbox.retention` (default 7 days).
+- As built (`V13.1__outbox_events.sql`, ticket 13): `tenant_id` references `tenants`, named CHECKs `outbox_event_type`, `outbox_status` and `outbox_attempts`, the indexes are named (`outbox_events_dedup_idx`, `_due_idx`, `_failed_idx`) plus `outbox_events_completed_idx` on `processed_at` for the purge. RLS applies; `ledger_app` gets SELECT and INSERT (requests write events in their own transaction) and the relay works as `ledger_admin`. ENQUEUE rows use `aggregate_type = 'balance'` and `aggregate_id` = the source balance, so the relay's per-aggregate order is the partition order; `dedup_key` and `payload.transaction_id` are the queue copy's id, and `payload` adds `source_balance_id` to the task fields.
 
 ### 2.16 Platform tables
 - **`ledger.queue_partition_leases`** (04 §4): `(partition INT PRIMARY KEY, owner TEXT, lease_until TIMESTAMPTZ)`. This is optional; it is used only if leases live in Postgres instead of Redis.

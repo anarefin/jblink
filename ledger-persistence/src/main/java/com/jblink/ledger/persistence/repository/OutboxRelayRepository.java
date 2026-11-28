@@ -42,7 +42,8 @@ public class OutboxRelayRepository {
       UPDATE ledger.outbox_events o
       SET status = 'processing', locked_until = now() + ? * interval '1 millisecond'
       FROM claimed WHERE o.id = claimed.id
-      RETURNING\s"""
+      """
+          + "RETURNING "
           + COLUMNS;
 
   static final String CLAIM_IDS =
@@ -56,7 +57,8 @@ public class OutboxRelayRepository {
       UPDATE ledger.outbox_events o
       SET status = 'processing', locked_until = now() + ? * interval '1 millisecond'
       FROM claimed WHERE o.id = claimed.id
-      RETURNING\s"""
+      """
+          + "RETURNING "
           + COLUMNS;
 
   private static final TypeReference<Map<String, Object>> PAYLOAD = new TypeReference<>() {};
@@ -148,7 +150,8 @@ public class OutboxRelayRepository {
 
   /** Undelivered ({@code pending} or {@code processing}) events per event type. */
   public Map<String, Long> countUndelivered() {
-    return jdbc.sql(
+    return jdbc
+        .sql(
             "SELECT event_type, count(*) AS n FROM ledger.outbox_events"
                 + " WHERE status IN ('pending', 'processing') GROUP BY event_type")
         .query((rs, row) -> Map.entry(rs.getString("event_type"), rs.getLong("n")))
