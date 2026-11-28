@@ -3,6 +3,7 @@ package com.jblink.ledger.security.filter;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.NotFoundException;
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.security.config.RateLimitProperties;
 import com.jblink.ledger.security.context.LedgerAuthentication;
 import com.jblink.ledger.security.service.RateLimit;
@@ -84,14 +85,14 @@ public final class RateLimitFilter extends OncePerRequestFilter {
     if (auth instanceof LedgerAuthentication caller) {
       Optional<String> tenant = caller.tenantId();
       if (tenant.isPresent()) {
-        key = "ledger:" + tenant.get() + ":ratelimit:" + caller.getName();
+        key = RedisKeys.rateLimit(tenant.get(), caller.getName());
         limit = tenantLimit(tenant.get());
       } else {
-        key = "ledger:ratelimit:principal:" + caller.getName();
+        key = RedisKeys.Global.rateLimitPrincipal(caller.getName());
         limit = properties.global();
       }
     } else {
-      key = "ledger:ratelimit:ip:" + request.getRemoteAddr();
+      key = RedisKeys.Global.rateLimitIp(request.getRemoteAddr());
       limit = properties.global();
     }
     if (limit.isPresent()) {

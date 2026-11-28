@@ -1,5 +1,6 @@
 package com.jblink.ledger.queue.hotlane;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.queue.config.HotLaneProperties;
 import java.util.Locale;
 import org.redisson.api.BatchOptions;
@@ -80,7 +81,7 @@ public class HotPairs {
   }
 
   private static String key(String tenantId, String kind, String pairKey) {
-    return "ledger:" + tenantId + ":hot:" + kind + ":" + pairKey;
+    return RedisKeys.hotPair(tenantId, kind, pairKey);
   }
 
   public State state(String tenantId, String pairKey) {

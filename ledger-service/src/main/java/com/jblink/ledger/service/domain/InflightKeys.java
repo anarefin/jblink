@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.domain;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.model.InflightAction;
 import org.jspecify.annotations.Nullable;
 
@@ -19,12 +20,12 @@ public final class InflightKeys {
    * inflight row, under the tenant's key prefix.
    */
   public static String lock(String tenantId, String transactionId) {
-    return "ledger:" + tenantId + ":lock:inflight-action:" + transactionId;
+    return RedisKeys.inflightActionLock(tenantId, transactionId);
   }
 
   /** The marker of the pending queued action on {@code transactionId} (IF-7: one at a time). */
   public static String pending(String tenantId, String transactionId) {
-    return "ledger:" + tenantId + ":inflight-action:" + transactionId;
+    return RedisKeys.inflightActionPending(tenantId, transactionId);
   }
 
   /**

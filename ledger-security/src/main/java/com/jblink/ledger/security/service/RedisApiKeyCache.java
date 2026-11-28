@@ -1,5 +1,6 @@
 package com.jblink.ledger.security.service;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.model.ApiKeyRevoked;
 import com.jblink.ledger.service.model.TenantStatus;
 import com.jblink.ledger.service.model.TenantStatusChanged;
@@ -141,7 +142,7 @@ public class RedisApiKeyCache implements ApiKeyCache {
   }
 
   private RBucket<String> suspendedBucket(String tenantId) {
-    return redis.getBucket("ledger:" + tenantId + ":apikeys-suspended", StringCodec.INSTANCE);
+    return redis.getBucket(RedisKeys.apiKeysSuspended(tenantId), StringCodec.INSTANCE);
   }
 
   private String encode(Verified entry) {

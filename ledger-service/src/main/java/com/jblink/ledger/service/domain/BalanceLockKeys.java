@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.domain;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import java.util.Collection;
 import java.util.List;
 
@@ -15,7 +16,7 @@ public final class BalanceLockKeys {
 
   public static List<String> of(String tenantId, Collection<String> balanceIds) {
     return balanceIds.stream()
-        .map(id -> "ledger:" + tenantId + ":lock:balance:" + id)
+        .map(id -> RedisKeys.balanceLock(tenantId, id))
         .distinct()
         .sorted()
         .toList();

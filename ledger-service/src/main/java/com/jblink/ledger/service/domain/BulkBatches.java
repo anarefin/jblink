@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.domain;
 
+import com.jblink.ledger.common.util.RedisKeys;
 import org.jspecify.annotations.Nullable;
 
 /** Names and messages of bulk batches (03 §11; ruling 9 for the Redis keys). */
@@ -23,32 +24,32 @@ public final class BulkBatches {
 
   /** The lock that serializes a batch's queued items and its rollback. */
   public static String lock(String tenantId, String batchId) {
-    return "ledger:" + tenantId + ":lock:atomic-batch:" + batchId;
+    return RedisKeys.atomicBatchLock(tenantId, batchId);
   }
 
   /** The mark of a failed atomic batch (BK-4 {@code atomic-batch:<tenant>:<batch>}, ruling 9). */
   public static String failedKey(String tenantId, String batchId) {
-    return "ledger:" + tenantId + ":atomic-batch:" + batchId;
+    return RedisKeys.atomicBatchFailed(tenantId, batchId);
   }
 
   /** The mark of a batch whose rollback is complete. */
   public static String rolledBackKey(String tenantId, String batchId) {
-    return "ledger:" + tenantId + ":atomic-batch-rolled-back:" + batchId;
+    return RedisKeys.atomicBatchRolledBack(tenantId, batchId);
   }
 
   /** The size and recorded-item count of a tracked queued async atomic batch (a hash). */
   public static String progressKey(String tenantId, String batchId) {
-    return "ledger:" + tenantId + ":atomic-batch-progress:" + batchId;
+    return RedisKeys.atomicBatchProgress(tenantId, batchId);
   }
 
   /** The queued rows of a tracked batch that have not landed yet (a set). */
   public static String pendingKey(String tenantId, String batchId) {
-    return "ledger:" + tenantId + ":atomic-batch-pending:" + batchId;
+    return RedisKeys.atomicBatchPending(tenantId, batchId);
   }
 
   /** The mark of a tracked batch reported as applied or inflight. */
   public static String reportedKey(String tenantId, String batchId) {
-    return "ledger:" + tenantId + ":atomic-batch-reported:" + batchId;
+    return RedisKeys.atomicBatchReported(tenantId, batchId);
   }
 
   /**
