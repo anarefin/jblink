@@ -1,6 +1,7 @@
 package com.jblink.ledger.web.controller;
 
 import com.jblink.ledger.service.TransactionService;
+import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.web.dto.request.RecordTransactionRequest;
 import com.jblink.ledger.web.dto.response.TransactionResponse;
 import com.jblink.ledger.web.mapper.TransactionMapper;
@@ -22,18 +23,28 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/transactions")
 public class TransactionController {
 
+  /** Set on a 200 that replays the stored row of an earlier identical request (TE-2a). */
+  public static final String REPLAYED_HEADER = "Idempotent-Replayed";
+
   private final TransactionService transactions;
 
   public TransactionController(TransactionService transactions) {
     this.transactions = transactions;
   }
 
-  /** 201 with the stored row (03 §3 step 5, TE-3); a lock timeout is 423 with Retry-After. */
+  /**
+   * 201 with the stored row (03 §3 step 5, TE-3); a lock timeout is 423 with Retry-After. A resend
+   * of an earlier request under its reference is 200 with that row and {@value #REPLAYED_HEADER}
+   * {@code : true} (03 §3.1).
+   */
   @PostMapping
   public ResponseEntity<TransactionResponse> record(
       @Valid @RequestBody RecordTransactionRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(
-            TransactionMapper.toResponse(transactions.record(TransactionMapper.toModel(request))));
+    RecordedTransaction recorded = transactions.submit(TransactionMapper.toModel(request));
+    TransactionResponse body = TransactionMapper.toResponse(recorded.transaction());
+    if (recorded.replayed()) {
+      return ResponseEntity.ok().header(REPLAYED_HEADER, "true").body(body);
+    }
+    return ResponseEntity.status(HttpStatus.CREATED).body(body);
   }
 }

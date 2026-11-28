@@ -1,6 +1,7 @@
 package com.jblink.ledger.service;
 
 import com.jblink.ledger.service.model.NewTransaction;
+import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.service.model.Transaction;
 
 /**
@@ -23,5 +24,18 @@ public interface TransactionService {
    * @throws com.jblink.ledger.common.exception.ResourceLockedException {@code GEN_RESOURCE_LOCKED}
    *     when the balance locks were not acquired in time; nothing was persisted
    */
-  Transaction record(NewTransaction transaction);
+  default Transaction record(NewTransaction transaction) {
+    return submit(transaction).transaction();
+  }
+
+  /**
+   * {@link #record}, telling a fresh write from an idempotent replay (03 §3.1, D-13). With {@code
+   * ledger.transaction.idempotent-replay} on, a request whose reference is already stored with the
+   * same fingerprint returns that row as it is now, {@link RecordedTransaction#replayed()}, and
+   * writes nothing.
+   *
+   * @throws com.jblink.ledger.common.exception.IdempotencyMismatchException {@code
+   *     TXN_IDEMPOTENCY_MISMATCH} when the stored row's fingerprint differs or is missing
+   */
+  RecordedTransaction submit(NewTransaction transaction);
 }
