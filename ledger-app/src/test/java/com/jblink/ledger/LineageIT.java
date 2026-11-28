@@ -272,7 +272,7 @@ class LineageIT {
     assertThat(available(b, "stripe")).isEqualTo(4000);
   }
 
-  // Blnk validateLineageProvider: a provider the tracked source does not hold is ignored.
+  // A provider named on a tracked source's transfer is ignored: the allocation decides.
   @Test
   void aProviderTheTrackedSourceDoesNotHoldIsIgnored() {
     Tracked sender = tracked("FIFO");
@@ -293,6 +293,124 @@ class LineageIT {
     assertThat(as().get("/transactions/reference/" + reference + "_shadow_paypal").statusCode())
         .isEqualTo(404);
     assertThat(available(receiver, "stripe")).isEqualTo(1000);
+  }
+
+  // A tracked source's provenance reaches a tracked destination only through the allocation: a
+  // provider it does hold, named on the transfer, does not credit the destination a second time.
+  @Test
+  void aTrackedToTrackedTransferCreditsTheDestinationOnce() {
+    Tracked sender = tracked("FIFO");
+    Tracked receiver = tracked("FIFO");
+    deposit(sender, "stripe", 50);
+    String reference = "both_" + UUID.randomUUID();
+    Map<String, Object> body = transfer(reference, sender.balanceId(), receiver.balanceId(), 20);
+    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "stripe"));
+    String id =
+        as().body(body)
+            .post("/transactions")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("transaction_id");
+
+    assertThat(allocation(id)).containsExactly(entry("stripe", 2000));
+    assertThat(lineageEvent(id).payload()).containsEntry("lineage_type", "both");
+    assertThat(available(receiver, "stripe")).isEqualTo(2000);
+    assertThat(
+            Long.parseLong(
+                query(
+                        "SELECT coalesce(sum(debit_balance), 0) FROM ledger.balances"
+                            + " WHERE tenant_id = ? AND indicator LIKE ?",
+                        tenant,
+                        "@%\\_" + receiver.identityId() + "\\_lineage")
+                    .getFirst()))
+        .as("every shadow credit of the receiver")
+        .isEqualTo(2000);
+    assertThat(as().get("/transactions/reference/" + reference + "_shadow_stripe").statusCode())
+        .isEqualTo(404);
+  }
+
+  // A client transaction that took a lineage step's reference first is never mistaken for that
+  // step: the event fails loudly and no allocation is recorded.
+  @Test
+  void aClientTransactionUnderALineageReferenceFailsTheEventLoudly() {
+    Tracked alice = tracked("FIFO");
+    deposit(alice, "stripe", 50);
+    String payRef = "pay_" + UUID.randomUUID();
+    as().body(transfer(payRef + "_release_stripe", "@world", merchant, 1))
+        .post("/transactions")
+        .then()
+        .statusCode(201);
+
+    String payment =
+        as().body(transfer(payRef, alice.balanceId(), merchant, 20))
+            .post("/transactions")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("transaction_id");
+
+    String failed =
+        await()
+            .atMost(WAIT)
+            .until(
+                () ->
+                    query(
+                        "SELECT status || '|' || coalesce(last_error, '') FROM ledger.outbox_events"
+                            + " WHERE tenant_id = ? AND event_type = 'LINEAGE' AND dedup_key = ?",
+                        tenant,
+                        payment),
+                r -> !r.isEmpty() && r.getFirst().startsWith("failed"))
+            .getFirst();
+    assertThat(failed).contains("not lineage of " + payment);
+    assertThat(
+            as().get("/transactions/" + payment)
+                .then()
+                .extract()
+                .jsonPath()
+                .getList("meta_data.BLNK_FUND_ALLOCATION"))
+        .isNull();
+    assertThat(available(alice, "stripe")).isEqualTo(5000);
+  }
+
+  // Lineage metadata is server-owned: dropped from a client's create and metadata update.
+  @Test
+  void lineageMetadataIsServerOwned() {
+    Map<String, Object> reserved = new HashMap<>();
+    reserved.put("BLNK_FUND_ALLOCATION", List.of(Map.of("provider", "stripe", "amount", 1)));
+    reserved.put("_shadow_for", "txn_forged");
+    reserved.put("_provider", "stripe");
+    reserved.put("_lineage_type", "release");
+    reserved.put("note", "kept");
+    Map<String, Object> body = transfer("meta_" + UUID.randomUUID(), "@world", merchant, 1);
+    body.put("meta_data", reserved);
+    String id =
+        as().body(body)
+            .post("/transactions")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("transaction_id");
+
+    JsonPath stored = as().get("/transactions/" + id).then().extract().jsonPath();
+    assertThat(stored.getMap("meta_data"))
+        .containsEntry("note", "kept")
+        .doesNotContainKeys("BLNK_FUND_ALLOCATION", "_shadow_for", "_provider", "_lineage_type");
+
+    as().body(Map.of("meta_data", reserved)).post("/" + id + "/metadata").then().statusCode(200);
+    assertThat(as().get("/transactions/" + id).then().extract().jsonPath().getMap("meta_data"))
+        .doesNotContainKeys("BLNK_FUND_ALLOCATION", "_shadow_for", "_provider", "_lineage_type");
+  }
+
+  // Provider names are short and plain, since they become references and indicators.
+  @Test
+  void aProviderNameOutsideTheAllowedCharsetIsRefused() {
+    Map<String, Object> body = transfer("bad_" + UUID.randomUUID(), "@world", merchant, 1);
+    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "stripe/../x"));
+    as().body(body).post("/transactions").then().statusCode(400);
+    body.put("reference", "bad_" + UUID.randomUUID());
+    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "p".repeat(65)));
+    as().body(body).post("/transactions").then().statusCode(400);
   }
 
   // ---------------------------------------------------------------- helpers

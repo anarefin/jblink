@@ -232,6 +232,12 @@ public class TenantServiceImpl implements TenantService {
             tenantId, url, unseal(row.webhookSecret(), tenantId), row.webhookHeaders()));
   }
 
+  @Override
+  @Transactional(transactionManager = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
+  public Optional<String> signingSecret(String tenantId) {
+    return repository.findById(tenantId).map(row -> unseal(row.webhookSecret(), tenantId));
+  }
+
   private @Nullable String unseal(@Nullable String stored, String tenantId) {
     if (stored == null) {
       return null;

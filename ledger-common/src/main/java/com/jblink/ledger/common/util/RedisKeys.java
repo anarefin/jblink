@@ -98,6 +98,24 @@ public final class RedisKeys {
     return tenant(tenantId, "apikeys-suspended");
   }
 
+  /**
+   * Marks a queued search-index refresh of one document (08 §4, ticket 33), so metadata updates in
+   * a row enqueue it once; the indexer clears it before re-reading the row.
+   */
+  public static String searchIndexRefresh(String tenantId, String collection, String documentId) {
+    return tenant(tenantId, "index:refresh:" + collection + ":" + documentId);
+  }
+
+  /** The cached monitors of one balance (08 §3, ticket 28; spec {@code monitors:{t}:{b}}). */
+  public static String monitors(String tenantId, String balanceId) {
+    return tenant(tenantId, "monitors:" + balanceId);
+  }
+
+  /** The cached active hooks of one type (ticket 27, 08 §2); {@code type} is the hook type. */
+  public static String activeHooks(String tenantId, String type) {
+    return tenant(tenantId, "hooks:active:" + type);
+  }
+
   /** Keys that are not per tenant (ruling 9): {@code ledger:} without a tenant. */
   public static final class Global {
 

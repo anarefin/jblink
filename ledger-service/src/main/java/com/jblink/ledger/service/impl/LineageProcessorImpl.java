@@ -8,7 +8,6 @@ import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.persistence.entity.LineageMappingRow;
 import com.jblink.ledger.service.LineageProcessor;
-import com.jblink.ledger.service.MetadataService;
 import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.Lineage;
 import com.jblink.ledger.service.domain.LineageAllocation;
@@ -38,18 +37,21 @@ import org.springframework.stereotype.Service;
  *       undelivered, so credits are mirrored before the debits that spend them.
  *   <li>Holds the lineage lock of every identity involved, so two debits never allocate the same
  *       shadow funds.
- *   <li>Credit (a provider named and the destination tracked; for a tracked source only a provider
- *       it holds): ensures {@code @{provider}_{identity}_lineage} and {@code @{identity}_lineage},
- *       upserts the mapping and posts {@code <ref>_shadow_<provider>} from shadow to aggregate.
+ *   <li>Credit (a provider named, the destination tracked and the source not): ensures
+ *       {@code @{provider}_{identity}_lineage} and {@code @{identity}_lineage}, upserts the mapping
+ *       and posts {@code <ref>_shadow_<provider>} from shadow to aggregate. Unlike Blnk, a tracked
+ *       source's provenance reaches a tracked destination only through the allocation's receives,
+ *       never also through a credit for the named provider (which counted the money twice).
  *   <li>Debit (the source tracked): allocates what is not released yet over the providers' unspent
  *       shadow funds by the balance's strategy, posts {@code <ref>_release_<provider>} from
  *       aggregate to shadow, {@code <ref>_receive_<provider>} into a tracked destination's lineage,
  *       and records {@code BLNK_FUND_ALLOCATION} on the original.
  * </ol>
  *
- * Every derived transaction goes through {@link TransactionApplier} like any other transfer, and
- * its reference is derived from the original's: a repeated event finds the reference taken and
- * posts nothing again (CG-3, D-13). Logs carry ids only.
+ * Every derived transaction goes through {@link TransactionApplier} like any other transfer, with a
+ * reference derived from the original's and the server-owned {@code _shadow_for} naming it. A
+ * repeated event finds the reference held by its own step and posts nothing again (CG-3, D-13); a
+ * reference held by any other transaction fails the event loudly. Logs carry ids only.
  */
 @Service
 public class LineageProcessorImpl implements LineageProcessor {
@@ -70,7 +72,6 @@ public class LineageProcessorImpl implements LineageProcessor {
   private final TransactionPreparer preparer;
   private final IndicatorResolver indicators;
   private final TransactionApplier applier;
-  private final MetadataService metadata;
   private final BalanceLocker locker;
   private final TransactionProperties properties;
 
@@ -79,14 +80,12 @@ public class LineageProcessorImpl implements LineageProcessor {
       TransactionPreparer preparer,
       IndicatorResolver indicators,
       TransactionApplier applier,
-      MetadataService metadata,
       BalanceLocker locker,
       TransactionProperties properties) {
     this.store = store;
     this.preparer = preparer;
     this.indicators = indicators;
     this.applier = applier;
-    this.metadata = metadata;
     this.locker = locker;
     this.properties = properties;
   }
@@ -120,15 +119,10 @@ public class LineageProcessorImpl implements LineageProcessor {
     }
 
     try (BalanceLocker.Held held = lock(tenant, identities)) {
-      if (type.credits() && provider != null && destination.tracked()) {
-        if (!source.tracked() || hasProvider(source, provider)) {
-          credit(tenant, original, destination, provider, inflight);
-        } else {
-          log.warn(
-              "lineage provider of {} is not held by its source {}; credit ignored",
-              transactionId,
-              source.balanceId());
-        }
+      // A tracked source passes on provenance only through its allocation (the receives below):
+      // crediting the named provider as well would count the same money twice.
+      if (type.credits() && provider != null && destination.tracked() && !source.tracked()) {
+        credit(tenant, original, destination, provider, inflight);
       }
       if (type.debits() && source.tracked()) {
         debit(tenant, original, source, destination, inflight);
@@ -181,7 +175,9 @@ public class LineageProcessorImpl implements LineageProcessor {
     Map<String, BigInteger> released = new LinkedHashMap<>();
     for (LineageMappingRow m : mappings) {
       store
-          .postedAmount(Lineage.releaseReference(original.reference(), m.provider()))
+          .postedStep(
+              Lineage.releaseReference(original.reference(), m.provider()),
+              original.transactionId())
           .ifPresent(amount -> released.put(m.provider(), amount));
     }
     BigInteger remaining =
@@ -241,7 +237,7 @@ public class LineageProcessorImpl implements LineageProcessor {
     if (destination.tracked()) {
       receive(tenant, original, source, destination, allocated, inflight);
     }
-    if (!allocated.isEmpty() && !original.metaData().containsKey(Lineage.FUND_ALLOCATION_KEY)) {
+    if (!allocated.isEmpty()) {
       List<Map<String, Object>> recorded = new ArrayList<>();
       allocated.forEach((provider, amount) -> {
         Map<String, Object> entry = new LinkedHashMap<>();
@@ -249,7 +245,11 @@ public class LineageProcessorImpl implements LineageProcessor {
         entry.put("amount", amount);
         recorded.add(entry);
       });
-      metadata.update(original.transactionId(), Map.of(Lineage.FUND_ALLOCATION_KEY, recorded));
+      // Decided from the posted releases, not from the key's presence: written whenever the
+      // stored value differs from what was released (only the processor can write the key).
+      if (!sameAllocation(original.metaData().get(Lineage.FUND_ALLOCATION_KEY), recorded)) {
+        store.recordAllocation(original.transactionId(), recorded);
+      }
     }
   }
 
@@ -316,26 +316,46 @@ public class LineageProcessorImpl implements LineageProcessor {
             null,
             null,
             null,
-            meta);
+            Map.of());
+    // The lineage keys are server-owned: the preparer strips them from requests, so they are
+    // added to the prepared row.
     PreparedTransaction prepared =
-        preparer.prepare(
-            request, inflight ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED);
+        preparer
+            .prepare(request, inflight ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED)
+            .withMetaData(meta);
     try {
       applier.apply(tenant, prepared, TransactionApplier.Path.SYNC);
     } catch (ConflictException e) {
       if (e.code() != ErrorCode.TXN_DUPLICATE_REFERENCE) {
         throw e;
       }
+      // Posted before only if the holder is this original's lineage step; otherwise this throws.
+      if (store.postedStep(reference, original.transactionId()).isEmpty()) {
+        throw e;
+      }
     }
+  }
+
+  /** Whether the stored allocation lists the same providers and amounts in the same order. */
+  static boolean sameAllocation(@Nullable Object stored, List<Map<String, Object>> computed) {
+    if (!(stored instanceof List<?> list) || list.size() != computed.size()) {
+      return false;
+    }
+    for (int i = 0; i < list.size(); i++) {
+      if (!(list.get(i) instanceof Map<?, ?> entry)) {
+        return false;
+      }
+      Map<String, Object> expected = computed.get(i);
+      if (!String.valueOf(expected.get("provider")).equals(String.valueOf(entry.get("provider")))
+          || !String.valueOf(expected.get("amount")).equals(String.valueOf(entry.get("amount")))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private String resolve(String indicator, LineageStore.Original original) {
     return indicators.resolve(indicator, original.currency(), original.precision());
-  }
-
-  private boolean hasProvider(LineageStore.TrackedBalance balance, String provider) {
-    return store.mappings(balance.balanceId()).stream()
-        .anyMatch(m -> m.provider().equals(provider));
   }
 
   private BalanceLocker.Held lock(String tenant, Set<String> identities) {

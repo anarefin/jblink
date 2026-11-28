@@ -1,17 +1,22 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.LineageMappingRow;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.persistence.repository.LineageRepository;
+import com.jblink.ledger.persistence.repository.MetadataRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
+import com.jblink.ledger.service.domain.Lineage;
+import com.jblink.ledger.service.model.MetadataUpdated;
 import java.math.BigInteger;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,12 +48,20 @@ public class LineageStore {
   private final TransactionRepository transactions;
   private final BalanceRepository balances;
   private final LineageRepository lineage;
+  private final MetadataRepository metadata;
+  private final ApplicationEventPublisher events;
 
   public LineageStore(
-      TransactionRepository transactions, BalanceRepository balances, LineageRepository lineage) {
+      TransactionRepository transactions,
+      BalanceRepository balances,
+      LineageRepository lineage,
+      MetadataRepository metadata,
+      ApplicationEventPublisher events) {
     this.transactions = transactions;
     this.balances = balances;
     this.lineage = lineage;
+    this.metadata = metadata;
+    this.events = events;
   }
 
   @Transactional(readOnly = true)
@@ -78,10 +91,52 @@ public class LineageStore {
     return result;
   }
 
-  /** The {@code precise_amount} of the transaction with {@code reference}, if it exists. */
+  /** A lineage step's reference is held by a transaction that is not that step. */
+  static final class ReferenceTaken extends IllegalStateException {
+    private static final long serialVersionUID = 1L;
+
+    ReferenceTaken(String reference, String originalId) {
+      super(
+          "reference "
+              + reference
+              + " is held by a transaction that is not lineage of "
+              + originalId);
+    }
+  }
+
+  /**
+   * The {@code precise_amount} of the lineage step {@code reference} of {@code originalId}, if it
+   * was posted. Only a row whose server-owned {@code _shadow_for} names the original counts.
+   *
+   * @throws ReferenceTaken another transaction holds the reference
+   */
   @Transactional(readOnly = true)
-  public Optional<BigInteger> postedAmount(String reference) {
-    return transactions.findByReference(reference).map(TransactionEntity::getPreciseAmount);
+  public Optional<BigInteger> postedStep(String reference, String originalId) {
+    Optional<TransactionEntity> found = transactions.findByReference(reference);
+    if (found.isEmpty()) {
+      return Optional.empty();
+    }
+    if (!originalId.equals(found.get().getMetaData().get(Lineage.SHADOW_FOR_KEY))) {
+      throw new ReferenceTaken(reference, originalId);
+    }
+    return Optional.of(found.get().getPreciseAmount());
+  }
+
+  /**
+   * Records {@code allocation} as {@code BLNK_FUND_ALLOCATION} on the original (and, as every
+   * transaction metadata update does, its child rows), bypassing the client-key stripping, and
+   * publishes {@code transaction.metadata.updated}.
+   */
+  public void recordAllocation(String transactionId, List<Map<String, Object>> allocation) {
+    Map<String, Object> patch = Map.of(Lineage.FUND_ALLOCATION_KEY, allocation);
+    Map<String, Map<String, Object>> rows = metadata.mergeTransaction(transactionId, patch);
+    events.publishEvent(
+        new MetadataUpdated(
+            TenantContext.require(),
+            "transaction",
+            transactionId,
+            patch,
+            rows.getOrDefault(transactionId, patch)));
   }
 
   @Transactional(readOnly = true)

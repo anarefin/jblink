@@ -1,6 +1,10 @@
 package com.jblink.ledger.service.domain;
 
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.ValidationException;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,6 +27,26 @@ public final class Lineage {
   public static final String SHADOW_FOR_KEY = "_shadow_for";
 
   public static final String PROVIDER_META_KEY = "_provider";
+
+  /**
+   * Metadata only the lineage processor writes: dropped from a client's create and metadata update
+   * (like {@code QUEUED_PARENT_TRANSACTION}), so no client row can pose as a lineage step or forge
+   * an allocation. Keys starting with {@value #LINEAGE_KEY_PREFIX} are reserved as well.
+   */
+  public static final List<String> SERVER_OWNED_KEYS =
+      List.of(
+          FUND_ALLOCATION_KEY,
+          SHADOW_FOR_KEY,
+          PROVIDER_META_KEY,
+          "_identity_id",
+          "_main_balance",
+          "_from_balance",
+          "_allocation");
+
+  public static final String LINEAGE_KEY_PREFIX = "_lineage";
+
+  /** Provider names become references and indicators, so they are short and plain. */
+  public static final Pattern PROVIDER_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
 
   /** What lineage work a transaction needs ({@code lineage_type} of the outbox event). */
   public enum Type {
@@ -76,9 +100,39 @@ public final class Lineage {
     return sourceTracked ? Type.DEBIT : null;
   }
 
-  /** The provider named in {@code metaData}, or {@code null} when none (or not a string). */
+  /**
+   * The provider named in {@code metaData}, or {@code null} when none (or not a valid name; {@link
+   * #checkProvider} refuses those at create).
+   */
   public static @Nullable String provider(Map<String, Object> metaData) {
-    return metaData.get(PROVIDER_KEY) instanceof String s && !s.isBlank() ? s : null;
+    return metaData.get(PROVIDER_KEY) instanceof String s && PROVIDER_NAME.matcher(s).matches()
+        ? s
+        : null;
+  }
+
+  /**
+   * Refuses a {@code BLNK_LINEAGE_PROVIDER} that is not a string matching {@link #PROVIDER_NAME}.
+   *
+   * @throws ValidationException {@code TXN_VALIDATION_ERROR}
+   */
+  public static void checkProvider(Map<String, Object> metaData) {
+    if (metaData.containsKey(PROVIDER_KEY)
+        && !(metaData.get(PROVIDER_KEY) instanceof String s
+            && PROVIDER_NAME.matcher(s).matches())) {
+      throw new ValidationException(
+          ErrorCode.TXN_VALIDATION_ERROR,
+          PROVIDER_KEY
+              + " must be 1 to 64 letters, digits, '_' or '-', starting with a letter or"
+              + " digit");
+    }
+  }
+
+  /**
+   * Removes the {@linkplain #SERVER_OWNED_KEYS server-owned lineage keys} from {@code metaData}.
+   */
+  public static void stripServerOwned(Map<String, Object> metaData) {
+    SERVER_OWNED_KEYS.forEach(metaData::remove);
+    metaData.keySet().removeIf(k -> k.startsWith(LINEAGE_KEY_PREFIX));
   }
 
   public static String shadowIndicator(String provider, String identityId) {

@@ -329,6 +329,22 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     if (typesense != null && !typesense.isBlank()) {
       mapped.put("ledger.search.typesense.url", typesense.trim());
     }
+    mapSearch(environment, mapped);
+  }
+
+  /** 09 §1.1: the Typesense key and backpressure interval (ticket 33). */
+  private static void mapSearch(ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    String key = environment.getProperty("BLNK_TYPESENSE_KEY");
+    if (key != null && !key.isBlank()) {
+      mapped.put("ledger.search.typesense.api-key", key.trim());
+    }
+    String interval = environment.getProperty("BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL");
+    if (interval != null && !interval.isBlank()) {
+      mapped.put(
+          "ledger.search.backpressure-retry-interval",
+          goDuration("BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL", interval.trim()).toMillis()
+              + "ms");
+    }
   }
 
   private static void mapRedis(String value, Map<String, Object> mapped) {
