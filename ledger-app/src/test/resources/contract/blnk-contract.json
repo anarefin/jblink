@@ -115,16 +115,18 @@
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "39"
+      "responses": {
+        "200": "string"
+      }
     },
     "GET /backup-s3": {
       "success": [
         "200"
       ],
       "auth": true,
-      "pending": true,
-      "ticket": "39"
+      "responses": {
+        "200": "string"
+      }
     },
     "GET /balance-monitors": {
       "success": [
