@@ -653,7 +653,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 |---|---|---|
 | `TestNewTokenizationService`, `TestKeySize`, `TestInvalidKeySize` | `PiiTokenizerTest.onlyA32ByteKeyIsAccepted`, `LocalKeyProviderTest.aSecretThatIsNot32BytesIsRefusedWithoutEchoingIt` | Ported |
 | `TestTokenizeDetokenize_StandardMode`, `TestUTF8Tokenization` | `PiiTokenizerTest.standardTokensRoundTrip`, `aStandardTokenIsBase64OfNonceCiphertextAndTag`, `theNonceIsRandomSoEqualValuesGiveDifferentTokens` | Ported |
-| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit` | Changed (security review): every letter or digit is masked and the HMAC key is HKDF-derived; vectors from an independent Python implementation, plus `noLetterOrDigitOfTheValueSurvivesInTheVisiblePart` |
+| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit` | Deliberate deviation (security review, kept by the user ruling of 2026-11-28: security over parity): every Unicode letter or digit is masked and the HMAC key is HKDF-derived, so visible parts differ from Blnk's; vectors from an independent Python implementation, plus `noLetterOrDigitOfTheValueSurvivesInTheVisiblePart` |
 | `TestDetokenize_AutoDetection`, `TestDetokenizeWithMode`, `TestDetokenize_InvalidToken` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit`, `malformedTokensAreRefused`, `aTamperedTokenIsDetected`, `aTamperedCiphertextInsideAFormatPreservingTokenIsDetected` | Ported |
 | `TestTokenizableFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` (`category` is refused) | Ported; names are snake_case, camelCase accepted |
 | (new) tenant keys (07 §3), key providers | `PiiTokenizerTest.aTokenDoesNotOpenUnderAnotherKey`, `IdentityServiceIT.eachTenantGetsItsOwnWrappedDataKey`, `aTokenFromAnotherTenantDoesNotDetokenize`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest` (stubbed KMS) | New |
@@ -670,7 +670,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | `TestTokenizeAllPII`, `TestConvertToStructFieldName` | Not ported: no endpoint calls `TokenizeAllPII`; field-name aliases are covered by `tokenizeSingleFieldsThenDetokenizeThem` (`firstName`) | Not applicable |
 | (new) a new value for a tokenized field is tokenized again | `IdentityServiceIT.aNewValueForATokenizedFieldIsTokenizedAgain` | New |
 | (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
-| (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | New (security review) |
+| (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | Deliberate deviation (security over parity, user ruling 2026-11-28): both detokenize routes need `identities:write`; Blnk maps the GET to read |
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
 
 ## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
@@ -692,7 +692,7 @@ Blnk's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios; t
 | api `TestGenerateMockAccount` | `AccountsIT.theMockedAccountIsATenDigitNumberAtBlnkBank` | Ported (10 digits; `accounts` scope) |
 | (new) RLS isolation of `accounts` (10 §6) | `AccountSchemaIT.accountsCarryTheRlsTemplate`, `tenantsCannotSeeOrFilterEachOthersAccounts`, `aTransactionWithoutATenantSeesNoAccounts`, `AccountServiceIT.anotherTenantsBalanceIdentityAndLedgerAreNotFound`, `AccountsIT.anotherTenantCannotSeeTheAccount` | New |
 | (new) an account blocks the deletion of its identity (08 §7) | `AccountSchemaIT.anAccountBlocksTheDeletionOfItsIdentity`, `AccountServiceIT.aBalanceWithoutAnIdentityKeepsTheRequestsIdentity`, `AccountsIT.anAccountBlocksTheDeletionOfItsIdentity` | New (409 `GEN_CONFLICT`) |
-| (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | New (security review) |
+| (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | Deliberate deviation (user ruling 2026-11-28, security over parity): Blnk asks only `accounts:write`; here creating a balance needs `balances:write`, defaulting the name `identities:read`, linking an existing `balance_id`/`ledger_id`/`identity_id` its read scope (item 15), each `include` its read scope |
 
 ## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (ticket 37)
 
