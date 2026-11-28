@@ -8,4 +8,5 @@ dependencies {
     api(platform(libs.awssdk.bom))
     api(libs.awssdk.s3)
     testImplementation(project(":ledger-test-support"))
+    testImplementation(libs.wiremock.standalone)
 }

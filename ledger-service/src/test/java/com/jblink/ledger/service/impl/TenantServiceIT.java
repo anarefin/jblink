@@ -16,6 +16,7 @@ import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.model.TenantPatch;
 import com.jblink.ledger.service.model.TenantStatus;
+import com.jblink.ledger.service.model.WebhookTarget;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import java.sql.Connection;
@@ -168,6 +169,34 @@ class TenantServiceIT {
     assertThat(cleared.webhookUrl()).isNull();
     assertThat(cleared.webhookSecretSet()).isFalse();
     assertThat(tenants.get(id)).isEqualTo(cleared);
+  }
+
+  // Ticket 26: delivery reads the tenant's own URL, headers and decrypted secret; a tenant without
+  // a URL has no target, and the target never prints its secret.
+  @Test
+  void theWebhookTargetCarriesTheDecryptedSecretOfThatTenantOnly() {
+    String a =
+        tenants
+            .create(
+                new NewTenant(
+                    "A", null, "https://a.test/hook", "whsec_a", Map.of("X-Env", "a"), Map.of()))
+            .tenant()
+            .tenantId();
+    String b =
+        tenants
+            .create(new NewTenant("B", null, "https://b.test/hook", null, Map.of(), Map.of()))
+            .tenant()
+            .tenantId();
+    String none = tenants.create(NewTenant.named("None", null)).tenant().tenantId();
+
+    WebhookTarget target = tenants.webhookTarget(a).orElseThrow();
+    assertThat(target.url()).isEqualTo("https://a.test/hook");
+    assertThat(target.secret()).isEqualTo("whsec_a");
+    assertThat(target.headers()).containsExactly(Map.entry("X-Env", "a"));
+    assertThat(target.toString()).doesNotContain("whsec_a");
+    assertThat(tenants.webhookTarget(b).orElseThrow().secret()).isNull();
+    assertThat(tenants.webhookTarget(none)).isEmpty();
+    assertThat(tenants.webhookTarget("ten_missing")).isEmpty();
   }
 
   @Test

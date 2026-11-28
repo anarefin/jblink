@@ -16,6 +16,7 @@ errorprone = "2.53.0"
 nullaway = "0.14.4"
 rest-assured = "6.3.0"
 datasource-micrometer = "2.3.0"
+wiremock = "3.13.2"
 
 [libraries]
 redisson-starter = { module = "org.redisson:redisson-spring-boot-starter", version.ref = "redisson" }
@@ -39,6 +40,7 @@ nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 rest-assured = { module = "io.rest-assured:rest-assured", version.ref = "rest-assured" }
 datasource-micrometer = { module = "net.ttddyy.observation:datasource-micrometer-spring-boot", version.ref = "datasource-micrometer" }
 testcontainers-redis = { module = "com.redis:testcontainers-redis" }
+wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 dependency-management-plugin = { module = "io.spring.gradle:dependency-management-plugin", version.ref = "spring-dependency-management" }
 
 [plugins]

@@ -327,7 +327,8 @@ class QueuedTransactionServiceIT {
   private List<Map<String, Object>> outboxRows() {
     return query(
         "SELECT event_type, aggregate_type, aggregate_id, dedup_key, payload::text AS payload,"
-            + " status, attempts FROM ledger.outbox_events WHERE tenant_id = ? ORDER BY id");
+            + " status, attempts FROM ledger.outbox_events WHERE tenant_id = ?"
+            + " AND event_type = 'ENQUEUE' ORDER BY id");
   }
 
   private List<Map<String, Object>> query(String sql) {
