@@ -126,6 +126,8 @@ Only one side may be split. The other side MUST be a single balance. The algorit
 9. **Balance:** if `Σresult ≠ total`, add the difference to the **largest** result.
 10. **Emit legs** in the caller's order. A repeated identifier is emitted once. Each leg gets a new `txn_` ID and `parent_transaction` = the original, and its `transaction_id` is written back into the request's distribution entries.
 
+**As built (ticket 10):** current Blnk (`processFixedDistributions`) subtracts each fixed amount from `amountLeft` and refuses a fixed amount above the remainder ("fixed amount exceeds remaining transaction amount"); step 7's "fixed amounts not subtracted" describes an older Blnk and contradicts Blnk's own `TestCalculateDistributionsPrecise` ("Fixed and Percentage" gives `left` 300, not 500). The port follows current Blnk. It also refuses, with `TXN_INVALID_DISTRIBUTION`, more than one `left` entry anywhere (Blnk only catches a `left` identifier that already has a share), a negative `left` share (fixed plus percentages above the total), and an allocation whose shares are all zero so the total cannot be placed. Sync legs are referenced `<ref>_<n>` (Blnk's direct path uses `<ref>-<n>`).
+
 **Tie-breaking (deterministic, a requirement for Java):** when several shares are equally "largest", pick the **first in request order**. Blnk iterates a Go map here, which is non-deterministic.
 
 **Acceptance criteria**

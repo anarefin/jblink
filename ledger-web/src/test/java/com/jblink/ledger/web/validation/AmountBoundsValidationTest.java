@@ -157,6 +157,8 @@ class AmountBoundsValidationTest {
         null,
         null,
         null,
-        Map.of());
+        Map.of(),
+        null,
+        null);
   }
 }

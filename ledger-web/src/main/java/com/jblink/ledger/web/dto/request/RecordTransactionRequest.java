@@ -4,6 +4,7 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.web.validation.ValidRecordTransaction;
 import com.jblink.ledger.web.validation.ValidationEnvelope;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -34,4 +35,6 @@ public record RecordTransactionRequest(
     @Nullable String scheduledFor,
     @Nullable String inflightExpiryDate,
     @Nullable String inflightCommitDate,
-    @Nullable Map<String, Object> metaData) {}
+    @Nullable Map<String, Object> metaData,
+    @Nullable List<DistributionRequest> sources,
+    @Nullable List<DistributionRequest> destinations) {}

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -34,6 +35,8 @@ public record TransactionResponse(
     boolean inflight,
     boolean skipQueue,
     boolean atomic,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable List<DistributionResponse> sources,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable List<DistributionResponse> destinations,
     Instant createdAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant effectiveDate,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant scheduledFor,
