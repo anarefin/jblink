@@ -3,7 +3,7 @@ package com.jblink.ledger.service.model;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The outcome of replaying one tenant's hash chain from genesis (03 §13; Blnk {@code
+ * The outcome of replaying one tenant's hash chain from genesis (03 §13; Jblink {@code
  * ChainVerifyResult}).
  *
  * @param lastSeq the last {@code chain_seq} verified

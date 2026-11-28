@@ -10,12 +10,12 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Hook definition rules (05 §12, 02 §2.12; Blnk {@code validateHook}): {@code name}, {@code url}
+ * Hook definition rules (05 §12, 02 §2.12; Jblink {@code validateHook}): {@code name}, {@code url}
  * and {@code type} are required, {@code type} is {@code PRE_TRANSACTION} or {@code
  * POST_TRANSACTION}, {@code url} is an absolute http(s) URL, and {@code retry_count} is 0–10.
- * Defaults: {@code active=true}, {@code timeout=30} (also for a non-positive timeout, as in Blnk),
- * {@code retry_count=3}. Unlike Blnk an out-of-range retry count is refused, not clamped, and the
- * timeout is at most {@value #MAX_TIMEOUT_SECONDS} seconds.
+ * Defaults: {@code active=true}, {@code timeout=30} (also for a non-positive timeout, as in
+ * Jblink), {@code retry_count=3}. Unlike Jblink an out-of-range retry count is refused, not
+ * clamped, and the timeout is at most {@value #MAX_TIMEOUT_SECONDS} seconds.
  */
 public final class HookRules {
 

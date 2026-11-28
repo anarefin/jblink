@@ -24,7 +24,7 @@ import org.springframework.context.annotation.Import;
 /**
  * {@code POST /transactions/inflight/bulk/{commit|void}} (03 §7 IF-12, BK-7) and {@code PUT
  * /transactions/inflight/{bulk_id}} (IF-10) over HTTP against PostgreSQL and Redis, no worker
- * running. Ports Blnk {@code api/transaction_bulk_inflight_test.go} (all five) and {@code
+ * running. Ports Jblink {@code api/transaction_bulk_inflight_test.go} (all five) and {@code
  * api/inflight_queue_test.go TestInflightCommit_QueuedBulkBatchParent}. Every hold is 100.00 at
  * precision 100 (precise 10000).
  */
@@ -326,6 +326,6 @@ class BulkInflightTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

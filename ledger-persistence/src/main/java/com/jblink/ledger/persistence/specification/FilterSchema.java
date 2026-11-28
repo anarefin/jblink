@@ -10,9 +10,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The per-entity field whitelist of 05 §13.2 (Blnk {@code validation.go:70}). Each entity registers
- * its fields once; {@link FilterCompiler} needs nothing else. Column names are code constants,
- * checked to be plain identifiers when registered, and never come from a request.
+ * The per-entity field whitelist of 05 §13.2 (Jblink {@code validation.go:70}). Each entity
+ * registers its fields once; {@link FilterCompiler} needs nothing else. Column names are code
+ * constants, checked to be plain identifiers when registered, and never come from a request.
  */
 public final class FilterSchema {
 
@@ -51,7 +51,7 @@ public final class FilterSchema {
   /**
    * A virtual field read from another table: it matches when any of {@code columns} holds the
    * {@code key} of a {@code table} row whose {@code column} matches, such as {@code indicator} on
-   * transactions (the source or destination balance's indicator; Blnk {@code
+   * transactions (the source or destination balance's indicator; Jblink {@code
    * buildIndicatorCondition}). Every operator of {@code type} applies; it cannot be sorted on.
    */
   public record Lookup(

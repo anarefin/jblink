@@ -9,7 +9,7 @@ import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
 
 /**
- * The per-pair state machine of the hot-pair lane (04 §3.6), a port of Blnk {@code
+ * The per-pair state machine of the hot-pair lane (04 §3.6), a port of Jblink {@code
  * internal/hotpairs/hotpairs.go}: {@code NORMAL → PROMOTING → HOT → COOLING_DOWN → NORMAL}. A pair
  * is (source, destination, currency) of one tenant. Its three keys follow ruling 9:
  *
@@ -19,7 +19,7 @@ import org.redisson.client.codec.StringCodec;
  *   <li>{@code ledger:{tenant}:hot:contention:{pair}}, TTL {@code pair-ttl}: lock failures counted.
  * </ul>
  *
- * The TTL is the configured {@code Duration} itself (D-6: Blnk multiplied it by a unit twice).
+ * The TTL is the configured {@code Duration} itself (D-6: Jblink multiplied it by a unit twice).
  */
 public class HotPairs {
 
@@ -63,7 +63,7 @@ public class HotPairs {
     this.properties = properties;
   }
 
-  /** {@code source|destination|CURRENCY} (Blnk {@code PairKey}). */
+  /** {@code source|destination|CURRENCY} (Jblink {@code PairKey}). */
   public static String pairKey(String source, String destination, String currency) {
     return source + "|" + destination + "|" + currency.toUpperCase(Locale.ROOT);
   }

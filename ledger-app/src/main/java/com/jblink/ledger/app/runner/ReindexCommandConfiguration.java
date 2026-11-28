@@ -45,7 +45,7 @@ public class ReindexCommandConfiguration {
       ApplicationArguments args, SearchReindexService reindex, Consumer<String> tenantExists) {
     if (!reindex.enabled()) {
       throw new IllegalStateException(
-          "reindex needs search: set ledger.search.typesense.url (BLNK_TYPESENSE_DNS)");
+          "reindex needs search: set ledger.search.typesense.url (JBLINK_TYPESENSE_DNS)");
     }
     String tenant = option(args, "tenant");
     if (tenant != null) {

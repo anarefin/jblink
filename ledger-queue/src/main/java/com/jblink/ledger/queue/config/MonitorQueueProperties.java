@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * §3).
  *
  * @param concurrency evaluations of {@code MONITOR_EVAL} events running at once per instance
- *     (Blnk's pool of 32, {@code transaction.go:48})
+ *     (Jblink's pool of 32, {@code transaction.go:48})
  * @param acquireTimeout how long a delivery waits for a free slot before it fails and the relay
  *     retries it
  */

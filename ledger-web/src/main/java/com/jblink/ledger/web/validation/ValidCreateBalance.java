@@ -9,7 +9,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * The cross-field rules of {@code POST /balances} (01 §3.2, D-15; Blnk {@code
+ * The cross-field rules of {@code POST /balances} (01 §3.2, D-15; Jblink {@code
  * ValidateCreateBalance}), each reported on the field it concerns.
  */
 @Documented

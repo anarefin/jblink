@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 03 §1 and Blnk {@code createQueueCopy} ({@code transaction_queue.go:435}). */
+/** 03 §1 and Jblink {@code createQueueCopy} ({@code transaction_queue.go:435}). */
 class QueueCopiesTest {
 
   static final Instant NOW = Instant.parse("2026-01-02T03:04:05Z");
@@ -55,7 +55,7 @@ class QueueCopiesTest {
     assertThat(copy.metaData()).doesNotContainKey("recovery_attempts");
   }
 
-  // 03 §2 worker mapping (Blnk transaction_execution.go:199-208).
+  // 03 §2 worker mapping (Jblink transaction_execution.go:199-208).
   @Test
   void theWorkerMapsQueuedToAppliedOrInflight() {
     assertThat(QueueCopies.workerStatus(TransactionStatus.QUEUED, false))

@@ -22,7 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * span_id} from Micrometer Tracing.
  *
  * <p>It also writes one access-log line per request on {@code ledger.access}: method, path, status
- * and duration. The query string is never logged, since it may carry tokens (port of Blnk {@code
+ * and duration. The query string is never logged, since it may carry tokens (port of Jblink {@code
  * logrusAccessLogger}); neither are headers or bodies.
  *
  * <p>Registered as a servlet filter ordered after Spring Security's, so it runs inside the security

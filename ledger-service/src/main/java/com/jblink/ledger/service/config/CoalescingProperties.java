@@ -8,12 +8,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * {@link TransactionProperties} under the same prefix.
  *
  * @param enableCoalescing a worker applies a leader's queued siblings with it in one lock and one
- *     database transaction ({@code BLNK_TRANSACTION_ENABLE_COALESCING}); honoured when off (D-6)
+ *     database transaction ({@code JBLINK_TRANSACTION_ENABLE_COALESCING}); honoured when off (D-6)
  * @param batchSize the most transactions in one batch, leader included ({@code
- *     BLNK_TRANSACTION_BATCH_SIZE}); 1 or less never coalesces; above {@link #MAX_BATCH_SIZE} fails
- *     start-up
+ *     JBLINK_TRANSACTION_BATCH_SIZE}); 1 or less never coalesces; above {@link #MAX_BATCH_SIZE}
+ *     fails start-up
  * @param disableBatchReferenceCheck check each batch member's reference on its own instead of
- *     prefetching them in one query ({@code BLNK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK})
+ *     prefetching them in one query ({@code JBLINK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK})
  */
 @ConfigurationProperties("ledger.transaction")
 public record CoalescingProperties(

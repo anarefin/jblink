@@ -18,7 +18,7 @@ public record InstantReconciliationRequest(
     @Nullable Boolean dryRun) {
 
   /**
-   * One external transaction (Blnk {@code model.ExternalTransaction}); {@code amount} is an exact
+   * One external transaction (Jblink {@code model.ExternalTransaction}); {@code amount} is an exact
    * decimal in major units (never a double).
    */
   public record ExternalTransaction(

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 04 §3.5 step 2 in a read-only transaction of the bound tenant (Blnk {@code
+ * 04 §3.5 step 2 in a read-only transaction of the bound tenant (Jblink {@code
  * buildQueuedCoalescingBatch}): the leader's QUEUED siblings, trying the scopes same pair, same
  * source, then same destination, and keeping the first that finds any. Siblings share the leader's
  * currency and are not atomic, scheduled or split legs. They are only candidates: the batch

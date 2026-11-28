@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * The reads behind inflight commit and void (03 §7), as native SQL under RLS: the INFLIGHT legs an
- * action addresses (Blnk {@code GetInflightTransactionsByParentID}, {@code
+ * action addresses (Jblink {@code GetInflightTransactionsByParentID}, {@code
  * database/transaction_grouping.go:337}), what their children already settled ({@code
  * GetTotalCommittedTransactions}, {@code database/transaction_inflight.go:37}) and whether one was
  * voided ({@code IsParentTransactionVoid}).

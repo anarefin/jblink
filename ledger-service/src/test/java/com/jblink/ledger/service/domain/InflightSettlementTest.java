@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The commit and void math of 03 §7 (IF-2..IF-4; 10 §4): partial, full, over-commit, and a commit
- * after a partial commit followed by a void, on the amounts of both balances. Ports Blnk {@code
+ * after a partial commit followed by a void, on the amounts of both balances. Ports Jblink {@code
  * model/model_test.go} ({@code TestCommitInflightDebit}, {@code TestRollbackInflight*}) and the
  * amount checks of {@code transaction_inflight.go}.
  */

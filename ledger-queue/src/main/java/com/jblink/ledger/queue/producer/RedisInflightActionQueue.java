@@ -16,7 +16,7 @@ import org.redisson.client.codec.StringCodec;
 /**
  * {@link InflightActionQueue} on Redis (03 §7 IF-7, 04 §3.1; ADR 0001): one Lua script sets the
  * pending marker {@code ledger:{tenant}:inflight-action:{txnId}} with {@code SET NX} and, only if
- * it was free, adds the task to {@code ledger:q:inflight-commit}. That is Blnk's asynq task id
+ * it was free, adds the task to {@code ledger:q:inflight-commit}. That is Jblink's asynq task id
  * {@code inflight-action:<txnId>}: while an action is pending a second one is refused. The worker
  * clears the marker once the action is final ({@link #completed}); its TTL bounds how long a lost
  * worker can block the hold.

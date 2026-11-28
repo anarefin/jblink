@@ -1,6 +1,6 @@
 # 06: Ledgers and the shared filter DSL
 
-**What to build:** A tenant can create, fetch, rename and list ledgers, and query them with both Blnk's GET query filters (`<field>_<op>=<value>`) and the `POST /ledgers/filter` body DSL, with pagination and an optional total count. The tenant's general ledger appears to clients as `general_ledger_id`. The filter engine is built once here, with a per-entity field whitelist and bound parameters, so balances, transactions, identities and accounts reuse it later.
+**What to build:** A tenant can create, fetch, rename and list ledgers, and query them with both Jblink's GET query filters (`<field>_<op>=<value>`) and the `POST /ledgers/filter` body DSL, with pagination and an optional total count. The tenant's general ledger appears to clients as `general_ledger_id`. The filter engine is built once here, with a per-entity field whitelist and bound parameters, so balances, transactions, identities and accounts reuse it later.
 
 **Blocked by:** 04: API keys and scopes, 05: Observability skeleton
 
@@ -15,5 +15,5 @@
 - [ ] THE SYSTEM SHALL accept only whitelisted fields per entity (ledgers: `ledger_id, name, created_at, meta_data`) and `meta_data.<key>` paths whose key matches `^[a-zA-Z][a-zA-Z0-9_]*$`, compiled to a JSONB lookup with a numeric cast for numeric comparisons; field names are never concatenated into SQL and every value is a bound parameter (05 §13.2).
 - [ ] THE SYSTEM SHALL build the filter engine generically from a per-entity whitelist so later tickets register the balances, transactions, identities and accounts field lists from 05 §13.2 (including the transactions virtual field `balance_id`) without new parsing code.
 - [ ] WHEN a key with `ledgers:read` calls `POST /ledgers/filter` THE SYSTEM SHALL allow it, and WHEN it calls `POST /ledgers` THE SYSTEM SHALL respond 403 `AUTH_INSUFFICIENT_PERMISSIONS` (07 §5).
-- [ ] Tests SHALL port the scenarios from Blnk's `api/ledger_api_test.go`, `ledger_test.go`, `database/ledger_test.go`, `api/filter_helper_test.go` and `internal/filter/filter_test.go`, plus a SQL-injection test showing a hostile field name or `meta_data` key is rejected and a hostile value is matched literally (10 §4).
+- [ ] Tests SHALL port the scenarios from Jblink's `api/ledger_api_test.go`, `ledger_test.go`, `database/ledger_test.go`, `api/filter_helper_test.go` and `internal/filter/filter_test.go`, plus a SQL-injection test showing a hostile field name or `meta_data` key is rejected and a hostile value is matched literally (10 §4).
 - [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

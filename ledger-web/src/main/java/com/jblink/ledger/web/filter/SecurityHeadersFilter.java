@@ -8,8 +8,8 @@ import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 07 §6 security headers (port of Blnk {@code middleware.SecurityHeaders}). They are set before the
- * rest of the chain runs, so error responses written by later filters, Spring Security or the
+ * 07 §6 security headers (port of Jblink {@code middleware.SecurityHeaders}). They are set before
+ * the rest of the chain runs, so error responses written by later filters, Spring Security or the
  * exception handler carry them too.
  */
 public class SecurityHeadersFilter extends OncePerRequestFilter {

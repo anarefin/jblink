@@ -37,7 +37,7 @@ public final class BalanceMonitorMapper {
   }
 
   /**
-   * {@code PUT /balance-monitors/{id}} read key by key, since presence matters (Blnk {@code
+   * {@code PUT /balance-monitors/{id}} read key by key, since presence matters (Jblink {@code
    * BalanceMonitor.UnmarshalJSON}): a {@code null} counts as absent; {@code description: ""} and
    * {@code value: 0} are real values.
    *
@@ -113,7 +113,7 @@ public final class BalanceMonitorMapper {
     return node.decimalValue();
   }
 
-  /** 0 means "not sent" (Blnk); otherwise a positive integer scale. */
+  /** 0 means "not sent" (Jblink); otherwise a positive integer scale. */
   private static long precision(JsonNode node) {
     BigDecimal p = decimal(node, "precision");
     if (Money.isBounded(p) && p.signum() == 0) {

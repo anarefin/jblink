@@ -4,7 +4,7 @@ import java.math.BigInteger;
 
 /**
  * The amounts of one balance in minor units (01 §3.2), and how a transaction moves them (03 §4 step
- * 8, a port of Blnk {@code model/model.go} {@code addCredit}/{@code addDebit}/{@code
+ * 8, a port of Jblink {@code model/model.go} {@code addCredit}/{@code addDebit}/{@code
  * computeBalance}). Values are immutable; the derived {@code balance} and {@code inflight_balance}
  * are always recomputed, so BAL-1 and BAL-2 hold by construction.
  */

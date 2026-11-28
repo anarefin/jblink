@@ -2,7 +2,7 @@
 
 ## 1. Webhooks
 Port of `webhooks.go`.
-- **Destination:** the tenant's `webhook_url`, with the tenant's `webhook_headers`. There is one global URL per tenant, as in Blnk. Balance-monitor callbacks also go to this URL.
+- **Destination:** the tenant's `webhook_url`, with the tenant's `webhook_headers`. There is one global URL per tenant, as in Jblink. Balance-monitor callbacks also go to this URL.
 - **Body:** `{"event": "<name>", "data": <entity JSON>}`. The signature is described in 07 §9.
 - **Delivery:** outbox, then the `ledger:q:webhook` queue (concurrency 20), then an HTTP POST through Spring `RestClient` on the JDK `HttpClient` (connect timeout 5 s, read timeout 30 s).
   - Non-2xx and I/O errors are retried with exponential backoff (1 s → 1 h cap, 10 attempts). After that the delivery is dead-lettered and `ledger.webhook.failed` is counted.
@@ -25,14 +25,14 @@ Port of `webhooks.go`.
 Port of `internal/hooks/`, with D-5 and D-12.
 - **CRUD** goes through the `hooks` table (02 §2.12). The list of active hooks per (tenant, type) is cached in Redis (`RMapCache`, TTL 5 m, evicted on change).
 - **Payload:** `{transaction_id, hook_type, timestamp, data:<transaction>}`.
-- **Headers:** `X-Blnk-Signature`, `X-Blnk-Timestamp`, `X-Hook-ID`, `X-Hook-Type`.
+- **Headers:** `X-Jblink-Signature`, `X-Jblink-Timestamp`, `X-Hook-ID`, `X-Hook-Type`.
 - **Expected response:** `{success, message, data}`. The response does not change the transaction; it is used only to update `last_success`.
 - **Execution:** outbox (`event_type=HOOK`), then the hook queue. Each hook uses its own `timeout` and `retry_count`. `last_run` and `last_success` are updated afterwards.
-- **PRE_TRANSACTION** is enqueued at the start of execution and **does not block** the transaction, matching Blnk. An optional future mode `ledger.hooks.pre-blocking=true` would call pre-hooks synchronously with the timeout and reject on `success=false`. It is out of scope for v1, but the interface (`PreTransactionHook` SPI) must allow it.
+- **PRE_TRANSACTION** is enqueued at the start of execution and **does not block** the transaction, matching Jblink. An optional future mode `ledger.hooks.pre-blocking=true` would call pre-hooks synchronously with the timeout and reject on `success=false`. It is out of scope for v1, but the interface (`PreTransactionHook` SPI) must allow it.
 
 ## 3. Balance monitors
 Port of `balance.go:79-172` and `database/balance.go:1469`.
-- **Evaluation:** after each committed balance write, through the `MONITOR_EVAL` outbox events (D-2). Blnk evaluates in a goroutine with a pool of 32.
+- **Evaluation:** after each committed balance write, through the `MONITOR_EVAL` outbox events (D-2). Jblink evaluates in a goroutine with a pool of 32.
 - The monitors for a balance are cached as `monitors:{tenant}:{balanceId}` (TTL 5 m) and evicted on monitor create, update or delete.
   - As built (ticket 28, ruling 9) the key is `ledger:{tenant}:monitors:{balanceId}`. Each `MONITOR_EVAL` row carries the balance's amounts and `version` as of the write (dedup key `<balanceId>:<version>`, aggregate type `balance_monitor`); the dispatcher runs at most `ledger.queue.monitor.concurrency` (32) evaluations at once.
 - **Condition:** `compare(balance.<field>, precise_value, operator)`, evaluated on BigInteger values.
@@ -44,14 +44,14 @@ SET condition_state = :newState, state_version = :balanceVersion, state_changed_
 WHERE monitor_id = :id AND state_version < :balanceVersion
 RETURNING condition_state_before   -- via CTE capturing old value
 ```
-  Fire only when the update succeeded and the old state was false and the new state is true. Because webhooks are outboxed, the CAS and the webhook outbox row go in **one DB transaction**. This removes Blnk's "release the state if the enqueue fails" path.
+  Fire only when the update succeeded and the old state was false and the new state is true. Because webhooks are outboxed, the CAS and the webhook outbox row go in **one DB transaction**. This removes Jblink's "release the state if the enqueue fails" path.
 - **Payload:** the monitor (without `call_back_url`), plus the balance snapshot that triggered it.
 
 ## 4. Search (Typesense)
 Port of `internal/search/`, `index_task.go`, `cmd/server.go:110-269`.
 - **Collections:** `ledgers`, `balances`, `transactions`, `identities`, `reconciliations`.
   - Each collection's schema mirrors the entity, plus a `tenant_id` string field (facet).
-  - Big integers are indexed as **strings** plus an `int64`/`float` sort field where they fit; port Blnk's schema definitions exactly.
+  - Big integers are indexed as **strings** plus an `int64`/`float` sort field where they fit; port Jblink's schema definitions exactly.
   - `created_at` is indexed as an int64 epoch.
 - **Schema migration:** on start-up, the leader instance creates or patches the collections with 5 retries and exponential backoff from 2 s.
 - **Indexing:** outbox `INDEX` events go to the `ledger:q:index` queue (concurrency shared with the webhook pool, weight 1:3).
@@ -99,7 +99,7 @@ Port of `reconciliation.go`, `api/reconciliation_api.go`.
 
 ## 6. Fund lineage
 Port of `lineage*.go`.
-- **Scope:** balances with `track_fund_lineage=true`, which requires an identity. The provider comes from the transaction's `meta_data.BLNK_LINEAGE_PROVIDER`.
+- **Scope:** balances with `track_fund_lineage=true`, which requires an identity. The provider comes from the transaction's `meta_data.JBLINK_LINEAGE_PROVIDER`.
 - **Credit into a tracked balance:**
   - Ensure the shadow balance `@{provider}_{identityId}_lineage` and the aggregate balance `@{identityId}_lineage` exist, in the general ledger and the transaction's currency.
   - Upsert the `lineage_mappings` row.
@@ -111,14 +111,14 @@ Port of `lineage*.go`.
     - **PROPORTIONAL:** pro-rata by available amount, capped at available, with the remainder going to the last provider.
   - Post release transactions from aggregate to shadow (`<ref>_release_<provider>`).
   - If the destination is also tracked, post receive transactions (`<ref>_receive_<provider>`).
-  - Record `meta_data.BLNK_FUND_ALLOCATION=[{provider, amount}]` on the original through a metadata update.
+  - Record `meta_data.JBLINK_FUND_ALLOCATION=[{provider, amount}]` on the original through a metadata update.
 - **Inflight:** shadow transactions are created as inflight. When the parent is committed (including partial commits) or voided, the shadows follow (`shadow_commit` and `shadow_void`), keyed by `_shadow_for` with work ID `<parent>_<commitId>_<type>`.
 - **Execution:** outbox `LINEAGE` events, written in the same DB transaction as the ledger write. They are processed by the lineage processor, which polls every 1 s, handles batches of 100, uses a 30 s lease and makes at most 5 attempts.
 - **Queries:** see 05 §3 (`/balances/{id}/lineage`) and §5 (`/transactions/{id}/lineage`).
 
 ## 7. Identities
 - CRUD and filtering as in 05 §7. Creation emits `identity.created`.
-- Delete is a hard delete. It is blocked with `GEN_CONFLICT` if balances or accounts reference the identity. Blnk would fail on the foreign key.
+- Delete is a hard delete. It is blocked with `GEN_CONFLICT` if balances or accounts reference the identity. Jblink would fail on the foreign key.
 
 ## 8. Accounts and the account-number generator
 Port of `account.go:39-160`, with D-7.
@@ -127,7 +127,7 @@ Port of `account.go:39-160`, with D-7.
 - **Name** defaults to the identity's `organization_name`, else `first_name + " " + last_name`.
 - **Number and bank:** if they are not provided and `ledger.account-number-generation.enable-auto-generation=true`, call the configured HTTP service (`url`, `timeout`, `headers.Authorization`), which returns `{account_number, bank_name}`. On failure → `ACC_GENERATION_FAILED`.
 - Duplicate number in the tenant → `ACC_DUPLICATE`.
-- `GET /mocked-account` returns a random 10-digit number with `bank_name: "Blnk Bank"`.
+- `GET /mocked-account` returns a random 10-digit number with `bank_name: "Jblink Bank"`.
 
 ## 9. Backups
 - `GET /backup` and `GET /backup-s3` (platform admin only) run `pg_dump` as a subprocess (`ProcessBuilder`), using a `pg_dump` 18 binary in the image.

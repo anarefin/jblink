@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** Port of Blnk {@code internal/search/errors_test.go} ({@code TestIsMemoryBackpressure}). */
+/** Port of Jblink {@code internal/search/errors_test.go} ({@code TestIsMemoryBackpressure}). */
 class TypesenseExceptionTest {
 
   @Test

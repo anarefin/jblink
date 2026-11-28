@@ -7,7 +7,7 @@ import com.jblink.ledger.service.model.NewAccount;
 import java.util.Set;
 
 /**
- * Accounts of the bound tenant (05 §8, 08 §8), a port of Blnk {@code account.go} with D-7: the
+ * Accounts of the bound tenant (05 §8, 08 §8), a port of Jblink {@code account.go} with D-7: the
  * balance is looked up only when {@code balance_id} is given; otherwise a new balance is created
  * with the account, in the same database transaction.
  */

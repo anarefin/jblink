@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Rebuilds the Typesense documents of one tenant, or of every tenant, from Postgres (08 §4, 05 §10;
- * Blnk {@code internal/search/reindex.go}). A tenant's documents are always read under that
+ * Jblink {@code internal/search/reindex.go}). A tenant's documents are always read under that
  * tenant's context, so RLS applies per tenant. Progress lives in Redis under tenant-prefixed keys
  * (07 §3): one tenant never reads or blocks another tenant's reindex.
  *

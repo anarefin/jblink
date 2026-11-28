@@ -18,8 +18,8 @@ import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 /**
- * Accepts a queued transaction (03 §3 step 6; TE-1, TE-2, D-13; CG-5), replacing Blnk's best-effort
- * enqueue ({@code transaction_queue.go:198-202}):
+ * Accepts a queued transaction (03 §3 step 6; TE-1, TE-2, D-13; CG-5), replacing Jblink's
+ * best-effort enqueue ({@code transaction_queue.go:198-202}):
  *
  * <ol>
  *   <li>a repeated reference is answered from the stored row: the same fingerprint replays it, a
@@ -73,7 +73,7 @@ public class QueuedTransactionAcceptor {
    * Accepts {@code request} for {@code tenantId}, or answers a repeated reference.
    *
    * @param idempotentReplay {@code ledger.transaction.idempotent-replay}; when off, a repeated
-   *     reference is {@code TXN_DUPLICATE_REFERENCE} as in Blnk
+   *     reference is {@code TXN_DUPLICATE_REFERENCE} as in Jblink
    */
   public RecordedTransaction accept(
       String tenantId, NewTransaction request, boolean idempotentReplay) {
@@ -117,7 +117,7 @@ public class QueuedTransactionAcceptor {
   }
 
   /**
-   * Queues the legs of a split (03 §3 step 7; Blnk {@code processSplitTransactions}): each leg,
+   * Queues the legs of a split (03 §3 step 7; Jblink {@code processSplitTransactions}): each leg,
    * balances already resolved, becomes its own QUEUED row with its own task, so the worker writes
    * {@code <ref>_<n>_q} on the partition of that leg's source. All legs commit together.
    */
@@ -138,9 +138,9 @@ public class QueuedTransactionAcceptor {
   }
 
   /**
-   * 03 §3 step 6 (Blnk {@code setTransactionStatus}): SCHEDULED when {@code scheduled_for} is set,
-   * past or future, else QUEUED. The ENQUEUE event then carries {@code scheduled_for} and the relay
-   * parks the task in the delay ZSET until then (ticket 18).
+   * 03 §3 step 6 (Jblink {@code setTransactionStatus}): SCHEDULED when {@code scheduled_for} is
+   * set, past or future, else QUEUED. The ENQUEUE event then carries {@code scheduled_for} and the
+   * relay parks the task in the delay ZSET until then (ticket 18).
    */
   public static TransactionStatus queuedStatus(NewTransaction request) {
     return request.scheduledFor() == null ? TransactionStatus.QUEUED : TransactionStatus.SCHEDULED;

@@ -46,9 +46,9 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * Ticket 34 end to end against a real Typesense 30.2: the reindex E2E of 10 §4 (drop the
  * collections, reindex, the documents are searchable again with identical content), the API
- * lifecycle (Blnk {@code TestReindexProgressLifecycle}, {@code TestReindexConflictWithTypesense}),
- * tenant isolation (07 §3), the platform admin's all-tenants reindex, the start-up fill of an empty
- * Typesense, and the {@code reindex} CLI command (09 §5).
+ * lifecycle (Jblink {@code TestReindexProgressLifecycle}, {@code
+ * TestReindexConflictWithTypesense}), tenant isolation (07 §3), the platform admin's all-tenants
+ * reindex, the start-up fill of an empty Typesense, and the {@code reindex} CLI command (09 §5).
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -129,7 +129,7 @@ class SearchReindexIT {
         .body("found", equalTo(1));
   }
 
-  // Blnk TestReindexProgressLifecycle: 404 before a start, the progress afterwards.
+  // Jblink TestReindexProgressLifecycle: 404 before a start, the progress afterwards.
   @Test
   void progressIsNotFoundBeforeTheFirstStartAndAvailableAfter() {
     as(master)
@@ -144,7 +144,7 @@ class SearchReindexIT {
     assertThat(done.getInt("batch_size")).isEqualTo(1000);
   }
 
-  // 06 §3, Blnk TestReindexConflictWithTypesense: two concurrent starts give one 202 and one 409.
+  // 06 §3, Jblink TestReindexConflictWithTypesense: two concurrent starts give one 202 and one 409.
   @Test
   void twoConcurrentStartsGiveOne202AndOne409() throws Exception {
     List<Response> responses = new ArrayList<>();
@@ -398,7 +398,7 @@ class SearchReindexIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 
   private RequestSpecification admin() {

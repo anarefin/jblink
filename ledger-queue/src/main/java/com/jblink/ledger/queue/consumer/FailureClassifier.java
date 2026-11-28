@@ -5,7 +5,7 @@ import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.service.domain.FundsCheck;
 
 /**
- * The retry-or-reject table of 04 §3.4, a port of Blnk {@code cmd/workers.go:79-166}. Pure: it
+ * The retry-or-reject table of 04 §3.4, a port of Jblink {@code cmd/workers.go:79-166}. Pure: it
  * decides from the error code (D-3), never from message substrings, and from how many tries already
  * failed ({@code retryCount}, 0 on the first try, as asynq counts).
  *
@@ -94,12 +94,12 @@ public final class FailureClassifier {
     return atMax ? new Decision(Action.REJECT, MAX_RETRIES) : retry(OTHER);
   }
 
-  /** A port of Blnk's function of the same name: a max of 0 or less never stops retrying. */
+  /** A port of Jblink's function of the same name: a max of 0 or less never stops retrying. */
   public static boolean hasReachedMaxRetryAttempt(int maxRetryAttempts, int retryCount) {
     return maxRetryAttempts > 0 && retryCount >= maxRetryAttempts;
   }
 
-  /** A port of Blnk's function of the same name. */
+  /** A port of Jblink's function of the same name. */
   public static boolean shouldRejectLockContentionImmediately(
       boolean rejectLockContentionImmediately, RuntimeException failure) {
     return rejectLockContentionImmediately && isLockContention(failure);
@@ -111,9 +111,9 @@ public final class FailureClassifier {
   }
 
   /**
-   * The {@code blnk_rejection_reason} stored for {@code failure}: the ledger's own message (Blnk
-   * stores {@code err.Error()}), or a generic one for an unexpected error, whose message may carry
-   * internals.
+   * The {@code jblink_rejection_reason} stored for {@code failure}: the ledger's own message
+   * (Jblink stores {@code err.Error()}), or a generic one for an unexpected error, whose message
+   * may carry internals.
    */
   public static String rejectionMessage(RuntimeException failure, int retryCount) {
     if (failure instanceof LedgerException le && le.getMessage() != null) {

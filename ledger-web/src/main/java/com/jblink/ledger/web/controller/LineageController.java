@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Fund-lineage reads (ticket 38; 05 §3, §5), a port of Blnk {@code GetBalanceLineage} ({@code
+ * Fund-lineage reads (ticket 38; 05 §3, §5), a port of Jblink {@code GetBalanceLineage} ({@code
  * api/balance.go:521}) and {@code GetTransactionLineage} ({@code api/transactions.go:676}). They
  * sit under the balances and transactions paths, so they need {@code balances:read} and {@code
  * transactions:read} (07 §5).

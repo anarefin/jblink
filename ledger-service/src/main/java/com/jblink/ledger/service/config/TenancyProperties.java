@@ -26,7 +26,7 @@ public record TenancyProperties(
   /**
    * The default tenant created at first start-up.
    *
-   * @param masterKey {@code BLNK_SERVER_SECRET_KEY}: when set and no tenant exists, a default
+   * @param masterKey {@code JBLINK_SERVER_SECRET_KEY}: when set and no tenant exists, a default
    *     tenant is created with this master-key secret
    * @param name the default tenant's name
    */

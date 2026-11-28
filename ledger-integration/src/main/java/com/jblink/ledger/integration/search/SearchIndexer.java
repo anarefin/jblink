@@ -17,7 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Indexes a batch of {@link IndexTask}s (08 §4; Blnk {@code ProcessIndexTask}, {@code
+ * Indexes a batch of {@link IndexTask}s (08 §4; Jblink {@code ProcessIndexTask}, {@code
  * ProcessIndexBatch}). Each task's documents, dependencies first, are re-read from Postgres under
  * the task's tenant at this moment, so the newest committed state wins whatever order tasks arrive
  * in. The batch's documents are deduplicated and imported with {@code action=upsert} one collection

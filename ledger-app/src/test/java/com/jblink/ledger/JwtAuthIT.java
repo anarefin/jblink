@@ -35,7 +35,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * Ticket 12 over HTTP: bearer JWTs from a locally served JWK set (07 §1, §4.2, §5; 10 §4). The
  * tenant comes from the {@code ledger.tenant_id} claim, scopes map onto the API-key scope table,
  * and {@code tenant_admin} / {@code platform_admin} grant master-key and platform rights. Also the
- * JWT variant of Blnk {@code TestInjectAPIKeyToMetadata} (API-11).
+ * JWT variant of Jblink {@code TestInjectAPIKeyToMetadata} (API-11).
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -293,7 +293,7 @@ class JwtAuthIT {
         .then()
         .statusCode(200)
         .body("name", equalTo("test"))
-        .body("meta_data.BLNK_GENERATED_BY", equalTo("stamp-user"));
+        .body("meta_data.JBLINK_GENERATED_BY", equalTo("stamp-user"));
   }
 
   // TestInjectAPIKeyToMetadata (JWT variant): "Valid JSON with existing meta_data updates it"
@@ -306,7 +306,7 @@ class JwtAuthIT {
         .then()
         .statusCode(200)
         .body("meta_data.existing", equalTo("value"))
-        .body("meta_data.BLNK_GENERATED_BY", equalTo("stamp-user"));
+        .body("meta_data.JBLINK_GENERATED_BY", equalTo("stamp-user"));
   }
 
   // TestInjectAPIKeyToMetadata: "Non-POST request skips injection" and master keys never stamp
@@ -371,7 +371,7 @@ class JwtAuthIT {
   }
 
   RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   RequestSpecification asPlatformKey() {

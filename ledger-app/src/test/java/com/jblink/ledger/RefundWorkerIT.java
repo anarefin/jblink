@@ -21,7 +21,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
- * Ticket 22 end to end with the worker on (10 §4 "refund of a split"; Blnk {@code
+ * Ticket 22 end to end with the worker on (10 §4 "refund of a split"; Jblink {@code
  * TestRefundWorkerFullFlow}, {@code TestRefundParentCompletesAfterOneSplitLegRefundedQueued}): a
  * queued split is applied, then refunded by its parent id through the queue, and every balance is
  * back where it started.
@@ -155,6 +155,6 @@ class RefundWorkerIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

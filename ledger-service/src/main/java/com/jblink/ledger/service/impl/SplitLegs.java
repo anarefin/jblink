@@ -14,7 +14,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * The legs of a split (03 §3 step 7, §5; Blnk {@code SplitTransactionPrecise}): the allocation by
+ * The legs of a split (03 §3 step 7, §5; Jblink {@code SplitTransactionPrecise}): the allocation by
  * {@link SplitAllocation}, then one row per leg. Shared by {@code POST /transactions} and the split
  * items of {@code POST /transactions/bulk}.
  */
@@ -58,10 +58,10 @@ public class SplitLegs {
   }
 
   /**
-   * Blnk {@code SplitTransactionPrecise}: a copy of the original with a new id, the leg amount,
-   * {@code parent_transaction} = the original and the split side set to the identifier. As in Blnk,
-   * the hash is taken before the reference and the split side change. The reference is {@code
-   * <ref>_<n>} (03 §1).
+   * Jblink {@code SplitTransactionPrecise}: a copy of the original with a new id, the leg amount,
+   * {@code parent_transaction} = the original and the split side set to the identifier. As in
+   * Jblink, the hash is taken before the reference and the split side change. The reference is
+   * {@code <ref>_<n>} (03 §1).
    */
   private PreparedTransaction leg(PreparedTransaction o, Leg leg, int n, boolean onSources) {
     BigDecimal amount = Money.amount(leg.amount(), o.precision());

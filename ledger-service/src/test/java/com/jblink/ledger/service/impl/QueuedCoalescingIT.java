@@ -31,7 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
- * Coalescing at the processor seam (04 §3.5; ticket 19) against PostgreSQL. Ports Blnk {@code
+ * Coalescing at the processor seam (04 §3.5; ticket 19) against PostgreSQL. Ports Jblink {@code
  * transaction_batch_test.go} (scope fallbacks, the reference prefetch) and {@code
  * transaction_coalescing_coverage_test.go} ({@code TestHotLaneCoalescing_EndToEnd}, {@code
  * TestHotLaneCoalescing_CurrencyIsolation}, the eligibility gates), plus the batch's own
@@ -138,7 +138,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
                         ledger, "USD", identity, 100L, null, true, "FIFO", Map.of())))
             .balanceId();
     String src = balance();
-    Map<String, Object> stripe = Map.of("BLNK_LINEAGE_PROVIDER", "stripe");
+    Map<String, Object> stripe = Map.of("JBLINK_LINEAGE_PROVIDER", "stripe");
     Transaction leader = queue(txn("5.55", src, tracked).allowOverdraft().metaData(stripe));
     Transaction sibling = queue(txn("3.33", src, tracked).allowOverdraft().metaData(stripe));
 

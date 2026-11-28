@@ -59,7 +59,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Ticket 28 (05 §4, 08 §3, 03 §4 step 9): monitor CRUD, the {@code MONITOR_EVAL} rows every balance
  * write commits with, and evaluation, including the phase-4 edge-trigger CAS test (10 §6): edge
  * monitors fire exactly once per false→true transition however evaluations race or arrive out of
- * order. Ports Blnk {@code balance_monitor_trigger_test.go}, {@code
+ * order. Ports Jblink {@code balance_monitor_trigger_test.go}, {@code
  * api/balance_monitor_{e2e,matrix,concurrency,defects_e2e}_test.go} and {@code
  * database/balance_monitor_state_test.go}.
  */
@@ -222,7 +222,7 @@ class BalanceMonitorServiceIT {
         .isInstanceOf(LedgerException.class);
   }
 
-  // --- PUT, a partial update (Blnk TestBalanceMonitor_*OnPut*, TestUpdateMonitor_*) ---
+  // --- PUT, a partial update (Jblink TestBalanceMonitor_*OnPut*, TestUpdateMonitor_*) ---
 
   @Test
   void anOmittedDescriptionIsKeptAndAnEmptyOneClearsIt() {
@@ -305,7 +305,7 @@ class BalanceMonitorServiceIT {
             e -> assertThat(((LedgerException) e).code()).isEqualTo(ErrorCode.BAL_NOT_FOUND));
   }
 
-  // --- Cache (08 §3, Blnk TestUpdateMonitor_InvalidatesBothBalancesWhenMoved) ---
+  // --- Cache (08 §3, Jblink TestUpdateMonitor_InvalidatesBothBalancesWhenMoved) ---
 
   @Test
   void theCacheIsEvictedOnCreateUpdateAndDeleteForEveryBalanceConcerned() {

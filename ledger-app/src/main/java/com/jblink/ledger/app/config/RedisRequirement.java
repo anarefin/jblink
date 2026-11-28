@@ -15,10 +15,11 @@ import org.springframework.validation.annotation.Validated;
 public record RedisRequirement(
     @Nullable String url, @Nullable String host, @Nullable Cluster cluster) {
 
-  /** Cluster node list, as mapped from a multi-address {@code BLNK_REDIS_DNS}. */
+  /** Cluster node list, as mapped from a multi-address {@code JBLINK_REDIS_DNS}. */
   public record Cluster(@Nullable List<String> nodes) {}
 
-  @AssertTrue(message = "a Redis address is required (set SPRING_DATA_REDIS_URL or BLNK_REDIS_DNS)")
+  @AssertTrue(
+      message = "a Redis address is required (set SPRING_DATA_REDIS_URL or JBLINK_REDIS_DNS)")
   public boolean isAddressConfigured() {
     return hasText(url)
         || hasText(host)

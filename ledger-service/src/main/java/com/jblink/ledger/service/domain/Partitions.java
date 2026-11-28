@@ -3,7 +3,7 @@ package com.jblink.ledger.service.domain;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The queue partition of a transaction (04 §3.1, Blnk {@code queue.go:359-398}): {@code
+ * The queue partition of a transaction (04 §3.1, Jblink {@code queue.go:359-398}): {@code
  * (fnv1a32(source_balance_id) mod N) + 1}. Only the source is hashed, as UTF-8 bytes. Go's {@code
  * int(Sum32())} is non-negative on 64-bit platforms, so the hash is taken unsigned here.
  */

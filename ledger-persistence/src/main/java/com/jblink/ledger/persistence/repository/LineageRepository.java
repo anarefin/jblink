@@ -15,7 +15,7 @@ import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
 
 /**
- * Fund-lineage storage of the bound tenant (02 §2.14, 08 §6), a port of Blnk {@code
+ * Fund-lineage storage of the bound tenant (02 §2.14, 08 §6), a port of Jblink {@code
  * database/lineage.go} ({@code UpsertLineageMapping}, {@code GetLineageMappings}, {@code
  * HasPendingCreditOutbox}). Rows of other tenants are invisible under RLS.
  */

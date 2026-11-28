@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Queued work Redis may have lost (04 §5, §6, §7; 07 §3), read under RLS for the bound tenant:
  *
  * <ul>
- *   <li>stuck QUEUED parents with no child, oldest first (port of Blnk {@code
+ *   <li>stuck QUEUED parents with no child, oldest first (port of Jblink {@code
  *       database/transaction_recovery.go GetStuckQueuedTransactions});
  *   <li>overdue SCHEDULED parents with no child, for the sweeper;
  *   <li>the tenant's QUEUED rows with no child, counted up to a cap (the enqueue quota);

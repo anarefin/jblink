@@ -3,7 +3,7 @@ CREATE TABLE ledger.transactions (
   id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- apply order (ID-5)
   tenant_id            TEXT NOT NULL REFERENCES ledger.tenants,
   transaction_id       TEXT NOT NULL UNIQUE,
-  parent_transaction   TEXT, -- no FK (Blnk parity; may reference bulk_ ids)
+  parent_transaction   TEXT, -- no FK (Jblink parity; may reference bulk_ ids)
   source               TEXT REFERENCES ledger.balances (balance_id),
   destination          TEXT REFERENCES ledger.balances (balance_id),
   reference            TEXT NOT NULL,

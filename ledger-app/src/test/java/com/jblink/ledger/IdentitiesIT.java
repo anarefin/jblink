@@ -30,7 +30,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Ticket 29 over HTTP (05 §7, §13; 07 §8; 08 §7; 09 §2; 10 §4). Ports Blnk {@code
+ * Ticket 29 over HTTP (05 §7, §13; 07 §8; 08 §7; 09 §2; 10 §4). Ports Jblink {@code
  * api/identity_test.go} and {@code api/identity_tokenization_api_test.go} (scenario names in the
  * comments), and runs the PII-in-logs check: every identity flow, errors included, with
  * recognisable values, then a scan of everything logged.
@@ -74,7 +74,7 @@ class IdentitiesIT {
 
   // api TestCreateIdentity, TestGetIdentity
   @Test
-  void createReturns201WithAnIdtIdAndEveryBlnkField() {
+  void createReturns201WithAnIdtIdAndEveryJblinkField() {
     String id =
         create(person())
             .statusCode(201)
@@ -176,7 +176,7 @@ class IdentitiesIT {
         "GEN_VALIDATION_ERROR");
   }
 
-  // 08 §7, Blnk TestDeleteIdentity
+  // 08 §7, Jblink TestDeleteIdentity
   @Test
   void deleteIsHardAndRefusedWhileABalanceReferencesTheIdentity() {
     String used = createdId();
@@ -478,7 +478,7 @@ class IdentitiesIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private RequestSpecification json(String key) {

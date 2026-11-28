@@ -6,7 +6,7 @@ import com.jblink.ledger.service.model.Ledger;
 import com.jblink.ledger.service.model.NewLedger;
 
 /**
- * Ledgers of the bound tenant (05 §2), a port of Blnk {@code ledger.go}. A request may name the
+ * Ledgers of the bound tenant (05 §2), a port of Jblink {@code ledger.go}. A request may name the
  * tenant's general ledger as {@code general_ledger_id}, and every returned ledger shows it so (02
  * §2.2).
  */

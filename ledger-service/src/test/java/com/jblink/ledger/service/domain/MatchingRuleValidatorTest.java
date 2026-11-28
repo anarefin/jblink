@@ -16,7 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Ports Blnk {@code reconciliation_rules_test.go} (validateRule and friends; 08 §5.2). */
+/** Ports Jblink {@code reconciliation_rules_test.go} (validateRule and friends; 08 §5.2). */
 class MatchingRuleValidatorTest {
 
   static final String AMOUNT_DRIFT =

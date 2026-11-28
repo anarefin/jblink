@@ -16,8 +16,8 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
 import org.jspecify.annotations.Nullable;
 
 /**
- * Checks {@link ValidRecordTransaction} with Blnk's messages ({@code api/model/model.go:227}). The
- * response code follows the most specific failure (Blnk {@code
+ * Checks {@link ValidRecordTransaction} with Jblink's messages ({@code api/model/model.go:227}).
+ * The response code follows the most specific failure (Jblink {@code
  * handleRecordTransactionValidationError}, ticket 08): {@code TXN_PRECISION_NOT_INTEGER}, then
  * {@code TXN_INVALID_AMOUNT} (AM-3, AM-6, AM-7), then {@code TXN_INVALID_DISTRIBUTION} (a negative
  * split entry, ticket 10), else {@code TXN_VALIDATION_ERROR}. The chosen code travels as the
@@ -73,7 +73,7 @@ public class RecordTransactionValidator
   }
 
   /**
-   * Blnk treats {@code amount: 0} as absent, as Go's zero value. Both decimals pass {@link
+   * Jblink treats {@code amount: 0} as absent, as Go's zero value. Both decimals pass {@link
    * Money#isBounded} before anything reads their digits. With at most 15 significant digits an
    * amount has at most 15 whole digits, so {@code amount * precision} always fits {@code
    * precise_amount}.
@@ -146,9 +146,9 @@ public class RecordTransactionValidator
   }
 
   /**
-   * TXN-2, SP-2 and SP-3 (Blnk {@code sourceOrSourcesValidation}, {@code splitOnOneSideValidation},
-   * {@code sameBalanceValidation}): source xor sources, destination xor destinations, one split
-   * side only, and no balance on both sides, compared as sent.
+   * TXN-2, SP-2 and SP-3 (Jblink {@code sourceOrSourcesValidation}, {@code
+   * splitOnOneSideValidation}, {@code sameBalanceValidation}): source xor sources, destination xor
+   * destinations, one split side only, and no balance on both sides, compared as sent.
    */
   private static void endpoints(RecordTransactionRequest request, List<Violation> violations) {
     String source = request.source();
@@ -204,7 +204,7 @@ public class RecordTransactionValidator
   }
 
   /**
-   * Blnk {@code validateDistributionsNotNegative}: only the sign is read, so no digits are
+   * Jblink {@code validateDistributionsNotNegative}: only the sign is read, so no digits are
    * expanded; values that do not parse are left to the allocation's format checks (03 §5).
    */
   private static void notNegative(

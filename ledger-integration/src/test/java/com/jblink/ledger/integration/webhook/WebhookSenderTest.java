@@ -41,7 +41,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.client.RestClient;
 
-/** Ports Blnk {@code webhooks_process_test.go} / {@code webhooks_test.go} for the HTTP sender. */
+/** Ports Jblink {@code webhooks_process_test.go} / {@code webhooks_test.go} for the HTTP sender. */
 @ExtendWith(OutputCaptureExtension.class)
 class WebhookSenderTest {
 

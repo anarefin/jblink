@@ -14,7 +14,7 @@ import org.springframework.context.SmartLifecycle;
 
 /**
  * A periodic job that runs on one worker instance at a time (04 §2: leader election by a Redisson
- * lock). Every {@code interval} (first run after one interval, as Blnk's ticker), each instance
+ * lock). Every {@code interval} (first run after one interval, as Jblink's ticker), each instance
  * tries {@code ledger:lock:job:<name>} without waiting; the winner runs the job and releases the
  * lock. The lock has Redisson's watchdog, so a long run keeps it and a dead instance loses it.
  */

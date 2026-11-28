@@ -11,11 +11,11 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * PII tokens (07 §8), a port of Blnk {@code internal/tokenization/tokenization.go}.
+ * PII tokens (07 §8), a port of Jblink {@code internal/tokenization/tokenization.go}.
  *
  * <ul>
  *   <li>Standard: {@code base64(nonce || ciphertext || tag)}, AES-256-GCM with a 12-byte random
- *       nonce and no associated data, exactly as Blnk seals it.
+ *       nonce and no associated data, exactly as Jblink seals it.
  *   <li>Format-preserving: {@code FPT:<visible>:<standard token>}. {@code visible} keeps the
  *       value's shape: each code point at position {@code i} becomes, from byte {@code i mod 32} of
  *       {@code HMAC-SHA256(hmacKey, value)}, an ASCII upper-case letter for an upper-case letter,
@@ -23,9 +23,9 @@ import javax.crypto.spec.SecretKeySpec;
  *       else (punctuation, spaces, symbols) is kept.
  * </ul>
  *
- * Two deliberate departures from Blnk (security review of ticket 29): Blnk copies non-ASCII letters
- * and digits through unchanged, which leaks them; here every code point for which {@link
- * Character#isLetterOrDigit} holds is masked. And Blnk reuses the AES key as the HMAC key; here
+ * Two deliberate departures from Jblink (security review of ticket 29): Jblink copies non-ASCII
+ * letters and digits through unchanged, which leaks them; here every code point for which {@link
+ * Character#isLetterOrDigit} holds is masked. And Jblink reuses the AES key as the HMAC key; here
  * {@code hmacKey = HKDF-SHA256(data key, salt = none, info = "jblink-ledger/fpt-hmac/v1", L = 32)}
  * (RFC 5869), so the two uses never share a key.
  *
@@ -157,8 +157,8 @@ public final class PiiTokenizer {
   }
 
   /**
-   * The shape-keeping mask, after Blnk {@code generateTokenWithFormat} (which ranges over runes, so
-   * this walks code points), but masking every letter and digit, not only ASCII ones.
+   * The shape-keeping mask, after Jblink {@code generateTokenWithFormat} (which ranges over runes,
+   * so this walks code points), but masking every letter and digit, not only ASCII ones.
    */
   static String visible(byte[] seed, String value) {
     StringBuilder out = new StringBuilder(value.length());

@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * The bound tenant's hash chain (03 §13, 02 §2.10; Blnk {@code database/chain.go}), native SQL
+ * The bound tenant's hash chain (03 §13, 02 §2.10; Jblink {@code database/chain.go}), native SQL
  * under RLS: the {@code chain_state} bookmark and the {@code chain_*} columns of {@code
  * transactions}. Amounts are read as PostgreSQL's {@code NUMERIC::text} and {@code created_at} as
  * exact epoch microseconds, so the hash input is the database's own rendering.

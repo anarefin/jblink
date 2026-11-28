@@ -38,8 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * API slice over the real security chain (07 §4.3, §5, API-11): every resource × action of the
  * central scope table, the read-only POST exceptions, special-case segments, unknown resources,
- * hooks, wildcards and the {@code BLNK_GENERATED_BY} stamp. Ports the HTTP scenarios of Blnk {@code
- * api/middleware/auth_test.go TestAuthMiddleware_Authenticate}.
+ * hooks, wildcards and the {@code JBLINK_GENERATED_BY} stamp. Ports the HTTP scenarios of Jblink
+ * {@code api/middleware/auth_test.go TestAuthMiddleware_Authenticate}.
  *
  * <p>A test key's plaintext is {@code key:<scope>,<scope>...[@<api_key_id>]}; the mocked {@link
  * ApiKeyService} verifies it into a key of tenant {@value #TENANT} with those scopes.
@@ -283,7 +283,7 @@ class ScopeMatrixApiTest {
     assertThat(result).hasStatusOk();
     Map<?, ?> echoed = json.readValue(result.getResponse().getContentAsString(), Map.class);
     assertThat(echoed.get("meta_data"))
-        .isEqualTo(Map.of("order", "o-1", "BLNK_GENERATED_BY", KEY_ID));
+        .isEqualTo(Map.of("order", "o-1", "JBLINK_GENERATED_BY", KEY_ID));
     assertThat(echoed.get("reference")).isEqualTo("r");
     assertThat(result.getResponse().getContentAsString()).contains("10.50");
     assertThat(result.getResponse().getHeader("X-Probe-Length"))
@@ -295,7 +295,7 @@ class ScopeMatrixApiTest {
     for (String body : List.of("{\"name\":\"n\"}", "{\"name\":\"n\",\"meta_data\":\"x\"}")) {
       MvcTestResult result = post("/ledgers", "key:ledgers:write", body);
       Map<?, ?> echoed = json.readValue(result.getResponse().getContentAsString(), Map.class);
-      assertThat(echoed.get("meta_data")).isEqualTo(Map.of("BLNK_GENERATED_BY", KEY_ID));
+      assertThat(echoed.get("meta_data")).isEqualTo(Map.of("JBLINK_GENERATED_BY", KEY_ID));
     }
   }
 
@@ -320,7 +320,7 @@ class ScopeMatrixApiTest {
       String method, String path, @org.jspecify.annotations.Nullable String key) {
     var request = mvc.method(HttpMethod.valueOf(method)).uri(path);
     if (key != null) {
-      request = request.header("X-Blnk-Key", key);
+      request = request.header("X-Jblink-Key", key);
     }
     return request.exchange();
   }
@@ -329,14 +329,14 @@ class ScopeMatrixApiTest {
   private MvcTestResult callRaw(String method, String rawPath, String key) {
     return mvc.method(HttpMethod.valueOf(method))
         .uri(URI.create("http://localhost" + rawPath))
-        .header("X-Blnk-Key", key)
+        .header("X-Jblink-Key", key)
         .exchange();
   }
 
   private MvcTestResult post(String path, String key, String body) {
     return mvc.post()
         .uri(path)
-        .header("X-Blnk-Key", key)
+        .header("X-Jblink-Key", key)
         .contentType(MediaType.APPLICATION_JSON)
         .content(body)
         .exchange();

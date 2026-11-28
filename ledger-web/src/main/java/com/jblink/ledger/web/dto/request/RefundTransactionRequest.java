@@ -4,7 +4,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The optional body of {@code POST /refund-transaction/{id}} (05 §5; Blnk {@code
+ * The optional body of {@code POST /refund-transaction/{id}} (05 §5; Jblink {@code
  * refundTransactionRequest}). It carries no amount: a refund moves the stored amount back. {@code
  * dry_run} previews the refund (03 §10).
  */

@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The {@code shadow_commit} and {@code shadow_void} work of {@link LineageProcessorImpl} (ticket
- * 38; 08 §6), a port of Blnk {@code commitShadowTransactions} and {@code voidShadowTransactions}:
+ * 38; 08 §6), a port of Jblink {@code commitShadowTransactions} and {@code voidShadowTransactions}:
  * the INFLIGHT shadows of a committed or voided inflight parent, found by their server-owned {@code
  * _shadow_for}, are committed or voided through {@link InflightService} like any hold.
  *

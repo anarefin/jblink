@@ -5,8 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * D-9 (03 §3 step 2, Blnk {@code setTransactionMetadata}): the execution flags are columns and are
- * mirrored into {@code meta_data}. A flag that is on is {@code true}, a flag that is off is
+ * D-9 (03 §3 step 2, Jblink {@code setTransactionMetadata}): the execution flags are columns and
+ * are mirrored into {@code meta_data}. A flag that is on is {@code true}, a flag that is off is
  * removed, and {@code overdraft_limit} is kept only when {@code allow_overdraft} and the limit is
  * positive. These keys are server-owned: client values are always overwritten.
  */
@@ -18,8 +18,8 @@ public final class ServerOwnedFlags {
   public static final String OVERDRAFT_LIMIT = "overdraft_limit";
 
   /**
-   * The queued-parent link (Blnk parity). Server-owned like the flags: only the queued path sets it
-   * ({@code QueueCopies}), so a client value is dropped at create and on metadata updates.
+   * The queued-parent link (Jblink parity). Server-owned like the flags: only the queued path sets
+   * it ({@code QueueCopies}), so a client value is dropped at create and on metadata updates.
    */
   public static final String QUEUED_PARENT_TRANSACTION = "QUEUED_PARENT_TRANSACTION";
 

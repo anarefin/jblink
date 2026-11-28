@@ -48,7 +48,7 @@ import org.springframework.context.annotation.Import;
 /**
  * The per-tenant hash chain (03 §13, 02 §2.7, §2.10, §4) against PostgreSQL: sealing in {@code id}
  * order under the {@code chain_state} lock, genesis per tenant, the immutability trigger, RLS (10
- * §6), and verification from genesis. Ports Blnk {@code chain_worker_test.go}.
+ * §6), and verification from genesis. Ports Jblink {@code chain_worker_test.go}.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
@@ -384,7 +384,7 @@ class HashChainServiceIT {
   }
 
   /**
-   * Every sealed row of the tenant recomputes from its stored previous hash (Blnk assertSealed).
+   * Every sealed row of the tenant recomputes from its stored previous hash (Jblink assertSealed).
    */
   private void assertSealedCorrectly() {
     ChainReport report = as(() -> chain.verify());

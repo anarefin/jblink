@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Tenant API keys (05 §12, 07 §4.3), port of Blnk {@code api/apikeys.go}. The caller is the
+ * Tenant API keys (05 §12, 07 §4.3), port of Jblink {@code api/apikeys.go}. The caller is the
  * request's tenant credential; the owner and scope-escalation rules are applied by the service.
  */
 @RestController
@@ -70,7 +70,7 @@ public class ApiKeyController {
     return ResponseEntity.noContent().build();
   }
 
-  /** Without authentication ({@code secure=false}) there is no owner to act for (Blnk). */
+  /** Without authentication ({@code secure=false}) there is no owner to act for (Jblink). */
   private static Caller required(@Nullable Caller caller) {
     if (caller == null) {
       throw new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, MISSING_PRINCIPAL);

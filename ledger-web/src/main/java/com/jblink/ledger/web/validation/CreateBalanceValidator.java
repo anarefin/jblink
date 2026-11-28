@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Checks {@link ValidCreateBalance}: Blnk's messages (`api/model/model.go:244`), plus the D-15
+ * Checks {@link ValidCreateBalance}: Jblink's messages (`api/model/model.go:244`), plus the D-15
  * precision rule. Values are judged after the same trimming {@link
  * com.jblink.ledger.web.mapper.BalanceMapper} applies.
  */

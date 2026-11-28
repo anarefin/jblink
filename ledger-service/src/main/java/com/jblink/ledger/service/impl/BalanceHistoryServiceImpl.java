@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 03 §12 (port of Blnk {@code database/balance.go:1640-1800}): one READ ONLY, REPEATABLE READ
+ * 03 §12 (port of Jblink {@code database/balance.go:1640-1800}): one READ ONLY, REPEATABLE READ
  * transaction with a 30 s timeout under the caller's tenant, so the snapshot and the replayed rows
  * come from one database snapshot.
  */

@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * 05 §12, 02 §2.12 (ticket 27): what a hook definition must hold. Ports Blnk {@code
+ * 05 §12, 02 §2.12 (ticket 27): what a hook definition must hold. Ports Jblink {@code
  * internal/hooks/validate_test.go TestValidateHook_RetryCountBounds}, except that a retry count
  * outside 0–10 is refused with {@code HOOK_INVALID} instead of being clamped (ticket 27).
  */
@@ -46,7 +46,7 @@ class HookRulesTest {
     assertThat(d.retryCount()).isZero();
   }
 
-  // Blnk validateHook: a non-positive timeout means the default.
+  // Jblink validateHook: a non-positive timeout means the default.
   @Test
   void aNonPositiveTimeoutMeansTheDefault() {
     assertThat(

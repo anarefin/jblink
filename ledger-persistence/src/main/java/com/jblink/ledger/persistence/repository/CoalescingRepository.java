@@ -16,9 +16,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * The native SQL of coalescing (04 §3.5, A-8; Blnk {@code database/transaction_coalescing.go}) and
- * of the hot-pair lane's backlog count (04 §3.6), all under RLS. A QUEUED row is pending until it
- * has a child in APPLIED, INFLIGHT, REJECTED or VOID (its queue copy), as in {@link
+ * The native SQL of coalescing (04 §3.5, A-8; Jblink {@code database/transaction_coalescing.go})
+ * and of the hot-pair lane's backlog count (04 §3.6), all under RLS. A QUEUED row is pending until
+ * it has a child in APPLIED, INFLIGHT, REJECTED or VOID (its queue copy), as in {@link
  * QueuedAmountsRepository}.
  */
 @Repository

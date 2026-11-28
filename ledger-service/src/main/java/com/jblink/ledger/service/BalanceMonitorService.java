@@ -7,7 +7,7 @@ import com.jblink.ledger.service.model.NewBalanceMonitor;
 import java.util.List;
 
 /**
- * Balance monitors of the bound tenant (05 §4, 08 §3; ticket 28), a port of Blnk {@code
+ * Balance monitors of the bound tenant (05 §4, 08 §3; ticket 28), a port of Jblink {@code
  * balance.go:79-172, 396-577}.
  */
 public interface BalanceMonitorService {
@@ -40,7 +40,7 @@ public interface BalanceMonitorService {
    * Applies {@code patch}; the edge state is re-armed only when what the monitor watches changes.
    *
    * @return {@code true} when a sent precision was left unchanged because no value came with it
-   *     (Blnk {@code precision_unchanged})
+   *     (Jblink {@code precision_unchanged})
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code BAL_MONITOR_NOT_FOUND}, or
    *     {@code BAL_NOT_FOUND} for a new balance id the tenant does not have
    * @throws com.jblink.ledger.common.exception.ValidationException {@code GEN_VALIDATION_ERROR}

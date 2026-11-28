@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Checks {@link ValidCreateBalanceMonitor} with Blnk's (ozzo-validation) messages ({@code
+ * Checks {@link ValidCreateBalanceMonitor} with Jblink's (ozzo-validation) messages ({@code
  * api/model/model.go:275-310}): {@code balance_id} and {@code condition} are required; {@code
  * field} and {@code operator} must be known; {@code precision} is required and a positive integer
  * (this service's column is a BIGINT scale factor, D-15); {@code value} may be 0; an unknown {@code

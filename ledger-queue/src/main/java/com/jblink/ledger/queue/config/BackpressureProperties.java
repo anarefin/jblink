@@ -7,14 +7,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * {@code ledger.queue.backpressure.*} (04 §7, 09 §1.1).
  *
- * @param enabled {@code BLNK_QUEUE_ENABLE_BACKPRESSURE}
+ * @param enabled {@code JBLINK_QUEUE_ENABLE_BACKPRESSURE}
  * @param memoryPercent refuse queued transactions once Redis {@code used_memory / maxmemory}
- *     reaches this percentage ({@code BLNK_QUEUE_BACKPRESSURE_MEMORY_PERCENT}); no {@code
+ *     reaches this percentage ({@code JBLINK_QUEUE_BACKPRESSURE_MEMORY_PERCENT}); no {@code
  *     maxmemory} means no memory limit
  * @param maxPendingTasks refuse once pending + delayed + retry entries across the transaction
- *     queues reach this; 0 turns the check off ({@code BLNK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS})
+ *     queues reach this; 0 turns the check off ({@code
+ *     JBLINK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS})
  * @param checkInterval how long one verdict is reused ({@code
- *     BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL})
+ *     JBLINK_QUEUE_BACKPRESSURE_CHECK_INTERVAL})
  */
 @ConfigurationProperties("ledger.queue.backpressure")
 public record BackpressureProperties(

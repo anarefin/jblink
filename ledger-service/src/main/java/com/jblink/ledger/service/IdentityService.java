@@ -8,9 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Identities of the bound tenant (05 §7, 08 §7) and their PII tokenization (07 §8), a port of Blnk
- * {@code identity.go}. Field names are the snake_case API names (Blnk's camelCase is accepted).
- * {@code meta_data.tokenized_fields} is server-owned: clients can neither set nor clear it.
+ * Identities of the bound tenant (05 §7, 08 §7) and their PII tokenization (07 §8), a port of
+ * Jblink {@code identity.go}. Field names are the snake_case API names (Jblink's camelCase is
+ * accepted). {@code meta_data.tokenized_fields} is server-owned: clients can neither set nor clear
+ * it.
  */
 public interface IdentityService {
 
@@ -18,7 +19,7 @@ public interface IdentityService {
   enum Mode {
     /** {@code base64(nonce || ciphertext || tag)}. */
     STANDARD,
-    /** {@code FPT:<visible>:<token>}, Blnk's default for identity fields. */
+    /** {@code FPT:<visible>:<token>}, Jblink's default for identity fields. */
     FORMAT_PRESERVING
   }
 

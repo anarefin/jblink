@@ -8,8 +8,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * {@code ledger.rate-limit.*} (07 §6, 09 §1.1: {@code BLNK_RATE_LIMIT_RPS}, {@code
- * BLNK_RATE_LIMIT_BURST}, {@code BLNK_RATE_LIMIT_CLEANUP_INTERVAL_SEC}).
+ * {@code ledger.rate-limit.*} (07 §6, 09 §1.1: {@code JBLINK_RATE_LIMIT_RPS}, {@code
+ * JBLINK_RATE_LIMIT_BURST}, {@code JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC}).
  *
  * @param rps tokens refilled per second; see {@link RateLimit#of} for the defaults
  * @param burst bucket capacity

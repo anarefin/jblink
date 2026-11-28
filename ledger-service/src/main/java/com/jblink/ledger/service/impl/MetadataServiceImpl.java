@@ -48,7 +48,7 @@ public class MetadataServiceImpl implements MetadataService {
               throw notFound();
             }
             // Only child rows matched (a sync split's legs name a parent that is not stored):
-            // like Blnk, answer with the patch that was applied.
+            // like Jblink, answer with the patch that was applied.
             yield rows.getOrDefault(entityId, applied);
           }
         };

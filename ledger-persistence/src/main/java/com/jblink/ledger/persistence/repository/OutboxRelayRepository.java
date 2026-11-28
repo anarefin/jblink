@@ -20,7 +20,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The outbox relay's view of {@code ledger.outbox_events} (04 §8, port of Blnk {@code
+ * The outbox relay's view of {@code ledger.outbox_events} (04 §8, port of Jblink {@code
  * database/lineage.go:279-380}), over the {@code ledger_admin} pool: the relay serves every tenant
  * and binds each row's tenant when it dispatches. Callers run inside {@link
  * AdminDatabase#TRANSACTION_MANAGER} transactions. Times come from the database clock.

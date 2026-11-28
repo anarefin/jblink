@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 03 §3 step 2: the hash ({@code model/model.go:69}) and the server-owned flags in {@code
- * meta_data} (D-9). Ports Blnk {@code model/model_test.go TestTransaction_HashTxn} and {@code
+ * meta_data} (D-9). Ports Jblink {@code model/model_test.go TestTransaction_HashTxn} and {@code
  * precision_edge_test.go TestHashTxn_StabilityAndSensitivity}, and the {@code
  * setTransactionMetadata} cases of {@code transaction_core_coverage_test.go}.
  */

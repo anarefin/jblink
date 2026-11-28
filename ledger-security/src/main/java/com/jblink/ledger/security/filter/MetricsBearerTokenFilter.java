@@ -15,8 +15,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Guards the Prometheus scrape ({@code /metrics}, {@code /actuator/prometheus}) with {@code
- * Authorization: Bearer <ledger.security.metrics-bearer-token>} (07 §7, API-7; port of Blnk {@code
- * MetricsAuth}).
+ * Authorization: Bearer <ledger.security.metrics-bearer-token>} (07 §7, API-7; port of Jblink
+ * {@code MetricsAuth}).
  *
  * <ul>
  *   <li>Secure mode with no token configured: 403 {@code AUTH_METRICS_DISABLED}, whatever is sent.

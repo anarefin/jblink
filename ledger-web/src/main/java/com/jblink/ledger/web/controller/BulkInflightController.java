@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /transactions/inflight/bulk/{commit|void}} (05 §5, 03 §7 IF-12), a port of Blnk
+ * {@code POST /transactions/inflight/bulk/{commit|void}} (05 §5, 03 §7 IF-12), a port of Jblink
  * {@code BulkCommitInflight} and {@code BulkVoidInflight} ({@code api/transactions.go:838,910}).
  * The size (1–100, BK-7) and every item are checked before anything is acted on; then 200 with one
  * result per item, whatever the items' outcomes; with {@code dry_run}, 200 with one preview per
@@ -95,7 +95,7 @@ public class BulkInflightController {
         BulkInflightMapper.toResponse(bulk.act(action, items, Boolean.TRUE.equals(skipQueue))));
   }
 
-  /** Blnk's messages: {@code <field> cannot be empty}, {@code too many <field>; max is 100}. */
+  /** Jblink's messages: {@code <field> cannot be empty}, {@code too many <field>; max is 100}. */
   private static void checkSize(int size, String field) {
     if (size == 0) {
       throw new ValidationException(ErrorCode.TXN_BULK_EMPTY, field + " cannot be empty");

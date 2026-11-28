@@ -9,7 +9,7 @@ import java.util.List;
  */
 public class FilterValidationException extends ValidationException {
 
-  /** Blnk's message when the GET query filters are refused. */
+  /** Jblink's message when the GET query filters are refused. */
   public static final String INVALID_PARAMETERS = "invalid filter parameters";
 
   private final transient List<FilterProblem> problems;

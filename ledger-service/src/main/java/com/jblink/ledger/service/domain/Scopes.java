@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.Set;
 
 /**
- * API-key scopes {@code resource:action} (07 §5), a port of Blnk {@code api/middleware/scope.go}:
+ * API-key scopes {@code resource:action} (07 §5), a port of Jblink {@code api/middleware/scope.go}:
  * {@code HasPermission}, {@code ScopeCovers} and {@code CanGrantScopes}. {@code *} is a wildcard
  * for either part.
  */

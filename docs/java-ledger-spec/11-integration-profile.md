@@ -66,7 +66,7 @@ The same reasoning applies to large merchant collection wallets and distributor 
 ## 6. Final status of a queued transaction
 The 201 response returns the QUEUED **parent**. The worker writes the outcome on a **queue copy** with reference `<ref>_q` and `parent_transaction` = the parent's ID (03 §1). The parent stays QUEUED. Do not poll it.
 
-1. **Webhooks (primary).** Handle `transaction.applied`, `transaction.inflight`, `transaction.rejected` and `transaction.void`. Verify the signature (07 §9). Delivery is at least once, so deduplicate on `data.transaction_id` + `event` (08 §1). Match the event to your business record with `data.reference` (strip `_q`) or `data.meta_data`. A rejection gives its reason in `data.meta_data.blnk_rejection_reason`.
+1. **Webhooks (primary).** Handle `transaction.applied`, `transaction.inflight`, `transaction.rejected` and `transaction.void`. Verify the signature (07 §9). Delivery is at least once, so deduplicate on `data.transaction_id` + `event` (08 §1). Match the event to your business record with `data.reference` (strip `_q`) or `data.meta_data`. A rejection gives its reason in `data.meta_data.jblink_rejection_reason`.
 2. **Polling (fallback).** `GET /transactions/reference/{ref}_q`, or `POST /transactions/filter` on `parent_transaction`. A 404 means the transaction is not processed yet. Back off exponentially (for example 200 ms, then doubling up to 5 s) and stop at a timeout you define.
 3. **Never** report QUEUED rows as money moved (03 §1 reporting rule).
 

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Port of Blnk {@code internal/search/search_test.go} schema scenarios, plus tenancy (07 §3). */
+/** Port of Jblink {@code internal/search/search_test.go} schema scenarios, plus tenancy (07 §3). */
 class SearchSchemasTest {
 
   @Test

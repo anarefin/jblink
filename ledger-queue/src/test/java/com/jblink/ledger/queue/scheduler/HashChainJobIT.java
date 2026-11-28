@@ -49,7 +49,7 @@ import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * The hash chain sealer (03 §13, 09 §1.1, §2) on the worker profile: {@code @Scheduled} every poll
- * interval and ShedLock-guarded. Ports Blnk {@code TestChainProcessor_ChainsAcrossTicks}, and
+ * interval and ShedLock-guarded. Ports Jblink {@code TestChainProcessor_ChainsAcrossTicks}, and
  * checks that queue copies applied by the partition worker are sealed in apply order.
  */
 @SpringBootTest(

@@ -7,7 +7,7 @@ import com.jblink.ledger.service.model.InflightTimer;
 import com.jblink.ledger.service.model.TaskOutcome;
 
 /**
- * Commit and void of inflight holds (03 §7, IF-2..IF-9), a port of Blnk {@code
+ * Commit and void of inflight holds (03 §7, IF-2..IF-9), a port of Jblink {@code
  * transaction_inflight.go}. Holds themselves are recorded by {@link TransactionService} with {@code
  * inflight: true}.
  */
@@ -30,7 +30,7 @@ public interface InflightService {
   InflightActionResult act(InflightActionRequest request);
 
   /**
-   * Runs a queued action for its tenant (Blnk {@code RunInflightActionByParent}): every inflight
+   * Runs a queued action for its tenant (Jblink {@code RunInflightActionByParent}): every inflight
    * leg of the target is settled with its deterministic child reference, so a redelivered task has
    * no second effect. Legs already settled, voided or no longer inflight are skipped; the outcome
    * is {@link TaskOutcome.Kind#FAILED} only for a transient failure worth redelivering.

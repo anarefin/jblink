@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Port of Blnk {@code TestSplitShadowCommit} ({@code lineage_test.go:1768}). */
+/** Port of Jblink {@code TestSplitShadowCommit} ({@code lineage_test.go:1768}). */
 class ShadowCommitSplitTest {
 
   private static ShadowCommitSplit.Shadow shadow(String type, String provider, String strategy) {

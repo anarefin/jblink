@@ -95,7 +95,7 @@ public class RefundTargets {
 
   /**
    * Whether the unit already has its refund: a child of the root or of its copy that moves the
-   * money the other way (Blnk {@code IsTransactionRefunded}).
+   * money the other way (Jblink {@code IsTransactionRefunded}).
    */
   public boolean refunded(Unit unit) {
     List<String> parents = new ArrayList<>(List.of(unit.root().getTransactionId()));

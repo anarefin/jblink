@@ -5,7 +5,7 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The webhook event catalogue (08 §1). Transaction events follow the row's status (Blnk {@code
+ * The webhook event catalogue (08 §1). Transaction events follow the row's status (Jblink {@code
  * getEventFromStatus}, {@code webhooks.go:49}); later features add their names here.
  */
 public final class WebhookEvents {

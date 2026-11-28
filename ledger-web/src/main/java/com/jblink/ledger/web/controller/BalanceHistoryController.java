@@ -21,10 +21,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Historical balances and snapshots (05 §3, 03 §12), a port of Blnk {@code api/balance.go} ({@code
- * GetBalanceAtTime}, {@code TakeBalanceSnapshots}). Kept apart from {@link BalanceController} so
- * the balance CRUD routes stay untouched; {@code /balances-snapshots} maps to the balances resource
- * (07 §5).
+ * Historical balances and snapshots (05 §3, 03 §12), a port of Jblink {@code api/balance.go}
+ * ({@code GetBalanceAtTime}, {@code TakeBalanceSnapshots}). Kept apart from {@link
+ * BalanceController} so the balance CRUD routes stay untouched; {@code /balances-snapshots} maps to
+ * the balances resource (07 §5).
  */
 @RestController
 @Validated

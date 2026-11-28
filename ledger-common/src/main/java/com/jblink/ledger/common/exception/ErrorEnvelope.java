@@ -5,9 +5,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Blnk-compatible error bodies (06 §1, port of Blnk {@code api/errors.go}). Every shape carries
- * {@code error_detail: {code, message, details}}; {@code details} is always present, possibly
- * {@code null}. Bodies are ordered maps so the key order matches Blnk's.
+ * The Jblink-compatible error bodies (06 §1, port of Jblink {@code api/errors.go}). Every shape
+ * carries {@code error_detail: {code, message, details}}; {@code details} is always present,
+ * possibly {@code null}. Bodies are ordered maps so the key order matches Jblink's.
  */
 public final class ErrorEnvelope {
 

@@ -12,10 +12,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Port of Blnk {@code index_task_test.go} and {@code index_batch_ordering_test.go}: every document
- * is re-read from Postgres (here: a map standing in for it) under the task's tenant at index time,
- * a transaction's balances are imported before it, and Typesense backpressure is reported apart
- * from ordinary failures.
+ * Port of Jblink {@code index_task_test.go} and {@code index_batch_ordering_test.go}: every
+ * document is re-read from Postgres (here: a map standing in for it) under the task's tenant at
+ * index time, a transaction's balances are imported before it, and Typesense backpressure is
+ * reported apart from ordinary failures.
  */
 class SearchIndexerTest {
 

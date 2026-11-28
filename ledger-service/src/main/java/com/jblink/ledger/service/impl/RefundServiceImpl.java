@@ -31,7 +31,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * {@code POST /refund-transaction/{id}} (03 §8; Blnk {@code RefundTransactionWithOptions}, {@code
+ * {@code POST /refund-transaction/{id}} (03 §8; Jblink {@code RefundTransactionWithOptions}, {@code
  * ProcessRefundsInBatches}). Not {@code @Transactional}: each unit is refunded under its refund
  * lock {@code refund:{tenant}:{txnId}} (04 §2), which is held across the check that it is not
  * refunded yet and the commit of the refund, so concurrent refunds move the money back once. The

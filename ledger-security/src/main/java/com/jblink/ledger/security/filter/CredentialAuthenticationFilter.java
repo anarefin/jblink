@@ -23,14 +23,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Authenticates {@code X-Platform-Key} (the bootstrap platform-admin key, 07 §1) and {@code
- * X-Blnk-Key} master keys {@code mk_<tenant_id>_<secret>} (A-14, 07 §4.3). A request with neither
+ * X-Jblink-Key} master keys {@code mk_<tenant_id>_<secret>} (A-14, 07 §4.3). A request with neither
  * header passes on unauthenticated and the entry point answers 401 {@code AUTH_MISSING_API_KEY}
  * where credentials are required. A bad credential is refused here, in the 06 §1 envelope. Any
- * other {@code X-Blnk-Key} value is an API key (07 §4.3), which binds the key's tenant.
+ * other {@code X-Jblink-Key} value is an API key (07 §4.3), which binds the key's tenant.
  */
 public final class CredentialAuthenticationFilter extends OncePerRequestFilter {
 
-  public static final String API_KEY_HEADER = "X-Blnk-Key";
+  public static final String API_KEY_HEADER = "X-Jblink-Key";
   public static final String PLATFORM_KEY_HEADER = "X-Platform-Key";
 
   static final String INVALID_KEY = "invalid API key";

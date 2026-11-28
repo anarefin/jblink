@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Transaction reads (05 §5, §13; 11 §6), a port of Blnk {@code api/transactions.go} ({@code
+ * Transaction reads (05 §5, §13; 11 §6), a port of Jblink {@code api/transactions.go} ({@code
  * GetTransaction}, {@code GetTransactionByRef}, {@code GetAllTransactions}, {@code
  * FilterTransactions}). Every route is {@code transactions:read}, the filter POST included (07 §5).
  */
@@ -50,7 +50,7 @@ public class TransactionQueryController {
   }
 
   /**
-   * As in Blnk, a bad {@code limit} is coerced rather than refused: not a positive integer means
+   * As in Jblink, a bad {@code limit} is coerced rather than refused: not a positive integer means
    * 20, above 100 means 100, and a bad or negative {@code offset} means 0.
    */
   @GetMapping

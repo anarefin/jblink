@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * How one commit of an inflight parent is shared over its inflight shadows (ticket 38; 08 §6), a
- * port of Blnk {@code splitShadowCommit} ({@code lineage_shadow.go}).
+ * port of Jblink {@code splitShadowCommit} ({@code lineage_shadow.go}).
  *
  * <p>Release shadows follow the strategy the debit used: FIFO and LIFO fill the releases in their
  * posting order, PROPORTIONAL splits by each release's remaining share (rounding units go to the

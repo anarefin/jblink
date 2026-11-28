@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * What a reconciliation run reads (08 §5.3), a port of Blnk {@code
+ * What a reconciliation run reads (08 §5.3), a port of Jblink {@code
  * database/transaction_criteria.go} ({@code GetTransactionsByCriteria}), {@code
  * database/transaction_grouping.go} ({@code GroupTransactions}) and {@code
  * FetchAndGroupExternalTransactions}, under RLS on the caller's transaction connection.

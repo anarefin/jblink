@@ -4,7 +4,7 @@
 
 | ID | Guarantee |
 |---|---|
-| CG-1 | **No double spend.** Every balance write happens under a distributed lock on all involved balances **and** an optimistic `version` check in the same DB transaction. Either one alone is enough for correctness. Together they give defence in depth (Blnk uses both: `transaction_execution.go:160,652`, `database/balance.go:876`) |
+| CG-1 | **No double spend.** Every balance write happens under a distributed lock on all involved balances **and** an optimistic `version` check in the same DB transaction. Either one alone is enough for correctness. Together they give defence in depth (Jblink uses both: `transaction_execution.go:160,652`, `database/balance.go:876`) |
 | CG-2 | **Exactly-once effect per reference.** Insert uniqueness on `(tenant_id, reference)` is the final idempotency guard, so a replayed task with the same reference is a no-op. At the API, the same key gives clients a safe retry: a repeated `POST /transactions` with a matching fingerprint replays the stored row (D-13, 03 §3.1) |
 | CG-3 | **At-least-once delivery** for queued transactions, webhooks, hooks, indexing and lineage. These go through the outbox and the reliable queue (D-2) |
 | CG-4 | **Per-partition FIFO (D-4).** Queued transactions with the same source balance are applied in acceptance order. A later `skip_queue` debit cannot spend funds that earlier queued debits on that source are waiting for (D-14, 03 §6), so sync traffic never makes an accepted queued debit fail |
@@ -15,9 +15,9 @@ Port of `internal/lock/lock.go`.
 
 - **Lock key:** `ledger:{tenantId}:lock:balance:{balanceId}` (ruling 9; the earlier `ledger:lock:{tenantId}:{balanceId}` form is retired, no live locks are migrated).
 - **Multi-lock:** deduplicate the keys, **sort them lexicographically** to avoid deadlock, then acquire them all or none. Use `RedissonMultiLock` built from `RLock`s in sorted order (not `RedissonRedLock`, which Redisson deprecates).
-- **Wait:** `tryLock(waitTime = ledger.transaction.lock-wait-timeout (3s), leaseTime = ledger.transaction.lock-duration (5m))`. Redisson's watchdog is **disabled** because an explicit lease is given; this matches Blnk's fixed TTL.
+- **Wait:** `tryLock(waitTime = ledger.transaction.lock-wait-timeout (3s), leaseTime = ledger.transaction.lock-duration (5m))`. Redisson's watchdog is **disabled** because an explicit lease is given; this matches Jblink's fixed TTL.
 - If the lock cannot be acquired in time → `ResourceLockedException` → 423 `GEN_RESOURCE_LOCKED`. In a worker this triggers a retry, or a rejection when `reject-lock-contention-immediately=true`.
-- **Sync path under contention:** a `skip_queue` request waits at most `lock-wait-timeout` for its locks, then answers 423. It MUST NOT hold an HTTP request longer than `lock-wait-timeout` plus its own processing time. The 423 response MUST carry `Retry-After: 1` (seconds). This header is additive, so Blnk clients are unaffected. Nothing was persisted, so the client retries with the same body and reference (03 §3.1, 11 §5).
+- **Sync path under contention:** a `skip_queue` request waits at most `lock-wait-timeout` for its locks, then answers 423. It MUST NOT hold an HTTP request longer than `lock-wait-timeout` plus its own processing time. The 423 response MUST carry `Retry-After: 1` (seconds). This header is additive, so Jblink clients are unaffected. Nothing was persisted, so the client retries with the same body and reference (03 §3.1, 11 §5).
 - Lock waits are timed by `ledger.lock.wait`, tagged `path=sync|worker` (09 §2), so contention on hot balances shows up per path.
 - **Release:** in `finally`. Releasing a lock the caller no longer owns, for example after the lease expired, MUST be logged and counted, and MUST NOT throw. The DB `version` check (§1 CG-1) catches any resulting race.
 - **Other lock uses:**
@@ -37,7 +37,7 @@ Port of `internal/lock/lock.go`.
 | `ledger:q:inflight-expiry` | Delayed auto-void and auto-commit | as above |
 | `ledger:q:scheduled` | `RDelayedQueue` feeding the partition queues at `scheduled_for` | — |
 
-- **Partition:** `p = (fnv1a32(source_balance_id) mod N) + 1`, the same formula as Blnk (`queue.go:359-398`). Only the **source** balance ID is hashed. A hot **destination**, such as a fee GL, VAT GL or large merchant wallet, therefore receives from every partition, and from every sync request, and its lock is contended cluster-wide. Coalescing (§3.5) and the hot-pair lane (§3.6) reduce this. The structural remedies (separate fee legs, sharded GLs) are in 11 §4.
+- **Partition:** `p = (fnv1a32(source_balance_id) mod N) + 1`, the same formula as Jblink (`queue.go:359-398`). Only the **source** balance ID is hashed. A hot **destination**, such as a fee GL, VAT GL or large merchant wallet, therefore receives from every partition, and from every sync request, and its lock is contended cluster-wide. Coalescing (§3.5) and the hot-pair lane (§3.6) reduce this. The structural remedies (separate fee legs, sharded GLs) are in 11 §4.
 - **Task payload:** `{tenant_id, transaction_id (queue copy), parent_transaction_id, enqueued_at, attempt}`. The worker re-reads the QUEUED parent from Postgres, so the payload is never the source of truth.
 - **Reliable delivery (decided, ADR 0001):** each partition is a **Redis Stream** read through Redisson `RStream` with one consumer group; the partition lease guarantees a single consumer. `XACK` acknowledges, `XAUTOCLAIM` (idle > visibility timeout) redelivers, and retry and DLQ are separate streams (`ledger:q:txn:{p}:retry`, `ledger:q:dlq`). Delayed messages live in a ZSET `ledger:q:delayed` scored by due epoch-ms, moved to the target stream by a leader-elected mover every 500 ms. The original text follows for history: use Redisson `RReliableQueue`, which has visibility timeout, acknowledgement, dead-letter and delayed messages, if the pinned Redisson version provides it under its licence terms. Otherwise implement the reliable-queue pattern with `RBlockingDeque` plus a per-consumer processing list, `BLMOVE`, and a reaper. **Decide this in Phase 0** after checking the current Redisson OSS feature set.
 
@@ -71,9 +71,9 @@ Port of `cmd/workers.go:79-166`.
 **Rejection** inserts a REJECTED queue-copy row (03 §14) plus the webhook outbox row. Both go in one DB transaction.
 
 As built (ticket 15): `RetryRejectPolicy` in `ledger-queue` (`queue.consumer`), the default `FailurePolicy` bean.
-- `FailureClassifier` decides from the error code, never message substrings (D-3); overdraft is told from insufficient funds by `FundsCheck.OVERDRAFT_LIMIT_EXCEEDED`. "Retry" counts the tries that already failed, as asynq does: at `retryCount >= max-retry-attempts` the task is rejected (`0` retries forever, Blnk parity). An optimistic-lock conflict is never rejected at once, but is still rejected at max attempts.
+- `FailureClassifier` decides from the error code, never message substrings (D-3); overdraft is told from insufficient funds by `FundsCheck.OVERDRAFT_LIMIT_EXCEEDED`. "Retry" counts the tries that already failed, as asynq does: at `retryCount >= max-retry-attempts` the task is rejected (`0` retries forever, Jblink parity). An optimistic-lock conflict is never rejected at once, but is still rejected at max attempts.
 - Inline retries are `partition-retry-inline-max` (3) with `partition-retry-inline-backoff` (100 ms, doubling). After that the task is parked in its own delay ZSET `ledger:q:retry-delayed` (ticket 18's `DelayedQueue`/`DelayedMover`, mover name `retry-delayed`) for `retry-base-delay`·2ⁿ⁻¹ capped at `retry-max-delay`, with jitter in the upper half. When it is due, the mover adds it to `ledger:q:txn:{p}:retry`. The main-stream message is acknowledged once the task is parked. The lease holder drains the retry stream between messages, oldest first. That stream has no consumer group, and an entry is deleted only after it is handled.
-- Rejection: `QueuedTransactionRejecter` writes the REJECTED `<ref>_q` (`meta_data.blnk_rejection_reason`) and `WEBHOOK` (`aggregate_type=transaction`, `aggregate_id`=copy id, `dedup_key=transaction.rejected:<copy id>`, payload `{event, transaction_id, parent_transaction_id}`) in one DB transaction. Ticket 26 renders `data` from the row. A non-ledger error is stored as "transaction could not be processed after N attempts", not as its raw message.
+- Rejection: `QueuedTransactionRejecter` writes the REJECTED `<ref>_q` (`meta_data.jblink_rejection_reason`) and `WEBHOOK` (`aggregate_type=transaction`, `aggregate_id`=copy id, `dedup_key=transaction.rejected:<copy id>`, payload `{event, transaction_id, parent_transaction_id}`) in one DB transaction. Ticket 26 renders `data` from the row. A non-ledger error is stored as "transaction could not be processed after N attempts", not as its raw message.
 - DLQ `ledger:q:dlq` receives three kinds of message: an unreadable entry, a task whose parent is missing or not QUEUED/SCHEDULED, and a rejection whose write still fails at max attempts. Each entry keeps the original fields plus `dlq_partition`, `dlq_source`, `dlq_error` and `dlq_at`. It is counted per partition in `ledger:q:dlq:count:{p}` (atomically with the XADD) and in `ledger.queue.dlq.total{partition}`.
 - `/actuator/queues`: per partition, `retry` (due entries on the retry stream) and `dead_lettered`. Overall, `retry_backing_off` (the ZSET size) and `dlq`.
 - The `LockContentionListener` bean (no-op) is the hook for ticket 19's hot-pair counter.
@@ -157,7 +157,7 @@ FROM claimed WHERE o.id = claimed.id RETURNING o.*;
 
 ## 9. Thread model
 - `spring.threads.virtual.enabled=true`. HTTP handlers, queue consumers and outbox dispatchers run on virtual threads.
-- Bounded concurrency comes from semaphores, mirroring Blnk:
+- Bounded concurrency comes from semaphores, mirroring Jblink:
   - async bulk, 100 per node (`transaction.go:38`)
   - concurrent queued saves, 20 (`transaction.go:44`)
   - monitor evaluation, 32 (`transaction.go:48`)

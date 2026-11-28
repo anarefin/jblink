@@ -1,6 +1,6 @@
 # Jblink ledger
 
-A Java 25 / Spring Boot 4 port of the Blnk ledger. The specification lives in
+A Java 25 / Spring Boot 4 port of the Jblink ledger. The specification lives in
 [`docs/java-ledger-spec/`](docs/java-ledger-spec/00-index.md), the decisions in [`docs/adr/`](docs/adr/)
 and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 
@@ -12,7 +12,7 @@ Step-by-step guide with a seeding Postman collection for every endpoint:
 Prerequisites: Docker with Compose v2. No local JDK is needed, because the image builds the jar.
 
 ```sh
-docker compose up --build            # postgres:18.7, redis:8.12, MinIO, migrate job, ledger app
+docker compose up --build            # postgres:18.7, redis:8.12, MinIO, ledger app
 docker compose --profile search up   # the same, plus Typesense 30.2
 ```
 
@@ -24,8 +24,7 @@ What starts (`docker-compose.yaml`):
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
 | `minio` | S3-compatible object store. `GET /backup-s3` (platform admin) streams `pg_dump` output to bucket `ledger-backups`, created on first use; `GET /backup` writes to the `ledger-backups` volume. Console on :9001 |
 | `typesense` | Search, only under the `search` profile |
-| `ledger-migrate` | The app image run with `--ledger.command=migrate`: Flyway migrates as `ledger_owner`, then the container exits |
-| `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. It starts only after `ledger-migrate` has **completed successfully** |
+| `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. With `LEDGER_MIGRATE_ON_STARTUP=true` it applies the Flyway migrations as `ledger_owner` at start-up, then serves as `ledger_app` |
 
 Check it:
 
@@ -39,16 +38,16 @@ curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the
 ```sh
 curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics  # Prometheus scrape
 curl localhost:5001/actuator/health/readiness   # db, redis (+ typesense when search is on)
-BLNK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d  # Jaeger UI on :16686
+JBLINK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d  # Jaeger UI on :16686
 docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :3000
 ```
 
 - `/metrics` (alias of `/actuator/prometheus`) needs `ledger.security.metrics-bearer-token`
-  (`BLNK_METRICS_BEARER_TOKEN`). Without one, secure mode answers 403 `AUTH_METRICS_DISABLED`.
+  (`JBLINK_METRICS_BEARER_TOKEN`). Without one, secure mode answers 403 `AUTH_METRICS_DISABLED`.
 - Metric names start with `ledger.`; build them with `LedgerMetrics` (`ledger-service`). The `tenant`
   tag is dropped unless `ledger.metrics.tenant-tag-enabled=true`.
-- Spans (HTTP, JDBC) are always created with W3C propagation. `BLNK_ENABLE_OBSERVABILITY`
-  (`management.tracing.export.otlp.enabled`) exports them over OTLP/HTTP to `BLNK_MONITORING_DSN`
+- Spans (HTTP, JDBC) are always created with W3C propagation. `JBLINK_ENABLE_OBSERVABILITY`
+  (`management.tracing.export.otlp.enabled`) exports them over OTLP/HTTP to `JBLINK_MONITORING_DSN`
   (a base URL; `/v1/traces` is appended).
 - Outside profile `local`, logs are ECS JSON with the MDC keys `request_id`, `tenant_id`,
   `principal`, `trace_id` and `span_id`. Never log credentials, PII or identity request bodies.
@@ -59,7 +58,8 @@ the app port 5001 is published on all interfaces. Override the defaults through 
 variables or a git-ignored `.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
 `LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `TYPESENSE_API_KEY`.
 `docker compose down -v` deletes the volumes. Do this after changing `LEDGER_OWNER_PASSWORD`,
-because the init script only runs on an empty data directory.
+because the init script only runs on an empty data directory, and if start-up fails with a Flyway
+checksum mismatch on a database migrated by an older build.
 
 ## Configuration
 
@@ -69,19 +69,19 @@ Settings bind to validated records under the `ledger` prefix (09 §1). The defau
 The app does not start without these two settings, and fails with a configuration validation
 error if either is missing:
 
-| Setting | Native name | Blnk name |
+| Setting | Native name | Jblink name |
 |---|---|---|
-| Datasource URL | `SPRING_DATASOURCE_URL` (plus `_USERNAME`, `_PASSWORD`) | `BLNK_DATA_SOURCE_DNS` (a `postgres://user:pass@host:port/db` DSN) |
-| Redis address | `SPRING_DATA_REDIS_URL` | `BLNK_REDIS_DNS` (`host:port`, a `redis://`/`rediss://` URL, or a comma-separated cluster list) |
+| Datasource URL | `SPRING_DATASOURCE_URL` (plus `_USERNAME`, `_PASSWORD`) | `JBLINK_DATA_SOURCE_DNS` (a `postgres://user:pass@host:port/db` DSN) |
+| Redis address | `SPRING_DATA_REDIS_URL` | `JBLINK_REDIS_DNS` (`host:port`, a `redis://`/`rediss://` URL, or a comma-separated cluster list) |
 
-A Blnk `.env` file works unchanged. `BLNK_SERVER_PORT`, `BLNK_DATA_SOURCE_DNS`, `BLNK_REDIS_DNS`,
-`BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB` (`ledger.http.max-request-body-size`, default 5MB) and
-`BLNK_SERVER_MAX_UPLOAD_SIZE_MB` (`spring.servlet.multipart.max-file-size` / `max-request-size`,
+A Jblink `.env` file works unchanged. `JBLINK_SERVER_PORT`, `JBLINK_DATA_SOURCE_DNS`, `JBLINK_REDIS_DNS`,
+`JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB` (`ledger.http.max-request-body-size`, default 5MB) and
+`JBLINK_SERVER_MAX_UPLOAD_SIZE_MB` (`spring.servlet.multipart.max-file-size` / `max-request-size`,
 default 256MB) are mapped today, and later tickets add the rest of the 09 §1.1 table. Native names (`SERVER_PORT`,
-`SPRING_…`, `LEDGER_…`) take precedence over `BLNK_*`, and both take precedence over
+`SPRING_…`, `LEDGER_…`) take precedence over `JBLINK_*`, and both take precedence over
 `application.yml`.
 
-Migration-only settings for the migrate job: `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`
+Migration settings (for `--ledger.command=migrate`, or for start-up with `ledger.migrate-on-startup=true` / `LEDGER_MIGRATE_ON_STARTUP`): `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`
 (`ledger_owner`), plus `LEDGER_DB_APP_PASSWORD` and `LEDGER_DB_ADMIN_PASSWORD`. The V1 baseline
 uses those two to set the passwords of the roles it creates.
 
@@ -90,12 +90,12 @@ uses those two to set the passwords of the roles it creates.
 - **Platform admin:** `X-Platform-Key: <ledger.security.platform-admin-key>`
   (`LEDGER_SECURITY_PLATFORM_ADMIN_KEY`) manages tenants under `/admin/tenants` (05 §12). It runs
   as `ledger_admin` (`ledger.datasource.admin.*`; the password is `LEDGER_DB_ADMIN_PASSWORD`).
-- **Tenant master key:** `X-Blnk-Key: mk_<tenant_id>_<secret>`. Only a bcrypt hash of the secret is
+- **Tenant master key:** `X-Jblink-Key: mk_<tenant_id>_<secret>`. Only a bcrypt hash of the secret is
   stored. Every Spring transaction then runs `set_config('app.tenant_id', <tenant>, true)` first,
   and row-level security shows that tenant's rows only (no tenant bound: no rows).
-- **Default tenant:** with `BLNK_SERVER_SECRET_KEY` (`ledger.tenancy.bootstrap.master-key`) set and
+- **Default tenant:** with `JBLINK_SERVER_SECRET_KEY` (`ledger.tenancy.bootstrap.master-key`) set and
   no tenant yet, the first start-up creates tenant `default`; the log names its id, and its key is
-  `mk_<tenant_id>_<BLNK_SERVER_SECRET_KEY>`.
+  `mk_<tenant_id>_<JBLINK_SERVER_SECRET_KEY>`.
 - **CLI:** `java -jar ledger.jar --ledger.command=create-tenant --name=Acme [--master-key-out=key.txt]`
   creates a tenant and exits, writing the master key to the file (mode 600) or to stdout.
 - **Search reindex:** `java -jar ledger.jar --ledger.command=reindex [--tenant=<id>] [--batch-size=1000]`
@@ -105,7 +105,7 @@ uses those two to set the passwords of the roles it creates.
   [--tenant=<id>]` replays each chain from genesis and exits 0, or 2 naming the tenant,
   `chain_seq` and `transaction_id` of the first divergence; `GET /admin/verify-chain` returns the
   same report to the platform admin.
-- `ledger.security.secure=false` (`BLNK_SERVER_SECURE`) opens the tenant API only under profile
+- `ledger.security.secure=false` (`JBLINK_SERVER_SECURE`) opens the tenant API only under profile
   `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
 - Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).
 - Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
@@ -115,7 +115,7 @@ uses those two to set the passwords of the roles it creates.
   tenant comes from claim `ledger.security.jwt.tenant-claim` (`ledger.tenant_id`), scopes from
   `ledger:<resource>:<action>` values of `scope`/`scp`, roles from `roles` (`tenant_admin` = the
   master key, `platform_admin` = `/admin/**`).
-- **Rate limits** (07 §6): `ledger.rate-limit.rps` / `burst` (`BLNK_RATE_LIMIT_RPS` / `_BURST`),
+- **Rate limits** (07 §6): `ledger.rate-limit.rps` / `burst` (`JBLINK_RATE_LIMIT_RPS` / `_BURST`),
   per tenant and credential in Redis; a tenant's `settings.rate_limit` overrides them. Unset means
   unlimited. Over the limit: 429 `GEN_RATE_LIMITED` with `Retry-After`.
 
@@ -130,8 +130,10 @@ encryption key.
 | `ledger_app` | V1 | Runtime role for the API and workers. No `BYPASSRLS` |
 | `ledger_admin` | V1 | `BYPASSRLS`, for platform-admin jobs only |
 
-Flyway runs **only** under `--ledger.command=migrate`, never at API start-up, so the runtime role
-needs no DDL rights. Migrations roll forward only. Each ticket adds its own numbered migration in
+Flyway runs under `--ledger.command=migrate` (the production path: the runtime container then needs
+no owner credentials), or at start-up when `ledger.migrate-on-startup=true` (docker compose). Either
+way it connects as `spring.flyway.user`, and the runtime role needs no DDL rights. Concurrent
+replicas are serialised by Flyway's Postgres advisory lock. Migrations roll forward only. Each ticket adds its own numbered migration in
 `ledger-persistence/src/main/resources/db/migration` (`V<ticket>.<n>__<name>.sql`).
 
 ## Build

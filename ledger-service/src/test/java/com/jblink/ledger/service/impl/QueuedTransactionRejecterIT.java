@@ -49,9 +49,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 /**
- * Rejection of a queued transaction (03 §14, 04 §3.4; Blnk {@code RejectTransaction}): one DB
+ * Rejection of a queued transaction (03 §14, 04 §3.4; Jblink {@code RejectTransaction}): one DB
  * transaction inserts the REJECTED queue copy {@code <ref>_q} carrying {@code
- * meta_data.blnk_rejection_reason} and the {@code WEBHOOK transaction.rejected} outbox row, and
+ * meta_data.jblink_rejection_reason} and the {@code WEBHOOK transaction.rejected} outbox row, and
  * neither balance changes.
  */
 @SpringBootTest(
@@ -128,7 +128,7 @@ class QueuedTransactionRejecterIT {
     assertThat(copy.parentTransaction()).isEqualTo(parent.transactionId());
     assertThat(copy.preciseAmount()).isEqualTo(BigInteger.valueOf(7500));
     assertThat(copy.metaData())
-        .containsEntry("blnk_rejection_reason", "insufficient funds in source balance");
+        .containsEntry("jblink_rejection_reason", "insufficient funds in source balance");
     assertThat(as(() -> queries.getByReference(parent.reference())).status())
         .isEqualTo(TransactionStatus.QUEUED);
     for (String id : List.of(src, dst)) {

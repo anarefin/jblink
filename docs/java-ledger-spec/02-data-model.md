@@ -1,10 +1,10 @@
 # 02: Data Model (PostgreSQL 18)
 
-This is the final-state schema. It ports Blnk's 41 migrations in `sql/` to a single Flyway baseline (`V1__baseline.sql`), with every change after that as a new numbered migration. The schema is `ledger`. Every table carries `tenant_id` (decision A-5).
+This is the final-state schema. It ports Jblink's 41 migrations in `sql/` to a single Flyway baseline (`V1__baseline.sql`), with every change after that as a new numbered migration. The schema is `ledger`. Every table carries `tenant_id` (decision A-5).
 
 ## 1. Conventions
-- **Numbers:** monetary columns use `NUMERIC(78,0)` (minor units, up to 256-bit). Blnk uses unbounded `NUMERIC` (`sql/1741885443.sql`).
-- **Timestamps:** `TIMESTAMPTZ`, always written in UTC. Blnk uses `TIMESTAMP` holding UTC wall-clock time (`database/balance.go:1766` comment). The API serializes them as RFC 3339 with an offset, so clients see the same values.
+- **Numbers:** monetary columns use `NUMERIC(78,0)` (minor units, up to 256-bit). Jblink uses unbounded `NUMERIC` (`sql/1741885443.sql`).
+- **Timestamps:** `TIMESTAMPTZ`, always written in UTC. Jblink uses `TIMESTAMP` holding UTC wall-clock time (`database/balance.go:1766` comment). The API serializes them as RFC 3339 with an offset, so clients see the same values.
 - **Keys:** an internal `id BIGINT GENERATED ALWAYS AS IDENTITY` primary key. Public IDs are `TEXT UNIQUE`. Public IDs are globally unique UUIDs, so foreign keys reference the public ID column alone.
 - **Business uniqueness is tenant-scoped (D-10):** `(tenant_id, reference)`, `(tenant_id, indicator, currency)`, `(tenant_id, number)`.
 - **JSON:** `meta_data` is `JSONB NOT NULL DEFAULT '{}'`.
@@ -57,7 +57,7 @@ CREATE TABLE ledger.identity (
 CREATE INDEX ON ledger.identity (tenant_id, created_at DESC);
 CREATE INDEX ON ledger.identity (tenant_id, country, created_at DESC);
 ```
-Blnk declares `first_name` and `last_name` NOT NULL but never validates them on the API, so this schema makes them nullable to allow organisation identities. Tokenized values are stored in the same columns as `TEXT`.
+Jblink declares `first_name` and `last_name` NOT NULL but never validates them on the API, so this schema makes them nullable to allow organisation identities. Tokenized values are stored in the same columns as `TEXT`.
 - As built (`V29.1__identity.sql`, ticket 29): the table above with RLS, `ledger_app` may DELETE (hard delete, 08 §7), and `balances_identity_id_fkey` now ties `balances.identity_id` to it (ruling 3). Foreign-key checks bypass RLS, so the balance service checks the identity under RLS first.
 
 ### 2.4 balances
@@ -94,7 +94,7 @@ CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
 ```
 - The `bal_eq` and `bal_if_eq` CHECK constraints are new, and enforce BAL-1 and BAL-2 in the database.
 - As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`, `bal_allocation_strategy`). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
-- **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'BLNK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.BLNK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
+- **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'JBLINK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.JBLINK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
 
 ### 2.5 accounts
 ```sql
@@ -122,7 +122,7 @@ CREATE TABLE ledger.balance_monitors (
   field TEXT NOT NULL CHECK (field IN ('debit_balance','credit_balance','balance',
         'inflight_debit_balance','inflight_credit_balance','inflight_balance')),
   operator TEXT NOT NULL CHECK (operator IN ('>','<','>=','<=','=','!=')),
-  value NUMERIC NOT NULL,                       -- Blnk: DOUBLE PRECISION
+  value NUMERIC NOT NULL,                       -- Jblink: DOUBLE PRECISION
   precision BIGINT NOT NULL DEFAULT 1,
   precise_value NUMERIC(78,0) NOT NULL,
   description TEXT,
@@ -142,7 +142,7 @@ CREATE TABLE ledger.transactions (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,           -- apply order (ID-5)
   tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
   transaction_id TEXT NOT NULL UNIQUE,
-  parent_transaction TEXT,                                      -- no FK (Blnk parity; may reference bulk_ ids)
+  parent_transaction TEXT,                                      -- no FK (Jblink parity; may reference bulk_ ids)
   source TEXT REFERENCES ledger.balances(balance_id),
   destination TEXT REFERENCES ledger.balances(balance_id),
   reference TEXT NOT NULL,
@@ -242,7 +242,7 @@ CREATE TABLE ledger.chain_state (
   PRIMARY KEY (tenant_id, chain_key)
 );
 ```
-There is one chain per tenant. Blnk has one global chain.
+There is one chain per tenant. Jblink has one global chain.
 
 ### 2.11 api_keys (`sql/1741695343.sql`, `1770461873.sql`)
 ```sql
@@ -305,7 +305,7 @@ CREATE INDEX ON ledger.external_transactions (upload_id);
 CREATE INDEX ON ledger.reconciliations (upload_id);
 CREATE INDEX ON ledger.matches (reconciliation_id);
 ```
-Blnk uses `NUMERIC(12,2)` for `matches.amount`. This service uses unbounded `NUMERIC`.
+Jblink uses `NUMERIC(12,2)` for `matches.amount`. This service uses unbounded `NUMERIC`.
 As built (ticket 35, `V35.1__reconciliation.sql`): every table has `tenant_id REFERENCES tenants` and the RLS template. `external_transactions.id` is the statement's own id (or a generated `ext_<uuidv7>`), so its key is `PRIMARY KEY (tenant_id, upload_id, id)` instead of a global `id`; a repeated id within one upload fails that upload. `reconciliations.status` has a CHECK on the four statuses.
 
 As built (ticket 36, `V36.1__reconciliation_runs.sql`): `reconciliations` gains `strategy` (CHECK on the three strategies), `grouping_criteria` and `matching_rules` JSONB (a snapshot of the rules' criteria taken at start, so a resumed run matches as the first attempt did), plus a partial index on open runs for the worker poll. `matches` is unique on `(tenant_id, reconciliation_id, internal_transaction_id, external_transaction_id)` and `unmatched` on `(tenant_id, reconciliation_id, external_transaction_id)`. `reconciliation_progress.last_processed_external_txn_id` is the last external id (`one_to_one`, `one_to_many`) or external group key (`many_to_one`), in `COLLATE "C"` order, committed with the step it covers.
@@ -322,7 +322,7 @@ CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRI
   UNIQUE (balance_id, provider));
 ```
 
-### 2.15 outbox_events (new, D-2; replaces and generalizes Blnk's `lineage_outbox`)
+### 2.15 outbox_events (new, D-2; replaces and generalizes Jblink's `lineage_outbox`)
 ```sql
 CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

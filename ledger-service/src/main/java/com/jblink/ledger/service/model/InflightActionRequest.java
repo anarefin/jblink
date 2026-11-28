@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * @param transactionId an INFLIGHT row, or the parent of inflight legs (a queued hold, a split)
  * @param amount a commit amount in major units, converted with the hold's precision; bounded and
  *     positive (the web layer checks it first)
- * @param preciseAmount a commit amount in minor units; wins over {@code amount}, as in Blnk.
+ * @param preciseAmount a commit amount in minor units; wins over {@code amount}, as in Jblink.
  *     Neither means the full remainder. Ignored for a void
  * @param reference the caller's reference for the child row, also the action's idempotency key
  *     (IF-8)

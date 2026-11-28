@@ -42,8 +42,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Ticket 30 over HTTP (05 §8, §13; 06 §1; 08 §8; D-7, D-10), with the generator on WireMock. Ports
- * Blnk {@code api/accounts_test.go} (scenario names in the comments) and checks the response
- * against Blnk's {@code model.Account} contract: the same keys in the same order, {@code ledger},
+ * Jblink {@code api/accounts_test.go} (scenario names in the comments) and checks the response
+ * against Jblink's {@code model.Account} contract: the same keys in the same order, {@code ledger},
  * {@code balance} and {@code identity} present as {@code null} unless included.
  */
 @SpringBootTest(
@@ -64,8 +64,8 @@ class AccountsIT {
   static final String UUID_V7 =
       "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
-  /** Blnk {@code model.Account} JSON keys, in order. */
-  static final List<String> BLNK_ACCOUNT_KEYS =
+  /** Jblink {@code model.Account} JSON keys, in order. */
+  static final List<String> JBLINK_ACCOUNT_KEYS =
       List.of(
           "account_id",
           "name",
@@ -120,9 +120,9 @@ class AccountsIT {
             "identity_id");
   }
 
-  // api TestGetAccount, TestGetAccountWithIncludes; contract against Blnk model.Account
+  // api TestGetAccount, TestGetAccountWithIncludes; contract against Jblink model.Account
   @Test
-  void anAccountOnAnExistingBalanceAnswers201InBlnksShapeAndEmbedsOnRequest() {
+  void anAccountOnAnExistingBalanceAnswers201InJblinksShapeAndEmbedsOnRequest() {
     String balance =
         created(
             "/balances",
@@ -155,7 +155,7 @@ class AccountsIT {
             .body("ledger", nullValue())
             .extract()
             .asString();
-    assertThat(keys(body)).containsExactlyElementsOf(BLNK_ACCOUNT_KEYS);
+    assertThat(keys(body)).containsExactlyElementsOf(JBLINK_ACCOUNT_KEYS);
     String id = io.restassured.path.json.JsonPath.from(body).getString("account_id");
 
     as(master)
@@ -403,12 +403,12 @@ class AccountsIT {
 
   // api TestGenerateMockAccount; 07 §5: under the accounts resource.
   @Test
-  void theMockedAccountIsATenDigitNumberAtBlnkBank() {
+  void theMockedAccountIsATenDigitNumberAtJblinkBank() {
     as(master)
         .get("/mocked-account")
         .then()
         .statusCode(200)
-        .body("bank_name", org.hamcrest.Matchers.equalTo("Blnk Bank"))
+        .body("bank_name", org.hamcrest.Matchers.equalTo("Jblink Bank"))
         .body("account_number", matchesPattern("[0-9]{10}"));
     as(apiKey(List.of("accounts:read"))).get("/mocked-account").then().statusCode(200);
     assertError(
@@ -635,7 +635,7 @@ class AccountsIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private RequestSpecification json(String key) {

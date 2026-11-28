@@ -27,7 +27,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Processes reconciliation runs on a bounded executor in the worker role (08 §5.4, 09 §5), a port
- * of Blnk's detached {@code processReconciliation} goroutine.
+ * of Jblink's detached {@code processReconciliation} goroutine.
  *
  * <ul>
  *   <li>A run recorded on this instance starts right after its transaction commits; every {@code

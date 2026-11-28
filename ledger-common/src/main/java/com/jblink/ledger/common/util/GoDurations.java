@@ -7,8 +7,8 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Go-style durations, as Blnk's API takes them ({@code POST /transactions/recover?threshold=5m}, 05
- * §5): a port of Go {@code time.ParseDuration} and {@code time.Duration.String}. Exact decimal
+ * Go-style durations, as Jblink's API takes them ({@code POST /transactions/recover?threshold=5m},
+ * 05 §5): a port of Go {@code time.ParseDuration} and {@code time.Duration.String}. Exact decimal
  * arithmetic on nanoseconds; Go's overflow bound (about 290 years) is enforced.
  */
 public final class GoDurations {

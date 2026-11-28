@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Replaces Boot's {@code BasicErrorController}: failures that never reach Spring MVC (an exception
  * thrown by a servlet filter, a status set by the container) are dispatched to {@code /error} and
- * answered in the same Blnk envelope as everything else (06 §1).
+ * answered in the same Jblink envelope as everything else (06 §1).
  */
 @RestController
 public class LedgerErrorController implements ErrorController {
@@ -53,7 +53,7 @@ public class LedgerErrorController implements ErrorController {
     return switch (value) {
       case 401 -> ErrorCode.AUTH_MISSING_API_KEY;
       case 403 -> ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS;
-      // Gin, and so Blnk, answers an unknown method on a known path with 404.
+      // Gin, and so Jblink, answers an unknown method on a known path with 404.
       case 404, 405 -> ErrorCode.GEN_NOT_FOUND;
       case 413 -> ErrorCode.GEN_PAYLOAD_TOO_LARGE;
       case 429 -> ErrorCode.GEN_RATE_LIMITED;

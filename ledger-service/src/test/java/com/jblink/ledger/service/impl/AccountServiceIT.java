@@ -51,8 +51,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * 05 §8, 08 §8, D-7, D-10 against PostgreSQL. Ports Blnk {@code account_test.go} (scenario names in
- * the comments); the generator is a stub here (the HTTP adapter has its own WireMock test).
+ * 05 §8, 08 §8, D-7, D-10 against PostgreSQL. Ports Jblink {@code account_test.go} (scenario names
+ * in the comments); the generator is a stub here (the HTTP adapter has its own WireMock test).
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
@@ -245,7 +245,7 @@ class AccountServiceIT {
   // TestCreateAccountWithExternalGenerator
   @Test
   void aMissingNumberOrBankNameComesFromTheGeneratorOutsideTheTransaction() {
-    generator.answer(() -> new AccountNumberGenerator.Generated("7000000001", "Blnk Bank"));
+    generator.answer(() -> new AccountNumberGenerator.Generated("7000000001", "Jblink Bank"));
 
     Account created =
         as(() ->
@@ -253,7 +253,7 @@ class AccountServiceIT {
                 new NewAccount(null, ledger, person, "USD", null, null, null, Map.of())));
 
     assertThat(created.number()).isEqualTo("7000000001");
-    assertThat(created.bankName()).isEqualTo("Blnk Bank");
+    assertThat(created.bankName()).isEqualTo("Jblink Bank");
     assertThat(generator.calls.get()).isEqualTo(1);
     assertThat(generator.inTransaction).isFalse();
 
@@ -262,7 +262,7 @@ class AccountServiceIT {
             accounts.create(
                 new NewAccount(null, ledger, person, "USD", null, "7000000002", null, Map.of())));
     assertThat(onlyBank.number()).isEqualTo("7000000002");
-    assertThat(onlyBank.bankName()).isEqualTo("Blnk Bank");
+    assertThat(onlyBank.bankName()).isEqualTo("Jblink Bank");
   }
 
   @Test

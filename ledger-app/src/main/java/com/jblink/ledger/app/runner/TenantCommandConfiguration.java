@@ -22,9 +22,10 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Tenant start-up work (09 §1.1, §5): the bootstrap default tenant ({@code
- * ledger.tenancy.bootstrap.master-key}, from {@code BLNK_SERVER_SECRET_KEY}) when serving, and the
- * {@code --ledger.command=create-tenant --name=<name> [--master-key-out=<file>]} command. Master
- * keys are never logged: the CLI writes the key to the file (mode 600) or, without one, to stdout.
+ * ledger.tenancy.bootstrap.master-key}, from {@code JBLINK_SERVER_SECRET_KEY}) when serving, and
+ * the {@code --ledger.command=create-tenant --name=<name> [--master-key-out=<file>]} command.
+ * Master keys are never logged: the CLI writes the key to the file (mode 600) or, without one, to
+ * stdout.
  */
 @Configuration(proxyBeanMethods = false)
 public class TenantCommandConfiguration {
@@ -44,7 +45,7 @@ public class TenantCommandConfiguration {
           .ifPresent(created -> {
             String id = created.tenant().tenantId();
             log.info(
-                "Created the default tenant {}; its master key is mk_{}_<BLNK_SERVER_SECRET_KEY>",
+                "Created the default tenant {}; its master key is mk_{}_<JBLINK_SERVER_SECRET_KEY>",
                 id,
                 id);
           });

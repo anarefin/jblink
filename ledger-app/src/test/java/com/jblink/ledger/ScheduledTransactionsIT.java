@@ -127,7 +127,7 @@ class ScheduledTransactionsIT {
     assertThat(delayedHolds(parentId)).isFalse();
   }
 
-  // Blnk TestEnqueue_ScheduledTransactionIsScheduledAtScheduledFor, the past case: already due at
+  // Jblink TestEnqueue_ScheduledTransactionIsScheduledAtScheduledFor, the past case: already due at
   // acceptance, so the mover's next tick hands it on.
   @Test
   void aScheduledForInThePastIsDueOnTheNextTick() {
@@ -272,6 +272,6 @@ class ScheduledTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

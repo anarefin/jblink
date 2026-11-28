@@ -7,8 +7,8 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
 /**
- * Ports Blnk {@code model/chain_test.go} ({@code TestComputeChainHash}). The expected hashes were
- * produced by Blnk's {@code ComputeChainHash} algorithm ({@code model/chain.go:53}) run in Go, so
+ * Ports Jblink {@code model/chain_test.go} ({@code TestComputeChainHash}). The expected hashes were
+ * produced by Jblink's {@code ComputeChainHash} algorithm ({@code model/chain.go:53}) run in Go, so
  * the byte format ({@code |} separators, empty strings for NULL, RFC 3339 nano UTC) is pinned.
  */
 class ChainHashTest {
@@ -24,7 +24,7 @@ class ChainHashTest {
   }
 
   @Test
-  void matchesBlnkVectorFromGenesis() {
+  void matchesJblinkVectorFromGenesis() {
     assertThat(ChainHash.compute(ChainHash.GENESIS, ROW))
         .isEqualTo("52d9d82497b0850917fc358c57edef9c6aef97ce749e3f093404ebe6e855cd8e");
   }

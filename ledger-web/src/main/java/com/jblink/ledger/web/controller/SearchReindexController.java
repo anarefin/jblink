@@ -26,7 +26,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code POST /search/reindex} and {@code GET /search/reindex} (05 §10, 08 §4), a port of Blnk
+ * {@code POST /search/reindex} and {@code GET /search/reindex} (05 §10, 08 §4), a port of Jblink
  * {@code api/reindex.go}. A tenant caller reindexes and watches its own tenant; the platform admin,
  * who has no tenant (07 §1), the all-tenants scope. A start answers 202 {@code {message,
  * progress}}, or 409 {@code SRCH_REINDEX_IN_PROGRESS} with the running job's {@code progress}; the
@@ -106,7 +106,7 @@ public class SearchReindexController {
 
   /**
    * {@code batch_size}, or 0 (the default, 1000) when it cannot be used. User ruling of the 26–40
-   * review, Blnk's lenient behaviour ({@code api/search_api_test.go:87}): a missing, malformed or
+   * review, Jblink's lenient behaviour ({@code api/search_api_test.go:87}): a missing, malformed or
    * non-object body, and a {@code batch_size} that is not an integer from 1 to {@value
    * SearchReindexService#MAX_BATCH_SIZE}, all fall back to the default and the reindex starts
    * (202). The server clamps again to 1–1000 ({@code SearchReindexer.begin}, {@code

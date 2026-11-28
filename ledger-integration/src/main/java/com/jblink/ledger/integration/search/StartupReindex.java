@@ -7,10 +7,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * Fills a fresh Typesense once at start-up (08 §4; Blnk {@code TryReindexIfNeeded}): on the leader,
- * the instance whose {@link SearchSchemaBootstrap} migrated the collections, and only when every
- * collection is empty while Postgres has rows. It runs the all-tenants reindex in the background,
- * so start-up never waits for it.
+ * Fills a fresh Typesense once at start-up (08 §4; Jblink {@code TryReindexIfNeeded}): on the
+ * leader, the instance whose {@link SearchSchemaBootstrap} migrated the collections, and only when
+ * every collection is empty while Postgres has rows. It runs the all-tenants reindex in the
+ * background, so start-up never waits for it.
  */
 public class StartupReindex implements SmartLifecycle {
 

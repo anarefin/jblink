@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * 08 §3, 01 §3.5: conditions compare {@code balance.<field>} with {@code precise_value} as exact
- * integers; {@code precise_value = round_half_up(value × precision)} (AM-8). Ports Blnk's {@code
+ * integers; {@code precise_value = round_half_up(value × precision)} (AM-8). Ports Jblink's {@code
  * TestCheckCondition*} and {@code MonitorPreciseValue} cases.
  */
 class MonitorConditionsTest {

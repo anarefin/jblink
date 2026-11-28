@@ -1,4 +1,4 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.jblink.ledger.app.config.BlnkEnvironmentPostProcessor,\
+com.jblink.ledger.app.config.JblinkEnvironmentPostProcessor,\
 com.jblink.ledger.app.config.CommandModeEnvironmentPostProcessor,\
 com.jblink.ledger.app.observability.ReadinessGroupEnvironmentPostProcessor

@@ -76,7 +76,7 @@ public final class TransactionMapper {
   }
 
   /**
-   * 05 §6.2 and Blnk {@code transformTransaction} ({@code api/transactions.go:45}): {@code
+   * 05 §6.2 and Jblink {@code transformTransaction} ({@code api/transactions.go:45}): {@code
    * meta_data.inflight} is lifted into the top-level field and removed from {@code meta_data}; an
    * empty {@code meta_data} is then omitted.
    */

@@ -12,7 +12,7 @@ import net.jqwik.api.constraints.Size;
 import org.junit.jupiter.api.Test;
 
 /**
- * 03 §4 step 8 and BAL-1..3. Ports Blnk {@code model/model_test.go TestUpdateBalances}, {@code
+ * 03 §4 step 8 and BAL-1..3. Ports Jblink {@code model/model_test.go TestUpdateBalances}, {@code
  * TestUpdateBalances_CreditEqualsDebit} and {@code precision_edge_test.go
  * TestUpdateBalances_Conservation}.
  */

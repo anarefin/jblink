@@ -37,7 +37,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * Ticket 33 end to end against a real Typesense 30.2 (the compose {@code search} profile's image):
  * committed ledgers, balances and transactions reach Typesense through the outbox and {@code
  * ledger:q:index} (08 §4, D-2), metadata updates refresh them, the search API passes Typesense's
- * answer through (05 §10; Blnk {@code api/search_api_test.go}), and no search of one tenant ever
+ * answer through (05 §10; Jblink {@code api/search_api_test.go}), and no search of one tenant ever
  * returns another tenant's documents, however its {@code filter_by} is written (10 §5 phase 7).
  */
 @SpringBootTest(
@@ -217,10 +217,10 @@ class SearchIT {
                 .isEqualTo("fx"));
   }
 
-  // Blnk TestSearchWithTypesense with its request bodies: 201 for a search, 200 for multi-search,
+  // Jblink TestSearchWithTypesense with its request bodies: 201 for a search, 200 for multi-search,
   // Typesense's response shape passed through.
   @Test
-  void theSearchContractMatchesBlnk() {
+  void theSearchContractMatchesJblink() {
     String name = "contract-" + UUID.randomUUID();
     createLedger(master, name);
     awaitOneHit(master, "ledgers", Map.of("q", name, "query_by", "name"));
@@ -303,7 +303,7 @@ class SearchIT {
   private void forbidden(String key, String path, Map<String, Object> body) {
     given()
         .port(port)
-        .header("X-Blnk-Key", key)
+        .header("X-Jblink-Key", key)
         .contentType(ContentType.JSON)
         .body(body)
         .post(path)
@@ -315,7 +315,7 @@ class SearchIT {
   private void status(String key, String path, Map<String, Object> body, int status) {
     given()
         .port(port)
-        .header("X-Blnk-Key", key)
+        .header("X-Jblink-Key", key)
         .contentType(ContentType.JSON)
         .body(body)
         .post(path)
@@ -487,7 +487,7 @@ class SearchIT {
   }
 
   private static String fixture(String name, String ledgerName) {
-    try (InputStream in = SearchIT.class.getResourceAsStream("/fixtures/blnk/search/" + name)) {
+    try (InputStream in = SearchIT.class.getResourceAsStream("/fixtures/jblink/search/" + name)) {
       if (in == null) {
         throw new IllegalStateException("missing fixture " + name);
       }
@@ -499,6 +499,6 @@ class SearchIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 }

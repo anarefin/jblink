@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * The reads behind bulk rollback (03 §11 BK-4; Blnk {@code GetRefundableTransactionsByParentID},
+ * The reads behind bulk rollback (03 §11 BK-4; Jblink {@code GetRefundableTransactionsByParentID},
  * {@code GetInflightTransactionsByParentID}), as native SQL under RLS, matched on the server-set
  * {@code parent_transaction} column only: every item of a batch, in request order, with the status
  * of its queue copy when the item was queued.

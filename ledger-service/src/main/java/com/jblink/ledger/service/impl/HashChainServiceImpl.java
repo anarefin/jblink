@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The bound tenant's hash chain (03 §13; Blnk {@code ChainPendingTransactions}, {@code
+ * The bound tenant's hash chain (03 §13; Jblink {@code ChainPendingTransactions}, {@code
  * VerifyChain}). A sealing batch locks the tenant's {@code chain_state} row {@code FOR UPDATE}, so
  * a second sealer of the same tenant waits and then reads the advanced head: two sealers never
  * assign the same {@code chain_seq} (also guarded by the unique {@code (tenant_id, chain_seq)}

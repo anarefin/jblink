@@ -11,7 +11,7 @@ import java.util.Set;
  * One side of a reconciliation comparison (08 §5.3): a single external or internal transaction, or
  * a group of them. A group's amount is the sum, its date the earliest, its currency the one
  * currency of every member or {@value #MIXED}, and its descriptions and references every member's
- * (Blnk {@code matchesGroup}, which joins them with {@code " | "}).
+ * (Jblink {@code matchesGroup}, which joins them with {@code " | "}).
  *
  * @param amount major units, exact
  * @param memberIds the transaction ids this item stands for, in order

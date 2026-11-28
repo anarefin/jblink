@@ -78,7 +78,7 @@ public final class TenantBindingFilter extends OncePerRequestFilter {
         || BACKUP_PATHS.contains(path);
   }
 
-  /** The platform-admin backup endpoints outside {@code /admin} (08 §9, Blnk parity). */
+  /** The platform-admin backup endpoints outside {@code /admin} (08 §9, Jblink parity). */
   public static final java.util.Set<String> BACKUP_PATHS =
       java.util.Set.of("/backup", "/backup-s3");
 }

@@ -53,7 +53,7 @@ import org.springframework.context.annotation.Import;
 /**
  * {@link DryRunService} against PostgreSQL (03 §10): each preview agrees with what the real path
  * does, and leaves the tenant's transaction, outbox and balance rows (and balance versions) as they
- * were. Ports Blnk {@code transaction_dryrun_test.go}. Amounts are at precision 100.
+ * were. Ports Jblink {@code transaction_dryrun_test.go}. Amounts are at precision 100.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

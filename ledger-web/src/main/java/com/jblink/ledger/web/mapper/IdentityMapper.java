@@ -72,7 +72,7 @@ public final class IdentityMapper {
     return value == null ? "" : value;
   }
 
-  /** Go's zero time (Blnk's unset {@code dob}) and an empty string both mean no date. */
+  /** Go's zero time (Jblink's unset {@code dob}) and an empty string both mean no date. */
   private static @Nullable LocalDate dob(@Nullable String raw) {
     if (raw == null || raw.isBlank()) {
       return null;

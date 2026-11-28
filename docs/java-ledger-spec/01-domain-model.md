@@ -4,7 +4,7 @@
 
 | Rule | Detail |
 |---|---|
-| ID-1 | Public IDs have the form `<prefix>_<uuid>`. Blnk uses UUIDv4 (`model/model.go:54`). This service **SHOULD** use **UUIDv7**, which sorts by time and indexes better. Clients MUST treat IDs as opaque strings, so the format stays compatible |
+| ID-1 | Public IDs have the form `<prefix>_<uuid>`. Jblink uses UUIDv4 (`model/model.go:54`). This service **SHOULD** use **UUIDv7**, which sorts by time and indexes better. Clients MUST treat IDs as opaque strings, so the format stays compatible |
 | ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity), `acc` (account), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `api_key` (API key), `hook`, `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
 | ID-3 | The system ledger has the fixed ID `general_ledger_id`. It is seeded per tenant (see 02 §3) |
 | ID-4 | The metadata endpoint finds the entity type from the ID prefix: `txn_`/`bulk_` → transactions, `ldg_` → ledgers, `bln_` → balances, `idt_` → identities (`metadata.go:71`) |
@@ -21,7 +21,7 @@ Java: `final class Ids { static String newId(IdPrefix p) }`, with `enum IdPrefix
 | AM-3 | Input is either `amount` (a decimal) or `precise_amount` (an integer). Exactly one must be sent |
 | AM-4 | Given `amount`: `precise_amount = round_half_away_from_zero(amount × precision)`, computed with `BigDecimal` (`RoundingMode.HALF_UP`, which rounds away from zero for positives) (`model/model.go:429-450`) |
 | AM-5 | Given `precise_amount`: `amount = precise_amount / precision`, as an exact decimal. The output field `amount_string` carries the exact decimal string (`model/model.go:408`) |
-| AM-6 | `amount` is limited to **15 significant digits**, for compatibility with Blnk's float64 input (`api/model/model.go:312-380`). Jackson MUST be configured with `USE_BIG_DECIMAL_FOR_FLOATS` and `WRITE_BIGDECIMAL_AS_PLAIN`, so that `amount` never passes through `double` |
+| AM-6 | `amount` is limited to **15 significant digits**, for compatibility with Jblink's float64 input (`api/model/model.go:312-380`). Jackson MUST be configured with `USE_BIG_DECIMAL_FOR_FLOATS` and `WRITE_BIGDECIMAL_AS_PLAIN`, so that `amount` never passes through `double` |
 | AM-7 | Amounts MUST be > 0 for new transactions. Negative values are rejected with `TXN_INVALID_AMOUNT` |
 | AM-8 | `overdraft_limit` is a decimal in major units. It is converted to minor units with `round(limit × precision)` using decimal arithmetic (`model/model.go:196-200`) |
 
@@ -148,4 +148,4 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 - Model entities as Java `record`s (immutable) wherever possible. The domain `Balance` is a mutable aggregate inside one unit of work only, with `apply(Transaction)`, `commitInflight(...)` and `voidInflight(...)` methods that enforce BAL-1 to BAL-3.
 - Model statuses and enums as Java `enum`s with a `@JsonValue` wire value.
 - Keep API DTOs (records in `..api.dto`) separate from domain types. Map between them with MapStruct or hand-written mappers.
-- Use a global Jackson `SNAKE_CASE` naming strategy. Map `null` fields to Blnk's `omitempty` behaviour with `@JsonInclude(NON_EMPTY)` where Blnk uses `omitempty` (see 05 §1).
+- Use a global Jackson `SNAKE_CASE` naming strategy. Map `null` fields to Jblink's `omitempty` behaviour with `@JsonInclude(NON_EMPTY)` where Jblink uses `omitempty` (see 05 §1).

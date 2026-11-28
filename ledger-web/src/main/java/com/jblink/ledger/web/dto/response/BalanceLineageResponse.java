@@ -3,14 +3,16 @@ package com.jblink.ledger.web.dto.response;
 import java.math.BigInteger;
 import java.util.List;
 
-/** {@code GET /balances/{id}/lineage} (05 §3; Blnk {@code BalanceLineage}, in its field order). */
+/**
+ * {@code GET /balances/{id}/lineage} (05 §3; Jblink {@code BalanceLineage}, in its field order).
+ */
 public record BalanceLineageResponse(
     String balanceId,
     BigInteger totalWithLineage,
     String aggregateBalanceId,
     List<Provider> providers) {
 
-  /** Blnk {@code ProviderBreakdown}. */
+  /** Jblink {@code ProviderBreakdown}. */
   public record Provider(
       String provider,
       BigInteger amount,

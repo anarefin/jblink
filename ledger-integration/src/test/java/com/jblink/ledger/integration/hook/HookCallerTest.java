@@ -33,7 +33,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.web.client.RestClient;
 
 /**
- * The hook HTTP call (08 §2; ticket 27). Ports Blnk {@code internal/hooks/client_test.go
+ * The hook HTTP call (08 §2; ticket 27). Ports Jblink {@code internal/hooks/client_test.go
  * TestExecuteHookSignature} ("signs with the configured secret", "sends no signature without a
  * secret"), plus the per-hook timeout and the {@code success} rule.
  */

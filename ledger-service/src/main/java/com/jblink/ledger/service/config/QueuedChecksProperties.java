@@ -5,8 +5,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * {@code ledger.transaction.enable-queued-checks} (09 §1.1, {@code
- * BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS}), bound apart from {@link TransactionProperties} under the
- * same prefix.
+ * JBLINK_TRANSACTION_ENABLE_QUEUED_CHECKS}), bound apart from {@link TransactionProperties} under
+ * the same prefix.
  *
  * @param enableQueuedChecks the worker's funds check also subtracts the source's other queued
  *     debits (03 §6). A tenant's {@code settings.enable_queued_checks} overrides it. The sync path

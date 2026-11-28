@@ -40,7 +40,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Ticket 04 over HTTP against PostgreSQL and Redis (07 §4.3, 05 §12). Ports Blnk {@code
+ * Ticket 04 over HTTP against PostgreSQL and Redis (07 §4.3, 05 §12). Ports Jblink {@code
  * api/apikeys_http_test.go} and the API-key cases of {@code api/middleware/auth_test.go}.
  */
 @SpringBootTest(
@@ -198,7 +198,7 @@ class ApiKeysIT {
 
   // auth_test.go: Invalid / Expired / Revoked API key, Insufficient permissions
   @Test
-  void badKeysGetBlnkStyleAuthErrors() {
+  void badKeysGetJblinkStyleAuthErrors() {
     String expired = newKey(owner, List.of("ledgers:read"));
     superuser(
         "UPDATE ledger.api_keys SET expires_at = now() - interval '5 seconds'"
@@ -353,7 +353,7 @@ class ApiKeysIT {
   }
 
   private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static @Nullable String superuser(String sql, String arg) {

@@ -13,7 +13,7 @@ public interface QueueBackpressure {
   /** The {@code queue} tag of a refusal: the transaction partition streams. */
   String QUEUE_TAG = "ledger:q:txn";
 
-  /** Blnk's {@code ErrQueueBackpressure} message. */
+  /** Jblink's {@code ErrQueueBackpressure} message. */
   String MESSAGE = "queue backpressure: redis memory or pending task limit reached";
 
   /**

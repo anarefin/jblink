@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Accounts (05 §8), a port of Blnk {@code api/accounts.go}.
+ * Accounts (05 §8), a port of Jblink {@code api/accounts.go}.
  *
  * <p>Besides the {@code accounts} scope (checked by the scope matrix), an API key needs the scope
  * of every other resource a request touches (07 §5): creating without a {@code balance_id} creates
@@ -40,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * identities:read}); each {@code include} embeds another resource ({@code balances:read}, {@code
  * identities:read}, {@code ledgers:read}); linking an existing {@code balance_id}, {@code
  * ledger_id} or {@code identity_id} needs that resource's read scope (item 15, security over
- * parity: Blnk asks only {@code accounts:write}). A {@code :write} scope also grants the read, as
+ * parity: Jblink asks only {@code accounts:write}). A {@code :write} scope also grants the read, as
  * on the {@code /filter} read queries. The master key and other callers pass, as everywhere.
  */
 @RestController
@@ -48,7 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/accounts")
 public class AccountController {
 
-  /** Blnk {@code GetAllAccounts}: 20 per page unless {@code limit} says otherwise. */
+  /** Jblink {@code GetAllAccounts}: 20 per page unless {@code limit} says otherwise. */
   static final int DEFAULT_LIMIT = 20;
 
   private final AccountService accounts;

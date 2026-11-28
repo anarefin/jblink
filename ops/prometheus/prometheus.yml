@@ -1,6 +1,6 @@
 # Prometheus for `docker compose --profile monitoring` (09 §5). The ledger's /metrics needs
 # `Authorization: Bearer <ledger.security.metrics-bearer-token>` (07 §7); compose mounts the token
-# (BLNK_METRICS_BEARER_TOKEN) at /etc/prometheus/metrics-token.
+# (JBLINK_METRICS_BEARER_TOKEN) at /etc/prometheus/metrics-token.
 global:
   scrape_interval: 15s
 

@@ -48,9 +48,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 
 /**
- * Stuck-transaction recovery against PostgreSQL (04 §6; Blnk {@code queue_recovery_test.go}, {@code
- * queue_recovery_zero_amount_test.go}) and the tenant enqueue quota (07 §3). No worker runs, so
- * accepted transactions stay QUEUED until recovery replays them; the clock is moved past the
+ * Stuck-transaction recovery against PostgreSQL (04 §6; Jblink {@code queue_recovery_test.go},
+ * {@code queue_recovery_zero_amount_test.go}) and the tenant enqueue quota (07 §3). No worker runs,
+ * so accepted transactions stay QUEUED until recovery replays them; the clock is moved past the
  * threshold instead of backdating rows.
  */
 @SpringBootTest(
@@ -156,11 +156,11 @@ class QueueRecoveryIT {
     Transaction copy = as(() -> queries.getByReference(parent.reference() + "_q"));
     assertThat(copy.status()).isEqualTo(TransactionStatus.REJECTED);
     assertThat(copy.metaData())
-        .containsEntry("blnk_rejection_reason", "transaction exceeds overdraft limit");
+        .containsEntry("jblink_rejection_reason", "transaction exceeds overdraft limit");
     assertThat(as(() -> balances.get(src, false)).balance()).isZero();
   }
 
-  // Insufficient funds is not a recovery rejection (Blnk): the parent stays QUEUED and counts the
+  // Insufficient funds is not a recovery rejection (Jblink): the parent stays QUEUED and counts the
   // attempt, and is rejected once the attempts run out.
   @Test
   void aFailingReplayStaysQueuedUntilItsAttemptsRunOut() {
@@ -180,7 +180,7 @@ class QueueRecoveryIT {
 
     assertThat(last.rejected()).isEqualTo(1);
     assertThat(as(() -> queries.getByReference(parent.reference() + "_q")).metaData())
-        .containsEntry("blnk_rejection_reason", "exceeded max queued recovery attempts");
+        .containsEntry("jblink_rejection_reason", "exceeded max queued recovery attempts");
   }
 
   // TestQueueTransaction_RejectsZeroAmount: a zero amount is refused before anything is queued.

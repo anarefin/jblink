@@ -45,7 +45,7 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
- * {@code POST /{entity-id}/metadata} against PostgreSQL (05 §9; D-9; TXN-1). Ports Blnk {@code
+ * {@code POST /{entity-id}/metadata} against PostgreSQL (05 §9; D-9; TXN-1). Ports Jblink {@code
  * metadata_test.go} ({@code TestMergeMetadata}, {@code TestMergeMetadataDoesNotMutateInputs},
  * {@code TestUpdateMetadata_TransactionIgnoresOverdraftLimit}, {@code
  * TestUpdateMetadata_SequentialUpdatesPreserveEachCommit}, {@code
@@ -145,7 +145,7 @@ class MetadataServiceIT {
         .hasMessageContaining("immutable");
   }
 
-  // Blnk UpdateTransactionMetadata: the rows whose parent it is take the patch too.
+  // Jblink UpdateTransactionMetadata: the rows whose parent it is take the patch too.
   @Test
   void childRowsOfATransactionAreMergedToo() throws SQLException {
     Transaction parent = transaction(Map.of());

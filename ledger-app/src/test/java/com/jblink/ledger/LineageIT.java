@@ -36,12 +36,12 @@ import org.springframework.test.annotation.DirtiesContext;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Ticket 37 end to end (08 §6; 10 §4, §5 phase 9), api and worker in one process. Ports Blnk {@code
- * lineage_integration_test.go} ({@code TestLineageFullFlow}, {@code TestLineageToLineageTransfer},
- * {@code TestLineageAllocationStrategies}) and the debit flows of {@code lineage_test.go}, observed
- * through the public API: the shadow balances {@code @{provider}_{identity}_lineage}, the derived
- * transactions by reference, and {@code BLNK_FUND_ALLOCATION} on the original. Amounts are minor
- * units at precision 100.
+ * Ticket 37 end to end (08 §6; 10 §4, §5 phase 9), api and worker in one process. Ports Jblink
+ * {@code lineage_integration_test.go} ({@code TestLineageFullFlow}, {@code
+ * TestLineageToLineageTransfer}, {@code TestLineageAllocationStrategies}) and the debit flows of
+ * {@code lineage_test.go}, observed through the public API: the shadow balances
+ * {@code @{provider}_{identity}_lineage}, the derived transactions by reference, and {@code
+ * JBLINK_FUND_ALLOCATION} on the original. Amounts are minor units at precision 100.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -231,7 +231,7 @@ class LineageIT {
     String creditRef = "q_dep_" + UUID.randomUUID();
     Map<String, Object> credit = transfer(creditRef, "@world", alice.balanceId(), 40);
     credit.put("skip_queue", false);
-    credit.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "stripe"));
+    credit.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", "stripe"));
     as().body(credit).post("/transactions").then().statusCode(201);
     String creditCopy = settled(creditRef + "_q").getString("transaction_id");
     byReference(creditRef + "_q_shadow_stripe");
@@ -261,7 +261,7 @@ class LineageIT {
         List.of(
             Map.of("identifier", a.balanceId(), "distribution", "60%"),
             Map.of("identifier", b.balanceId(), "distribution", "left")));
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "stripe"));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", "stripe"));
     as().body(body).post("/transactions").then().statusCode(201);
 
     assertThat(byReference(reference + "_1_shadow_stripe").getInt("precise_amount"))
@@ -280,7 +280,7 @@ class LineageIT {
     deposit(sender, "stripe", 50);
     String reference = "fake_" + UUID.randomUUID();
     Map<String, Object> body = transfer(reference, sender.balanceId(), receiver.balanceId(), 10);
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "paypal"));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", "paypal"));
     String id =
         as().body(body)
             .post("/transactions")
@@ -304,7 +304,7 @@ class LineageIT {
     deposit(sender, "stripe", 50);
     String reference = "both_" + UUID.randomUUID();
     Map<String, Object> body = transfer(reference, sender.balanceId(), receiver.balanceId(), 20);
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "stripe"));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", "stripe"));
     String id =
         as().body(body)
             .post("/transactions")
@@ -368,7 +368,7 @@ class LineageIT {
                 .then()
                 .extract()
                 .jsonPath()
-                .getList("meta_data.BLNK_FUND_ALLOCATION"))
+                .getList("meta_data.JBLINK_FUND_ALLOCATION"))
         .isNull();
     assertThat(available(alice, "stripe")).isEqualTo(5000);
   }
@@ -377,7 +377,7 @@ class LineageIT {
   @Test
   void lineageMetadataIsServerOwned() {
     Map<String, Object> reserved = new HashMap<>();
-    reserved.put("BLNK_FUND_ALLOCATION", List.of(Map.of("provider", "stripe", "amount", 1)));
+    reserved.put("JBLINK_FUND_ALLOCATION", List.of(Map.of("provider", "stripe", "amount", 1)));
     reserved.put("_shadow_for", "txn_forged");
     reserved.put("_provider", "stripe");
     reserved.put("_lineage_type", "release");
@@ -395,21 +395,21 @@ class LineageIT {
     JsonPath stored = as().get("/transactions/" + id).then().extract().jsonPath();
     assertThat(stored.getMap("meta_data"))
         .containsEntry("note", "kept")
-        .doesNotContainKeys("BLNK_FUND_ALLOCATION", "_shadow_for", "_provider", "_lineage_type");
+        .doesNotContainKeys("JBLINK_FUND_ALLOCATION", "_shadow_for", "_provider", "_lineage_type");
 
     as().body(Map.of("meta_data", reserved)).post("/" + id + "/metadata").then().statusCode(200);
     assertThat(as().get("/transactions/" + id).then().extract().jsonPath().getMap("meta_data"))
-        .doesNotContainKeys("BLNK_FUND_ALLOCATION", "_shadow_for", "_provider", "_lineage_type");
+        .doesNotContainKeys("JBLINK_FUND_ALLOCATION", "_shadow_for", "_provider", "_lineage_type");
   }
 
   // Provider names are short and plain, since they become references and indicators.
   @Test
   void aProviderNameOutsideTheAllowedCharsetIsRefused() {
     Map<String, Object> body = transfer("bad_" + UUID.randomUUID(), "@world", merchant, 1);
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "stripe/../x"));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", "stripe/../x"));
     as().body(body).post("/transactions").then().statusCode(400);
     body.put("reference", "bad_" + UUID.randomUUID());
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", "p".repeat(65)));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", "p".repeat(65)));
     as().body(body).post("/transactions").then().statusCode(400);
   }
 
@@ -459,7 +459,7 @@ class LineageIT {
   private String deposit(Tracked to, String provider, long amount) {
     String reference = provider + "_dep_" + UUID.randomUUID();
     Map<String, Object> body = transfer(reference, "@world", to.balanceId(), amount);
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", provider));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", provider));
     String id =
         as().body(body)
             .post("/transactions")
@@ -495,7 +495,7 @@ class LineageIT {
     return body;
   }
 
-  /** The original's {@code BLNK_FUND_ALLOCATION}, once recorded, as (provider, amount) pairs. */
+  /** The original's {@code JBLINK_FUND_ALLOCATION}, once recorded, as (provider, amount) pairs. */
   private List<Map.Entry<String, Long>> allocation(String transactionId) {
     List<Map<String, Object>> recorded =
         await()
@@ -507,7 +507,7 @@ class LineageIT {
                         .statusCode(200)
                         .extract()
                         .jsonPath()
-                        .<Map<String, Object>>getList("meta_data.BLNK_FUND_ALLOCATION"),
+                        .<Map<String, Object>>getList("meta_data.JBLINK_FUND_ALLOCATION"),
                 list -> list != null && !list.isEmpty());
     List<Map.Entry<String, Long>> result = new ArrayList<>();
     for (Map<String, Object> e : recorded) {
@@ -640,7 +640,7 @@ class LineageIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 
   private static List<String> query(String sql, String... params) {

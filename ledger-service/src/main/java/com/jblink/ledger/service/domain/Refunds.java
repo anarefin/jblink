@@ -16,7 +16,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Refund rules (03 §8; Blnk {@code prepareRefundTransaction}, {@code model.RefundReference}): the
+ * Refund rules (03 §8; Jblink {@code prepareRefundTransaction}, {@code model.RefundReference}): the
  * reference, the serialization lock, which statuses are refundable, and the request a refund
  * becomes. The refund is then recorded through the normal flow, which rewrites the server-owned
  * flags from its own columns (D-9).
@@ -50,14 +50,14 @@ public final class Refunds {
     return status == TransactionStatus.APPLIED || status == TransactionStatus.VOID;
   }
 
-  /** 409 {@code TXN_ALREADY_REFUNDED} with Blnk's message (06 §4). */
+  /** 409 {@code TXN_ALREADY_REFUNDED} with Jblink's message (06 §4). */
   public static ConflictException alreadyRefunded(String transactionId) {
     return new ConflictException(
         ErrorCode.TXN_ALREADY_REFUNDED,
         "transaction %s has already been refunded".formatted(transactionId));
   }
 
-  /** 400 {@code TXN_INVALID_STATUS_ACTION} (Blnk {@code validateTransactionForRefund}). */
+  /** 400 {@code TXN_INVALID_STATUS_ACTION} (Jblink {@code validateTransactionForRefund}). */
   public static ValidationException invalidStatus(String transactionId, TransactionStatus status) {
     return new ValidationException(
         ErrorCode.TXN_INVALID_STATUS_ACTION,
@@ -66,7 +66,7 @@ public final class Refunds {
   }
 
   /**
-   * The answer to a refund of parent {@code parentId} from what each leg gave (Blnk {@code
+   * The answer to a refund of parent {@code parentId} from what each leg gave (Jblink {@code
    * reconcileRefundBatchResults}). A leg already refunded, or in a status that is never refunded,
    * is skipped. Any other failure is fatal.
    *

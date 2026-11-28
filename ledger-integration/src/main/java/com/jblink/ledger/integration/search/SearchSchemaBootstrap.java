@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * Creates or patches the Typesense collections at start-up (08 §4; Blnk {@code
+ * Creates or patches the Typesense collections at start-up (08 §4; Jblink {@code
  * EnsureCollectionsExist} + {@code MigrateTypeSenseSchema}), on the leader only: the instance that
  * takes {@code ledger:lock:job:search-schema}. It runs on its own thread so start-up never waits
  * for Typesense, with up to {@code schema-attempts} tries and an exponential backoff from {@code
@@ -121,7 +121,7 @@ public class SearchSchemaBootstrap implements SmartLifecycle {
     return false;
   }
 
-  /** Creates every missing collection and patches existing ones (Blnk schema migration). */
+  /** Creates every missing collection and patches existing ones (Jblink schema migration). */
   void migrate() {
     for (String collection : SearchSchemas.CREATION_ORDER) {
       Optional<Map<String, Object>> current = client.retrieveCollection(collection);

@@ -26,11 +26,11 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code POST /search/{collection}} and {@code POST /multi-search} (05 §10), a port of Blnk {@code
- * api/search.go}. Both need {@code search:read} (07 §5) plus the read scope of each collection
- * searched, and pass Typesense's response through: 201 for a search (as Blnk answers), 200 for a
- * multi-search. A body that is not a JSON object is {@code SRCH_QUERY_INVALID}. With search
- * disabled both answer 503 {@code SRCH_FAILED} (08 §4).
+ * {@code POST /search/{collection}} and {@code POST /multi-search} (05 §10), a port of Jblink
+ * {@code api/search.go}. Both need {@code search:read} (07 §5) plus the read scope of each
+ * collection searched, and pass Typesense's response through: 201 for a search (as Jblink answers),
+ * 200 for a multi-search. A body that is not a JSON object is {@code SRCH_QUERY_INVALID}. With
+ * search disabled both answer 503 {@code SRCH_FAILED} (08 §4).
  */
 @RestController
 public class SearchController {
@@ -45,7 +45,7 @@ public class SearchController {
     this.json = json;
   }
 
-  @ApiResponse(responseCode = "201", description = "Typesense search result (Blnk answers 201)")
+  @ApiResponse(responseCode = "201", description = "Typesense search result (Jblink answers 201)")
   @PostMapping("/search/{collection}")
   public ResponseEntity<Object> search(
       @PathVariable String collection,

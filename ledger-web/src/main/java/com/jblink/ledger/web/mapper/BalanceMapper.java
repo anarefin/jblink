@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 /** Balance DTOs to and from service models (hand-written: flat records). */
 public final class BalanceMapper {
 
-  /** Go's zero {@code time.Time}, which Blnk sends for an unset {@code inflight_expires_at}. */
+  /** Go's zero {@code time.Time}, which Jblink sends for an unset {@code inflight_expires_at}. */
   static final Instant GO_ZERO_TIME = Instant.parse("0001-01-01T00:00:00Z");
 
   private static final String DEFAULT_STRATEGY = "FIFO";

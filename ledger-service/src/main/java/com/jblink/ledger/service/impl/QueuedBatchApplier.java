@@ -27,7 +27,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
- * Coalescing (04 §3.5; Blnk {@code TryRecordQueuedTransactionBatch}): a worker that picks up an
+ * Coalescing (04 §3.5; Jblink {@code TryRecordQueuedTransactionBatch}): a worker that picks up an
  * eligible leader also applies its QUEUED siblings with it, under one lock of the union of their
  * balances (sorted) and in one database transaction ({@link QueuedBatchWriter}). It fails open:
  * when there is nothing to coalesce, or any batch-level step fails (locks, a stale version, a

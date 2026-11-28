@@ -15,10 +15,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
- * The default, non-blocking {@link PreTransactionHooks} (D-12, Blnk {@code ExecutePreHooks}): each
- * active {@code PRE_TRANSACTION} hook of the tenant is queued on the {@link HookQueue} with the
- * body rendered once, and the transaction goes on at once. Nothing a hook does, and no failure to
- * look up or queue it, reaches the transaction; failures are logged with ids only.
+ * The default, non-blocking {@link PreTransactionHooks} (D-12, Jblink {@code ExecutePreHooks}):
+ * each active {@code PRE_TRANSACTION} hook of the tenant is queued on the {@link HookQueue} with
+ * the body rendered once, and the transaction goes on at once. Nothing a hook does, and no failure
+ * to look up or queue it, reaches the transaction; failures are logged with ids only.
  */
 @Component
 public class QueuedPreTransactionHooks implements PreTransactionHooks {

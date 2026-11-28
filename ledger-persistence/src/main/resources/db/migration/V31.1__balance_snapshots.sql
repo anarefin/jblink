@@ -1,4 +1,4 @@
--- Ticket 31 (02 §2.9, 03 §12; Blnk sql/1740373196.sql, 1793212597.sql). Runs as ledger_owner.
+-- Ticket 31 (02 §2.9, 03 §12; Jblink sql/1740373196.sql, 1793212597.sql). Runs as ledger_owner.
 -- One snapshot per balance per UTC day; last_tx_seq is ledger.transactions.id (the apply sequence)
 -- of the latest APPLIED row touching the balance when the snapshot was taken.
 CREATE TABLE ledger.balance_snapshots (

@@ -4,7 +4,7 @@ import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.TransactionTask;
 
 /**
- * The partition worker's apply step (04 §3.3; 03 §2, §4; CG-2), a port of Blnk {@code
+ * The partition worker's apply step (04 §3.3; 03 §2, §4; CG-2), a port of Jblink {@code
  * ProcessQueuedTransaction} for one task. The queue module calls it once per stream message and
  * acknowledges according to the outcome.
  */

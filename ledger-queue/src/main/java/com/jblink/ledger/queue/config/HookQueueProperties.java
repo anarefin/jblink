@@ -13,7 +13,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param visibilityTimeout how long a delivered, unacknowledged call stays with its consumer before
  *     another may claim it; above the 60 s maximum hook timeout, so a call never outlives it
  * @param preBlocking reserved for synchronous pre-transaction hooks (D-12); only {@code false}, the
- *     Blnk behaviour, is supported
+ *     Jblink behaviour, is supported
  */
 @ConfigurationProperties("ledger.hooks")
 public record HookQueueProperties(

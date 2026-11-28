@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** A matching rule (05 §11, Blnk {@code model.MatchingRule}). */
+/** A matching rule (05 §11, Jblink {@code model.MatchingRule}). */
 public record MatchingRuleResponse(
     String ruleId,
     Instant createdAt,
@@ -13,7 +13,7 @@ public record MatchingRuleResponse(
     String description,
     List<Criterion> criteria) {
 
-  /** Blnk {@code model.MatchingCriteria}: absent text is {@code ""}, absent drift 0. */
+  /** Jblink {@code model.MatchingCriteria}: absent text is {@code ""}, absent drift 0. */
   public record Criterion(
       String field, String operator, String value, String pattern, BigDecimal allowableDrift) {}
 }

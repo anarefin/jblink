@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /refund-transaction/{id}} (05 §5; 03 §8), a port of Blnk {@code RefundTransaction}
+ * {@code POST /refund-transaction/{id}} (05 §5; 03 §8), a port of Jblink {@code RefundTransaction}
  * ({@code api/transactions.go:242}). The body is optional; without one the refund is queued and
  * inherits the original's description and metadata. Scope: {@code transactions:write} (07 §5).
  */

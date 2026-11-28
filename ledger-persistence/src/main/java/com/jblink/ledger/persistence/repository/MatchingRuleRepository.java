@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * Matching rules (02 §2.13, 05 §11) of the bound tenant, a port of Blnk {@code
+ * Matching rules (02 §2.13, 05 §11) of the bound tenant, a port of Jblink {@code
  * database/reconciliation.go} ({@code RecordMatchingRule}, {@code GetMatchingRule}, {@code
  * UpdateMatchingRule}, {@code DeleteMatchingRule}). Rows of other tenants are invisible under RLS,
  * so they are simply not found.

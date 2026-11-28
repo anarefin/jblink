@@ -5,9 +5,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code GET /transactions/{id}/lineage} (ticket 38; 05 §5, Blnk {@code TransactionLineage}).
+ * {@code GET /transactions/{id}/lineage} (ticket 38; 05 §5, Jblink {@code TransactionLineage}).
  *
- * @param fundAllocation {@code meta_data.BLNK_FUND_ALLOCATION}, {@code null} when not recorded
+ * @param fundAllocation {@code meta_data.JBLINK_FUND_ALLOCATION}, {@code null} when not recorded
  * @param shadowTransactions the rows whose server-owned {@code _shadow_for} is this transaction
  */
 public record TransactionLineage(

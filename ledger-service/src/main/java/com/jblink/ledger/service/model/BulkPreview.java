@@ -3,7 +3,7 @@ package com.jblink.ledger.service.model;
 import java.util.List;
 
 /**
- * The projected effect of a batch evaluated with {@code dry_run} (03 §10; Blnk {@code
+ * The projected effect of a batch evaluated with {@code dry_run} (03 §10; Jblink {@code
  * BulkTransactionPreview}): {@code POST /transactions/bulk} or a bulk inflight action.
  *
  * @param wouldApply every item would apply

@@ -7,7 +7,7 @@ import com.jblink.ledger.service.model.Transaction;
  * the start of executing each transaction, before its balance locks are taken.
  *
  * <p>The default implementation queues each active pre-transaction hook and returns at once, as
- * Blnk does: a hook never blocks, delays or changes the transaction, and a failure to queue is
+ * Jblink does: a hook never blocks, delays or changes the transaction, and a failure to queue is
  * logged only. A later blocking mode ({@code ledger.hooks.pre-blocking=true}, out of scope for now)
  * would implement this interface by calling the hooks synchronously and throwing to reject the
  * transaction when one answers {@code success=false}.

@@ -63,7 +63,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 /**
- * Inflight commit and void against PostgreSQL (03 §7 IF-1..IF-9; 10 §4). Ports Blnk {@code
+ * Inflight commit and void against PostgreSQL (03 §7 IF-1..IF-9; 10 §4). Ports Jblink {@code
  * transaction_test.go} ({@code TestInflightTransactionFlowWithSkipQueue*}, {@code
  * TestTwoInflightTransactionsCommitOneVoidCommitted}, {@code
  * TestInflightTransaction*OvercommitValidation}, {@code TestCommitWorkerFullFlow}, {@code

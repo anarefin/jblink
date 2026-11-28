@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Ticket 38 end to end (08 §6; 05 §3, §5): lineage through inflight holds and the two lineage
- * endpoints. Ports Blnk {@code TestLineageInflightHold}, {@code TestLineageInflightCommit} and
+ * endpoints. Ports Jblink {@code TestLineageInflightHold}, {@code TestLineageInflightCommit} and
  * {@code TestLineageInflightVoid} ({@code lineage_integration_test.go}), {@code
  * TestGetBalanceLineage} ({@code api/balance_api_test.go}) and {@code TestGetTransactionLineage}
  * ({@code api/transaction_query_api_test.go}). Amounts are minor units at precision 100.
@@ -255,7 +255,7 @@ class LineageInflightIT {
   // ------------------------------------------------------------------- endpoints
 
   @Test
-  void balanceLineageMatchesTheBlnkContract() {
+  void balanceLineageMatchesTheJblinkContract() {
     Tracked alice = tracked("FIFO");
     deposit(alice, "stripe", 100);
 
@@ -281,7 +281,7 @@ class LineageInflightIT {
   }
 
   @Test
-  void transactionLineageMatchesTheBlnkContract() {
+  void transactionLineageMatchesTheJblinkContract() {
     Tracked alice = tracked("FIFO");
     deposit(alice, "stripe", 100);
     String payment = pay(alice.balanceId(), merchant, 30);
@@ -349,13 +349,13 @@ class LineageInflightIT {
     Map<String, String> other = TestTenants.create(port, PLATFORM_KEY);
     given()
         .port(port)
-        .header("X-Blnk-Key", other.get("master_key"))
+        .header("X-Jblink-Key", other.get("master_key"))
         .get("/balances/" + alice.balanceId() + "/lineage")
         .then()
         .statusCode(404);
     given()
         .port(port)
-        .header("X-Blnk-Key", other.get("master_key"))
+        .header("X-Jblink-Key", other.get("master_key"))
         .get("/transactions/" + credit + "/lineage")
         .then()
         .statusCode(404);
@@ -406,7 +406,7 @@ class LineageInflightIT {
   private String deposit(Tracked to, String provider, long amount) {
     String reference = provider + "_dep_" + UUID.randomUUID();
     Map<String, Object> body = transfer(reference, "@world", to.balanceId(), amount);
-    body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", provider));
+    body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", provider));
     String id =
         as().body(body)
             .post("/transactions")
@@ -426,7 +426,7 @@ class LineageInflightIT {
     Map<String, Object> body = transfer("hold_" + UUID.randomUUID(), source, destination, amount);
     body.put("inflight", true);
     if (provider != null) {
-      body.put("meta_data", Map.of("BLNK_LINEAGE_PROVIDER", provider));
+      body.put("meta_data", Map.of("JBLINK_LINEAGE_PROVIDER", provider));
     }
     return as().body(body)
         .post("/transactions")
@@ -605,7 +605,7 @@ class LineageInflightIT {
   @SuppressWarnings("unchecked")
   private static Map<String, Object> fixture(String name) {
     try (InputStream in =
-        LineageInflightIT.class.getResourceAsStream("/fixtures/blnk/lineage/" + name)) {
+        LineageInflightIT.class.getResourceAsStream("/fixtures/jblink/lineage/" + name)) {
       if (in == null) {
         throw new IllegalStateException("missing fixture " + name);
       }
@@ -620,7 +620,7 @@ class LineageInflightIT {
   }
 
   private RequestSpecification with(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 
   private static void execute(String sql) {

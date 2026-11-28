@@ -4,9 +4,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The {@code POST /{entity}/filter} body shared by every filterable entity (05 §13.2, Blnk {@code
+ * The {@code POST /{entity}/filter} body shared by every filterable entity (05 §13.2, Jblink {@code
  * FilterRequest}). Checked by {@link com.jblink.ledger.common.filter.FilterRequests#fromBody}, not
- * by bean validation, so its errors match Blnk's.
+ * by bean validation, so its errors match Jblink's.
  */
 public record FilterRequest(
     @Nullable List<Filter> filters,

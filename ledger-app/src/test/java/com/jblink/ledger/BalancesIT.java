@@ -38,7 +38,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Ticket 07 over HTTP against PostgreSQL (05 §3, §13; 01 §3.2; D-10, D-15; API-4, API-5; 09 §2).
- * Ports Blnk {@code api/balance_api_test.go}, {@code balance_test.go} and {@code
+ * Ports Jblink {@code api/balance_api_test.go}, {@code balance_test.go} and {@code
  * database/balance_test.go} (10 §4).
  */
 @SpringBootTest(
@@ -93,9 +93,9 @@ class BalancesIT {
     assertThat(Instant.parse(created.extract().<String>path("created_at"))).isAfter(before);
   }
 
-  // 05 §3, API-5: omitempty fields of Blnk model.Balance.
+  // 05 §3, API-5: omitempty fields of Jblink model.Balance.
   @Test
-  void theResponseOmitsOnlyBlnksOmitemptyFields() {
+  void theResponseOmitsOnlyJblinksOmitemptyFields() {
     create(Map.of("ledger_id", ledger, "currency", "USD"))
         .statusCode(201)
         .body("$", not(hasKey("indicator")))
@@ -141,7 +141,7 @@ class BalancesIT {
 
   // database CreateBalance foreign_key_violation -> "Invalid ledger ID"
   @Test
-  void anUnknownLedgerIsRejectedAsBlnkDoes() {
+  void anUnknownLedgerIsRejectedAsJblinkDoes() {
     create(Map.of("ledger_id", "ldg_missing", "currency", "USD"))
         .statusCode(400)
         .body("error_detail.code", equalTo("GEN_BAD_REQUEST"))
@@ -701,7 +701,7 @@ class BalancesIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static void superuser(String sql, String... args) throws SQLException {

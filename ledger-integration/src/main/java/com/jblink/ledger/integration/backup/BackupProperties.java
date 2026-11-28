@@ -11,7 +11,7 @@ import org.springframework.util.unit.DataSize;
  * {@code ledger.backup.*} (08 §9, 09 §1.1).
  *
  * @param dir where {@code GET /backup} writes, one sub-directory per UTC day ({@code
- *     BLNK_BACKUP_DIR})
+ *     JBLINK_BACKUP_DIR})
  * @param pgDumpCommand the {@code pg_dump} 18 executable, with any leading arguments; the
  *     connection is passed in the libpq environment, never here
  * @param timeout a dump running longer is killed and fails
@@ -39,13 +39,14 @@ public record BackupProperties(
 
   /**
    * The S3 (or MinIO) bucket. Credentials come from the AWS default credential chain unless both
-   * keys are set (from {@code BLNK_AWS_ACCESS_KEY_ID} / {@code BLNK_AWS_SECRET_ACCESS_KEY}, never
-   * from committed configuration).
+   * keys are set (from {@code JBLINK_AWS_ACCESS_KEY_ID} / {@code JBLINK_AWS_SECRET_ACCESS_KEY},
+   * never from committed configuration).
    *
    * @param endpoint an S3-compatible endpoint such as MinIO's; empty for AWS ({@code
-   *     BLNK_S3_ENDPOINT})
-   * @param bucket empty turns {@code /backup-s3} off ({@code BLNK_S3_BUCKET_NAME})
-   * @param region {@code BLNK_S3_REGION}; empty uses the SDK's region chain, else {@code us-east-1}
+   *     JBLINK_S3_ENDPOINT})
+   * @param bucket empty turns {@code /backup-s3} off ({@code JBLINK_S3_BUCKET_NAME})
+   * @param region {@code JBLINK_S3_REGION}; empty uses the SDK's region chain, else {@code
+   *     us-east-1}
    * @param pathStyle path-style addressing ({@code endpoint/bucket/key}), which MinIO needs
    * @param accessKeyId static credentials; never logged
    * @param secretAccessKey static credentials; never logged

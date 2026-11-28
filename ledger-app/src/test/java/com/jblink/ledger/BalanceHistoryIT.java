@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Ticket 31 over HTTP (05 §3, 03 §12, 07 §5): {@code GET /balances/{id}/at} and {@code POST
- * /balances-snapshots}. Ports Blnk {@code api/balance_api_test.go} ({@code TestGetBalanceAtTime},
+ * /balances-snapshots}. Ports Jblink {@code api/balance_api_test.go} ({@code TestGetBalanceAtTime},
  * {@code TestTakeBalanceSnapshots}) and {@code database/balance_at_time_timezone_test.go}.
  */
 @SpringBootTest(
@@ -224,7 +224,7 @@ class BalanceHistoryIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static int snapshots(String balanceId) throws SQLException {

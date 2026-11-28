@@ -6,8 +6,8 @@ import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.NewBalance;
 
 /**
- * Balances of the bound tenant (05 §3, 01 §3.2), a port of Blnk {@code balance.go}. Ledger ids are
- * translated at this boundary like {@link LedgerService}'s (02 §2.2).
+ * Balances of the bound tenant (05 §3, 01 §3.2), a port of Jblink {@code balance.go}. Ledger ids
+ * are translated at this boundary like {@link LedgerService}'s (02 §2.2).
  */
 public interface BalanceService {
 
@@ -45,8 +45,8 @@ public interface BalanceService {
   FilteredPage<Balance> list(FilterQuery query);
 
   /**
-   * Links the balance to an identity of the tenant (05 §3 {@code PUT /balances/{id}/identity}; Blnk
-   * {@code UpdateBalanceIdentity}). The identity is checked first, then the balance.
+   * Links the balance to an identity of the tenant (05 §3 {@code PUT /balances/{id}/identity};
+   * Jblink {@code UpdateBalanceIdentity}). The identity is checked first, then the balance.
    *
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code IDT_NOT_FOUND}, {@code
    *     BAL_NOT_FOUND}

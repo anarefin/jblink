@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Typesense collection schemas (08 §4), ported from Blnk {@code internal/search/search.go} with
- * these changes:
+ * The Typesense collection schemas (08 §4), ported from Jblink {@code internal/search/search.go}
+ * with these changes:
  *
  * <ul>
  *   <li>every collection has a {@code tenant_id} string facet (07 §3);
@@ -199,8 +199,8 @@ final class SearchSchemas {
 
   /**
    * The {@code PATCH /collections} field changes that bring an existing collection with {@code
-   * existing} fields up to date (Blnk {@code schemaMigrationFields}): missing fields are added, and
-   * a big integer still typed int64 is dropped and re-added as a string in the same request.
+   * existing} fields up to date (Jblink {@code schemaMigrationFields}): missing fields are added,
+   * and a big integer still typed int64 is dropped and re-added as a string in the same request.
    */
   static List<Map<String, Object>> migrationFields(
       String collection, List<Map<String, Object>> existing) {

@@ -12,7 +12,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The in-memory working set of a dry run (03 §10; Blnk {@code previewBalanceSet}): each balance
+ * The in-memory working set of a dry run (03 §10; Jblink {@code previewBalanceSet}): each balance
  * touched, as read and as projected, in the order first touched. A balance touched twice
  * accumulates, so a split, a refund of several legs or a cumulative batch is projected as it would
  * really run, one movement after another. Every movement runs the checks of the real write path
@@ -25,7 +25,9 @@ public final class PreviewBalances {
   public static final String SOURCE = "source";
   public static final String DESTINATION = "destination";
 
-  /** "Optimistic locking failure" of a write whose two sides are one balance row (Blnk parity). */
+  /**
+   * "Optimistic locking failure" of a write whose two sides are one balance row (Jblink parity).
+   */
   public static final String SAME_ROW =
       "Optimistic locking failure: balance with ID '%s' may have been updated or deleted by"
           + " another transaction";

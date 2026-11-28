@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@code balance.created}, {@code ledger.created}, {@code identity.created}: the entity (an
  *       identity as stored, so a tokenized field is sent as its token);
  *   <li>{@code <entity>.metadata.updated}: the entity with the {@code meta_data} that update
- *       stored, plus its {@code event_id} and {@code timestamp} (Blnk {@code
+ *       stored, plus its {@code event_id} and {@code timestamp} (Jblink {@code
  *       metadataUpdatedWebhookData}); when only child rows matched, the id and {@code meta_data};
  *   <li>a payload with its own {@code data} object (later features): that object;
  *   <li>anything else (the bulk events): the payload's other fields.

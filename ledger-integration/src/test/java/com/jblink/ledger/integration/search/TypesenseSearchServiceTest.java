@@ -86,7 +86,7 @@ class TypesenseSearchServiceTest {
 
   @Test
   void theApiElevenMetadataStampIsDropped() {
-    search(Map.of("q", "*", "meta_data", Map.of("BLNK_GENERATED_BY", "api_key_1")));
+    search(Map.of("q", "*", "meta_data", Map.of("JBLINK_GENERATED_BY", "api_key_1")));
     assertThat(sent.getFirst()).doesNotContainKey("meta_data");
   }
 

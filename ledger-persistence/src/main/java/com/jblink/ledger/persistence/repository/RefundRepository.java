@@ -9,8 +9,8 @@ import org.springframework.stereotype.Repository;
 /**
  * The reads behind refunds (03 §8), as native SQL under RLS, matched on the server-set {@code
  * parent_transaction} column only, never on client-writable {@code meta_data}: the legs of a parent
- * (Blnk {@code GetRefundableTransactionsByParentID}) and whether a transaction already has its
- * refund (Blnk {@code IsTransactionRefunded}).
+ * (Jblink {@code GetRefundableTransactionsByParentID}) and whether a transaction already has its
+ * refund (Jblink {@code IsTransactionRefunded}).
  */
 @Repository
 public class RefundRepository {
@@ -23,7 +23,7 @@ public class RefundRepository {
       ORDER BY created_at, transaction_id
       """;
 
-  /** A child of one of {@code ids} that moves {@code src} to {@code dst}: a refund (Blnk). */
+  /** A child of one of {@code ids} that moves {@code src} to {@code dst}: a refund (Jblink). */
   static final String REFUNDED =
       """
       SELECT EXISTS (SELECT 1 FROM ledger.transactions

@@ -16,7 +16,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
  * or a bearer JWT mapped onto one of those (07 §4.2). Never holds the credential itself.
  *
  * <p>{@link #getName()} is the log and audit label: {@code master_key}, the API key id, or the JWT
- * subject. {@link #generatedBy()} is what {@code BLNK_GENERATED_BY} records (API-11).
+ * subject. {@link #generatedBy()} is what {@code JBLINK_GENERATED_BY} records (API-11).
  */
 public final class LedgerAuthentication extends AbstractAuthenticationToken {
 
@@ -105,7 +105,9 @@ public final class LedgerAuthentication extends AbstractAuthenticationToken {
     return Optional.ofNullable(caller);
   }
 
-  /** The {@code BLNK_GENERATED_BY} stamp: the API key id or JWT subject; empty for master keys. */
+  /**
+   * The {@code JBLINK_GENERATED_BY} stamp: the API key id or JWT subject; empty for master keys.
+   */
   public Optional<String> generatedBy() {
     return Optional.ofNullable(generatedBy);
   }

@@ -1,7 +1,7 @@
 package com.jblink.ledger.service;
 
 /**
- * Daily balance snapshots (03 §12, 02 §2.9; Blnk {@code balance.go TakeBalanceSnapshots:610}): at
+ * Daily balance snapshots (03 §12, 02 §2.9; Jblink {@code balance.go TakeBalanceSnapshots:610}): at
  * most one per balance per UTC day, each with its six sums and the latest APPLIED row.
  */
 public interface BalanceSnapshotService {

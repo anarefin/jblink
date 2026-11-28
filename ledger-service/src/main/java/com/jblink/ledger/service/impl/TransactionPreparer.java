@@ -18,7 +18,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 /**
- * 03 §3 steps 1-2 (Blnk {@code setTransactionMetadata}, {@code ApplyPrecision}): resolves the
+ * 03 §3 steps 1-2 (Jblink {@code setTransactionMetadata}, {@code ApplyPrecision}): resolves the
  * amount exactly (AM-4, AM-5), defaults precision and the effective date, hashes the request,
  * assigns the {@code txn_} id and mirrors the flags into {@code meta_data} (D-9).
  */
@@ -44,7 +44,7 @@ public class TransactionPreparer {
     Lineage.checkProvider(request.metaData());
     long precision = Money.normalizePrecision(request.precision());
     BigInteger preciseAmount = preciseAmount(request, precision);
-    // Blnk hashes the amount as sent, before deriving it from precise_amount.
+    // Jblink hashes the amount as sent, before deriving it from precise_amount.
     BigDecimal hashedAmount = request.amount() == null ? BigDecimal.ZERO : request.amount();
     Instant createdAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
     return new PreparedTransaction(

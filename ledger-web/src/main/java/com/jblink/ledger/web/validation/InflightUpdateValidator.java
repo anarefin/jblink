@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 /**
- * Validates an inflight action as Blnk's {@code UpdateInflightStatus} does ({@code
+ * Validates an inflight action as Jblink's {@code UpdateInflightStatus} does ({@code
  * api/transactions.go:471}), with its messages:
  *
  * <ul>
@@ -32,7 +32,7 @@ public final class InflightUpdateValidator {
   /**
    * The request's action, once every rule holds.
    *
-   * @throws ValidationException with Blnk's code and message for the first rule that fails
+   * @throws ValidationException with Jblink's code and message for the first rule that fails
    */
   public static InflightAction validate(InflightUpdateRequest r) {
     String status = r.status();

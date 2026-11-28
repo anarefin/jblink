@@ -32,13 +32,13 @@ import tools.jackson.databind.JsonNode;
  * controllers. On top of what springdoc infers it declares:
  *
  * <ul>
- *   <li>the two tenant credentials (API-6): {@code X-Blnk-Key} (API key or tenant master key) or
+ *   <li>the two tenant credentials (API-6): {@code X-Jblink-Key} (API key or tenant master key) or
  *       {@code Authorization: Bearer <JWT>}, required everywhere except {@code GET /} and {@code
  *       GET /health} (API-7);
  *   <li>the 06 §1 error envelope as every operation's {@code default} response, with the legacy
  *       {@code errors} key, and the bare form on the hook endpoints;
  *   <li>the {@value #EXTENSION_TAG} tag on the platform-admin paths ({@code /admin/**}), which are
- *       not part of Blnk's surface (07 §1) and take the platform credential instead.
+ *       not part of Jblink's surface (07 §1) and take the platform credential instead.
  * </ul>
  *
  * <p>Success status codes come from the controllers' {@code @ApiResponse} annotations (springdoc
@@ -50,10 +50,10 @@ import tools.jackson.databind.JsonNode;
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfiguration {
 
-  /** Tag of the operations that are not part of the Blnk-compatible surface (07 §1). */
+  /** Tag of the operations that are not part of the Jblink-compatible surface (07 §1). */
   public static final String EXTENSION_TAG = "extension";
 
-  static final String API_KEY = "X-Blnk-Key";
+  static final String API_KEY = "X-Jblink-Key";
   static final String BEARER = "BearerJWT";
   static final String PLATFORM_KEY = "X-Platform-Key";
   static final String ERROR = "ErrorResponse";
@@ -73,8 +73,8 @@ public class OpenApiConfiguration {
   }
 
   @Bean
-  ModelResolver blnkModelResolver() {
-    return new BlnkModelResolver();
+  ModelResolver jblinkModelResolver() {
+    return new JblinkModelResolver();
   }
 
   @Bean
@@ -85,13 +85,13 @@ public class OpenApiConfiguration {
                 .title("Jblink ledger API")
                 .version("1")
                 .description(
-                    "Blnk-compatible ledger API (unversioned paths, snake_case JSON, integer"
+                    "Jblink-compatible ledger API (unversioned paths, snake_case JSON, integer"
                         + " amounts as JSON numbers, RFC 3339 UTC timestamps). Operations tagged"
                         + " '"
                         + EXTENSION_TAG
-                        + "' are not part of Blnk's API."))
+                        + "' are not part of Jblink's API."))
         .addTagsItem(
-            new Tag().name(EXTENSION_TAG).description("Not part of the Blnk-compatible API"))
+            new Tag().name(EXTENSION_TAG).description("Not part of the Jblink-compatible API"))
         .components(
             new Components()
                 .addSecuritySchemes(
@@ -99,7 +99,7 @@ public class OpenApiConfiguration {
                     new SecurityScheme()
                         .type(SecurityScheme.Type.APIKEY)
                         .in(SecurityScheme.In.HEADER)
-                        .name("X-Blnk-Key")
+                        .name("X-Jblink-Key")
                         .description("API key, or tenant master key mk_<tenant_id>_<secret>"))
                 .addSecuritySchemes(
                     BEARER,
@@ -119,7 +119,7 @@ public class OpenApiConfiguration {
   }
 
   @Bean
-  OpenApiCustomizer blnkContractCustomizer() {
+  OpenApiCustomizer jblinkContractCustomizer() {
     return openApi -> {
       if (openApi.getComponents() == null) {
         openApi.setComponents(new Components());

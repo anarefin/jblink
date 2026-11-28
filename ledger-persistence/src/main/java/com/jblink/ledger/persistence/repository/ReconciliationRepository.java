@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Reconciliation runs, their progress and results (02 §2.13, V36.1, 08 §5.4) of the bound tenant, a
- * port of Blnk {@code database/reconciliation.go} ({@code RecordReconciliation}, {@code
+ * port of Jblink {@code database/reconciliation.go} ({@code RecordReconciliation}, {@code
  * GetReconciliation}, {@code UpdateReconciliationStatus}, {@code RecordMatches}, {@code
  * RecordUnmatched}, {@code SaveReconciliationProgress}, {@code LoadReconciliationProgress}). Every
  * statement runs on the caller's transaction connection, under RLS.

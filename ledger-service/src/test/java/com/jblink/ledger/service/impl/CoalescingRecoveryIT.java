@@ -32,7 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * Coalescing with ticket 17's recovery (04 §3.5 step 8, §6): recovery replays stuck QUEUED rows
- * through the processor, which tries a batch before the single path (Blnk {@code
+ * through the processor, which tries a batch before the single path (Jblink {@code
  * TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay}), and a worker that died mid-batch
  * is recovered with every transaction applied exactly once.
  */

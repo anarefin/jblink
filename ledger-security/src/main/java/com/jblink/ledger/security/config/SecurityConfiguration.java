@@ -39,12 +39,12 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The 07 §4.1 filter chain: credentials ({@code X-Platform-Key}, {@code X-Blnk-Key} master keys),
+ * The 07 §4.1 filter chain: credentials ({@code X-Platform-Key}, {@code X-Jblink-Key} master keys),
  * then tenant binding, then authorization. {@code /}, {@code /health} and {@code
  * /actuator/health/**} are public; {@code /admin/**} needs the platform admin; everything else a
  * tenant credential allowed by the central scope table ({@link ScopeAuthorizationManager}, 07 §5).
- * POST bodies sent with an API key are then stamped with {@code BLNK_GENERATED_BY} (API-11). 401
- * and 403 are written in the Blnk error envelope (06 §2) and audited (07 §11).
+ * POST bodies sent with an API key are then stamped with {@code JBLINK_GENERATED_BY} (API-11). 401
+ * and 403 are written in the Jblink error envelope (06 §2) and audited (07 §11).
  *
  * <p>{@code ledger.security.secure=false} opens the tenant API only under profile {@code local}
  * (with a start-up warning); under {@code prod} start-up fails, and under any other profile the

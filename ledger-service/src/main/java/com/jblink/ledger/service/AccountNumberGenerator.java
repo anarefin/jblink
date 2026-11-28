@@ -1,7 +1,7 @@
 package com.jblink.ledger.service;
 
 /**
- * The external account-number generator (08 §8, Blnk {@code applyExternalAccount}; implemented in
+ * The external account-number generator (08 §8, Jblink {@code applyExternalAccount}; implemented in
  * {@code ledger-integration}), used only while {@link #enabled()} ({@code
  * ledger.account-number-generation.enable-auto-generation=true}).
  *

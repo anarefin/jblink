@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
- * API-8, API-9 and 07 §6 through the real filter chain. Ports Blnk {@code
+ * API-8, API-9 and 07 §6 through the real filter chain. Ports Jblink {@code
  * api/middleware/request_size_test.go} with the same 1 KiB limit.
  */
 @WebMvcTest(

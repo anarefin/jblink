@@ -1,10 +1,11 @@
 # Laptop deployment of the ledger (09 §5, A-13). `docker compose up` starts PostgreSQL 18,
-# Redis 8 (AOF everysec), MinIO, the one-shot migrate job and the ledger app (api + worker
-# profiles). Typesense is available with `--profile search`.
+# Redis 8 (AOF everysec), MinIO and the ledger app (api + worker profiles), which applies the Flyway
+# migrations itself at start-up (LEDGER_MIGRATE_ON_STARTUP). Typesense is available with
+# `--profile search`.
 #
 # Observability (09 §2, §5):
 #   --profile tracing     Jaeger (OTLP on :4318, UI on http://localhost:16686). Set
-#                         BLNK_ENABLE_OBSERVABILITY=true so the app exports its spans to it.
+#                         JBLINK_ENABLE_OBSERVABILITY=true so the app exports its spans to it.
 #   --profile monitoring  Prometheus (http://localhost:9090), scraping /metrics with the metrics
 #                         bearer token, and Grafana (http://localhost:3000, admin / admin).
 #
@@ -75,62 +76,51 @@ services:
     ports:
       - "127.0.0.1:8108:8108"
 
-  # Applies the Flyway migrations as ledger_owner, then exits. The app waits for it to succeed.
-  ledger-migrate:
-    build: .
-    image: jblink/ledger:local
-    command: ["--ledger.command=migrate"]
-    environment:
-      <<: *ledger-env
-      SPRING_FLYWAY_USER: ledger_owner
-      SPRING_FLYWAY_PASSWORD: ${LEDGER_OWNER_PASSWORD:-ledger_owner_dev}
-      LEDGER_DB_APP_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: "no"
-
   ledger:
     build: .
     image: jblink/ledger:local
     environment:
       <<: *ledger-env
       SPRING_PROFILES_ACTIVE: api,worker
+      # Apply the Flyway migrations at start-up as ledger_owner, then serve as ledger_app. The V1
+      # baseline sets the ledger_app / ledger_admin passwords from LEDGER_DB_*_PASSWORD.
+      LEDGER_MIGRATE_ON_STARTUP: "true"
+      SPRING_FLYWAY_USER: ledger_owner
+      SPRING_FLYWAY_PASSWORD: ${LEDGER_OWNER_PASSWORD:-ledger_owner_dev}
+      LEDGER_DB_APP_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
       # X-Platform-Key for /admin/tenants, and the default tenant's master-key secret.
       LEDGER_SECURITY_PLATFORM_ADMIN_KEY: ${LEDGER_SECURITY_PLATFORM_ADMIN_KEY:-ledger_platform_dev_key}
-      BLNK_SERVER_SECRET_KEY: ${BLNK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
+      JBLINK_SERVER_SECRET_KEY: ${JBLINK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
       # base64 32-byte AES key sealing webhook secrets at rest (laptop-only default).
       LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY: ${LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY:-bGVkZ2VyLWxhcHRvcC1vbmx5LWRldi1rZXktMzJieXQ=}
       # Bearer token for GET /metrics (07 §7); Prometheus below presents the same value.
-      BLNK_METRICS_BEARER_TOKEN: ${BLNK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+      JBLINK_METRICS_BEARER_TOKEN: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
       # OTLP trace and metric export (off unless enabled) to the `tracing` profile's Jaeger.
-      BLNK_ENABLE_OBSERVABILITY: ${BLNK_ENABLE_OBSERVABILITY:-false}
-      BLNK_MONITORING_DSN: ${BLNK_MONITORING_DSN:-http://jaeger:4318}
+      JBLINK_ENABLE_OBSERVABILITY: ${JBLINK_ENABLE_OBSERVABILITY:-false}
+      JBLINK_MONITORING_DSN: ${JBLINK_MONITORING_DSN:-http://jaeger:4318}
       # Jaeger takes traces only; metrics reach Prometheus by scraping /metrics.
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       # 08 §4 search: empty (the default) keeps it off. With `--profile search`, set
-      # BLNK_TYPESENSE_DNS=http://typesense:8108 to index into and search the typesense service.
-      BLNK_TYPESENSE_DNS: ${BLNK_TYPESENSE_DNS:-}
-      BLNK_TYPESENSE_KEY: ${TYPESENSE_API_KEY:-ledger_typesense_dev}
+      # JBLINK_TYPESENSE_DNS=http://typesense:8108 to index into and search the typesense service.
+      JBLINK_TYPESENSE_DNS: ${JBLINK_TYPESENSE_DNS:-}
+      JBLINK_TYPESENSE_KEY: ${TYPESENSE_API_KEY:-ledger_typesense_dev}
       # 08 §9 backups: GET /backup writes to the ledger-backups volume, GET /backup-s3 streams to
       # the MinIO bucket below, which the app creates on first use (the Chainguard MinIO image
       # has no shell or mc for an init job). Laptop-only credentials, the MinIO root user.
-      BLNK_BACKUP_DIR: /var/lib/ledger/backups
-      BLNK_S3_ENDPOINT: http://minio:9000
-      BLNK_S3_BUCKET_NAME: ${LEDGER_BACKUP_BUCKET:-ledger-backups}
-      BLNK_S3_REGION: us-east-1
-      BLNK_AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-ledger}
-      BLNK_AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
+      JBLINK_BACKUP_DIR: /var/lib/ledger/backups
+      JBLINK_S3_ENDPOINT: http://minio:9000
+      JBLINK_S3_BUCKET_NAME: ${LEDGER_BACKUP_BUCKET:-ledger-backups}
+      JBLINK_S3_REGION: us-east-1
+      JBLINK_AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-ledger}
+      JBLINK_AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
       LEDGER_BACKUP_S3_CREATE_BUCKET: "true"
     volumes:
       - ledger-backups:/var/lib/ledger/backups
     ports:
       - "5001:5001"
     depends_on:
-      ledger-migrate:
-        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
       minio:
@@ -181,7 +171,7 @@ configs:
     file: ./ops/prometheus/prometheus.yml
   # Prometheus cannot read environment variables, so the token is handed over as a file.
   prometheus-metrics-token:
-    content: ${BLNK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+    content: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
 
 volumes:
   prometheus-data:

@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * QueueProperties}.
  *
  * @param inflightWorkers consumers of {@code ledger:q:inflight-commit} per worker instance ({@code
- *     BLNK_QUEUE_TRANSACTION_WORKER_CONCURRENCY})
+ *     JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY})
  * @param inflightActionTtl how long a queued action's pending marker lives at most; it is cleared
  *     as soon as the action is final, and bounds how long a lost action blocks its hold (409)
  */

@@ -6,7 +6,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code GET /transactions/{id}/lineage} (05 §5; Blnk {@code TransactionLineage}, in its field
+ * {@code GET /transactions/{id}/lineage} (05 §5; Jblink {@code TransactionLineage}, in its field
  * order): {@code fund_allocation} is omitted when not recorded.
  */
 public record TransactionLineageResponse(

@@ -8,7 +8,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Evicts {@code ledger:{tenant}:monitors:{balanceId}} once a monitor change has committed (08 §3),
- * for every balance it concerned: a moved monitor leaves the old balance's list as well (Blnk
+ * for every balance it concerned: a moved monitor leaves the old balance's list as well (Jblink
  * {@code UpdateMonitor}).
  */
 @Component

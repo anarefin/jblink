@@ -22,8 +22,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
- * 07 §8, Blnk {@code TestTokenizationDisabled}: with no key provider configured, tokenizing is 403
- * {@code IDT_TOKENIZATION_DISABLED} and nothing is changed.
+ * 07 §8, Jblink {@code TestTokenizationDisabled}: with no key provider configured, tokenizing is
+ * 403 {@code IDT_TOKENIZATION_DISABLED} and nothing is changed.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

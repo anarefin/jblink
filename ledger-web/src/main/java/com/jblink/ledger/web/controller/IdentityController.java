@@ -31,8 +31,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Identities and PII tokenization (05 §7, 07 §8), a port of Blnk {@code api/identity.go}.
- * Tokenizing defaults to Blnk's format-preserving mode; {@code ?mode=standard} stores the bare
+ * Identities and PII tokenization (05 §7, 07 §8), a port of Jblink {@code api/identity.go}.
+ * Tokenizing defaults to Jblink's format-preserving mode; {@code ?mode=standard} stores the bare
  * AES-GCM token instead.
  */
 @RestController
@@ -40,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/identities")
 public class IdentityController {
 
-  /** Blnk {@code GetAllIdentities}: 20 per page unless {@code limit} says otherwise. */
+  /** Jblink {@code GetAllIdentities}: 20 per page unless {@code limit} says otherwise. */
   static final int DEFAULT_LIMIT = 20;
 
   private final IdentityService identities;

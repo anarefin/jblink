@@ -20,7 +20,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Fetches a statement for a URL upload (08 §5.1, 07 §10), a port of Blnk {@code downloadAndUpload}:
+ * Fetches a statement for a URL upload (08 §5.1, 07 §10), a port of Jblink {@code
+ * downloadAndUpload}:
  *
  * <ul>
  *   <li>every hop passes the {@link UploadUrlGuard}; redirects are followed here, by hand, at most

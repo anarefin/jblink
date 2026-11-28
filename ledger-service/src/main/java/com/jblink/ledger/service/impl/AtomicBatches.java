@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * The worker's side of an atomic bulk batch (03 §11 BK-4, 04 §6; Blnk {@code
+ * The worker's side of an atomic bulk batch (03 §11 BK-4, 04 §6; Jblink {@code
  * WithQueuedAtomicBatch}, {@code RejectTransaction}). A queued item of an atomic batch is applied
  * under the batch lock, and refused once the batch is marked failed; a rejected item marks the
  * batch failed before anything is recorded, and then the batch is rolled back. Any other
@@ -81,9 +81,10 @@ public class AtomicBatches implements QueuedTransactionRecoveryImpl.AtomicBatchC
   }
 
   /**
-   * BK-6 (Blnk {@code reportLandedQueuedAtomicBatch}): counts queued row {@code task} (none: {@code
-   * null}) of a tracked async batch as landed and, when it was the last one, reports the batch
-   * {@code applied} (or {@code inflight}) once. A failed batch is reported by its rollback instead.
+   * BK-6 (Jblink {@code reportLandedQueuedAtomicBatch}): counts queued row {@code task} (none:
+   * {@code null}) of a tracked async batch as landed and, when it was the last one, reports the
+   * batch {@code applied} (or {@code inflight}) once. A failed batch is reported by its rollback
+   * instead.
    */
   void reportIfLanded(String tenantId, String batchId, @Nullable String task, boolean inflight) {
     OptionalInt size = marks.landed(tenantId, batchId, task);

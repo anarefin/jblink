@@ -71,7 +71,7 @@ class OutboundUrlGuardIT {
     String master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
     given()
         .port(port)
-        .header("X-Blnk-Key", master)
+        .header("X-Jblink-Key", master)
         .contentType(ContentType.JSON)
         .body(Map.of("name", "h", "url", url, "type", "PRE_TRANSACTION"))
         .post("/hooks")

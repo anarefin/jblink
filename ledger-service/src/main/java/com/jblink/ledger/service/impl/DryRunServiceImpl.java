@@ -14,7 +14,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
- * The dry-run engine (03 §10; Blnk {@code transaction_dryrun.go}, {@code _bulk.go}, {@code
+ * The dry-run engine (03 §10; Jblink {@code transaction_dryrun.go}, {@code _bulk.go}, {@code
  * _inflight.go}): one previewer per endpoint ({@link TransactionPreviewer}, {@link SplitPreviewer},
  * {@link RefundPreviewer}, {@link InflightPreviewer}, {@link BulkPreviewer}, {@link
  * BulkInflightPreviewer}). Each replays the real path's checks, in the real path's order, against a

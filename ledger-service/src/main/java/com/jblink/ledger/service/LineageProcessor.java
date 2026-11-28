@@ -3,7 +3,7 @@ package com.jblink.ledger.service;
 import java.util.Map;
 
 /**
- * The fund-lineage processor (ticket 37; 08 §6, a port of Blnk {@code ProcessLineageFromOutbox}):
+ * The fund-lineage processor (ticket 37; 08 §6, a port of Jblink {@code ProcessLineageFromOutbox}):
  * does the work of one {@code LINEAGE} outbox event for the bound tenant. Credits into a tracked
  * balance are mirrored into the provider's shadow and the identity's aggregate balance; debits from
  * a tracked balance are allocated over its providers and released, and received by a tracked

@@ -132,7 +132,7 @@ class PgDumpBackupServiceTest {
     }
   }
 
-  // Blnk TestBackupToDisk_NoFileProduced: pg_dump "succeeding" without a dump is a failure.
+  // Jblink TestBackupToDisk_NoFileProduced: pg_dump "succeeding" without a dump is a failure.
   @Test
   void anEmptyDumpIsAdminBackupFailed() throws IOException {
     Path script = script("exit 0");
@@ -145,7 +145,7 @@ class PgDumpBackupServiceTest {
     }
   }
 
-  // Blnk TestBackupManager_BackupToDisk_InvalidDSN: refused at start-up, without echoing the URL.
+  // Jblink TestBackupManager_BackupToDisk_InvalidDSN: refused at start-up, without echoing the URL.
   @Test
   void aNonPostgresUrlIsRefusedWithoutEchoingIt() {
     assertThatThrownBy(() ->

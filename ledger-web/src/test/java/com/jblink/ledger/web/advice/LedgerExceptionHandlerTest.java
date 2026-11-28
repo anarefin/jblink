@@ -20,8 +20,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
- * 06 §1-§2 envelope for every mapped exception type. Ports Blnk {@code api/errors_test.go} and the
- * routing cases of {@code api/error_detail_api_test.go} that need no domain endpoints yet.
+ * 06 §1-§2 envelope for every mapped exception type. Ports Jblink {@code api/errors_test.go} and
+ * the routing cases of {@code api/error_detail_api_test.go} that need no domain endpoints yet.
  */
 @WebMvcTest(ErrorProbeController.class)
 @Import({SecurityConfiguration.class, WebHttpConfiguration.class})
@@ -113,7 +113,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void otherServerCodesKeepTheirMessage() {
-    // Blnk TestRespondErrorDefault...: explicit 5xx codes keep the original message.
+    // Jblink TestRespondErrorDefault...: explicit 5xx codes keep the original message.
     assertThat(mvc.get().uri("/probe/codes/RECON_START_FAILED").with(user("u")))
         .hasStatus(500)
         .bodyJson()

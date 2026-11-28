@@ -7,9 +7,9 @@ import java.math.BigDecimal;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code POST /balance-monitors} (05 §4; Blnk {@code api/model.CreateBalanceMonitor}). Numbers are
- * read as decimals so the threshold is never a binary float (08 §3). Failures use Blnk's legacy
- * {@code errors} key with {@code GEN_VALIDATION_ERROR} (Blnk {@code ErrGenValidation}).
+ * {@code POST /balance-monitors} (05 §4; Jblink {@code api/model.CreateBalanceMonitor}). Numbers
+ * are read as decimals so the threshold is never a binary float (08 §3). Failures use Jblink's
+ * legacy {@code errors} key with {@code GEN_VALIDATION_ERROR} (Jblink {@code ErrGenValidation}).
  */
 @ValidationEnvelope(code = ErrorCode.GEN_VALIDATION_ERROR, legacyErrorsKey = true)
 @ValidCreateBalanceMonitor

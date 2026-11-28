@@ -9,8 +9,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * The cross-field rules of {@code POST /accounts} (05 §8; Blnk {@code ValidateCreateAccount}), each
- * reported on the field it concerns.
+ * The cross-field rules of {@code POST /accounts} (05 §8; Jblink {@code ValidateCreateAccount}),
+ * each reported on the field it concerns.
  */
 @Documented
 @Constraint(validatedBy = CreateAccountValidator.class)

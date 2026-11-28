@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
- * {@code ledger.transaction} coalescing settings (09 §1.1, D-6; Blnk {@code
+ * {@code ledger.transaction} coalescing settings (09 §1.1, D-6; Jblink {@code
  * TestQueuedCoalescingBatchSize_Coverage}).
  */
 class CoalescingPropertiesTest {

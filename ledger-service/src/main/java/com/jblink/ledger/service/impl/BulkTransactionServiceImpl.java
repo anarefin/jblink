@@ -36,7 +36,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * {@code POST /transactions/bulk} (03 §11; Blnk {@code CreateBulkTransactions}, {@code
+ * {@code POST /transactions/bulk} (03 §11; Jblink {@code CreateBulkTransactions}, {@code
  * processBulkTransactions}). Every item is recorded as {@code POST /transactions} records it, with
  * {@code parent_transaction} = the batch id and {@code meta_data.sequence} = its 1-based position:
  * with {@code skip_queue} through {@link TransactionApplier} (balance locks, reference, currency,
@@ -155,10 +155,10 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
     return new BulkResult(batchId, BulkResult.PROCESSING, 0, null);
   }
 
-  /** The background half of {@code run_async} (Blnk's goroutine): process, then report. */
+  /** The background half of {@code run_async} (Jblink's goroutine): process, then report. */
   private void runAsync(String tenant, String batchId, NewBulkTransaction request) {
     try {
-      // BK-6 (Blnk trackQueuedAtomicBatch): the queued items of an atomic batch are still queued
+      // BK-6 (Jblink trackQueuedAtomicBatch): the queued items of an atomic batch are still queued
       // when it returns, so the worker reports the batch once they have all landed.
       boolean tracked = request.atomic() && hasQueuedItem(request);
       if (tracked) {
@@ -255,7 +255,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
 
   /**
    * One item, as {@code POST /transactions} records it but without replay, under the batch: a split
-   * item (Blnk {@code QueueTransaction}) as one item per leg.
+   * item (Jblink {@code QueueTransaction}) as one item per leg.
    */
   private void record(
       String tenant, String batchId, NewTransaction item, @Nullable NewSplitTransaction split) {
@@ -341,7 +341,7 @@ public class BulkTransactionServiceImpl implements BulkTransactionService, Dispo
       code = ErrorCode.GEN_INTERNAL;
       cause = ErrorEnvelope.INTERNAL_MESSAGE;
     }
-    // Blnk names the item by its 0-based index, as the request validation does.
+    // Jblink names the item by its 0-based index, as the request validation does.
     String error =
         "failed to queue transactions[%d] (Reference: %s, Source: %s, Destination: %s): %s"
             .formatted(index, item.reference(), item.source(), item.destination(), cause);

@@ -27,12 +27,12 @@ import org.jspecify.annotations.Nullable;
  * and {@code @JsonInclude} read the same either way.
  *
  * <p>Response DTOs ({@code ..web.dto.response..}) list as {@code required} every property that is
- * always serialized: those without an omitting {@code @JsonInclude} (Blnk's non-{@code omitempty}
+ * always serialized: those without an omitting {@code @JsonInclude} (Jblink's non-{@code omitempty}
  * fields, such as {@code transaction.amount} or {@code balance.identity_id}). Request DTOs keep
  * what Bean Validation says.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
-final class BlnkModelResolver extends ModelResolver {
+final class JblinkModelResolver extends ModelResolver {
 
   private static final String RESPONSE_PACKAGE = "com.jblink.ledger.web.dto.response";
 
@@ -44,7 +44,7 @@ final class BlnkModelResolver extends ModelResolver {
           JsonInclude.Include.NON_DEFAULT,
           JsonInclude.Include.CUSTOM);
 
-  BlnkModelResolver() {
+  JblinkModelResolver() {
     super(snakeCase());
   }
 

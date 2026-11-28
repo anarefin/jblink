@@ -8,20 +8,20 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Fund-lineage names (08 §6, D-15; Blnk {@code lineage.go}, {@code lineage_credit.go}, {@code
+ * Fund-lineage names (08 §6, D-15; Jblink {@code lineage.go}, {@code lineage_credit.go}, {@code
  * lineage_debit.go}): metadata keys, the derived transactions' references, the general-ledger
  * indicators of the shadow and aggregate balances, and which kind of lineage work a transaction
  * needs.
  *
- * <p>Unlike Blnk, the indicators name the identity by its id, never by the person's name (PII).
+ * <p>Unlike Jblink, the indicators name the identity by its id, never by the person's name (PII).
  */
 public final class Lineage {
 
   /** The transaction metadata key naming the funding provider of a credit. */
-  public static final String PROVIDER_KEY = "BLNK_LINEAGE_PROVIDER";
+  public static final String PROVIDER_KEY = "JBLINK_LINEAGE_PROVIDER";
 
   /** The original transaction's metadata key recording a debit's allocation. */
-  public static final String FUND_ALLOCATION_KEY = "BLNK_FUND_ALLOCATION";
+  public static final String FUND_ALLOCATION_KEY = "JBLINK_FUND_ALLOCATION";
 
   /** Derived transactions' metadata: the original transaction id (indexed). */
   public static final String SHADOW_FOR_KEY = "_shadow_for";
@@ -85,7 +85,7 @@ public final class Lineage {
   private Lineage() {}
 
   /**
-   * Blnk {@code PrepareLineageOutbox}: a credit when a provider is named and the destination is
+   * Jblink {@code PrepareLineageOutbox}: a credit when a provider is named and the destination is
    * tracked, a debit when the source is tracked, both when both hold; {@code null} when neither.
    */
   public static @Nullable Type typeOf(
@@ -111,7 +111,7 @@ public final class Lineage {
   }
 
   /**
-   * Refuses a {@code BLNK_LINEAGE_PROVIDER} that is not a string matching {@link #PROVIDER_NAME}.
+   * Refuses a {@code JBLINK_LINEAGE_PROVIDER} that is not a string matching {@link #PROVIDER_NAME}.
    *
    * @throws ValidationException {@code TXN_VALIDATION_ERROR}
    */
@@ -176,15 +176,15 @@ public final class Lineage {
 
   /**
    * The reference of the child that commits or voids {@code shadowId} as part of the parent's
-   * action {@code actionId} (Blnk {@code shadowCommitReference}): a repeat finds it taken.
+   * action {@code actionId} (Jblink {@code shadowCommitReference}): a repeat finds it taken.
    */
   public static String shadowActionReference(String actionId, String shadowId) {
     return actionId + "_" + shadowId;
   }
 
   /**
-   * Blnk {@code inflightTransactionNeedsShadowWork}: whether a settled inflight leg has shadows to
-   * follow it. A shadow itself never has (its metadata names a {@code _lineage_type}).
+   * Jblink {@code inflightTransactionNeedsShadowWork}: whether a settled inflight leg has shadows
+   * to follow it. A shadow itself never has (its metadata names a {@code _lineage_type}).
    */
   public static boolean needsShadowWork(
       Map<String, Object> metaData, boolean sourceTracked, boolean destinationTracked) {

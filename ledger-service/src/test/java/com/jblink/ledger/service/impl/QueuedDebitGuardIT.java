@@ -40,7 +40,7 @@ import org.springframework.context.annotation.Import;
 /**
  * D-14 at the service seam (03 §6, §9; TE-4, TE-5; CG-4): the sync funds check subtracts the
  * source's queued debits, the worker does so only under {@code enable-queued-checks} (here per
- * tenant), and a balance read can carry its queued sums. Ports Blnk {@code
+ * tenant), and a balance read can carry its queued sums. Ports Jblink {@code
  * database/transactions_test.go} {@code TestGetQueuedAmounts_Success}, {@code _NoTransactions} and
  * {@code TestQueuedTransactionHasChild} against PostgreSQL.
  *
@@ -131,7 +131,7 @@ class QueuedDebitGuardIT {
     as(() -> transactions.record(txn("1000", src, dst).sync().allowOverdraft().build()));
   }
 
-  // Off by default, the worker keeps Blnk's check: other queued debits are not subtracted.
+  // Off by default, the worker keeps Jblink's check: other queued debits are not subtracted.
   @Test
   void withoutQueuedChecksTheWorkerIgnoresOtherQueuedDebits() {
     tenant(Map.of());
@@ -144,7 +144,7 @@ class QueuedDebitGuardIT {
   }
 
   // enable_queued_checks in tenants.settings: the worker subtracts the other pending queued debits
-  // (Blnk's semantics, later ones included), never the parent it is applying.
+  // (Jblink's semantics, later ones included), never the parent it is applying.
   @Test
   void withQueuedChecksTheWorkerSubtractsOtherQueuedDebitsButNotItsOwnParent() {
     tenant(Map.of("enable_queued_checks", true));

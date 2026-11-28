@@ -9,8 +9,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * Ports Blnk {@code chain_worker_test.go} {@code TestVerifyChain} ({@code VerifyChain}, {@code
- * chain_worker.go:171}). The three heads were produced by Blnk's algorithm run in Go.
+ * Ports Jblink {@code chain_worker_test.go} {@code TestVerifyChain} ({@code VerifyChain}, {@code
+ * chain_worker.go:171}). The three heads were produced by Jblink's algorithm run in Go.
  */
 class ChainReplayTest {
 

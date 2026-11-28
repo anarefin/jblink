@@ -10,7 +10,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The one central authorization table (07 §5), a port of Blnk {@code api/middleware/auth.go}
+ * The one central authorization table (07 §5), a port of Jblink {@code api/middleware/auth.go}
  * ({@code getResourceFromPath}, {@code isReadQueryPath}) and {@code scope.go} ({@code
  * methodToAction}). Every authenticated tenant request is decided here; there are no scattered
  * annotations.
@@ -34,7 +34,7 @@ public final class ScopeMatrix {
           "PATCH", Scopes.WRITE,
           "DELETE", Scopes.DELETE);
 
-  /** POST endpoints that only read: {@code :read} or {@code :write} both suffice (Blnk). */
+  /** POST endpoints that only read: {@code :read} or {@code :write} both suffice (Jblink). */
   private static final Set<String> READ_QUERY_PATHS =
       Set.of(
           "/ledgers/filter",

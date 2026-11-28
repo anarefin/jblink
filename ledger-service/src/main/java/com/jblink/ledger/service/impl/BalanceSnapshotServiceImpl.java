@@ -18,7 +18,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Snapshots of the bound tenant's balances, batch by batch in {@code balances.id} order (Blnk
+ * Snapshots of the bound tenant's balances, batch by batch in {@code balances.id} order (Jblink
  * {@code take_daily_balance_snapshots_batched}). Every batch is stamped with the same {@code now},
  * so a run that crosses midnight still writes one UTC day. Written snapshots are counted in {@value
  * #METRIC}; logs carry only counts and the tenant id.

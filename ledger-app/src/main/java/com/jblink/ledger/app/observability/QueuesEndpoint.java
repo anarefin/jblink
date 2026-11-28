@@ -13,7 +13,7 @@ import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code GET /actuator/queues} (09 §2), Blnk's asynqmon replacement: per partition stream, the
+ * {@code GET /actuator/queues} (09 §2), Jblink's asynqmon replacement: per partition stream, the
  * depth (entries not yet acknowledged), how many are delivered and pending, and the instance that
  * holds the partition lease, plus (ticket 15) the due retries on its retry stream and the messages
  * it dead-lettered; overall, the retries still backing off, the size of the dead-letter stream and

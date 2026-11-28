@@ -38,8 +38,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * A queued transaction reaches its partition stream (04 §3.1, §3.2; ADR 0001) against {@code
- * postgres:18} and {@code redis:8}. Ports Blnk {@code TestEnqueueImmediateTransactionSuccess}: the
- * accepted transfer is published right after commit, as a task naming the queue copy.
+ * postgres:18} and {@code redis:8}. Ports Jblink {@code TestEnqueueImmediateTransactionSuccess}:
+ * the accepted transfer is published right after commit, as a task naming the queue copy.
  */
 @SpringBootTest(
     classes = QueueTestApplication.class,

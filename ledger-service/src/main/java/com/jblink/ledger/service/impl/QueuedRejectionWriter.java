@@ -104,7 +104,7 @@ public class QueuedRejectionWriter {
             payload,
             outboxProperties.maxAttempts());
     events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
-    // Ticket 27: Blnk runs post-transaction hooks on a rejection too (transaction_rejection.go).
+    // Ticket 27: Jblink runs post-transaction hooks on a rejection too (transaction_rejection.go).
     ledgerEvents.postTransactionHooks(List.of(copy));
     searchIndex.transactionWritten(copy.transactionId(), copy.source(), copy.destination());
     return RejectionOutcome.rejected(TransactionRows.toModel(saved, false));

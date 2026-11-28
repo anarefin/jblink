@@ -42,7 +42,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Balance at a past instant (03 §12) against PostgreSQL, including backdated rows ({@code
- * effective_date}) on both sides of a snapshot (10 §4). Ports Blnk {@code
+ * effective_date}) on both sides of a snapshot (10 §4). Ports Jblink {@code
  * database/balance_at_time_test.go}, {@code balance_at_time_snapshot_test.go} and {@code
  * effective_date_test.go}.
  */

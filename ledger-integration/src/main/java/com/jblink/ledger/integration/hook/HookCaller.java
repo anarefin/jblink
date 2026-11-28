@@ -12,9 +12,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link HookTransport} over the webhook sender (ticket 26): the same signed POST ({@code
- * X-Blnk-Signature}, {@code X-Blnk-Timestamp}) with the hook's headers, within the hook's own
+ * X-Jblink-Signature}, {@code X-Jblink-Timestamp}) with the hook's headers, within the hook's own
  * {@code timeout}. A call succeeds when the answer is 2xx and its JSON body ({@code {success,
- * message, data}}, Blnk {@code HookResponse}) holds {@code "success": true}; anything else is a
+ * message, data}}, Jblink {@code HookResponse}) holds {@code "success": true}; anything else is a
  * failure the caller may retry. The answer never changes the transaction (D-12). The timeout is
  * clamped to whole seconds within 1–{@value HookRules#MAX_TIMEOUT_SECONDS}, so a stored or passed
  * value can never hold a worker longer, and the sender keeps a bounded set of clients.

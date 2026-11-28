@@ -33,7 +33,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Ticket 06 over HTTP against PostgreSQL (05 §2, §13; 02 §2.2; 07 §5). Ports Blnk {@code
+ * Ticket 06 over HTTP against PostgreSQL (05 §2, §13; 02 §2.2; 07 §5). Ports Jblink {@code
  * api/ledger_api_test.go}, {@code ledger_test.go} and {@code database/ledger_test.go}, and proves
  * the filter DSL's whitelist and parameter binding end to end (10 §4).
  */
@@ -524,7 +524,7 @@ class LedgersIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static void assertError(ValidatableResponse response, int status, String code) {

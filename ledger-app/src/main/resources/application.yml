@@ -1,9 +1,12 @@
 # Defaults for every profile (09 §1). Required at start-up, with no default here:
-#   spring.datasource.url (or BLNK_DATA_SOURCE_DNS) and a Redis address (or BLNK_REDIS_DNS).
+#   spring.datasource.url (or JBLINK_DATA_SOURCE_DNS) and a Redis address (or JBLINK_REDIS_DNS).
 ledger:
   project-name: ledger
+  # true: apply the Flyway migrations at start-up (as spring.flyway.user) before serving, as docker
+  # compose does (LEDGER_MIGRATE_ON_STARTUP). false: only --ledger.command=migrate migrates.
+  migrate-on-startup: false
   http:
-    # API-8: non-multipart bodies over this are refused with 413 (BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB).
+    # API-8: non-multipart bodies over this are refused with 413 (JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB).
     max-request-body-size: 5MB
   datasource:
     admin:
@@ -12,7 +15,7 @@ ledger:
       username: ledger_admin
       password: ${LEDGER_DB_ADMIN_PASSWORD:}
   security:
-    # BLNK_SERVER_SECURE. false is honoured only under profile local, and fails start-up under prod.
+    # JBLINK_SERVER_SECURE. false is honoured only under profile local, and fails start-up under prod.
     secure: true
     # platform-admin-key (X-Platform-Key) has no default: set LEDGER_SECURITY_PLATFORM_ADMIN_KEY.
     # Bearer JWTs (07 §4.2) are on when spring.security.oauth2.resourceserver.jwt.issuer-uri or
@@ -20,8 +23,8 @@ ledger:
     jwt:
       tenant-claim: ledger.tenant_id
       roles-claim: roles
-      # scopes-claim: an optional claim listing Blnk-style resource:action scopes.
-  # 07 §6 (BLNK_RATE_LIMIT_*): unset rps and burst mean no limit. A tenant's settings.rate_limit
+      # scopes-claim: an optional claim listing Jblink-style resource:action scopes.
+  # 07 §6 (JBLINK_RATE_LIMIT_*): unset rps and burst mean no limit. A tenant's settings.rate_limit
   # ({"rps": .., "burst": ..}) overrides them.
   rate-limit:
     bucket-expiry: 3h
@@ -32,31 +35,31 @@ ledger:
       limit: 20
       period: 1m
   tenancy:
-    # bootstrap.master-key (BLNK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
+    # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
     # at-rest-encryption-key (base64, 32 bytes) seals tenant webhook secrets.
     master-key-bcrypt-cost: 10
     # 07 §3: a tenant whose QUEUED rows without a child reach this gets 503 QUEUE_BACKPRESSURE for
     # further queued requests (0 = off).
     max-pending-per-tenant: 0
   transaction:
-    # 04 §2 balance locks (BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT, BLNK_TRANSACTION_LOCK_DURATION):
+    # 04 §2 balance locks (JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT, JBLINK_TRANSACTION_LOCK_DURATION):
     # a skip_queue request waits this long for its locks, then answers 423 with Retry-After: 1.
     lock-wait-timeout: 3s
     lock-duration: 5m
     # D-13: a resent POST /transactions with a used reference and the same request answers 200
-    # with the stored row (Idempotent-Replayed: true); false gives Blnk's 409 duplicate reference.
+    # with the stored row (Idempotent-Replayed: true); false gives Jblink's 409 duplicate reference.
     idempotent-replay: true
-    # 03 §6 (BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS): the worker's funds check also subtracts the
+    # 03 §6 (JBLINK_TRANSACTION_ENABLE_QUEUED_CHECKS): the worker's funds check also subtracts the
     # source's other pending queued debits. A tenant's settings.enable_queued_checks overrides it.
     # The skip_queue path always subtracts them, whatever this says (D-14).
     enable-queued-checks: false
-    # 04 §3.5 coalescing (BLNK_TRANSACTION_ENABLE_COALESCING, _BATCH_SIZE, honoured when off, D-6):
+    # 04 §3.5 coalescing (JBLINK_TRANSACTION_ENABLE_COALESCING, _BATCH_SIZE, honoured when off, D-6):
     # a worker applies a leader's QUEUED siblings (same pair, else source, else destination) in one
     # lock and one DB transaction, each with its own checks. batch-size above 10000 fails start-up.
     enable-coalescing: true
     batch-size: 1000
     disable-batch-reference-check: false
-    # 03 §13, 09 §1.1 (ticket 32; BLNK_TRANSACTION_HASHCHAIN_*): when enabled, worker instances
+    # 03 §13, 09 §1.1 (ticket 32; JBLINK_TRANSACTION_HASHCHAIN_*): when enabled, worker instances
     # seal every transaction row into its tenant's SHA-256 hash chain, polling every poll-interval
     # (ShedLock-guarded, ledger:lock:shedlock:hashchain). Only rows older than trailing-delay are
     # sealed, batch-size per DB transaction, at most 50 batches per tenant per tick. Off, rows keep
@@ -83,7 +86,7 @@ ledger:
       workers: 8
       max-concurrent: 16
   queue:
-    # 04 §3.6 hot-pair lane (ruling 8; BLNK_QUEUE_*HOT*): a pair with lock-contention-threshold
+    # 04 §3.6 hot-pair lane (ruling 8; JBLINK_QUEUE_*HOT*): a pair with lock-contention-threshold
     # lock failures within pair-ttl is promoted, once its partition backlog drained, to the one
     # serialized consumer of queue-name. Keys ledger:{tenant}:hot:{state|activity|contention}:{pair}.
     hot-lane:
@@ -92,7 +95,7 @@ ledger:
       concurrency: 1
       pair-ttl: 5m
       lock-contention-threshold: 3
-    # 04 §3.1 partitions ledger:q:txn:{1..N} (BLNK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
+    # 04 §3.1 partitions ledger:q:txn:{1..N} (JBLINK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
     number-of-queues: 20
     # 04 §3.4, §4, ADR 0002 retry and reject. Business failures are rejected at once (a REJECTED
@@ -123,7 +126,7 @@ ledger:
     # 04 §5, ADR 0001: scheduled_for tasks wait in the ZSET ledger:q:delayed (scored by due
     # epoch-ms); with the worker on, a mover leader-elected per tick (ledger:lock:delayed-mover:*)
     # moves due entries to their partition streams every move-interval, batch-size per script call.
-    # 04 §7 (BLNK_QUEUE_ENABLE_BACKPRESSURE, ..._MEMORY_PERCENT, ..._MAX_PENDING_TASKS,
+    # 04 §7 (JBLINK_QUEUE_ENABLE_BACKPRESSURE, ..._MEMORY_PERCENT, ..._MAX_PENDING_TASKS,
     # ..._CHECK_INTERVAL): a queued POST /transactions is refused with 503 QUEUE_BACKPRESSURE before
     # anything is written once Redis used_memory/maxmemory reaches memory-percent, or (when
     # max-pending-tasks > 0) the entries waiting across the transaction queues reach it. The verdict
@@ -137,7 +140,7 @@ ledger:
       move-interval: 500ms
       batch-size: 500
       leader-lease: 10s
-    # 08 §1: consumers of ledger:q:webhook per worker (BLNK_QUEUE_WEBHOOK_CONCURRENCY).
+    # 08 §1: consumers of ledger:q:webhook per worker (JBLINK_QUEUE_WEBHOOK_CONCURRENCY).
     webhook-concurrency: 20
     # 08 §3, 04 §9 balance monitors (ticket 28): every balance write commits a MONITOR_EVAL outbox
     # row with the balance as of that write; the relay evaluates its monitors, at most concurrency
@@ -148,8 +151,8 @@ ledger:
       acquire-timeout: 5s
   # 08 §1, 07 §9 webhooks (ticket 26): every catalogued event is a WEBHOOK outbox row committed with
   # its change; the relay renders {event, data} and adds it to ledger:q:webhook; worker consumers
-  # POST it to the tenant's webhook_url with its webhook_headers, X-Blnk-Timestamp and
-  # X-Blnk-Signature = hex(HMAC_SHA256(webhook_secret, timestamp + "." + body)). A non-2xx answer or
+  # POST it to the tenant's webhook_url with its webhook_headers, X-Jblink-Timestamp and
+  # X-Jblink-Signature = hex(HMAC_SHA256(webhook_secret, timestamp + "." + body)). A non-2xx answer or
   # an I/O error is retried from ledger:q:webhook-delayed (backoff-base doubling up to backoff-max);
   # the max-attempts-th failure goes to ledger:q:webhook:dlq and counts ledger.webhook.failed.
   webhook:
@@ -183,14 +186,14 @@ ledger:
     # 09 §2 readiness: DOWN once an event took longer than this from commit to delivery.
     lag-threshold: 5m
   search:
-    # 08 §4 Typesense (BLNK_TYPESENSE_DNS, BLNK_TYPESENSE_KEY). An empty url turns search off:
+    # 08 §4 Typesense (JBLINK_TYPESENSE_DNS, JBLINK_TYPESENSE_KEY). An empty url turns search off:
     # INDEX outbox events then complete without indexing and /search, /multi-search answer 503.
     # Otherwise the leader (ledger:lock:job:search-schema) creates or patches the collections at
     # start-up (schema-attempts tries, backoff doubling from schema-retry-backoff), and worker
     # instances consume ledger:q:index, re-reading each document from Postgres under its tenant
     # and importing index-batch-size tasks at a time with action=upsert. A Typesense 503 or
     # OUT_OF_MEMORY is retried every backpressure-retry-interval without counting an attempt
-    # (BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL); other failures are retried up to
+    # (JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL); other failures are retried up to
     # index-max-attempts. Metadata refreshes are deduplicated per tenant, collection and id
     # (ledger:{tenant}:index:refresh:*, refresh-dedup-ttl).
     typesense:
@@ -243,10 +246,10 @@ ledger:
     lock-at-most-for: 1h
     lock-at-least-for: 5m
   # 08 §5.1, 07 §10 (ticket 35): POST /reconciliation/upload with a url fetches only from these
-  # hosts (exact, case-insensitive; BLNK_UPLOAD_DOMAIN_WHITELIST, comma-separated). Empty denies
+  # hosts (exact, case-insensitive; JBLINK_UPLOAD_DOMAIN_WHITELIST, comma-separated). Empty denies
   # every URL upload. A host resolving to a private, loopback or link-local address is refused, on
   # every redirect hop too. The fetch, body included, must finish within upload-url-timeout
-  # (BLNK_UPLOAD_URL_TIMEOUT_SEC) and stay within the multipart upload limit.
+  # (JBLINK_UPLOAD_URL_TIMEOUT_SEC) and stay within the multipart upload limit.
   reconciliation:
     upload-domain-whitelist: []
     upload-url-timeout: 30s
@@ -255,7 +258,7 @@ ledger:
     # instance; each worker polls every poll-interval for runs to start or resume (after a crash a
     # run resumes from its last checkpoint, written every progress-interval external transactions).
     # A failing step is tried max-retries times, retry-delay apart, before the run is marked
-    # failed. An instant run with no strategy uses default-strategy (BLNK_RECONCILIATION_*).
+    # failed. An instant run with no strategy uses default-strategy (JBLINK_RECONCILIATION_*).
     default-strategy: one_to_one
     progress-interval: 100
     max-retries: 3
@@ -266,7 +269,7 @@ ledger:
   tokenization:
     # 07 §8 PII tokenization. Each tenant gets its own 32-byte data key on first use, wrapped by
     # the provider's master key into tenants.tokenization_key_ref. provider: local (local-secret,
-    # 32 bytes or base64 of 32 bytes; BLNK_TOKENIZATION_SECRET) or aws-kms (aws-kms.key-id, with
+    # 32 bytes or base64 of 32 bytes; JBLINK_TOKENIZATION_SECRET) or aws-kms (aws-kms.key-id, with
     # optional region and endpoint; credentials from the AWS default chain). With no key every
     # tokenize call is 403 IDT_TOKENIZATION_DISABLED.
     provider: local
@@ -274,7 +277,7 @@ ledger:
     # aws-kms:
     #   key-id: alias/ledger-tokenization
   account-number-generation:
-    # 08 §8, 09 §1 (ticket 30; Blnk account_number_generation, JSON only, no BLNK_* variable).
+    # 08 §8, 09 §1 (ticket 30; Jblink account_number_generation, JSON only, no JBLINK_* variable).
     # When true, POST /accounts without a number or bank_name first GETs http-service.url with
     # http-service.headers (for example Authorization) and uses its {account_number, bank_name};
     # a failure, non-2xx answer or timeout is 500 ACC_GENERATION_FAILED and creates nothing.
@@ -290,13 +293,13 @@ ledger:
     # 08 §9 (ticket 39): GET /backup and /backup-s3, platform admin only. pg_dump 18 runs as
     # ledger_admin (ledger.datasource.admin.*); the password reaches it in PGPASSWORD only.
     # Production should rely on managed PostgreSQL point-in-time recovery instead.
-    dir: /var/lib/ledger/backups # BLNK_BACKUP_DIR; one sub-directory per UTC day
+    dir: /var/lib/ledger/backups # JBLINK_BACKUP_DIR; one sub-directory per UTC day
     pg-dump-command: pg_dump
     timeout: 1h
     s3:
-      # BLNK_S3_ENDPOINT / BLNK_S3_BUCKET_NAME / BLNK_S3_REGION. An empty bucket turns
+      # JBLINK_S3_ENDPOINT / JBLINK_S3_BUCKET_NAME / JBLINK_S3_REGION. An empty bucket turns
       # /backup-s3 off (500 ADMIN_BACKUP_FAILED). Credentials come from the AWS default chain, or
-      # from BLNK_AWS_ACCESS_KEY_ID / BLNK_AWS_SECRET_ACCESS_KEY: never put them in this file.
+      # from JBLINK_AWS_ACCESS_KEY_ID / JBLINK_AWS_SECRET_ACCESS_KEY: never put them in this file.
       endpoint: ""
       bucket: ""
       region: ""
@@ -327,7 +330,7 @@ spring:
     timeout-per-shutdown-phase: 30s
   servlet:
     multipart:
-      # API-8 upload limit (BLNK_SERVER_MAX_UPLOAD_SIZE_MB); exceeding it is 413 GEN_PAYLOAD_TOO_LARGE.
+      # API-8 upload limit (JBLINK_SERVER_MAX_UPLOAD_SIZE_MB); exceeding it is 413 GEN_PAYLOAD_TOO_LARGE.
       max-file-size: 256MB
       max-request-size: 256MB
   datasource:
@@ -342,8 +345,9 @@ spring:
       hibernate:
         default_schema: ledger
   flyway:
-    # Flyway runs only under --ledger.command=migrate, as ledger_owner (spring.flyway.user /
-    # password, i.e. SPRING_FLYWAY_USER / SPRING_FLYWAY_PASSWORD). The runtime datasource is ledger_app.
+    # Flyway runs under --ledger.command=migrate, or at start-up with ledger.migrate-on-startup=true,
+    # as ledger_owner (spring.flyway.user / password, i.e. SPRING_FLYWAY_USER / SPRING_FLYWAY_PASSWORD).
+    # The runtime datasource is ledger_app.
     schemas: ledger
     default-schema: ledger
     create-schemas: true
@@ -359,7 +363,7 @@ spring:
 
 # 05 API-10 (ticket 40): the OpenAPI 3.1 document at /v3/api-docs, generated from the controllers
 # and public while enabled (off under prod, where the path answers 404). The contract test in
-# ledger-app diffs it against src/test/resources/contract/blnk-contract.json (spec 05).
+# ledger-app diffs it against src/test/resources/contract/jblink-contract.json (spec 05).
 springdoc:
   api-docs:
     enabled: true
@@ -393,7 +397,7 @@ management:
           show-components: never
           show-details: never
   # Spans are always created (trace_id / span_id in every request's logs, W3C propagation);
-  # BLNK_ENABLE_OBSERVABILITY turns on the OTLP export to BLNK_MONITORING_DSN (09 §1.1, §2).
+  # JBLINK_ENABLE_OBSERVABILITY turns on the OTLP export to JBLINK_MONITORING_DSN (09 §1.1, §2).
   tracing:
     sampling:
       probability: 1.0

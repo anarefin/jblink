@@ -21,7 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * {@link BackupService} with {@code pg_dump} (08 §9; Blnk {@code BackupToDisk}, {@code
+ * {@link BackupService} with {@code pg_dump} (08 §9; Jblink {@code BackupToDisk}, {@code
  * BackupToS3}). A dump is named {@code <database>-<HHmmss>.sql} under a {@code yyyy-MM-dd} (UTC)
  * directory, on disk or as the object key. A disk dump is written to a temporary name and moved
  * into place, so a failed dump leaves no file; an S3 dump is streamed straight from {@code

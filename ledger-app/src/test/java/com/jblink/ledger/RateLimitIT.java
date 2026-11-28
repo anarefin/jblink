@@ -37,7 +37,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * Ticket 12: distributed Bucket4j rate limits over two application instances sharing one Redis (07
  * §3, §6; 09 §1). The global limit is a burst of {@value #BURST} with a refill so slow that no
- * token comes back during a test. Ports Blnk {@code TestRateLimitMiddleware}.
+ * token comes back during a test. Ports Jblink {@code TestRateLimitMiddleware}.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -227,7 +227,7 @@ class RateLimitIT {
   }
 
   private static RequestSpecification withKey(int instance, String key) {
-    return given().port(instance).header("X-Blnk-Key", key);
+    return given().port(instance).header("X-Jblink-Key", key);
   }
 
   private static RequestSpecification bearer(int instance, String token) {

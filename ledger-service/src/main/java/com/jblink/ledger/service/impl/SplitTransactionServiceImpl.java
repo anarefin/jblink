@@ -31,8 +31,8 @@ import org.springframework.stereotype.Service;
  * {@link SplitLegs}. On the sync path it then applies each leg in order exactly as {@link
  * TransactionServiceImpl} applies a single transaction (indicators, locks, reference, currency,
  * precision and funds checks); a failing leg stops the split with its own error, and the legs
- * before it stay applied, as in Blnk, unless the split is {@code atomic}: then they are rolled back
- * first (ticket 23). On the queued path (ticket 14) every leg is stored QUEUED (SCHEDULED with
+ * before it stay applied, as in Jblink, unless the split is {@code atomic}: then they are rolled
+ * back first (ticket 23). On the queued path (ticket 14) every leg is stored QUEUED (SCHEDULED with
  * {@code scheduled_for}) with its own enqueue event, in one database transaction, and the worker
  * applies each leg's {@code <ref>_<n>_q}. Not {@code @Transactional}, for the same reason as {@link
  * TransactionServiceImpl}.
@@ -87,7 +87,8 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
               base.skipQueue()
                   ? (base.inflight() ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED)
                   : QueuedTransactionAcceptor.queuedStatus(base));
-      // Queued: as in Blnk, the legs share the original's metadata, QUEUED_PARENT_TRANSACTION too.
+      // Queued: as in Jblink, the legs share the original's metadata, QUEUED_PARENT_TRANSACTION
+      // too.
       PreparedTransaction original =
           base.skipQueue() ? prepared : QueueCopies.markedAsQueuedParent(prepared);
       MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, original.transactionId());
@@ -144,7 +145,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
 
   /**
    * Applies each leg in order on the sync path, as a single transaction is applied. With {@code
-   * atomic} a failing leg first rolls back the legs before it (Blnk {@code processTxns}, {@code
+   * atomic} a failing leg first rolls back the legs before it (Jblink {@code processTxns}, {@code
    * transaction_queue.go:281}; ticket 23): APPLIED legs are refunded and INFLIGHT legs voided, and
    * then the leg's own error is raised.
    */
@@ -184,10 +185,10 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
   }
 
   /**
-   * 03 §3 step 7 (Blnk {@code processSplitTransactions}): every leg, a zero-amount one included, is
-   * stored QUEUED with its own enqueue event, all in one database transaction. A zero-amount leg is
-   * left for the worker, which refuses it (03 §4 step 11; the failure policy rejects it). Only the
-   * legs are stored; the original is answered QUEUED or SCHEDULED.
+   * 03 §3 step 7 (Jblink {@code processSplitTransactions}): every leg, a zero-amount one included,
+   * is stored QUEUED with its own enqueue event, all in one database transaction. A zero-amount leg
+   * is left for the worker, which refuses it (03 §4 step 11; the failure policy rejects it). Only
+   * the legs are stored; the original is answered QUEUED or SCHEDULED.
    */
   private void queue(String tenant, List<PreparedTransaction> legs) {
     List<PreparedTransaction> resolved = new ArrayList<>();

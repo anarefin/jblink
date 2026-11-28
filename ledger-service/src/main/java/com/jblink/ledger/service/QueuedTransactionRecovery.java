@@ -4,7 +4,7 @@ import com.jblink.ledger.service.model.RecoveryRun;
 import java.time.Duration;
 
 /**
- * Stuck-transaction recovery (04 §6), a port of Blnk {@code queue_recovery.go}: QUEUED parents
+ * Stuck-transaction recovery (04 §6), a port of Jblink {@code queue_recovery.go}: QUEUED parents
  * older than a threshold with no child (their task was lost in Redis, or never delivered) are
  * replayed through the normal worker executor, or rejected.
  */

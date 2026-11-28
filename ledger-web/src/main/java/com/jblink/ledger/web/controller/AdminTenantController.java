@@ -25,8 +25,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Platform-admin tenant management (07 §1, a new non-Blnk path). Only the platform admin reaches it
- * (security filter chain); it runs as the {@code ledger_admin} database role.
+ * Platform-admin tenant management (07 §1, a new non-Jblink path). Only the platform admin reaches
+ * it (security filter chain); it runs as the {@code ledger_admin} database role.
  */
 @RestController
 @Validated

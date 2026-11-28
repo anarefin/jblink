@@ -40,13 +40,13 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Reconciliation uploads and matching rules (05 §11, 08 §5.1–5.2), a port of Blnk {@code
+ * Reconciliation uploads and matching rules (05 §11, 08 §5.1–5.2), a port of Jblink {@code
  * api/reconciliation_api.go}. Runs ({@code /reconciliation/start}, {@code /start-instant} and
  * {@code GET /reconciliation/{id}}) are ticket 36: starting answers at once with the new
  * reconciliation id, and a worker processes the run asynchronously.
  *
  * <p>{@code POST /reconciliation/upload} takes a multipart {@code file} (it wins over a {@code url}
- * field, as in Blnk), or a {@code url} as a multipart or URL-encoded form field or a JSON body.
+ * field, as in Jblink), or a {@code url} as a multipart or URL-encoded form field or a JSON body.
  * With neither it is 400 {@code RECON_UPLOAD_FAILED "File upload failed"}.
  */
 @RestController

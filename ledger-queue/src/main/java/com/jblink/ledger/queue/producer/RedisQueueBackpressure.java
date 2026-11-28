@@ -24,7 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Backpressure on the queued path (04 §7), a port of Blnk {@code queue_backpressure.go}. Checked
+ * Backpressure on the queued path (04 §7), a port of Jblink {@code queue_backpressure.go}. Checked
  * before each queued transaction is persisted, it refuses with 503 {@code QUEUE_BACKPRESSURE} when
  *
  * <ul>
@@ -130,7 +130,7 @@ public class RedisQueueBackpressure implements QueueBackpressure {
     throw new ServiceUnavailableException(ErrorCode.QUEUE_BACKPRESSURE, QueueBackpressure.MESSAGE);
   }
 
-  /** Blnk {@code evaluateBackpressure}, uncached: whether a new task would be refused. */
+  /** Jblink {@code evaluateBackpressure}, uncached: whether a new task would be refused. */
   public boolean evaluate() {
     return evaluateVerdict() != Verdict.ALLOW;
   }

@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Balance monitors of the bound tenant (02 §2.6, ticket 28) through native SQL under RLS, including
- * the edge trigger's compare-and-swap (08 §3; Blnk {@code database/balance.go:1469} {@code
+ * the edge trigger's compare-and-swap (08 §3; Jblink {@code database/balance.go:1469} {@code
  * TransitionMonitorState}).
  */
 @Repository
@@ -36,7 +36,7 @@ public class BalanceMonitorRepository {
           + COLUMNS;
 
   /**
-   * Blnk {@code UpdateMonitor}: the edge state is re-armed (false, version 0) only when what the
+   * Jblink {@code UpdateMonitor}: the edge state is re-armed (false, version 0) only when what the
    * monitor watches changes, so renaming a monitor never re-sends an alert already reported. {@code
    * call_back_url} is never rewritten.
    */

@@ -9,7 +9,7 @@ import java.util.Map;
  * <entity>.metadata.updated}) and 33 (index refresh) listen after commit.
  *
  * @param entity {@code ledger}, {@code balance} or {@code transaction}, as in the event name
- * @param patch the keys this update applied (Blnk's {@code meta_data_patch})
+ * @param patch the keys this update applied (Jblink's {@code meta_data_patch})
  * @param metaData the merged {@code meta_data} this update stored
  */
 public record MetadataUpdated(

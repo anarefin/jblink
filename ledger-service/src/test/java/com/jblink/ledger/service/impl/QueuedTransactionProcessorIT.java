@@ -50,7 +50,7 @@ import org.springframework.context.annotation.Import;
 /**
  * The worker's apply step against PostgreSQL (04 §3.3, 03 §2, §4, CG-2): a task names a QUEUED
  * parent, and processing it writes the queue copy under the sync engine's lock-and-version path.
- * Ports Blnk {@code cmd/workers_lifecycle_test.go} ({@code TestProcessTransaction_*}) at the
+ * Ports Jblink {@code cmd/workers_lifecycle_test.go} ({@code TestProcessTransaction_*}) at the
  * service seam; a recording ENQUEUE dispatcher captures the tasks instead of Redis.
  */
 @SpringBootTest(

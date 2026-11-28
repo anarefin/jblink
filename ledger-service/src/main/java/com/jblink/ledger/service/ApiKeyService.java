@@ -9,7 +9,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Tenant API keys (07 §4.3, 05 §12), a port of Blnk {@code apikey.go}, {@code api/apikeys.go} and
+ * Tenant API keys (07 §4.3, 05 §12), a port of Jblink {@code apikey.go}, {@code api/apikeys.go} and
  * {@code database/api_key.go}. Management runs in the bound tenant; {@link #verify} runs before any
  * tenant is known.
  *

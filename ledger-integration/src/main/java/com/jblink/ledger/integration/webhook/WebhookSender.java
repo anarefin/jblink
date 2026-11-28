@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Posts webhooks (08 §1; Blnk {@code processHTTP}) through Spring {@code RestClient}, connect
+ * Posts webhooks (08 §1; Jblink {@code processHTTP}) through Spring {@code RestClient}, connect
  * timeout 5 s, and the read timeout (30 s, {@code ledger.webhook.*}) bounding the whole exchange.
  *
  * <p>Every POST goes through the 07 §10 SSRF guard (items 7/10): the tenant's URL must be http(s)
@@ -36,10 +36,10 @@ import org.springframework.web.client.RestClientException;
  * stored failure reason ever holds the path or query, which may carry a token.
  *
  * <p>Headers: the target's custom {@code webhook_headers} first, then {@code Content-Type:
- * application/json}, {@code X-Blnk-Timestamp} and {@code X-Blnk-Signature} (07 §9), so a custom
- * header can never replace the signature. Without a secret the delivery goes unsigned, as in Blnk,
- * with a warning. Any status is returned to the caller; only an I/O error, a refused URL or a
- * timeout throws.
+ * application/json}, {@code X-Jblink-Timestamp} and {@code X-Jblink-Signature} (07 §9), so a custom
+ * header can never replace the signature. Without a secret the delivery goes unsigned, as in
+ * Jblink, with a warning. Any status is returned to the caller; only an I/O error, a refused URL or
+ * a timeout throws.
  *
  * <p>{@link #post(String, String, String, Map)} is the general signed POST the hook caller (ticket
  * 27) reuses; {@link #post(String, String, String, Map, Duration)} is the same POST within a

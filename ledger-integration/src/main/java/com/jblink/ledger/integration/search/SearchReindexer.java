@@ -22,10 +22,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The reindex job (08 §4; Blnk {@code ReindexService.StartReindex}). It makes sure the collections
- * exist, then walks every {@link SearchReindexSource} in {@link SearchCollections#ALL} order, in
- * batches of {@code batch_size}, upserting into the existing shared collections. Unlike Blnk it
- * never drops a collection: they hold every tenant's documents.
+ * The reindex job (08 §4; Jblink {@code ReindexService.StartReindex}). It makes sure the
+ * collections exist, then walks every {@link SearchReindexSource} in {@link SearchCollections#ALL}
+ * order, in batches of {@code batch_size}, upserting into the existing shared collections. Unlike
+ * Jblink it never drops a collection: they hold every tenant's documents.
  *
  * <p>A tenant's rows are always read under that tenant ({@link TenantContext#callAs}), so RLS
  * applies. The all-tenants job claims each tenant's own scope in turn, so it never runs alongside
@@ -96,7 +96,7 @@ public class SearchReindexer implements SearchReindexService {
   }
 
   /**
-   * Whether a fresh Typesense should be filled from Postgres (08 §4; Blnk {@code ShouldReindex}):
+   * Whether a fresh Typesense should be filled from Postgres (08 §4; Jblink {@code ShouldReindex}):
    * every collection is empty while some tenant has rows.
    *
    * @param indexedDocuments the number of documents in a collection

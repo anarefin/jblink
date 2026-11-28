@@ -20,7 +20,7 @@ public final class AccountMapper {
 
   private AccountMapper() {}
 
-  /** Blank values become {@code null}, as Blnk treats {@code ""} as not sent. */
+  /** Blank values become {@code null}, as Jblink treats {@code ""} as not sent. */
   public static NewAccount toModel(CreateAccountRequest request) {
     Map<String, Object> meta = request.metaData();
     return new NewAccount(
@@ -36,7 +36,7 @@ public final class AccountMapper {
 
   /**
    * {@code include} values, each possibly comma-separated ({@code include=balance,identity} or
-   * repeated {@code include=...}); unknown names are ignored, as in Blnk.
+   * repeated {@code include=...}); unknown names are ignored, as in Jblink.
    */
   public static Set<Include> includes(List<String> values) {
     Set<Include> include = EnumSet.noneOf(Include.class);

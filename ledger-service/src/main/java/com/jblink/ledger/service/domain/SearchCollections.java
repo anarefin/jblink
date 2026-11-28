@@ -6,7 +6,7 @@ import java.util.Optional;
 /**
  * The Typesense collections (08 §4): one shared collection per entity type, each document carrying
  * its tenant in {@code tenant_id} (07 §3). The order of {@link #ALL} is the dependency order of a
- * batch import: a transaction's balances are indexed before the transaction (D-2, Blnk {@code
+ * batch import: a transaction's balances are indexed before the transaction (D-2, Jblink {@code
  * IndexBatch}).
  */
 public final class SearchCollections {

@@ -66,7 +66,7 @@ class PreviewMapperTest {
     assertThat(r.notes()).containsExactly("n");
   }
 
-  // Blnk Finalize: a projection that would not apply has no status.
+  // Jblink Finalize: a projection that would not apply has no status.
   @Test
   void aRejectedPreviewHasNoStatusAndCarriesTheCode() {
     TransactionPreview p =

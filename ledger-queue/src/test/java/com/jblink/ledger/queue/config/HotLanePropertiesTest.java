@@ -19,7 +19,7 @@ class HotLanePropertiesTest {
       new ApplicationContextRunner().withUserConfiguration(Bind.class);
 
   @Test
-  void theLaneIsOffByDefaultWithBlnksSettings() {
+  void theLaneIsOffByDefaultWithJblinksSettings() {
     runner.run(context -> {
       HotLaneProperties p = context.getBean(HotLaneProperties.class);
       assertThat(p.enabled()).isFalse();

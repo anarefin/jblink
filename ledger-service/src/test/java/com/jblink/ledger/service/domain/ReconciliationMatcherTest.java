@@ -14,10 +14,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Rule evaluation (08 §5.2). Ports Blnk {@code reconciliation_test.go} {@code TestMatchingRules}
+ * Rule evaluation (08 §5.2). Ports Jblink {@code reconciliation_test.go} {@code TestMatchingRules}
  * and the matcher cases of {@code reconciliation_matching_test.go}. Amount drift is relative to the
- * external amount ({@code |ext − int| ≤ drift × |ext|}, ticket 36), so the Blnk boundary rows that
- * scaled by the internal amount are restated against the external one.
+ * external amount ({@code |ext − int| ≤ drift × |ext|}, ticket 36), so the Jblink boundary rows
+ * that scaled by the internal amount are restated against the external one.
  */
 class ReconciliationMatcherTest {
 

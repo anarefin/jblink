@@ -87,7 +87,7 @@ class SplitTransactionServiceIT {
     assertThat(first.getSource()).isEqualTo(src);
     assertThat(first.getDestination()).isEqualTo(a);
     assertThat(first.getStatus()).isEqualTo(TransactionStatus.APPLIED);
-    // A repeated identifier (Blnk): its last share is kept, then the 70% gap of totalPct goes to
+    // A repeated identifier (Jblink): its last share is kept, then the 70% gap of totalPct goes to
     // the largest percentage share, so a ends with 80% and left with 20%.
     assertThat(first.getPreciseAmount()).isEqualTo(BigInteger.valueOf(800));
     assertThat(row("ref_split_2").getPreciseAmount()).isEqualTo(BigInteger.valueOf(200));

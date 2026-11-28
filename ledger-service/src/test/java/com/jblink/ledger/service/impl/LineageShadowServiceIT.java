@@ -173,7 +173,7 @@ class LineageShadowServiceIT {
     assertThat(queries(debit.transactionId()).fundAllocation())
         .extracting(e -> e.get("provider") + "=" + e.get("amount"))
         .containsExactly("stripe=2000", "paypal=1000");
-    // The query's "available" (Blnk: not yet spent) still counts the 30 the hold only reserves.
+    // The query's "available" (Jblink: not yet spent) still counts the 30 the hold only reserves.
     assertThat(provider("stripe").available()).isEqualTo(BigInteger.valueOf(3000));
     assertThat(provider("paypal").available()).isEqualTo(BigInteger.valueOf(3000));
   }
@@ -276,7 +276,7 @@ class LineageShadowServiceIT {
                 null,
                 null,
                 null,
-                provider == null ? Map.of() : Map.of("BLNK_LINEAGE_PROVIDER", provider))));
+                provider == null ? Map.of() : Map.of("JBLINK_LINEAGE_PROVIDER", provider))));
   }
 
   private String act(String holdId, InflightAction action, @Nullable Long precise) {

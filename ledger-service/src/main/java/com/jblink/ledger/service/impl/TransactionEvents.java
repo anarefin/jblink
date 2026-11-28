@@ -71,7 +71,7 @@ class TransactionEvents {
   }
 
   /**
-   * {@code <entity>.metadata.updated} (Blnk {@code metadata.go:120}), inside the update's
+   * {@code <entity>.metadata.updated} (Jblink {@code metadata.go:120}), inside the update's
    * transaction (a plain listener runs synchronously in it). Each update is its own event with its
    * own {@code event_id}, which consumers deduplicate on; {@code meta_data} is the merged value
    * stored by this update.

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
-/** Blnk {@code queue_backpressure_test.go} (04 §7). */
+/** Jblink {@code queue_backpressure_test.go} (04 §7). */
 class QueueBackpressureTest {
 
   final SimpleMeterRegistry meters = new SimpleMeterRegistry();

@@ -7,9 +7,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * A token bucket (07 §6): {@code burst} tokens, refilled at {@code rps} per second.
  *
- * <p>Blnk's rules: if only {@code burst} is set, rps = burst / 2; if only {@code rps} is set, burst
- * = 2 × rps; with neither, the limit is Blnk's effectively unlimited 5M rps / 10M burst, which is
- * represented as no limit at all (no bucket is consulted).
+ * <p>Jblink's rules: if only {@code burst} is set, rps = burst / 2; if only {@code rps} is set,
+ * burst = 2 × rps; with neither, the limit is Jblink's effectively unlimited 5M rps / 10M burst,
+ * which is represented as no limit at all (no bucket is consulted).
  */
 public record RateLimit(double rps, long burst) {
 

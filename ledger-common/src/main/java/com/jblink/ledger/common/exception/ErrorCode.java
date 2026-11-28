@@ -3,7 +3,7 @@ package com.jblink.ledger.common.exception;
 import java.util.Map;
 
 /**
- * The stable error catalogue (06 §3, port of Blnk {@code internal/apierror/codes.go}). Each code
+ * The stable error catalogue (06 §3, port of Jblink {@code internal/apierror/codes.go}). Each code
  * carries the HTTP status it is answered with. {@code error_detail.code} is the field clients
  * branch on; messages are for display only.
  */
@@ -95,7 +95,7 @@ public enum ErrorCode {
   TENANT_SUSPENDED(403);
 
   /**
-   * Blnk's pre-catalogue generic codes (06 §2). They are accepted as input only and are never
+   * Jblink's pre-catalogue generic codes (06 §2). They are accepted as input only and are never
    * emitted: responses always carry the canonical code.
    */
   private static final Map<String, ErrorCode> LEGACY_ALIASES =

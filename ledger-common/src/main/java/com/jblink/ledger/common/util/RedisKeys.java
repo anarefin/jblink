@@ -39,7 +39,7 @@ public final class RedisKeys {
   }
 
   /**
-   * Serializes the lineage work on one identity's shadow and aggregate balances (ticket 37; Blnk
+   * Serializes the lineage work on one identity's shadow and aggregate balances (ticket 37; Jblink
    * {@code acquireLineageLocks}).
    */
   public static String lineageLock(String tenantId, String identityId) {
@@ -159,7 +159,7 @@ public final class RedisKeys {
     // ------------------------------------------------ queues of tickets 26-40 (entries name their
     // tenant, ruling 9)
 
-    /** The webhook delivery stream ({@code BLNK_QUEUE_WEBHOOK}; ticket 26). */
+    /** The webhook delivery stream ({@code JBLINK_QUEUE_WEBHOOK}; ticket 26). */
     public static String webhookStream() {
       return ROOT + "q:webhook";
     }

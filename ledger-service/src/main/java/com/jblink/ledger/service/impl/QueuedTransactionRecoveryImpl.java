@@ -36,9 +36,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Stuck-transaction recovery (04 §6), a port of Blnk {@code queue_recovery.go}. Per tenant, up to
+ * Stuck-transaction recovery (04 §6), a port of Jblink {@code queue_recovery.go}. Per tenant, up to
  * {@code batch-size} QUEUED parents older than the threshold with no child, oldest first, one at a
- * time (Blnk's single worker, to avoid recovery lock storms). Each stuck parent is:
+ * time (Jblink's single worker, to avoid recovery lock storms). Each stuck parent is:
  *
  * <ol>
  *   <li>rejected (a REJECTED queue copy, 03 §14) when its amount is zero, or when this would be
@@ -300,7 +300,7 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
   }
 
   /**
-   * The executor's sentinel, matched by code and Blnk's fixed message (D-3), never by a substring
+   * The executor's sentinel, matched by code and Jblink's fixed message (D-3), never by a substring
    * of an arbitrary error.
    */
   static boolean isOverdraftLimitExceeded(@Nullable RuntimeException failure) {

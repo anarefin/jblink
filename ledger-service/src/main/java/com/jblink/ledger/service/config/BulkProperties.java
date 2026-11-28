@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxItems items one request may carry (BK-1: 10,000); bounds the memory of one request
  * @param asyncMaxConcurrent async batches one node runs at once (BK-6: 100); beyond, 429
  * @param markTtl how long an atomic batch's failed and rolled-back marks are kept; it must outlast
- *     the batch's queued items, retries included (Blnk {@code atomicBatchMarkTTL}, 7 days)
+ *     the batch's queued items, retries included (Jblink {@code atomicBatchMarkTTL}, 7 days)
  * @param maxLegs legs one request may carry in all, a plain item counting one and a split item its
  *     distributions; bounds the rows, locks and enqueues one request fans out to
  */

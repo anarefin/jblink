@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Platform-admin hash chain verification (03 §13, 07 §1; a new non-Blnk path next to {@code
+ * Platform-admin hash chain verification (03 §13, 07 §1; a new non-Jblink path next to {@code
  * /admin/tenants}): {@code GET /admin/verify-chain[?tenant=<id>]} replays one tenant's chain, or
  * every tenant's, from genesis. It sits under {@code /admin/**}, so only the platform admin reaches
  * it and tenant credentials get 403. The answer is 200 either way; {@code verified} says whether

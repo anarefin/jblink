@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * {@code ledger.bulk.inflight.*} (03 §7 IF-12, 04 §9).
  *
- * @param workers the pool one bulk commit or void runs its items on, 4 to 16 (Blnk {@code
+ * @param workers the pool one bulk commit or void runs its items on, 4 to 16 (Jblink {@code
  *     bulkInflightMaxWorkers}, 8); never more than the request has items
  * @param maxConcurrent the items all bulk requests of one node run at once; each holds at most one
  *     JDBC connection, so this is the guard against the pool (04 §9) and is capped at {@code

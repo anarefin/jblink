@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * {@code PUT /transactions/inflight/{txID}} over HTTP against PostgreSQL and Redis, no worker
- * running (03 §7, 05 §5). Ports Blnk {@code api/inflight_reference_test.go} (all seven), {@code
+ * running (03 §7, 05 §5). Ports Jblink {@code api/inflight_reference_test.go} (all seven), {@code
  * api/inflight_queue_test.go} ({@code TestInflightCommit_QueuedByDefault}, {@code
  * _QueuedMultiSourceParent}, {@code _QueuedMultiDestinationParent}) and {@code
  * api/transaction_api_test.go TestInflightCommitRejectsNonPositivePreciseAmount}. Every hold is
@@ -236,7 +236,7 @@ class InflightTransactionsIT {
 
       given()
           .port(port)
-          .header("X-Blnk-Key", master)
+          .header("X-Jblink-Key", master)
           .contentType(ContentType.JSON)
           .body(Map.of("status", "commit"))
           .put("/transactions/inflight/" + parent)
@@ -256,7 +256,7 @@ class InflightTransactionsIT {
             Map.of("status", "void", "precise_amount", -100))) {
       given()
           .port(port)
-          .header("X-Blnk-Key", master)
+          .header("X-Jblink-Key", master)
           .contentType(ContentType.JSON)
           .body(body)
           .put("/transactions/inflight/txn_" + UUID.randomUUID())
@@ -360,6 +360,6 @@ class InflightTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

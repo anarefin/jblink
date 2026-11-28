@@ -5,8 +5,8 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * An account (05 §8) in Blnk's {@code model.Account} order. {@code ledger}, {@code balance} and
- * {@code identity} are {@code null} unless {@code include} asked for them, as in Blnk.
+ * An account (05 §8) in Jblink's {@code model.Account} order. {@code ledger}, {@code balance} and
+ * {@code identity} are {@code null} unless {@code include} asked for them, as in Jblink.
  */
 public record AccountResponse(
     String accountId,

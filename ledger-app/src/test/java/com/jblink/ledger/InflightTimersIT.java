@@ -67,7 +67,7 @@ class InflightTimersIT {
     await().atMost(Duration.ofSeconds(10)).until(() -> worker.heldPartitions().size() == 20);
   }
 
-  // Blnk TestInflightTransactionWithExpiry (sync): the hold is voided at its expiry date.
+  // Jblink TestInflightTransactionWithExpiry (sync): the hold is voided at its expiry date.
   @Test
   void aSyncHoldIsVoidedAtItsExpiryDate() {
     String id = record(hold(true, soon(), null));
@@ -90,7 +90,7 @@ class InflightTimersIT {
         .body("error_detail.code", equalTo("TXN_ALREADY_VOIDED"));
   }
 
-  // Blnk TestInflightTransactionWithCommitDate (queued): the queue copy is committed at the date.
+  // Jblink TestInflightTransactionWithCommitDate (queued): the queue copy is committed at the date.
   @Test
   void aQueuedHoldIsCommittedAtItsCommitDate() {
     String reference = "qhold_" + UUID.randomUUID();
@@ -206,6 +206,6 @@ class InflightTimersIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

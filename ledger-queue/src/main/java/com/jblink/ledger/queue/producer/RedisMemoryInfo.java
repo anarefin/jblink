@@ -4,7 +4,7 @@ import java.math.BigInteger;
 import java.util.Map;
 
 /**
- * {@code used_memory} and {@code maxmemory} from Redis {@code INFO memory} (port of Blnk {@code
+ * {@code used_memory} and {@code maxmemory} from Redis {@code INFO memory} (port of Jblink {@code
  * parseRedisMemoryInfo}). Unparseable values read as 0; a {@code maxmemory} of 0 means Redis has no
  * memory limit, which never reaches a percentage.
  */

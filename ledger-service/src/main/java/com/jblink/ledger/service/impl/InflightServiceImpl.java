@@ -39,7 +39,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Inflight commit and void (03 §7; Blnk {@code transaction_inflight.go}). Not {@code
+ * Inflight commit and void (03 §7; Jblink {@code transaction_inflight.go}). Not {@code
  * Transactional}: each leg is settled in its own database transaction ({@link
  * InflightActionWriter}) while this class holds, in this order, the leg's action lock {@code
  * inflight-action} (04 §2, which serializes actions on one hold, so repeats with one reference
@@ -162,9 +162,9 @@ public class InflightServiceImpl implements InflightService {
   }
 
   /**
-   * IF-7 (Blnk {@code QueueInflightAction}): an action whose reference already settled every leg is
-   * answered with the earlier child; otherwise it is checked against what the legs still hold and
-   * enqueued, one pending action per transaction.
+   * IF-7 (Jblink {@code QueueInflightAction}): an action whose reference already settled every leg
+   * is answered with the earlier child; otherwise it is checked against what the legs still hold
+   * and enqueued, one pending action per transaction.
    */
   private InflightActionResult enqueue(
       String tenant, InflightActionRequest request, List<InflightLegs.Leg> found) {
@@ -199,7 +199,7 @@ public class InflightServiceImpl implements InflightService {
     Transaction hold =
         TransactionRows.toModel(TransactionRows.toEntity(representative.row()), false);
     if (!hold.transactionId().equals(request.transactionId())) {
-      // A parent (queued hold, split): answered as Blnk does, as its first leg under its own id.
+      // A parent (queued hold, split): answered as Jblink does, as its first leg under its own id.
       hold = withId(hold, request.transactionId());
     }
     return InflightActionResult.queued(hold);
@@ -237,7 +237,7 @@ public class InflightServiceImpl implements InflightService {
   }
 
   /**
-   * Blnk {@code preValidateInflightAction}: one hold gets the full checks; for several legs, at
+   * Jblink {@code preValidateInflightAction}: one hold gets the full checks; for several legs, at
    * least one must still hold something.
    */
   static void preValidate(
@@ -341,7 +341,7 @@ public class InflightServiceImpl implements InflightService {
   }
 
   /**
-   * IF-11 (Blnk {@code processInflightExpiry}): settles every leg the timer names through {@link
+   * IF-11 (Jblink {@code processInflightExpiry}): settles every leg the timer names through {@link
    * #settleLeg}, the path of a manual action, so the action lock and the re-check under the balance
    * locks make a timer and a manual action on one hold apply once; the loser sees the leg settled.
    * While a manual queued action is pending on the hold the timer steps back (FAILED, redelivered

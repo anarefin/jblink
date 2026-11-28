@@ -3,7 +3,7 @@ package com.jblink.ledger.common.filter;
 import java.util.Locale;
 import java.util.Optional;
 
-/** The filter operators of 05 §13 (Blnk {@code operators.go}). */
+/** The filter operators of 05 §13 (Jblink {@code operators.go}). */
 public enum FilterOperator {
   EQ,
   NE,
@@ -18,7 +18,7 @@ public enum FilterOperator {
   ISNULL,
   ISNOTNULL;
 
-  /** The list Blnk names in its error messages. */
+  /** The list Jblink names in its error messages. */
   public static final String ALLOWED =
       "eq, ne, gt, gte, lt, lte, in, between, like, ilike, isnull, isnotnull";
 
@@ -37,7 +37,7 @@ public enum FilterOperator {
     return this == IN || this == BETWEEN;
   }
 
-  /** Case-insensitive, with Blnk's aliases {@code neq}, {@code gteq} and {@code lteq}. */
+  /** Case-insensitive, with Jblink's aliases {@code neq}, {@code gteq} and {@code lteq}. */
   public static Optional<FilterOperator> resolve(String name) {
     return Optional.ofNullable(
         switch (name.toLowerCase(Locale.ROOT)) {

@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class QueueRecoveryStore implements OverdueScheduledTransactions {
 
-  /** {@code meta_data} keys of the recovery bookkeeping (Blnk parity). */
+  /** {@code meta_data} keys of the recovery bookkeeping (Jblink parity). */
   static final String ATTEMPTS = "recovery_attempts";
 
   static final String STATUS = "recovery_status";

@@ -4,8 +4,8 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The answer to a bulk commit or void (05 §5; Blnk {@code BulkInflightResponse}): {@code succeeded
- * + failed == results.size()}; a queued item counts as succeeded, as in Blnk.
+ * The answer to a bulk commit or void (05 §5; Jblink {@code BulkInflightResponse}): {@code
+ * succeeded + failed == results.size()}; a queued item counts as succeeded, as in Jblink.
  */
 public record BulkInflightOutcome(int succeeded, int failed, List<Result> results) {
 

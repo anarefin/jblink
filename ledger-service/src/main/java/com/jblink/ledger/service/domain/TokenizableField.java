@@ -10,9 +10,9 @@ import java.util.TreeSet;
 
 /**
  * The identity fields that can be tokenized (01 §3.6, 07 §8) and the server-owned {@code
- * meta_data.tokenized_fields} record of which ones are. Names are the snake_case API names; Blnk's
- * camelCase ({@code firstName}) and struct names ({@code FirstName}) are accepted as aliases.
- * Tokenized fields are stored as {@code {"first_name": true, ...}}, Blnk's map shape.
+ * meta_data.tokenized_fields} record of which ones are. Names are the snake_case API names;
+ * Jblink's camelCase ({@code firstName}) and struct names ({@code FirstName}) are accepted as
+ * aliases. Tokenized fields are stored as {@code {"first_name": true, ...}}, Jblink's map shape.
  */
 public enum TokenizableField {
   FIRST_NAME,
@@ -47,7 +47,7 @@ public enum TokenizableField {
   }
 
   /**
-   * The fields {@code metaData} records as tokenized. Reads Blnk's map shape and, defensively, a
+   * The fields {@code metaData} records as tokenized. Reads Jblink's map shape and, defensively, a
    * list; unknown names are ignored.
    */
   public static Set<TokenizableField> tokenized(Map<String, Object> metaData) {

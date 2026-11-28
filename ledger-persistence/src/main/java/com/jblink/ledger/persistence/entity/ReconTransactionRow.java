@@ -8,7 +8,7 @@ import java.time.Instant;
  * are {@code ""}.
  *
  * @param amount major units ({@code external_transactions.amount} or {@code transactions.amount})
- * @param date the statement date, or the internal {@code created_at} (Blnk compares that)
+ * @param date the statement date, or the internal {@code created_at} (Jblink compares that)
  */
 public record ReconTransactionRow(
     String id,

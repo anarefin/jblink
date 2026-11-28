@@ -10,7 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Port of Blnk {@code api/middleware/auth_test.go}: {@code TestGetResourceFromPath}, {@code
+ * Port of Jblink {@code api/middleware/auth_test.go}: {@code TestGetResourceFromPath}, {@code
  * TestAuthMiddleware_ReadScopedKeysCanPOSTQueryRoutes} and the metadata cases of {@code
  * TestAuthMiddleware_Authenticate}, against the central table (07 §5).
  */

@@ -118,7 +118,7 @@ public class ErrorProbeController {
     return body.name();
   }
 
-  /** Port of Blnk's {@code /echo} handler in {@code request_size_test.go}. */
+  /** Port of Jblink's {@code /echo} handler in {@code request_size_test.go}. */
   @PostMapping("/probe/echo")
   String echo(jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
     return "read " + request.getInputStream().readAllBytes().length + " bytes";

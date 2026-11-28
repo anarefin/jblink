@@ -50,7 +50,7 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * The single translation of failures into the Blnk error envelope (06 §2). Codes come from the
+ * The single translation of failures into the Jblink error envelope (06 §2). Codes come from the
  * exception type, never from message text (D-3). Unexpected exceptions become {@code GEN_INTERNAL}
  * with the fixed message {@code "internal server error"}; the cause is logged with the request ID.
  * It is the only advice (an ArchUnit rule): a controller annotated {@link ErrorShape} gets its
@@ -202,7 +202,7 @@ public class LedgerExceptionHandler {
     HttpRequestMethodNotSupportedException.class
   })
   ResponseEntity<Map<String, Object>> noRoute() {
-    // Gin, and so Blnk, answers an unknown method on a known path with 404 as well.
+    // Gin, and so Jblink, answers an unknown method on a known path with 404 as well.
     return respond(ErrorCode.GEN_NOT_FOUND, "resource not found");
   }
 
@@ -295,7 +295,7 @@ public class LedgerExceptionHandler {
     return errors;
   }
 
-  /** Blnk's (ozzo-validation) message form: {@code "a: msg; b: msg."}. */
+  /** Jblink's (ozzo-validation) message form: {@code "a: msg; b: msg."}. */
   private static String summary(Map<String, String> errors) {
     if (errors.isEmpty()) {
       return "validation failed";

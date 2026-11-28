@@ -32,7 +32,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Ticket 08 over HTTP against PostgreSQL and Redis (05 §6.1, §6.2; 03 §3-§4, §6; 04 §2; 06 §4).
- * Ports the sync scenarios of Blnk {@code api/transaction_api_test.go} (10 §4).
+ * Ports the sync scenarios of Jblink {@code api/transaction_api_test.go} (10 §4).
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -305,7 +305,7 @@ class TransactionsIT {
   }
 
   @Test
-  void blnksAmountMessagesAreKept() {
+  void jblinksAmountMessagesAreKept() {
     Map<String, Object> body = txn("bln_a", "bln_b", "ref_" + UUID.randomUUID());
     body.put("amount", 1);
     body.put("precise_amount", 100);
@@ -331,7 +331,7 @@ class TransactionsIT {
 
   // 03 §6, 06 §4 (ruling 6).
   @Test
-  void fundsAndOverdraftFailuresUseBlnksMessages() {
+  void fundsAndOverdraftFailuresUseJblinksMessages() {
     String src = balance("USD");
     String dst = balance("USD");
     Map<String, Object> body = txn(src, dst, "ref_" + UUID.randomUUID());
@@ -508,6 +508,6 @@ class TransactionsIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 }

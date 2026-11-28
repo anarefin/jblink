@@ -8,7 +8,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** The rules of {@code POST /balance-monitors} (Blnk {@code ValidateCreateBalanceMonitor}). */
+/** The rules of {@code POST /balance-monitors} (Jblink {@code ValidateCreateBalanceMonitor}). */
 @Documented
 @Constraint(validatedBy = CreateBalanceMonitorValidator.class)
 @Retention(RetentionPolicy.RUNTIME)

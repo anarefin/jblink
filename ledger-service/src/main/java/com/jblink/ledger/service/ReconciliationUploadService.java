@@ -5,7 +5,7 @@ import java.io.InputStream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * External statement uploads of the bound tenant (08 §5.1, 05 §11), a port of Blnk {@code
+ * External statement uploads of the bound tenant (08 §5.1, 05 §11), a port of Jblink {@code
  * reconciliation.go} {@code UploadExternalData}. Ticket 36 reads the stored rows by upload id.
  */
 public interface ReconciliationUploadService {

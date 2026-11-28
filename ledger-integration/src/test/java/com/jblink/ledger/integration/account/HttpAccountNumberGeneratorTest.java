@@ -23,7 +23,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.web.client.RestClient;
 
 /**
- * The account-number generator over HTTP (08 §8, 09 §1; Blnk {@code applyExternalAccount} and
+ * The account-number generator over HTTP (08 §8, 09 §1; Jblink {@code applyExternalAccount} and
  * {@code TestCreateAccountWithExternalGenerator}): success, error, timeout and the configured
  * headers, and no body in the logs.
  */
@@ -53,14 +53,14 @@ class HttpAccountNumberGeneratorTest {
                 okJson(
                     "{\"account_number\": \""
                         + SECRET_NUMBER
-                        + "\", \"bank_name\": \"Blnk Bank\"}")));
+                        + "\", \"bank_name\": \"Jblink Bank\"}")));
 
     Generated generated =
         generator(Duration.ofSeconds(2), Map.of("Authorization", "Bearer s3cr3t", "X-Env", "it"))
             .generate();
 
     assertThat(generated.accountNumber()).isEqualTo(SECRET_NUMBER);
-    assertThat(generated.bankName()).isEqualTo("Blnk Bank");
+    assertThat(generated.bankName()).isEqualTo("Jblink Bank");
     assertThat(generated.toString()).doesNotContain(SECRET_NUMBER);
     server.verify(
         getRequestedFor(urlEqualTo("/generateAccount"))

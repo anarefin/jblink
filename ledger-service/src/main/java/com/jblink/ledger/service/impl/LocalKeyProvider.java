@@ -9,9 +9,9 @@ import java.util.Random;
 
 /**
  * The {@code local} key provider (07 §8, 09 §1.1): the master key is the 32-byte {@code
- * ledger.tokenization.local-secret} ({@code BLNK_TOKENIZATION_SECRET}), given as 32 raw characters
- * as Blnk takes it, or as base64 of 32 bytes. Data keys are sealed with AES-256-GCM and the tenant
- * id as associated data ({@link AtRestCipher}).
+ * ledger.tokenization.local-secret} ({@code JBLINK_TOKENIZATION_SECRET}), given as 32 raw
+ * characters as Jblink takes it, or as base64 of 32 bytes. Data keys are sealed with AES-256-GCM
+ * and the tenant id as associated data ({@link AtRestCipher}).
  */
 public final class LocalKeyProvider implements KeyProvider {
 

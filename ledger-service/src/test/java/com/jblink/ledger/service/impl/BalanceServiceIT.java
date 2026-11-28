@@ -33,7 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-/** 05 §3 against PostgreSQL. Ports Blnk {@code balance_test.go}. */
+/** 05 §3 against PostgreSQL. Ports Jblink {@code balance_test.go}. */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
     properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})

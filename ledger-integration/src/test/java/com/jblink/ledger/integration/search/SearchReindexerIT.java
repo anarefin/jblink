@@ -36,10 +36,10 @@ import org.redisson.api.RedissonClient;
 import org.redisson.config.Config;
 
 /**
- * The reindex job against a real Redis (08 §4, 05 §10; Blnk {@code internal/search/reindex_test.go}
- * and {@code api/search_api_test.go} {@code TestReindexProgressLifecycle}, {@code
- * TestReindexConflictWithTypesense}). Postgres is replaced by scripted sources that read the bound
- * tenant, Typesense by a scripted importer.
+ * The reindex job against a real Redis (08 §4, 05 §10; Jblink {@code
+ * internal/search/reindex_test.go} and {@code api/search_api_test.go} {@code
+ * TestReindexProgressLifecycle}, {@code TestReindexConflictWithTypesense}). Postgres is replaced by
+ * scripted sources that read the bound tenant, Typesense by a scripted importer.
  */
 class SearchReindexerIT {
 
@@ -160,7 +160,7 @@ class SearchReindexerIT {
     assertThat(migrations.get()).isEqualTo(1);
   }
 
-  // Blnk TestNewReindexService_ClampsBatchSize: no batch size means 1000.
+  // Jblink TestNewReindexService_ClampsBatchSize: no batch size means 1000.
   @Test
   void aMissingBatchSizeMeansOneThousand() {
     SearchReindexer r = reindexer(Duration.ofMinutes(30));
@@ -175,13 +175,13 @@ class SearchReindexerIT {
     assertThat(r.run(tenantA, 1_000_000).progress().batchSize()).isEqualTo(1000);
   }
 
-  // Blnk TestReindexProgressLifecycle: no reindex started yet.
+  // Jblink TestReindexProgressLifecycle: no reindex started yet.
   @Test
   void noProgressBeforeTheFirstReindex() {
     assertThat(reindexer(Duration.ofMinutes(30)).progress(tenantA)).isEmpty();
   }
 
-  // 06 §3, Blnk TestReindexConflictWithTypesense: two concurrent starts give one start.
+  // 06 §3, Jblink TestReindexConflictWithTypesense: two concurrent starts give one start.
   @Test
   void twoConcurrentStartsStartOneJobAndTheOtherSeesItsProgress() throws Exception {
     gate = new CountDownLatch(1);
@@ -252,7 +252,7 @@ class SearchReindexerIT {
     assertThat(r.progress(tenantA).orElseThrow().status()).isEqualTo(ReindexProgress.COMPLETED);
   }
 
-  // Blnk TestStartReindex_RejectedDocumentIsRecordedNotFatal.
+  // Jblink TestStartReindex_RejectedDocumentIsRecordedNotFatal.
   @Test
   void aRefusedDocumentIsRecordedWithoutFailingTheJob() {
     importer =
@@ -271,7 +271,7 @@ class SearchReindexerIT {
     assertThat(done.errors()).singleElement().asString().contains("balances").contains("bad field");
   }
 
-  // Blnk TestStartReindex_TypesenseDownFails.
+  // Jblink TestStartReindex_TypesenseDownFails.
   @Test
   void anUnreachableTypesenseFailsTheJob() {
     importer =
@@ -291,7 +291,7 @@ class SearchReindexerIT {
     awaitFinished(r, tenantA);
   }
 
-  // Blnk TestStartReindex_PausesOnOutOfMemoryThenResumes.
+  // Jblink TestStartReindex_PausesOnOutOfMemoryThenResumes.
   @Test
   void memoryBackpressurePausesTheJobUntilTypesenseRecovers() {
     AtomicInteger refusals = new AtomicInteger(3);

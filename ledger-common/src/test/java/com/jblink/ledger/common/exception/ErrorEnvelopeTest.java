@@ -7,7 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Port of the envelope-shape scenarios in Blnk {@code api/errors_test.go} (06 §1). */
+/** Port of the envelope-shape scenarios in Jblink {@code api/errors_test.go} (06 §1). */
 class ErrorEnvelopeTest {
 
   private final JsonMapper json = JsonMapper.builder().build();

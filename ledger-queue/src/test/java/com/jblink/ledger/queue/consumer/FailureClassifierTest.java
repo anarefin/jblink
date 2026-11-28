@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** 04 §3.4, a port of Blnk {@code cmd/workers.go:79-166} and {@code cmd/workers_test.go}. */
+/** 04 §3.4, a port of Jblink {@code cmd/workers.go:79-166} and {@code cmd/workers_test.go}. */
 class FailureClassifierTest {
 
   static final RuntimeException INSUFFICIENT =

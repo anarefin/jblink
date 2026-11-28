@@ -28,7 +28,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * {@code POST /refund-transaction/{id}} over HTTP against PostgreSQL and Redis, no worker running
- * (03 §8, 05 §5, 07 §5). Ports Blnk {@code api/transaction_dryrun_api_test.go
+ * (03 §8, 05 §5, 07 §5). Ports Jblink {@code api/transaction_dryrun_api_test.go
  * TestRefundWithoutBodyStillWorks} and {@code api/transaction_refund_idempotence_test.go} ({@code
  * TestRefundTwiceDoesNotReverseTheRefund}, {@code TestRefundStillRefundsSplitLegs}). Amounts are at
  * precision 100.
@@ -76,7 +76,7 @@ class RefundsIT {
             .send(
                 HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/refund-transaction/" + id))
-                    .header("X-Blnk-Key", master)
+                    .header("X-Jblink-Key", master)
                     .POST(HttpRequest.BodyPublishers.noBody())
                     .build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -147,7 +147,7 @@ class RefundsIT {
 
     given()
         .port(port)
-        .header("X-Blnk-Key", other)
+        .header("X-Jblink-Key", other)
         .contentType(ContentType.JSON)
         .body(Map.of("skip_queue", true))
         .post("/refund-transaction/" + id)
@@ -286,7 +286,7 @@ class RefundsIT {
   }
 
   private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 
   private RequestSpecification as() {

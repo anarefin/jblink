@@ -6,9 +6,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 200 of a request sent with {@code dry_run: true} (03 §10; Blnk {@code TransactionPreview}). Every
- * key is always present ({@code null} or empty when it does not apply), and every integer amount is
- * a JSON number in minor units (API-4); {@code amount} is the exact major-unit decimal.
+ * 200 of a request sent with {@code dry_run: true} (03 §10; Jblink {@code TransactionPreview}).
+ * Every key is always present ({@code null} or empty when it does not apply), and every integer
+ * amount is a JSON number in minor units (API-4); {@code amount} is the exact major-unit decimal.
  */
 public record TransactionPreviewResponse(
     boolean dryRun,

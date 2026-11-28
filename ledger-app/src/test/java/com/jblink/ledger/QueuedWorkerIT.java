@@ -227,7 +227,7 @@ class QueuedWorkerIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 
   /** Captures exported spans in memory, standing in for the OTLP exporter. */

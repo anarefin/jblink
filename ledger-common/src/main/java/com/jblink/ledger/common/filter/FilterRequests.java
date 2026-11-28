@@ -14,9 +14,10 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Builds a {@link FilterQuery} from a GET query string (05 §13.1, Blnk {@code ParseFromQuery}) or a
- * {@code POST /{entity}/filter} body (05 §13.2, Blnk {@code ParseFiltersFromBody}). Only the shape
- * is checked here; field names are checked against the entity whitelist when the query is compiled.
+ * Builds a {@link FilterQuery} from a GET query string (05 §13.1, Jblink {@code ParseFromQuery}) or
+ * a {@code POST /{entity}/filter} body (05 §13.2, Jblink {@code ParseFiltersFromBody}). Only the
+ * shape is checked here; field names are checked against the entity whitelist when the query is
+ * compiled.
  */
 public final class FilterRequests {
 
@@ -248,8 +249,8 @@ public final class FilterRequests {
   }
 
   /**
-   * Blnk {@code parseValue}: an integer, a decimal or a boolean when the text is one, otherwise the
-   * text. Dates stay text and are parsed by the compiler for timestamp fields.
+   * Jblink {@code parseValue}: an integer, a decimal or a boolean when the text is one, otherwise
+   * the text. Dates stay text and are parsed by the compiler for timestamp fields.
    */
   static Object parseValue(String value) {
     if (INTEGER.matcher(value).matches()) {

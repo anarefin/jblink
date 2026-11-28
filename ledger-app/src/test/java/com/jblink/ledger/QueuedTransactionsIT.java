@@ -32,7 +32,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Ticket 13 over HTTP (03 §3 step 6, TE-1, TE-2, D-13; 04 §3.2). Ports Blnk {@code
+ * Ticket 13 over HTTP (03 §3 step 6, TE-1, TE-2, D-13; 04 §3.2). Ports Jblink {@code
  * api/transaction_queue_durability_test.go}: a 201 QUEUED answer has a saved row behind it, and the
  * task reaches the source balance's partition stream.
  */
@@ -148,7 +148,7 @@ class QueuedTransactionsIT {
     assertThat(enqueueEvents()).isZero();
   }
 
-  /** Blnk's {@code queuedTransferBody}: no {@code skip_queue}. */
+  /** Jblink's {@code queuedTransferBody}: no {@code skip_queue}. */
   private static Map<String, Object> queued(String reference, String source, String destination) {
     Map<String, Object> body = new HashMap<>();
     body.put("amount", 1);
@@ -221,6 +221,6 @@ class QueuedTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

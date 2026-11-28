@@ -22,7 +22,7 @@ import org.springframework.test.annotation.DirtiesContext;
 /**
  * Ticket 20 end to end with the worker on: a queued hold lands INFLIGHT through its queue copy
  * (IF-1), and queued commits and voids are applied by the {@code ledger:q:inflight-commit}
- * consumers (IF-7). Ports Blnk {@code TestInflightTransactionFlowAsyncPolled}, {@code
+ * consumers (IF-7). Ports Jblink {@code TestInflightTransactionFlowAsyncPolled}, {@code
  * TestCommitWorkerFullFlow} and {@code TestVoidWorkerFullFlow} over HTTP.
  */
 @SpringBootTest(
@@ -165,6 +165,6 @@ class InflightWorkerIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

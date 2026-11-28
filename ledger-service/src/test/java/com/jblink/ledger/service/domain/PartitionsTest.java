@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** 04 §3.1: {@code p = (fnv1a32(source) mod N) + 1}, unsigned as in Go (Blnk queue.go:394). */
+/** 04 §3.1: {@code p = (fnv1a32(source) mod N) + 1}, unsigned as in Go (Jblink queue.go:394). */
 class PartitionsTest {
 
   @Test

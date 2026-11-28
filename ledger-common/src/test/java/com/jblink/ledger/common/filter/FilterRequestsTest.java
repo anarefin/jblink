@@ -18,7 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * 05 §13.1 and §13.2 request parsing. Ports Blnk {@code internal/filter/filter_test.go} ({@code
+ * 05 §13.1 and §13.2 request parsing. Ports Jblink {@code internal/filter/filter_test.go} ({@code
  * TestResolveOperator}, {@code TestResolveLogicalOperator}, {@code TestParseFromQuery}, {@code
  * TestQueryOptionsDefaultSortOrder}) and {@code api/filter_helper_test.go}.
  */
@@ -194,7 +194,7 @@ class FilterRequestsTest {
   }
 
   @Test
-  void scalarValuesAreTypedLikeBlnkParseValue() {
+  void scalarValuesAreTypedLikeJblinkParseValue() {
     assertThat(only(query(Map.of("a_eq", "42"))).value()).isEqualTo(42L);
     assertThat(only(query(Map.of("a_eq", "4.50"))).value()).isEqualTo(new BigDecimal("4.50"));
     assertThat(only(query(Map.of("a_eq", "true"))).value()).isEqualTo(true);

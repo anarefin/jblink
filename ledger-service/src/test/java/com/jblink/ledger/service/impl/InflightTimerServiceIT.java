@@ -58,7 +58,7 @@ import org.springframework.context.annotation.Import;
 /**
  * Inflight auto-expiry and auto-commit against PostgreSQL (03 §7 IF-11, 04 §5; ticket 21): the
  * timers a hold records in its own transaction, what a fired timer does, and its races with manual
- * actions. Ports Blnk {@code TestProcessInflightCommitAndExpiry}, {@code
+ * actions. Ports Jblink {@code TestProcessInflightCommitAndExpiry}, {@code
  * TestProcessInflightExpiry_CommittedQueuedHoldLeavesOtherHold} and the expiry scenarios of {@code
  * queue_enqueue_test.go} at the service seam. Every hold is 100.00 at precision 100 (10000).
  */

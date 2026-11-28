@@ -40,7 +40,7 @@ import org.springframework.context.annotation.Primary;
 
 /**
  * Ticket 35 over HTTP against PostgreSQL: {@code POST /reconciliation/upload} (08 §5.1, 05 §11, 07
- * §10, API-8). Ports the upload scenarios of Blnk {@code api/reconciliation_api_test.go}.
+ * §10, API-8). Ports the upload scenarios of Jblink {@code api/reconciliation_api_test.go}.
  *
  * <p>The statement server runs on loopback, so this test allows loopback addresses; the
  * private-address refusal itself is proven by {@code UploadUrlGuardTest}. The multipart limit is
@@ -174,7 +174,7 @@ class ReconciliationUploadIT {
     as(master).post("/reconciliation/upload").then().statusCode(400);
   }
 
-  // TestUploadExternalData: CSV missing required columns (Blnk: 500; ticket 35: 400)
+  // TestUploadExternalData: CSV missing required columns (Jblink: 500; ticket 35: 400)
   @Test
   void aFileMissingAColumnOrWithABadRowIs400AndStoresNothing() {
     assertError(uploadFile("data.csv", "Foo,Bar\n1,2\n"), 400, "RECON_UPLOAD_FAILED")
@@ -427,7 +427,7 @@ class ReconciliationUploadIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static ValidatableResponse assertError(

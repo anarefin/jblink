@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Accounts (05 §8, 08 §8) under RLS in the bound tenant, a port of Blnk {@code CreateAccount}.
+ * Accounts (05 §8, 08 §8) under RLS in the bound tenant, a port of Jblink {@code CreateAccount}.
  *
  * <p>{@link #create} is deliberately not transactional: it resolves the balance (only when one is
  * named, D-7), the ledger and the identity through their services, each in its own read-only
@@ -164,7 +164,7 @@ public class AccountServiceImpl implements AccountService {
     return new FilteredPage<>(page, query.includeCount() ? queries.count(stored) : null);
   }
 
-  /** Blnk {@code applyExternalAccount}, outside any transaction; the body is never logged. */
+  /** Jblink {@code applyExternalAccount}, outside any transaction; the body is never logged. */
   private AccountNumberGenerator.Generated generate() {
     AccountNumberGenerator external = generator.getIfAvailable();
     if (external == null || !external.enabled()) {

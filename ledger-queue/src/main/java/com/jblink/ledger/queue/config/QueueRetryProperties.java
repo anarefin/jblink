@@ -10,12 +10,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * running in parallel do not all widen one constructor.
  *
  * @param insufficientFundRetries retry an insufficient-funds failure up to {@code maxRetryAttempts}
- *     instead of rejecting it at once ({@code BLNK_QUEUE_INSUFFICIENT_FUND_RETRIES}); a tenant's
+ *     instead of rejecting it at once ({@code JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES}); a tenant's
  *     {@code tenants.settings.insufficient_fund_retries} overrides it
  * @param maxRetryAttempts retries of one task before it is rejected ({@code
- *     BLNK_QUEUE_MAX_RETRY_ATTEMPTS}); 0 retries forever, as in Blnk
+ *     JBLINK_QUEUE_MAX_RETRY_ATTEMPTS}); 0 retries forever, as in Jblink
  * @param rejectLockContentionImmediately reject at once when the balance locks are contended
- *     ({@code BLNK_QUEUE_REJECT_LOCK_CONTENTION_IMMEDIATELY})
+ *     ({@code JBLINK_QUEUE_REJECT_LOCK_CONTENTION_IMMEDIATELY})
  * @param partitionRetryInlineMax retries run in place, blocking the partition, before a task moves
  *     to its partition's retry stream
  * @param partitionRetryInlineBackoff the wait before the first inline retry, doubled for each next

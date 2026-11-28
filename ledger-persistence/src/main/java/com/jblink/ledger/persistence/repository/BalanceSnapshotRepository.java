@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * Balance snapshots and the historical replay (03 §12, 02 §2.9; Blnk {@code database/balance.go}
+ * Balance snapshots and the historical replay (03 §12, 02 §2.9; Jblink {@code database/balance.go}
  * {@code TakeBalanceSnapshots:1524}, {@code getMostRecentSnapshot:1578}, {@code
  * GetBalanceAtTime:1766}), native SQL under RLS. The apply sequence is {@code transactions.id}.
  */

@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** IF-2, IF-6 (Blnk {@code UpdateInflightStatus}): the action's rules and messages. */
+/** IF-2, IF-6 (Jblink {@code UpdateInflightStatus}): the action's rules and messages. */
 class InflightUpdateValidatorTest {
 
   @ParameterizedTest(name = "{0} amount={1} precise={2}")
@@ -28,7 +28,7 @@ class InflightUpdateValidatorTest {
         "commit, 1e999999999, null, TXN_INVALID_AMOUNT, amount is outside",
         "commit, -1, null, TXN_INVALID_AMOUNT, commit amount cannot be negative"
       })
-  void anInvalidActionIsRefusedWithBlnksMessage(
+  void anInvalidActionIsRefusedWithJblinksMessage(
       String status,
       @Nullable String amount,
       @Nullable String precise,

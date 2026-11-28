@@ -415,6 +415,6 @@ class HookDeliveryIT {
   }
 
   private RequestSpecification as(TestTenant t) {
-    return given().port(port).header("X-Blnk-Key", t.master()).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", t.master()).contentType(ContentType.JSON);
   }
 }

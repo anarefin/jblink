@@ -18,9 +18,9 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * 03 §5. Ports Blnk {@code model/transaction_test.go TestCalculateDistributionsPrecise}, {@code
+ * 03 §5. Ports Jblink {@code model/transaction_test.go TestCalculateDistributionsPrecise}, {@code
  * TestSplitTransactionPrecise}, {@code transaction_split_attribution_test.go} and the split cases
- * of {@code mutation_killers_test.go}. Expected values are Blnk's literals in minor units.
+ * of {@code mutation_killers_test.go}. Expected values are Jblink's literals in minor units.
  */
 class SplitAllocationTest {
 
@@ -40,7 +40,7 @@ class SplitAllocationTest {
     return m;
   }
 
-  static Stream<Arguments> blnkCases() {
+  static Stream<Arguments> jblinkCases() {
     return Stream.of(
         Arguments.of(
             "Fixed and Percentage",
@@ -88,14 +88,14 @@ class SplitAllocationTest {
 
   // TestCalculateDistributionsPrecise (all cases).
   @ParameterizedTest(name = "{0}")
-  @MethodSource("blnkCases")
-  void blnksDistributionCasesGiveBlnksAmounts(
+  @MethodSource("jblinkCases")
+  void jblinksDistributionCasesGiveJblinksAmounts(
       String name, long total, long precision, List<Share> shares, Map<String, BigInteger> want) {
     assertThat(SplitAllocation.distribute(n(total), shares, precision))
         .containsExactlyInAnyOrderEntriesOf(want);
   }
 
-  // TestSplitTransactionPrecise: one leg per source, in order, with Blnk's amounts.
+  // TestSplitTransactionPrecise: one leg per source, in order, with Jblink's amounts.
   @Test
   void aSplitGivesOneLegPerIdentifierInRequestOrder() {
     assertThat(
@@ -203,7 +203,7 @@ class SplitAllocationTest {
   }
 
   @Test
-  void blnksMessagesAreKept() {
+  void jblinksMessagesAreKept() {
     assertThatThrownBy(
             () -> SplitAllocation.legs(n(10000), List.of(d("a", "60%"), d("b", "50%")), 100))
         .hasMessage("total distributions exceed 100% or total amount");

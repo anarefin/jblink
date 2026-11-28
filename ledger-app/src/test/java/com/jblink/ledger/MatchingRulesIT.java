@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Ticket 35 matching rules over HTTP against PostgreSQL (05 §11, 08 §5.2, 06 §3, 07 §5). Ports the
- * rule scenarios of Blnk {@code api/reconciliation_api_test.go} and the service cases of {@code
+ * rule scenarios of Jblink {@code api/reconciliation_api_test.go} and the service cases of {@code
  * reconciliation_rules_test.go} (create, update, delete).
  */
 @SpringBootTest(
@@ -193,7 +193,7 @@ class MatchingRulesIT {
 
   // TestRecon_DeleteMatchingRule; TestDeleteMatchingRule: Missing rule ID / non-existent rule
   @Test
-  void deleteAnswersTheBlnkMessageAndASecondDeleteIs404() {
+  void deleteAnswersTheJblinkMessageAndASecondDeleteIs404() {
     String id = create(master, rule()).statusCode(201).extract().path("rule_id");
 
     as(master)
@@ -314,7 +314,7 @@ class MatchingRulesIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static ValidatableResponse assertError(

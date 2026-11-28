@@ -18,9 +18,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * External statement parsing (08 §5.1), after Blnk {@code internal/files/files.go}: CSV with the
+ * External statement parsing (08 §5.1), after Jblink {@code internal/files/files.go}: CSV with the
  * columns {@code amount, currency, reference, description, date}, or a JSON array of the same
- * objects. Unlike Blnk, an unparseable amount or date fails the upload instead of becoming 0.
+ * objects. Unlike Jblink, an unparseable amount or date fails the upload instead of becoming 0.
  */
 class StatementParserTest {
 

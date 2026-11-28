@@ -52,7 +52,7 @@ public final class InflightKeys {
     return actionId == null ? null : deterministic(legId, action, actionId);
   }
 
-  /** Blnk {@code inflightActionReference}: {@code <leg>_<action>_<actionId>}. */
+  /** Jblink {@code inflightActionReference}: {@code <leg>_<action>_<actionId>}. */
   public static String deterministic(String legId, InflightAction action, String actionId) {
     return legId + "_" + action.wire() + "_" + actionId;
   }

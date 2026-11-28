@@ -1,5 +1,5 @@
 -- Ticket 27 (02 §2.12, D-5): pre- and post-transaction hooks, stored per tenant under the RLS
--- template (they were Redis-only in Blnk). Runs as ledger_owner.
+-- template (they were Redis-only in Jblink). Runs as ledger_owner.
 
 CREATE TABLE ledger.hooks (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

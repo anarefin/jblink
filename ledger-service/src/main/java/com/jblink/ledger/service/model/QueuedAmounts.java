@@ -9,7 +9,7 @@ import java.math.BigInteger;
 public record QueuedAmounts(BigInteger queuedDebitBalance, BigInteger queuedCreditBalance) {
 
   /**
-   * Parses the sums as the database returns them (Blnk {@code GetQueuedAmounts}).
+   * Parses the sums as the database returns them (Jblink {@code GetQueuedAmounts}).
    *
    * @throws IllegalStateException when either is not an integer
    */

@@ -34,7 +34,7 @@ import org.springframework.test.annotation.DirtiesContext;
 /**
  * Ticket 28 over HTTP (05 §4, 08 §1, §3): the {@code /balance-monitors} contract, and a monitor
  * firing end to end, from a transfer's {@code MONITOR_EVAL} row through the relay to a signed
- * {@code balance.monitor} delivery at the tenant's webhook URL. Ports Blnk {@code
+ * {@code balance.monitor} delivery at the tenant's webhook URL. Ports Jblink {@code
  * api/balance_monitor_{e2e,trigger_api,defects_e2e}_test.go}.
  */
 @SpringBootTest(
@@ -197,7 +197,7 @@ class BalanceMonitorApiIT {
         .body("error_detail.code", equalTo("BAL_MONITOR_NOT_FOUND"));
   }
 
-  // 05 §4, Blnk TestBalanceMonitor_EmptyDescriptionOnPutClearsIt / _PrecisionOnlyOnPut...
+  // 05 §4, Jblink TestBalanceMonitor_EmptyDescriptionOnPutClearsIt / _PrecisionOnlyOnPut...
   @Test
   void putIsAPartialUpdate() {
     String id = create(monitor(watched, "balance", "<", 10, 100, null));
@@ -354,6 +354,6 @@ class BalanceMonitorApiIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

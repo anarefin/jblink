@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Ledgers (05 §2), a port of Blnk {@code api/ledger.go}. */
+/** Ledgers (05 §2), a port of Jblink {@code api/ledger.go}. */
 @RestController
 @Validated
 @RequestMapping("/ledgers")

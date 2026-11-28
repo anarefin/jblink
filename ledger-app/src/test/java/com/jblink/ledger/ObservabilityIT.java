@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Ticket 05 end to end: the {@code /metrics} bearer token (07 §7), metric conventions, traces,
  * structured logs with request, tenant and trace IDs, no secrets in logs, and health groups (09
- * §2). Ports the scenarios of Blnk {@code api/middleware/metrics_security_test.go} and {@code
+ * §2). Ports the scenarios of Jblink {@code api/middleware/metrics_security_test.go} and {@code
  * api/api_logging_test.go} over HTTP.
  */
 @SpringBootTest(
@@ -105,7 +105,7 @@ class ObservabilityIT {
             "/actuator/health/readiness/db")) {
       assertError(given().port(port).get(path).then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
       assertError(
-          given().port(port).header("X-Blnk-Key", t[1]).get(path).then(),
+          given().port(port).header("X-Jblink-Key", t[1]).get(path).then(),
           403,
           "AUTH_INSUFFICIENT_PERMISSIONS");
       assertError(
@@ -175,7 +175,7 @@ class ObservabilityIT {
 
     given()
         .port(port)
-        .header("X-Blnk-Key", t[1])
+        .header("X-Jblink-Key", t[1])
         .header("traceparent", "00-" + TRACE_ID + "-00f067aa0ba902b7-01")
         .get("/test-probe/tenant")
         .then()
@@ -201,7 +201,7 @@ class ObservabilityIT {
 
     given()
         .port(port)
-        .header("X-Blnk-Key", t[1])
+        .header("X-Jblink-Key", t[1])
         .header("X-Request-Id", requestId)
         .get("/test-probe/tenant?token=secret-query-value&limit=20")
         .then()
@@ -227,11 +227,16 @@ class ObservabilityIT {
   @Test
   void noCredentialEverReachesTheLogs(CapturedOutput output) {
     String[] t = createTenant();
-    String apiKey = "blnk_" + UUID.randomUUID().toString().replace("-", "");
+    String apiKey = "jblink_" + UUID.randomUUID().toString().replace("-", "");
 
-    given().port(port).header("X-Blnk-Key", t[1]).get("/test-probe/tenant").then().statusCode(200);
-    given().port(port).header("X-Blnk-Key", t[1] + "x").get("/test-probe/tenant");
-    given().port(port).header("X-Blnk-Key", apiKey).get("/test-probe/tenant");
+    given()
+        .port(port)
+        .header("X-Jblink-Key", t[1])
+        .get("/test-probe/tenant")
+        .then()
+        .statusCode(200);
+    given().port(port).header("X-Jblink-Key", t[1] + "x").get("/test-probe/tenant");
+    given().port(port).header("X-Jblink-Key", apiKey).get("/test-probe/tenant");
     given().port(port).header("Authorization", "Bearer " + apiKey).get("/test-probe/tenant");
     given().port(port).header("Authorization", "Bearer " + METRICS_TOKEN).get("/metrics");
     given().port(port).header("Authorization", "Bearer " + METRICS_TOKEN + "x").get("/metrics");

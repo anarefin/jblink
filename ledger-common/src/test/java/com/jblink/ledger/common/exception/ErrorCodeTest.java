@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** 06 §3 catalogue and the 06 §2 legacy aliases (Blnk {@code internal/apierror/codes.go}). */
+/** 06 §3 catalogue and the 06 §2 legacy aliases (Jblink {@code internal/apierror/codes.go}). */
 class ErrorCodeTest {
 
   @ParameterizedTest

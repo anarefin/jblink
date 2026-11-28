@@ -10,8 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Turns an inflight action into the service request once {@link InflightUpdateValidator} has passed
- * it (Blnk {@code UpdateInflightStatus}); an {@code amount} of {@code 0} means the full remainder,
- * as Go's zero value.
+ * it (Jblink {@code UpdateInflightStatus}); an {@code amount} of {@code 0} means the full
+ * remainder, as Go's zero value.
  */
 public final class InflightMapper {
 

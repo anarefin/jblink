@@ -51,7 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Daily balance snapshots (03 §12, 02 §2.9) against PostgreSQL: all six fields with the last
  * APPLIED row, at most one per balance per UTC day, the meta-only immutability trigger and RLS (10
- * §4, §6). Ports Blnk {@code database/balance_snapshot_test.go} ({@code TakeBalanceSnapshots}).
+ * §4, §6). Ports Jblink {@code database/balance_snapshot_test.go} ({@code TakeBalanceSnapshots}).
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

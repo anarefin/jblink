@@ -12,8 +12,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * {@code POST /{entity-id}/metadata} rules (05 §9, ID-4; Blnk {@code metadata.go}): the entity type
- * from the ID prefix, and the patch each type accepts.
+ * {@code POST /{entity-id}/metadata} rules (05 §9, ID-4; Jblink {@code metadata.go}): the entity
+ * type from the ID prefix, and the patch each type accepts.
  */
 public final class MetadataEntities {
 

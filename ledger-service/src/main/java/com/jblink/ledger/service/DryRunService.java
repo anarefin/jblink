@@ -12,14 +12,14 @@ import com.jblink.ledger.service.model.TransactionPreview;
 import java.util.List;
 
 /**
- * Dry runs of the bound tenant (03 §10; Blnk {@code transaction_dryrun*.go}): each method runs the
- * checks of the real path it previews, in its order, against in-memory projected balances, and
+ * Dry runs of the bound tenant (03 §10; Jblink {@code transaction_dryrun*.go}): each method runs
+ * the checks of the real path it previews, in its order, against in-memory projected balances, and
  * writes no transaction, balance or outbox row, takes no lock, enqueues nothing and reserves no
  * reference or idempotency key. A failure the ledger's state decides (funds, currency, precision,
  * distribution, a used reference, a settled hold) is answered as data: {@code would_apply=false}
  * with the code a real call would return.
  *
- * <p>As in Blnk ({@code transaction_dryrun_parity_test.go}), what a real call refuses before it
+ * <p>As in Jblink ({@code transaction_dryrun_parity_test.go}), what a real call refuses before it
  * reaches the ledger is refused the same way here: a malformed request is 400, and an unknown
  * target transaction or balance is 404 with the real code, so a dry run and a real call agree.
  */

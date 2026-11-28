@@ -8,7 +8,7 @@ import java.math.BigInteger;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The commit and void math of an inflight hold (03 §7 IF-2..IF-4), a port of Blnk {@code
+ * The commit and void math of an inflight hold (03 §7 IF-2..IF-4), a port of Jblink {@code
  * transaction_inflight.go} ({@code validateAndUpdateAmount}, {@code calculateRemainingAmount}) and
  * {@code model/model.go:216-286} ({@code CommitInflightDebit}/{@code Credit}, {@code
  * RollbackInflightDebit}/{@code Credit}). Pure: no Spring, JPA or Redis.

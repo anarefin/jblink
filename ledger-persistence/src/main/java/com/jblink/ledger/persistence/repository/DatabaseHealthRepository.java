@@ -7,7 +7,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Repository;
 
-/** Database reachability probe behind {@code GET /health} (Blnk {@code cmd/server.go:180-202}). */
+/**
+ * Database reachability probe behind {@code GET /health} (Jblink {@code cmd/server.go:180-202}).
+ */
 @Repository
 @TouchesNoTenantTable
 public class DatabaseHealthRepository {

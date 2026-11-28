@@ -15,13 +15,13 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * The transactions whitelist of 05 §13.2 (Blnk {@code validation.go:70}, {@code sql_special.go}):
+ * The transactions whitelist of 05 §13.2 (Jblink {@code validation.go:70}, {@code sql_special.go}):
  * the virtual {@code balance_id} and {@code indicator} fields.
  */
 class TransactionFilterSchemaTest {
 
   @Test
-  void theWhitelistIsBlnks() {
+  void theWhitelistIsJblinks() {
     assertThat(FilterSchemas.TRANSACTIONS.fieldNames())
         .containsExactlyInAnyOrder(
             "transaction_id",
@@ -52,7 +52,7 @@ class TransactionFilterSchemaTest {
                 + " of eq, ne, in, isnull, isnotnull");
   }
 
-  // Blnk buildIndicatorCondition: rows whose source or destination balance has the indicator.
+  // Jblink buildIndicatorCondition: rows whose source or destination balance has the indicator.
   @Test
   void indicatorMatchesRowsWhoseSourceOrDestinationBalanceHasIt() {
     CompiledFilter c = compile(FilterCondition.of("indicator", FilterOperator.EQ, "@World"));

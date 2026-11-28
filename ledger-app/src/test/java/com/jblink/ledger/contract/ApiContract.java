@@ -13,7 +13,7 @@ import tools.jackson.databind.JsonNode;
  * The comparable shape of an HTTP contract: each operation's success codes, credential, tag and
  * body shapes, and each component schema's property types and required set. Read from the generated
  * OpenAPI document ({@link #fromOpenApi}) or from the baseline derived from spec 05 ({@code
- * src/test/resources/contract/blnk-contract.json}).
+ * src/test/resources/contract/jblink-contract.json}).
  *
  * <p>Types are short strings: {@code string}, {@code string:date-time}, {@code integer}, {@code
  * integer:int64}, {@code number}, {@code boolean}, {@code object}, {@code any}, {@code #Name} (a

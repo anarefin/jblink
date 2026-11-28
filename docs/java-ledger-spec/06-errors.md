@@ -1,6 +1,6 @@
 # 06: Errors
 
-## 1. Envelope (Blnk-compatible)
+## 1. Envelope (Jblink-compatible)
 Port of `api/errors.go:140-186`.
 
 Standard form:
@@ -27,7 +27,7 @@ public enum ErrorCode {
 ```
 - A single `@RestControllerAdvice LedgerExceptionHandler` maps:
   - `LedgerException` to its code.
-  - `MethodArgumentNotValidException` and `ConstraintViolationException` to `<ENTITY>_VALIDATION_ERROR` or `GEN_VALIDATION_ERROR`, using the legacy `errors` key where Blnk does.
+  - `MethodArgumentNotValidException` and `ConstraintViolationException` to `<ENTITY>_VALIDATION_ERROR` or `GEN_VALIDATION_ERROR`, using the legacy `errors` key where Jblink does.
   - `HttpMessageNotReadableException` to `GEN_MALFORMED_REQUEST`.
   - `MaxUploadSizeExceededException` and request-too-large to `GEN_PAYLOAD_TOO_LARGE`.
   - `NoResourceFoundException` to `GEN_NOT_FOUND`.
@@ -128,7 +128,7 @@ Port of `internal/apierror/codes.go:140-240`.
 | TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
 
 ## 4. Message compatibility
-Blnk clients sometimes match on message text. Keep Blnk's messages for these cases:
+Jblink clients sometimes match on message text. Keep Jblink's messages for these cases:
 - `"insufficient funds in source balance"`
 - `"transaction exceeds overdraft limit"`
 - `"reference <ref> has already been used"`

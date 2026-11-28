@@ -7,12 +7,12 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * The only writer of balance amounts (A-8, BAL-4; Blnk {@code database/balance.go:876}): a native,
- * version-checked {@code UPDATE} under RLS. {@code currency}, {@code indicator} and the other key
- * columns are never in the SET clause, so the row lock stays {@code FOR NO KEY UPDATE} and does not
- * conflict with the {@code FOR KEY SHARE} taken by transaction inserts. The derived {@code balance}
- * and {@code inflight_balance} are computed in the statement, and the CHECK constraints enforce
- * BAL-1..3.
+ * The only writer of balance amounts (A-8, BAL-4; Jblink {@code database/balance.go:876}): a
+ * native, version-checked {@code UPDATE} under RLS. {@code currency}, {@code indicator} and the
+ * other key columns are never in the SET clause, so the row lock stays {@code FOR NO KEY UPDATE}
+ * and does not conflict with the {@code FOR KEY SHARE} taken by transaction inserts. The derived
+ * {@code balance} and {@code inflight_balance} are computed in the statement, and the CHECK
+ * constraints enforce BAL-1..3.
  */
 @Repository
 public class BalanceWriteRepository {
@@ -67,7 +67,7 @@ public class BalanceWriteRepository {
   }
 
   /**
-   * Links the balance to {@code identityId} (Blnk {@code UpdateBalanceIdentity}); amounts and
+   * Links the balance to {@code identityId} (Jblink {@code UpdateBalanceIdentity}); amounts and
    * version are untouched. The foreign key to {@code ledger.identity} and RLS still apply.
    *
    * @return 1, or 0 when the tenant has no such balance

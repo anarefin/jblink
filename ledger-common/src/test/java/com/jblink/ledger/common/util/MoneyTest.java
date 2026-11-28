@@ -12,9 +12,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * AM-1, AM-4..AM-6 and AM-8. Ports the conversion cases of Blnk {@code model/model_test.go} ({@code
- * TestApplyPrecision}, {@code TestApplyPrecisionWithEmptyAmount}) and {@code
- * model/precision_edge_test.go} ({@code TestApplyPrecision_EdgeCases}); expected values are Blnk's.
+ * AM-1, AM-4..AM-6 and AM-8. Ports the conversion cases of Jblink {@code model/model_test.go}
+ * ({@code TestApplyPrecision}, {@code TestApplyPrecisionWithEmptyAmount}) and {@code
+ * model/precision_edge_test.go} ({@code TestApplyPrecision_EdgeCases}); expected values are
+ * Jblink's.
  */
 class MoneyTest {
 
@@ -37,7 +38,7 @@ class MoneyTest {
         .isEqualTo(new BigInteger(expected));
   }
 
-  // AM-4: "amount finer than precision must not silently corrupt" (Blnk rounds half away from 0).
+  // AM-4: "amount finer than precision must not silently corrupt" (Jblink rounds half away from 0).
   @ParameterizedTest
   @CsvSource({"1.005, 100, 101", "1.004, 100, 100", "0.5, 1, 1", "2.5, 1, 3", "1.235, 100, 124"})
   void aFinerAmountRoundsHalfAwayFromZero(String amount, long precision, String expected) {
@@ -78,7 +79,7 @@ class MoneyTest {
     assertThat(Money.preciseAmount(amount, 100)).isEqualTo(original);
   }
 
-  // AM-6: Blnk counts the digits of the plain decimal, integer trailing zeros included.
+  // AM-6: Jblink counts the digits of the plain decimal, integer trailing zeros included.
   @ParameterizedTest
   @CsvSource({
     "123456789012345, 15",
@@ -88,7 +89,7 @@ class MoneyTest {
     "100.50, 4",
     "12345678.1234567, 15",
   })
-  void significantDigitsFollowBlnk(String amount, int digits) {
+  void significantDigitsFollowJblink(String amount, int digits) {
     assertThat(Money.significantDigits(new BigDecimal(amount))).isEqualTo(digits);
   }
 

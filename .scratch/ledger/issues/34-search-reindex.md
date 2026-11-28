@@ -15,5 +15,5 @@
 - [ ] WHEN the application starts with search enabled and Postgres has data but the Typesense collections are empty THE SYSTEM SHALL run one reindex automatically on the leader instance (08 §4).
 - [ ] WHEN an operator runs `--ledger.command=reindex [--tenant=<id>]` THE SYSTEM SHALL run the same job for that tenant (or all tenants), wait for it, and exit 0 on success or non-zero on failure (09 §5).
 - [ ] WHILE search is disabled THE SYSTEM SHALL return 503 `SRCH_FAILED` from both reindex endpoints (08 §4).
-- [ ] Tests: the reindex E2E from 10 §4 (drop the Typesense collections, reindex, documents searchable again with identical content); two concurrent starts give one 202 and one 409; tenant A's reindex does not touch tenant B's documents or progress; port Blnk's reindex API scenarios.
+- [ ] Tests: the reindex E2E from 10 §4 (drop the Typesense collections, reindex, documents searchable again with identical content); two concurrent starts give one 202 and one 409; tenant A's reindex does not touch tenant B's documents or progress; port Jblink's reindex API scenarios.
 - [ ] Definition of done (10 §6) met: RLS isolation test for any new table, metrics/logs without PII, spec/OpenAPI updated if the API changed.

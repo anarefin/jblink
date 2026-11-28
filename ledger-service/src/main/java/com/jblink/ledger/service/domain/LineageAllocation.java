@@ -10,15 +10,16 @@ import java.util.Map;
 
 /**
  * How a debit from a lineage-tracked balance is spread over its providers' shadow balances (08 §6,
- * a port of Blnk {@code lineage_allocation.go calculateAllocation}), in integer minor units.
+ * a port of Jblink {@code lineage_allocation.go calculateAllocation}), in integer minor units.
  *
  * <ul>
  *   <li>{@code FIFO} (also the default): oldest mapping first, each source drained before the next.
  *   <li>{@code LIFO}: newest mapping first.
  *   <li>{@code PROPORTIONAL}: {@code floor(amount × available / total)} per source in the given
  *       order, the amount capped at the total available, the remainder to the last provider. Unlike
- *       Blnk, a remainder the last provider cannot hold spills over the earlier providers' headroom
- *       in order, so the allocations always add up to {@code min(amount, total available)}.
+ *       Jblink, a remainder the last provider cannot hold spills over the earlier providers'
+ *       headroom in order, so the allocations always add up to {@code min(amount, total
+ *       available)}.
  * </ul>
  *
  * No allocation exceeds its source's available amount, and zero allocations are left out.

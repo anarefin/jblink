@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A scheduled transaction is accepted SCHEDULED and its task waits in {@code ledger:q:delayed} (03
- * §3 step 6; 04 §5; ADR 0001), against {@code postgres:18} and {@code redis:8}. Ports Blnk {@code
+ * §3 step 6; 04 §5; ADR 0001), against {@code postgres:18} and {@code redis:8}. Ports Jblink {@code
  * TestEnqueueScheduledTransaction} ({@code queue_test.go}) and {@code
  * TestEnqueue_ScheduledTransactionIsScheduledAtScheduledFor} ({@code queue_enqueue_test.go}). No
  * mover runs here (the worker is off), so the entry stays put.

@@ -28,7 +28,7 @@ class HookEvents {
   /** Hook calls are ordered per transaction, apart from its webhooks. */
   static final String HOOK_AGGREGATE = "hook";
 
-  /** The statuses of a row that has executed (Blnk runs post hooks after execution). */
+  /** The statuses of a row that has executed (Jblink runs post hooks after execution). */
   static final Set<TransactionStatus> EXECUTED =
       Set.of(
           TransactionStatus.APPLIED,

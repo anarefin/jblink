@@ -27,12 +27,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Ticket 40 (05 API-10): the OpenAPI 3.1 document springdoc generates from the controllers, its
- * diff against the Blnk contract baseline derived from 05, and the Blnk contract fixtures (10 §4)
- * against its schemas.
+ * diff against the Jblink contract baseline derived from 05, and the Jblink contract fixtures (10
+ * §4) against its schemas.
  *
  * <p>On every run the generated document and its comparable form are written to {@code
  * ledger-app/build/contract/}; when an API change is intended, update {@code
- * src/test/resources/contract/blnk-contract.json} (and spec 05) from {@code
+ * src/test/resources/contract/jblink-contract.json} (and spec 05) from {@code
  * generated-contract.json}.
  */
 class OpenApiPublishingIT {
@@ -44,8 +44,8 @@ class OpenApiPublishingIT {
           .enable(SerializationFeature.INDENT_OUTPUT)
           .build();
 
-  static final String BASELINE = "/contract/blnk-contract.json";
-  static final String FIXTURES = "/fixtures/blnk/contract/responses.json";
+  static final String BASELINE = "/contract/jblink-contract.json";
+  static final String FIXTURES = "/fixtures/jblink/contract/responses.json";
 
   static JsonNode resource(String name) throws IOException {
     try (InputStream in = OpenApiPublishingIT.class.getResourceAsStream(name)) {
@@ -111,9 +111,9 @@ class OpenApiPublishingIT {
           .isEmpty();
     }
 
-    // 05 API-1, §10, §12: Blnk's success codes, independent of the baseline file.
+    // 05 API-1, §10, §12: Jblink's success codes, independent of the baseline file.
     @Test
-    void keepsBlnksStatusCodeQuirks() {
+    void keepsJblinksStatusCodeQuirks() {
       assertThat(responses("post", "/search/{collection}")).containsExactly("201", "default");
       assertThat(responses("delete", "/api-keys/{id}")).containsExactly("204", "default");
       assertThat(responses("post", "/ledgers")).containsExactly("201", "default");
@@ -125,7 +125,7 @@ class OpenApiPublishingIT {
 
     // 05 API-2..API-5, §6.2.
     @Test
-    void schemasUseSnakeCaseExactNumbersUtcTimestampsAndBlnkOmitempty() {
+    void schemasUseSnakeCaseExactNumbersUtcTimestampsAndJblinkOmitempty() {
       JsonNode txn = schema("TransactionResponse");
       assertThat(names(txn.path("properties")))
           .contains("transaction_id", "precise_amount", "parent_transaction", "meta_data")
@@ -150,12 +150,12 @@ class OpenApiPublishingIT {
     @Test
     void declaresBothCredentialsPublicPathsAndTheErrorEnvelope() {
       JsonNode schemes = doc.path("components").path("securitySchemes");
-      assertThat(schemes.path("X-Blnk-Key").path("type").asString()).isEqualTo("apiKey");
-      assertThat(schemes.path("X-Blnk-Key").path("in").asString()).isEqualTo("header");
-      assertThat(schemes.path("X-Blnk-Key").path("name").asString()).isEqualTo("X-Blnk-Key");
+      assertThat(schemes.path("X-Jblink-Key").path("type").asString()).isEqualTo("apiKey");
+      assertThat(schemes.path("X-Jblink-Key").path("in").asString()).isEqualTo("header");
+      assertThat(schemes.path("X-Jblink-Key").path("name").asString()).isEqualTo("X-Jblink-Key");
       assertThat(schemes.path("BearerJWT").path("scheme").asString()).isEqualTo("bearer");
       assertThat(schemes.path("BearerJWT").path("bearerFormat").asString()).isEqualTo("JWT");
-      assertThat(doc.path("security").toString()).contains("X-Blnk-Key").contains("BearerJWT");
+      assertThat(doc.path("security").toString()).contains("X-Jblink-Key").contains("BearerJWT");
 
       assertThat(op("get", "/").path("security").isEmpty()).isTrue();
       assertThat(op("get", "/").has("security")).isTrue();
@@ -171,9 +171,9 @@ class OpenApiPublishingIT {
       assertThat(errorRef("post", "/hooks")).endsWith("/BareErrorResponse");
     }
 
-    // 07 §1: the platform-admin surface is not Blnk's.
+    // 07 §1: the platform-admin surface is not Jblink's.
     @Test
-    void tagsNonBlnkPathsAsExtensions() {
+    void tagsNonJblinkPathsAsExtensions() {
       for (Map.Entry<String, JsonNode> path : doc.path("paths").properties()) {
         for (Map.Entry<String, JsonNode> op : path.getValue().properties()) {
           boolean extension = values(op.getValue().path("tags")).contains("extension");
@@ -196,9 +196,9 @@ class OpenApiPublishingIT {
       assertThat(examples).noneMatch(e -> secret.matcher(e).find());
     }
 
-    // 10 §4: the hand-written Blnk fixtures fit the published schemas.
+    // 10 §4: the hand-written Jblink fixtures fit the published schemas.
     @Test
-    void blnkContractFixturesMatchThePublishedSchemas() throws IOException {
+    void jblinkContractFixturesMatchThePublishedSchemas() throws IOException {
       SchemaCheck check = new SchemaCheck(doc);
       JsonNode fixtures = resource(FIXTURES);
       assertThat(fixtures.size()).isGreaterThan(5);

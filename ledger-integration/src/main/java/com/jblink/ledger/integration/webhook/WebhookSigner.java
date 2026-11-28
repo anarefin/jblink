@@ -8,14 +8,14 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Webhook signing (07 §9, D-11; Blnk {@code webhooks.go:76-129}): {@code X-Blnk-Signature =
- * hex(HMAC_SHA256(secret, timestamp + "." + body))} with {@code X-Blnk-Timestamp = <unix seconds>}.
- * Shared by the webhook sender and the hook caller (ticket 27).
+ * Webhook signing (07 §9, D-11; Jblink {@code webhooks.go:76-129}): {@code X-Jblink-Signature =
+ * hex(HMAC_SHA256(secret, timestamp + "." + body))} with {@code X-Jblink-Timestamp = <unix
+ * seconds>}. Shared by the webhook sender and the hook caller (ticket 27).
  */
 public final class WebhookSigner {
 
-  public static final String SIGNATURE_HEADER = "X-Blnk-Signature";
-  public static final String TIMESTAMP_HEADER = "X-Blnk-Timestamp";
+  public static final String SIGNATURE_HEADER = "X-Jblink-Signature";
+  public static final String TIMESTAMP_HEADER = "X-Jblink-Timestamp";
 
   private static final String ALGORITHM = "HmacSHA256";
 

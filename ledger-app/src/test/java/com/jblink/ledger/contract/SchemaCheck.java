@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
  * Checks a JSON body against a schema of the published OpenAPI document: required properties
  * present, no undeclared property, and each value of the declared JSON type ({@code date-time}
  * strings must parse as RFC 3339). {@code null} is accepted anywhere, as nullability is not part of
- * the contract. Enough of JSON Schema for the Blnk contract fixtures (10 §4); not a validator.
+ * the contract. Enough of JSON Schema for the Jblink contract fixtures (10 §4); not a validator.
  */
 final class SchemaCheck {
 

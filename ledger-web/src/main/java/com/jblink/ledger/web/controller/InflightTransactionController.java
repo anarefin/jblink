@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code PUT /transactions/inflight/{txID}} (05 §5; 03 §7), a port of Blnk {@code
+ * {@code PUT /transactions/inflight/{txID}} (05 §5; 03 §7), a port of Jblink {@code
  * UpdateInflightStatus} ({@code api/transactions.go:471}): commit all or part of a hold, or void
  * what is left.
  */

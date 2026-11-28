@@ -45,8 +45,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.event.EventListener;
 
 /**
- * 05 §7, 07 §8, 08 §7 against PostgreSQL. Ports Blnk {@code identity_test.go} (same scenario names
- * in the comments) and the tokenization parts of {@code api/identity_tokenization_api_test.go}.
+ * 05 §7, 07 §8, 08 §7 against PostgreSQL. Ports Jblink {@code identity_test.go} (same scenario
+ * names in the comments) and the tokenization parts of {@code
+ * api/identity_tokenization_api_test.go}.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

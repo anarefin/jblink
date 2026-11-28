@@ -12,7 +12,7 @@ import java.math.RoundingMode;
  */
 public final class Money {
 
-  /** AM-6: Blnk's float64 input limit. */
+  /** AM-6: Jblink's float64 input limit. */
   public static final int MAX_SIGNIFICANT_DIGITS = 15;
 
   /** The finest fraction a request decimal may carry, as {@code |scale|} after trimming zeros. */
@@ -147,7 +147,7 @@ public final class Money {
   }
 
   /**
-   * AM-6, as Blnk counts them ({@code api/model/model.go:312}): the digits of the plain decimal
+   * AM-6, as Jblink counts them ({@code api/model/model.go:312}): the digits of the plain decimal
    * without its point and leading zeros, so an integer's trailing zeros count. Computed from {@code
    * precision} and {@code scale}, never the plain string; bounded input only.
    */

@@ -7,7 +7,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Balance-monitor rules (01 §3.5, 08 §3; Blnk {@code model/model.go:456} {@code
+ * Balance-monitor rules (01 §3.5, 08 §3; Jblink {@code model/model.go:456} {@code
  * MonitorPreciseValue}, {@code :528} {@code CheckCondition}, {@code model/balance.go:76} {@code
  * NormalizeTrigger}). Conditions are compared on exact integers, never floating point.
  */

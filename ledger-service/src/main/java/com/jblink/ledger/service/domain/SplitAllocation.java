@@ -14,16 +14,16 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The split allocation of 03 §5, a port of Blnk {@code CalculateDistributionsPrecise} and {@code
+ * The split allocation of 03 §5, a port of Jblink {@code CalculateDistributionsPrecise} and {@code
  * SplitTransactionPrecise} ({@code model/transaction.go}). All arithmetic is exact {@link
- * BigDecimal}; Blnk's float parsing of a distribution gives the same value for any input of up to
- * 15 significant digits. Where Blnk picks the "largest" share by iterating a Go map, this picks the
- * first largest in request order, so the same input always gives the same legs.
+ * BigDecimal}; Jblink's float parsing of a distribution gives the same value for any input of up to
+ * 15 significant digits. Where Jblink picks the "largest" share by iterating a Go map, this picks
+ * the first largest in request order, so the same input always gives the same legs.
  *
- * <p>Beyond Blnk: more than one {@code left} entry, and a {@code left} share that would go negative
- * (fixed plus percentage shares above the total), or shares that are all zero so the total cannot
- * be placed, are refused rather than producing legs that do not move the recorded amount. Every
- * failure is {@code TXN_INVALID_DISTRIBUTION} (06 §3).
+ * <p>Beyond Jblink: more than one {@code left} entry, and a {@code left} share that would go
+ * negative (fixed plus percentage shares above the total), or shares that are all zero so the total
+ * cannot be placed, are refused rather than producing legs that do not move the recorded amount.
+ * Every failure is {@code TXN_INVALID_DISTRIBUTION} (06 §3).
  */
 public final class SplitAllocation {
 
@@ -191,7 +191,7 @@ public final class SplitAllocation {
     if (result.values().stream().anyMatch(v -> v.signum() < 0)) {
       throw invalid(EXCEEDS);
     }
-    // No positive share to take the difference (only zero shares): Blnk would move less than the
+    // No positive share to take the difference (only zero shares): Jblink would move less than the
     // transaction records.
     if (result.values().stream().reduce(BigInteger.ZERO, BigInteger::add).compareTo(total) != 0) {
       throw invalid(UNCOVERED);

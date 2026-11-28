@@ -8,9 +8,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The candidate pre-filter of one external item (08 §5.3), a port of Blnk {@code
+ * The candidate pre-filter of one external item (08 §5.3), a port of Jblink {@code
  * calculateMatchingBounds}: the widest amount and date ranges any rule's {@code equals} criteria
- * allow, and the external currency. Unlike Blnk, a bound is dropped when some rule has no such
+ * allow, and the external currency. Unlike Jblink, a bound is dropped when some rule has no such
  * criterion, because that rule may match outside it; the rules are still evaluated on every
  * candidate, so the bounds only narrow the query.
  *

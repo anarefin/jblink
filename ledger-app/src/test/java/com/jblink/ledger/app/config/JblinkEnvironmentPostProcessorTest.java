@@ -11,13 +11,13 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
-class BlnkEnvironmentPostProcessorTest {
+class JblinkEnvironmentPostProcessorTest {
 
-  private final BlnkEnvironmentPostProcessor processor = new BlnkEnvironmentPostProcessor();
+  private final JblinkEnvironmentPostProcessor processor = new JblinkEnvironmentPostProcessor();
 
   @Test
-  void mapsBlnkServerPortOntoServerPort() {
-    StandardEnvironment env = environment(Map.of("BLNK_SERVER_PORT", "6001"));
+  void mapsJblinkServerPortOntoServerPort() {
+    StandardEnvironment env = environment(Map.of("JBLINK_SERVER_PORT", "6001"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -28,12 +28,16 @@ class BlnkEnvironmentPostProcessorTest {
   void mapsTheServerSecretKeyOntoTheBootstrapMasterKeyAndSecureFlag() {
     StandardEnvironment env =
         environment(
-            Map.of("BLNK_SERVER_SECRET_KEY", "blnk-secret-key-1", "BLNK_SERVER_SECURE", "false"));
+            Map.of(
+                "JBLINK_SERVER_SECRET_KEY",
+                "jblink-secret-key-1",
+                "JBLINK_SERVER_SECURE",
+                "false"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
     assertThat(env.getProperty("ledger.tenancy.bootstrap.master-key"))
-        .isEqualTo("blnk-secret-key-1");
+        .isEqualTo("jblink-secret-key-1");
     assertThat(env.getProperty("ledger.security.secure")).isEqualTo("false");
   }
 
@@ -42,9 +46,9 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_RATE_LIMIT_RPS", "100",
-                "BLNK_RATE_LIMIT_BURST", "10",
-                "BLNK_RATE_LIMIT_CLEANUP_INTERVAL_SEC", "60"));
+                "JBLINK_RATE_LIMIT_RPS", "100",
+                "JBLINK_RATE_LIMIT_BURST", "10",
+                "JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC", "60"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -59,8 +63,8 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_TRANSACTION_LOCK_DURATION", "1m30s",
-                "BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT", "1500ms"));
+                "JBLINK_TRANSACTION_LOCK_DURATION", "1m30s",
+                "JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT", "1500ms"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -68,14 +72,14 @@ class BlnkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.transaction.lock-wait-timeout")).isEqualTo("1500ms");
   }
 
-  // Blnk config.go:432: a value below one second is read as seconds (a bare 12 means 12s).
+  // Jblink config.go:432: a value below one second is read as seconds (a bare 12 means 12s).
   @Test
   void aTransactionLockValueWithoutUnitOrBelowOneSecondMeansSeconds() {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_TRANSACTION_LOCK_DURATION", "300",
-                "BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT", "12ns"));
+                "JBLINK_TRANSACTION_LOCK_DURATION", "300",
+                "JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT", "12ns"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -89,10 +93,10 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_TRANSACTION_HASHCHAIN_ENABLED", " true ",
-                "BLNK_TRANSACTION_HASHCHAIN_POLL_INTERVAL", "2s",
-                "BLNK_TRANSACTION_HASHCHAIN_BATCH_SIZE", "500",
-                "BLNK_TRANSACTION_HASHCHAIN_TRAILING_DELAY", "1m"));
+                "JBLINK_TRANSACTION_HASHCHAIN_ENABLED", " true ",
+                "JBLINK_TRANSACTION_HASHCHAIN_POLL_INTERVAL", "2s",
+                "JBLINK_TRANSACTION_HASHCHAIN_BATCH_SIZE", "500",
+                "JBLINK_TRANSACTION_HASHCHAIN_TRAILING_DELAY", "1m"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -105,7 +109,7 @@ class BlnkEnvironmentPostProcessorTest {
   @Test
   void mapsTheQueuedChecksFlag() {
     StandardEnvironment env =
-        environment(Map.of("BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS", " true "));
+        environment(Map.of("JBLINK_TRANSACTION_ENABLE_QUEUED_CHECKS", " true "));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -118,14 +122,14 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_TRANSACTION_ENABLE_COALESCING", "false",
-                "BLNK_TRANSACTION_BATCH_SIZE", "250",
-                "BLNK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK", "true",
-                "BLNK_QUEUE_ENABLE_HOT_LANE", "true",
-                "BLNK_QUEUE_HOT_QUEUE_NAME", "ledger:q:txn:hot",
-                "BLNK_QUEUE_HOT_QUEUE_CONCURRENCY", "1",
-                "BLNK_QUEUE_HOT_PAIR_TTL", "1m30s",
-                "BLNK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD", "4"));
+                "JBLINK_TRANSACTION_ENABLE_COALESCING", "false",
+                "JBLINK_TRANSACTION_BATCH_SIZE", "250",
+                "JBLINK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK", "true",
+                "JBLINK_QUEUE_ENABLE_HOT_LANE", "true",
+                "JBLINK_QUEUE_HOT_QUEUE_NAME", "ledger:q:txn:hot",
+                "JBLINK_QUEUE_HOT_QUEUE_CONCURRENCY", "1",
+                "JBLINK_QUEUE_HOT_PAIR_TTL", "1m30s",
+                "JBLINK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD", "4"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -142,11 +146,11 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void anUnparseableTransactionLockValueFailsStartUp() {
-    StandardEnvironment env = environment(Map.of("BLNK_TRANSACTION_LOCK_DURATION", "soon"));
+    StandardEnvironment env = environment(Map.of("JBLINK_TRANSACTION_LOCK_DURATION", "soon"));
 
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> processor.postProcessEnvironment(env, new SpringApplication()))
-        .hasMessageContaining("BLNK_TRANSACTION_LOCK_DURATION");
+        .hasMessageContaining("JBLINK_TRANSACTION_LOCK_DURATION");
   }
 
   @Test
@@ -154,13 +158,13 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_DATA_SOURCE_DNS",
-                "postgres://ledger_app:p%40ss:word@db.internal:5433/blnk?sslmode=disable"));
+                "JBLINK_DATA_SOURCE_DNS",
+                "postgres://ledger_app:p%40ss:word@db.internal:5433/jblink?sslmode=disable"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
     assertThat(env.getProperty("spring.datasource.url"))
-        .isEqualTo("jdbc:postgresql://db.internal:5433/blnk?sslmode=disable");
+        .isEqualTo("jdbc:postgresql://db.internal:5433/jblink?sslmode=disable");
     assertThat(env.getProperty("spring.datasource.username")).isEqualTo("ledger_app");
     assertThat(env.getProperty("spring.datasource.password")).isEqualTo("p@ss:word");
   }
@@ -168,12 +172,12 @@ class BlnkEnvironmentPostProcessorTest {
   @Test
   void acceptsPostgresqlSchemeAndDefaultPort() {
     StandardEnvironment env =
-        environment(Map.of("BLNK_DATA_SOURCE_DNS", "postgresql://u@localhost/blnk"));
+        environment(Map.of("JBLINK_DATA_SOURCE_DNS", "postgresql://u@localhost/jblink"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
     assertThat(env.getProperty("spring.datasource.url"))
-        .isEqualTo("jdbc:postgresql://localhost:5432/blnk");
+        .isEqualTo("jdbc:postgresql://localhost:5432/jblink");
     assertThat(env.getProperty("spring.datasource.username")).isEqualTo("u");
     assertThat(env.containsProperty("spring.datasource.password")).isFalse();
   }
@@ -181,16 +185,16 @@ class BlnkEnvironmentPostProcessorTest {
   @Test
   void rejectsANonPostgresDsnWithoutEchoingIt() {
     StandardEnvironment env =
-        environment(Map.of("BLNK_DATA_SOURCE_DNS", "mysql://root:topsecret@db/blnk"));
+        environment(Map.of("JBLINK_DATA_SOURCE_DNS", "mysql://root:topsecret@db/jblink"));
 
     assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
-        .hasMessageContaining("BLNK_DATA_SOURCE_DNS")
+        .hasMessageContaining("JBLINK_DATA_SOURCE_DNS")
         .hasMessageNotContaining("topsecret");
   }
 
   @Test
   void mapsBareRedisAddressOntoRedisUrl() {
-    StandardEnvironment env = environment(Map.of("BLNK_REDIS_DNS", "redis:6379"));
+    StandardEnvironment env = environment(Map.of("JBLINK_REDIS_DNS", "redis:6379"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -199,7 +203,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void keepsRedisUrlWithSchemeAndTls() {
-    StandardEnvironment env = environment(Map.of("BLNK_REDIS_DNS", "rediss://:pw@cache:6380/0"));
+    StandardEnvironment env = environment(Map.of("JBLINK_REDIS_DNS", "rediss://:pw@cache:6380/0"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -208,7 +212,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void severalRedisAddressesBecomeClusterNodes() {
-    StandardEnvironment env = environment(Map.of("BLNK_REDIS_DNS", "r1:6379, r2:6379"));
+    StandardEnvironment env = environment(Map.of("JBLINK_REDIS_DNS", "r1:6379, r2:6379"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -221,9 +225,9 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_SERVER_PORT", "6001",
+                "JBLINK_SERVER_PORT", "6001",
                 "SERVER_PORT", "7001",
-                "BLNK_REDIS_DNS", "legacy:6379",
+                "JBLINK_REDIS_DNS", "legacy:6379",
                 "SPRING_DATA_REDIS_URL", "redis://native:6379"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
@@ -233,8 +237,8 @@ class BlnkEnvironmentPostProcessorTest {
   }
 
   @Test
-  void blnkVariablesOverrideApplicationYamlDefaults() {
-    StandardEnvironment env = environment(Map.of("BLNK_SERVER_PORT", "6001"));
+  void jblinkVariablesOverrideApplicationYamlDefaults() {
+    StandardEnvironment env = environment(Map.of("JBLINK_SERVER_PORT", "6001"));
     env.getPropertySources()
         .addLast(new MapPropertySource("application.yml", Map.of("server.port", "5001")));
 
@@ -245,7 +249,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void mapsMaxRequestBodySizeInMegabytes() {
-    StandardEnvironment env = environment(Map.of("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB", "10"));
+    StandardEnvironment env = environment(Map.of("JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB", "10"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -254,7 +258,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void mapsMaxUploadSizeOntoTheMultipartLimits() {
-    StandardEnvironment env = environment(Map.of("BLNK_SERVER_MAX_UPLOAD_SIZE_MB", " 512 "));
+    StandardEnvironment env = environment(Map.of("JBLINK_SERVER_MAX_UPLOAD_SIZE_MB", " 512 "));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -264,16 +268,16 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void rejectsANonNumericSize() {
-    StandardEnvironment env = environment(Map.of("BLNK_SERVER_MAX_UPLOAD_SIZE_MB", "lots"));
+    StandardEnvironment env = environment(Map.of("JBLINK_SERVER_MAX_UPLOAD_SIZE_MB", "lots"));
 
     assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("BLNK_SERVER_MAX_UPLOAD_SIZE_MB");
+        .hasMessageContaining("JBLINK_SERVER_MAX_UPLOAD_SIZE_MB");
   }
 
   @Test
   void mapsTheMetricsBearerToken() {
-    StandardEnvironment env = environment(Map.of("BLNK_METRICS_BEARER_TOKEN", "scrape-token"));
+    StandardEnvironment env = environment(Map.of("JBLINK_METRICS_BEARER_TOKEN", "scrape-token"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -285,8 +289,8 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_ENABLE_OBSERVABILITY", "true",
-                "BLNK_MONITORING_DSN", "http://otel-collector:4318/"));
+                "JBLINK_ENABLE_OBSERVABILITY", "true",
+                "JBLINK_MONITORING_DSN", "http://otel-collector:4318/"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -300,7 +304,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void aMonitoringDsnWithoutASchemeIsHttp() {
-    StandardEnvironment env = environment(Map.of("BLNK_MONITORING_DSN", "collector:4318"));
+    StandardEnvironment env = environment(Map.of("JBLINK_MONITORING_DSN", "collector:4318"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -322,7 +326,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void mapsTheTypesenseAddress() {
-    StandardEnvironment env = environment(Map.of("BLNK_TYPESENSE_DNS", "http://typesense:8108"));
+    StandardEnvironment env = environment(Map.of("JBLINK_TYPESENSE_DNS", "http://typesense:8108"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -333,7 +337,7 @@ class BlnkEnvironmentPostProcessorTest {
   @Test
   void mapsTheTokenizationSecret() {
     StandardEnvironment env =
-        environment(Map.of("BLNK_TOKENIZATION_SECRET", "12345678901234567890123456789012"));
+        environment(Map.of("JBLINK_TOKENIZATION_SECRET", "12345678901234567890123456789012"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -341,24 +345,24 @@ class BlnkEnvironmentPostProcessorTest {
         .isEqualTo("12345678901234567890123456789012");
   }
 
-  // 09 §1.1, ticket 39: BLNK_BACKUP_DIR, BLNK_S3_* and BLNK_AWS_* onto ledger.backup.*.
+  // 09 §1.1, ticket 39: JBLINK_BACKUP_DIR, JBLINK_S3_* and JBLINK_AWS_* onto ledger.backup.*.
   @Test
   void mapsTheBackupDirectoryAndS3Variables() {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_BACKUP_DIR", " /srv/backups ",
-                "BLNK_S3_ENDPOINT", "http://minio:9000",
-                "BLNK_S3_BUCKET_NAME", "ledger-backups",
-                "BLNK_S3_REGION", "eu-west-1",
-                "BLNK_AWS_ACCESS_KEY_ID", "AKIAEXAMPLE",
-                "BLNK_AWS_SECRET_ACCESS_KEY", "secret/with+chars"));
+                "JBLINK_BACKUP_DIR", " /srv/backups ",
+                "JBLINK_S3_ENDPOINT", "http://minio:9000",
+                "JBLINK_S3_BUCKET_NAME", "ledger-backups",
+                "JBLINK_S3_REGION", "eu-west-1",
+                "JBLINK_AWS_ACCESS_KEY_ID", "AKIAEXAMPLE",
+                "JBLINK_AWS_SECRET_ACCESS_KEY", "secret/with+chars"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
     assertThat(env.getProperty("ledger.backup.dir")).isEqualTo("/srv/backups");
     assertThat(env.getProperty("ledger.backup.s3.endpoint")).isEqualTo("http://minio:9000");
-    // Blnk always addresses S3-compatible endpoints path-style.
+    // Jblink always addresses S3-compatible endpoints path-style.
     assertThat(env.getProperty("ledger.backup.s3.path-style")).isEqualTo("true");
     assertThat(env.getProperty("ledger.backup.s3.bucket")).isEqualTo("ledger-backups");
     assertThat(env.getProperty("ledger.backup.s3.region")).isEqualTo("eu-west-1");
@@ -369,7 +373,7 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void anS3BucketWithoutAnEndpointKeepsVirtualHostedAddressing() {
-    StandardEnvironment env = environment(Map.of("BLNK_S3_BUCKET_NAME", "ledger-backups"));
+    StandardEnvironment env = environment(Map.of("JBLINK_S3_BUCKET_NAME", "ledger-backups"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -382,8 +386,8 @@ class BlnkEnvironmentPostProcessorTest {
     StandardEnvironment env =
         environment(
             Map.of(
-                "BLNK_UPLOAD_DOMAIN_WHITELIST", " files.example.com , bank.example.org ",
-                "BLNK_UPLOAD_URL_TIMEOUT_SEC", "45"));
+                "JBLINK_UPLOAD_DOMAIN_WHITELIST", " files.example.com , bank.example.org ",
+                "JBLINK_UPLOAD_URL_TIMEOUT_SEC", "45"));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
@@ -394,15 +398,15 @@ class BlnkEnvironmentPostProcessorTest {
 
   @Test
   void aNonNumericUploadTimeoutFailsStartUp() {
-    StandardEnvironment env = environment(Map.of("BLNK_UPLOAD_URL_TIMEOUT_SEC", "soon"));
+    StandardEnvironment env = environment(Map.of("JBLINK_UPLOAD_URL_TIMEOUT_SEC", "soon"));
 
     assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("BLNK_UPLOAD_URL_TIMEOUT_SEC");
+        .hasMessageContaining("JBLINK_UPLOAD_URL_TIMEOUT_SEC");
   }
 
   @Test
-  void addsNothingWhenNoBlnkVariablesAreSet() {
+  void addsNothingWhenNoJblinkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());
     int before = env.getPropertySources().size();
 

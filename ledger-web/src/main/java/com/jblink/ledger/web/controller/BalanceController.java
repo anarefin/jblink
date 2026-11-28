@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Balances (05 §3), a port of Blnk {@code api/balance.go}. */
+/** Balances (05 §3), a port of Jblink {@code api/balance.go}. */
 @RestController
 @Validated
 @RequestMapping("/balances")
@@ -62,7 +62,7 @@ public class BalanceController {
 
   /**
    * {@code include} is read both as Gin's repeated {@code include} and as {@code include[]}. Only
-   * {@code with_queued=true} exactly (Blnk) adds the {@code queued_*} sums (03 §9).
+   * {@code with_queued=true} exactly (Jblink) adds the {@code queued_*} sums (03 §9).
    */
   @GetMapping("/{id}")
   public ResponseEntity<BalanceResponse> get(
@@ -104,7 +104,7 @@ public class BalanceController {
   }
 
   /**
-   * Links the balance to an identity (05 §3; Blnk {@code UpdateBalanceIdentity}). Besides {@code
+   * Links the balance to an identity (05 §3; Jblink {@code UpdateBalanceIdentity}). Besides {@code
    * balances:write} (the scope matrix), an API key needs {@code identities:read} for the identity
    * it links (item 15 ruling, security over parity).
    */

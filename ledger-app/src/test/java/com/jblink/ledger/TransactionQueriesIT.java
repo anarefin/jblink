@@ -30,7 +30,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Ticket 11 over HTTP (05 §5, §6.2, §9, §13; 07 §5; 11 §6). Ports Blnk {@code
+ * Ticket 11 over HTTP (05 §5, §6.2, §9, §13; 07 §5; 11 §6). Ports Jblink {@code
  * api/transaction_query_api_test.go} ({@code TestGetAllTransactionsAPI}, {@code
  * TestGetTransactionByID}, {@code TestGetTransactionByReference}, {@code TestFilterTransactions}),
  * the get/filter cases of {@code database/transactions_test.go} and {@code api/metadata_test.go}.
@@ -294,7 +294,7 @@ class TransactionQueriesIT {
     assertError(filter(Map.of("sort_by", "balance_id")), 400, "GEN_VALIDATION_ERROR");
   }
 
-  // Blnk buildIndicatorCondition: the indicator of either side's balance.
+  // Jblink buildIndicatorCondition: the indicator of either side's balance.
   @Test
   void theIndicatorFieldMatchesEitherSidesBalance() {
     Map<String, Object> funded = record("@World", src, Map.of(), 5);
@@ -415,7 +415,7 @@ class TransactionQueriesIT {
         .then()
         .statusCode(200)
         .body("meta_data.k", equalTo("v"))
-        .body("meta_data.BLNK_GENERATED_BY", notNullValue());
+        .body("meta_data.JBLINK_GENERATED_BY", notNullValue());
     assertError(as(writer).get("/transactions/" + id).then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
   }
 
@@ -503,7 +503,7 @@ class TransactionQueriesIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 
   private static void superuser(String sql, String... args) throws SQLException {

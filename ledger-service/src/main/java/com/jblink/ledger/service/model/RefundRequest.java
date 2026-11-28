@@ -6,7 +6,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code POST /refund-transaction/{id}} (05 §5; 03 §8; Blnk {@code RefundOptions}). The body
+ * {@code POST /refund-transaction/{id}} (05 §5; 03 §8; Jblink {@code RefundOptions}). The body
  * carries no amount: a refund moves the stored {@code precise_amount} back.
  *
  * @param description replaces the original's unless blank

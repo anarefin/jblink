@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * The hash chain sealer (03 §13; Blnk {@code ChainProcessor.processTick}, {@code
+ * The hash chain sealer (03 §13; Jblink {@code ChainProcessor.processTick}, {@code
  * chain_worker.go:131}): every poll interval, the worker that wins the ShedLock lock {@value
  * #LOCK_NAME} seals each tenant's rows created before {@code now - trailing-delay}, batch by batch
  * (at most {@value com.jblink.ledger.queue.config.HashChainProperties#MAX_BATCHES_PER_TICK} per

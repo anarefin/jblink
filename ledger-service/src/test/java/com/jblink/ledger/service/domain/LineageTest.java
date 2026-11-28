@@ -16,7 +16,7 @@ class LineageTest {
 
   private static final Map<String, Object> RESERVED =
       Map.of(
-          "BLNK_FUND_ALLOCATION", List.of(),
+          "JBLINK_FUND_ALLOCATION", List.of(),
           "_shadow_for", "txn_x",
           "_provider", "stripe",
           "_lineage_type", "release",
@@ -25,7 +25,7 @@ class LineageTest {
           "note", "kept");
 
   @Test
-  void theEventTypeFollowsBlnkPrepareLineageOutbox() {
+  void theEventTypeFollowsJblinkPrepareLineageOutbox() {
     assertThat(Lineage.typeOf("stripe", false, true)).isEqualTo(Lineage.Type.CREDIT);
     assertThat(Lineage.typeOf("stripe", true, true)).isEqualTo(Lineage.Type.BOTH);
     assertThat(Lineage.typeOf(null, true, true)).isEqualTo(Lineage.Type.DEBIT);
@@ -36,11 +36,11 @@ class LineageTest {
 
   @Test
   void providerNamesAreShortAndPlain() {
-    Lineage.checkProvider(Map.of("BLNK_LINEAGE_PROVIDER", "stripe_eu-1"));
-    Lineage.checkProvider(Map.of("BLNK_LINEAGE_PROVIDER", "p".repeat(64)));
+    Lineage.checkProvider(Map.of("JBLINK_LINEAGE_PROVIDER", "stripe_eu-1"));
+    Lineage.checkProvider(Map.of("JBLINK_LINEAGE_PROVIDER", "p".repeat(64)));
     Lineage.checkProvider(Map.of());
     for (Object bad : List.of("", "_stripe", "a/b", "a b", "p".repeat(65), 7)) {
-      assertThatThrownBy(() -> Lineage.checkProvider(Map.of("BLNK_LINEAGE_PROVIDER", bad)))
+      assertThatThrownBy(() -> Lineage.checkProvider(Map.of("JBLINK_LINEAGE_PROVIDER", bad)))
           .isInstanceOfSatisfying(
               ValidationException.class,
               e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_VALIDATION_ERROR));

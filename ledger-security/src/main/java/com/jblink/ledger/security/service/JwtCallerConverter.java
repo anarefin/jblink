@@ -32,8 +32,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
  *   <li>role {@code tenant_admin} is the tenant master key ({@link Caller.MasterKey}: every scope,
  *       {@code owner} required on key management);
  *   <li>otherwise the token is an {@link Caller.ApiKey} owned by its subject, holding the {@code
- *       ledger:<resource>:<action>} values of {@code scope} / {@code scp} and the Blnk-style scopes
- *       of {@link JwtProperties#scopesClaim()}, judged by the same {@link ScopeMatrix};
+ *       ledger:<resource>:<action>} values of {@code scope} / {@code scp} and the Jblink-style
+ *       scopes of {@link JwtProperties#scopesClaim()}, judged by the same {@link ScopeMatrix};
  *   <li>role {@code platform_admin} adds the platform-admin authority (the {@code /admin} API).
  * </ul>
  *
@@ -108,7 +108,7 @@ public final class JwtCallerConverter implements Converter<Jwt, AbstractAuthenti
     }
   }
 
-  /** {@code ledger:<resource>:<action>} from scope/scp, plus the configured Blnk-style claim. */
+  /** {@code ledger:<resource>:<action>} from scope/scp, plus the configured Jblink-style claim. */
   List<String> scopes(Jwt jwt) {
     Set<String> out = new LinkedHashSet<>();
     for (String name : List.of("scope", "scp")) {

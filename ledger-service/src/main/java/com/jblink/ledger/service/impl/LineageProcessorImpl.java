@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * {@link LineageProcessor} (ticket 37; 08 §6), a port of Blnk {@code processLineage}, {@code
+ * {@link LineageProcessor} (ticket 37; 08 §6), a port of Jblink {@code processLineage}, {@code
  * processLineageCredit} and {@code processLineageDebit}.
  *
  * <ol>
@@ -41,13 +41,14 @@ import org.springframework.stereotype.Service;
  *       shadow funds.
  *   <li>Credit (a provider named, the destination tracked and the source not): ensures
  *       {@code @{provider}_{identity}_lineage} and {@code @{identity}_lineage}, upserts the mapping
- *       and posts {@code <ref>_shadow_<provider>} from shadow to aggregate. Unlike Blnk, a tracked
- *       source's provenance reaches a tracked destination only through the allocation's receives,
- *       never also through a credit for the named provider (which counted the money twice).
+ *       and posts {@code <ref>_shadow_<provider>} from shadow to aggregate. Unlike Jblink, a
+ *       tracked source's provenance reaches a tracked destination only through the allocation's
+ *       receives, never also through a credit for the named provider (which counted the money
+ *       twice).
  *   <li>Debit (the source tracked): allocates what is not released yet over the providers' unspent
  *       shadow funds by the balance's strategy, posts {@code <ref>_release_<provider>} from
  *       aggregate to shadow, {@code <ref>_receive_<provider>} into a tracked destination's lineage,
- *       and records {@code BLNK_FUND_ALLOCATION} on the original.
+ *       and records {@code JBLINK_FUND_ALLOCATION} on the original.
  * </ol>
  *
  * Every derived transaction goes through {@link TransactionApplier} like any other transfer, with a

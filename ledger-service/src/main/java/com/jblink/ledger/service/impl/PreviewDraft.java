@@ -37,7 +37,7 @@ final class PreviewDraft {
     return d;
   }
 
-  /** The status a row ends in once applied (Blnk {@code normalizePreviewStatus}). */
+  /** The status a row ends in once applied (Jblink {@code normalizePreviewStatus}). */
   static TransactionStatus finalStatus(boolean inflight) {
     return inflight ? TransactionStatus.INFLIGHT : TransactionStatus.APPLIED;
   }

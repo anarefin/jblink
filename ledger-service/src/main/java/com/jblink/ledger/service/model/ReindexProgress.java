@@ -6,7 +6,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The progress of one reindex (05 §10), Blnk's {@code ReindexProgress}.
+ * The progress of one reindex (05 §10), Jblink's {@code ReindexProgress}.
  *
  * @param status {@value #IN_PROGRESS}, {@value #COMPLETED} or {@value #FAILED}
  * @param phase the step running or last run: {@code starting}, {@code create_collections}, {@code

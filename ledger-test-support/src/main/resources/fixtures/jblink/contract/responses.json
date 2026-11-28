@@ -1,7 +1,7 @@
 [
   {
     "name": "ledger-created",
-    "source": "Blnk api/ledger_api_test.go TestCreateLedger (Valid Ledger)",
+    "source": "Jblink api/ledger_api_test.go TestCreateLedger (Valid Ledger)",
     "operation": "POST /ledgers",
     "status": "201",
     "body": {
@@ -13,7 +13,7 @@
   },
   {
     "name": "balance-created",
-    "source": "Blnk api/balance_api_test.go TestCreateBalance; identity_id is \"\" when unset (05 API-5)",
+    "source": "Jblink api/balance_api_test.go TestCreateBalance; identity_id is \"\" when unset (05 API-5)",
     "operation": "POST /balances",
     "status": "201",
     "body": {
@@ -37,7 +37,7 @@
   },
   {
     "name": "transaction-applied",
-    "source": "Blnk api/transactions_api_test.go TestRecordTransaction (skip_queue); 05 §6.2 keys, precise_amount beyond 2^53",
+    "source": "Jblink api/transactions_api_test.go TestRecordTransaction (skip_queue); 05 §6.2 keys, precise_amount beyond 2^53",
     "operation": "GET /transactions/{id}",
     "status": "200",
     "body": {
@@ -66,7 +66,7 @@
   },
   {
     "name": "transaction-queued-minimal",
-    "source": "Blnk api/transactions_api_test.go TestRecordTransaction (queued); omitempty fields absent",
+    "source": "Jblink api/transactions_api_test.go TestRecordTransaction (queued); omitempty fields absent",
     "operation": "POST /transactions",
     "status": "201",
     "body": {
@@ -88,7 +88,7 @@
   },
   {
     "name": "api-keys-listed",
-    "source": "Blnk api/apikey_test.go TestListAPIKeys; no plaintext key outside the 201",
+    "source": "Jblink api/apikey_test.go TestListAPIKeys; no plaintext key outside the 201",
     "operation": "GET /api-keys",
     "status": "200",
     "body": [
@@ -106,14 +106,14 @@
   },
   {
     "name": "bulk-created",
-    "source": "Blnk api/bulk_transactions_test.go TestCreateBulkTransactions",
+    "source": "Jblink api/bulk_transactions_test.go TestCreateBulkTransactions",
     "operation": "POST /transactions/bulk",
     "status": "201",
     "body": {"batch_id": "bulk_0193f1a2-7b3c-7def-8a12-3456789abce3", "status": "applied", "transaction_count": 2}
   },
   {
     "name": "error-legacy-validation",
-    "source": "Blnk api/transactions_api_test.go TestRecordTransaction (missing currency); 06 §1 legacy errors key",
+    "source": "Jblink api/transactions_api_test.go TestRecordTransaction (missing currency); 06 §1 legacy errors key",
     "operation": "POST /transactions",
     "status": "default",
     "body": {
@@ -123,7 +123,7 @@
   },
   {
     "name": "error-not-found",
-    "source": "Blnk api/ledger_api_test.go TestGetLedger (not found); 06 §1 standard form",
+    "source": "Jblink api/ledger_api_test.go TestGetLedger (not found); 06 §1 standard form",
     "operation": "GET /ledgers/{id}",
     "status": "default",
     "body": {
@@ -133,7 +133,7 @@
   },
   {
     "name": "hook-error",
-    "source": "Blnk api/hooks_test.go TestRegisterHook (invalid); 06 §1 bare form",
+    "source": "Jblink api/hooks_test.go TestRegisterHook (invalid); 06 §1 bare form",
     "operation": "POST /hooks",
     "status": "default",
     "body": {

@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Compiles a {@link FilterQuery} against a {@link FilterSchema} into SQL fragments and named
- * parameters (05 §13.2), a port of Blnk {@code internal/filter/sql_builder.go} and {@code
+ * parameters (05 §13.2), a port of Jblink {@code internal/filter/sql_builder.go} and {@code
  * sql_json.go} onto native SQL (ruling 1).
  *
  * <p>Safety rules: every SQL identifier comes from the schema, never from the request; every value,
@@ -146,7 +146,7 @@ public final class FilterCompiler {
     return "(" + String.join(" OR ", parts) + ")";
   }
 
-  /** Blnk {@code Validate}: malformed operands are an error, never a silently dropped filter. */
+  /** Jblink {@code Validate}: malformed operands are an error, never a silently dropped filter. */
   private boolean checkArity(FilterCondition f) {
     String op = f.operator().wireName();
     return switch (f.operator()) {
@@ -487,7 +487,9 @@ public final class FilterCompiler {
     return null;
   }
 
-  /** A parsed date or timestamp and the unit its text was precise to (Blnk {@code datetime.go}). */
+  /**
+   * A parsed date or timestamp and the unit its text was precise to (Jblink {@code datetime.go}).
+   */
   record Timestamp(Instant floor, Instant ceiling) {}
 
   private @Nullable Timestamp timestamp(FilterCondition f, @Nullable Object value) {
@@ -498,7 +500,7 @@ public final class FilterCompiler {
     return ts;
   }
 
-  /** Blnk's accepted formats; text without an offset is UTC. */
+  /** Jblink's accepted formats; text without an offset is UTC. */
   static @Nullable Timestamp parseTimestamp(String text) {
     Matcher date = DATE.matcher(text);
     try {
@@ -527,7 +529,7 @@ public final class FilterCompiler {
     }
   }
 
-  /** Blnk {@code getDatePrecisionFromString}. */
+  /** Jblink {@code getDatePrecisionFromString}. */
   private static ChronoUnit precision(String text) {
     int dot = text.indexOf('.');
     if (dot >= 0) {

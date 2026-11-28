@@ -35,10 +35,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link BalanceMonitorService} under RLS in the bound tenant (ticket 28), a port of Blnk {@code
+ * {@link BalanceMonitorService} under RLS in the bound tenant (ticket 28), a port of Jblink {@code
  * balance.go:79-172, 396-577} and {@code database/balance.go:1106-1520}.
  *
- * <p>Evaluation differs from Blnk in one way that 08 §3 asks for: the edge CAS and the {@code
+ * <p>Evaluation differs from Jblink in one way that 08 §3 asks for: the edge CAS and the {@code
  * balance.monitor} outbox row commit in one database transaction, so there is no "release the state
  * if the webhook could not be queued" step. A failure rolls both back and the {@code MONITOR_EVAL}
  * event is retried.
@@ -119,7 +119,7 @@ public class BalanceMonitorServiceImpl implements BalanceMonitorService {
         .toList();
   }
 
-  /** Blnk {@code UpdateMonitor} (balance.go:466), field for field. */
+  /** Jblink {@code UpdateMonitor} (balance.go:466), field for field. */
   @Override
   public boolean update(String monitorId, BalanceMonitorPatch p) {
     BalanceMonitorRow prev = find(monitorId);

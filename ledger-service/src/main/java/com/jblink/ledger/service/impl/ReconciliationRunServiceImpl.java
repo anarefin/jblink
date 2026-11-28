@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * One step of a reconciliation run at a time (08 §5.3-5.4), a port of Blnk {@code
+ * One step of a reconciliation run at a time (08 §5.3-5.4), a port of Jblink {@code
  * reconciliation.go} {@code processReconciliation}, {@code oneToOneReconciliation}, {@code
  * oneToManyReconciliation}, {@code manyToOneReconciliation} and {@code
  * updateMatchedTransactionsMetadata}, as {@code ledger_app} under RLS.
@@ -55,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       date. A miss records every member.
  * </ul>
  *
- * Unlike Blnk, a dry run also records its matches and misses (they drive the counts and keep a
+ * Unlike Jblink, a dry run also records its matches and misses (they drive the counts and keep a
  * resumed run from matching twice); only the metadata stamp is skipped.
  */
 @Service

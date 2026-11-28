@@ -4,7 +4,7 @@ import com.jblink.ledger.service.model.BalanceAtTime;
 import java.time.Instant;
 
 /**
- * Balance at a past instant (03 §12; Blnk {@code balance.go GetBalanceAtTime:678}), counting
+ * Balance at a past instant (03 §12; Jblink {@code balance.go GetBalanceAtTime:678}), counting
  * backdated transactions by their {@code effective_date}.
  */
 public interface BalanceHistoryService {

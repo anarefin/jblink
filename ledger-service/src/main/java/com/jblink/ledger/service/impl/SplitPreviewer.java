@@ -79,7 +79,7 @@ class SplitPreviewer {
   }
 
   /**
-   * The sync split (Blnk {@code processTxns}): legs in order against one working set, a zero leg
+   * The sync split (Jblink {@code processTxns}): legs in order against one working set, a zero leg
    * dropped, stopping at the first failing leg. The legs before it really stay applied unless the
    * split is atomic, which then refunds or voids them.
    */

@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Database backups for the platform admin (05 §12, 08 §9; Blnk {@code api/admin.go}). Only the
+ * Database backups for the platform admin (05 §12, 08 §9; Jblink {@code api/admin.go}). Only the
  * platform admin reaches these paths (security filter chain); tenant credentials get 403. Both
- * answer the JSON string {@code "backup successful"}, as Blnk does.
+ * answer the JSON string {@code "backup successful"}, as Jblink does.
  */
 @RestController
 @ErrorShape(ErrorShape.Shape.NESTED)

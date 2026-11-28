@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /{entity-id}/metadata} (05 §9), a port of Blnk {@code api/metadata.go}. Authorized as
- * resource {@code metadata} (07 §5); no other route has the shape {@code /{x}/metadata}.
+ * {@code POST /{entity-id}/metadata} (05 §9), a port of Jblink {@code api/metadata.go}. Authorized
+ * as resource {@code metadata} (07 §5); no other route has the shape {@code /{x}/metadata}.
  */
 @RestController
 @Validated

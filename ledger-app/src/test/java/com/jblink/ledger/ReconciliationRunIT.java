@@ -38,7 +38,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Ticket 36 runs against PostgreSQL and Redis (08 §5.3-5.4, 05 §11, 06 §3) with the worker role
  * off, so each test drives the run itself through the same {@link ReconciliationRunner} code the
- * worker uses. Ports the run scenarios of Blnk {@code reconciliation_test.go} ({@code
+ * worker uses. Ports the run scenarios of Jblink {@code reconciliation_test.go} ({@code
  * TestOneToManyReconciliation}, {@code TestOneToManyReconciliationNoMatches}, {@code
  * TestManyToOneReconciliationUsesUploadID}, {@code TestReconciliationEdgeCases}) and the run cases
  * of {@code reconciliation_engine_test.go} (dry run, progress interval, matches with metadata).
@@ -511,6 +511,6 @@ class ReconciliationRunIT {
   }
 
   RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 }

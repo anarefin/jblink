@@ -29,7 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 10 §6 / 07 §2: {@code balance_monitors} carries the RLS template, so as {@code ledger_app} tenant
  * A never reads, changes, transitions or deletes tenant B's monitors. Also pins the 08 §3
- * compare-and-swap at the SQL level and the Blnk {@code database/balance_monitor_state_test.go}
+ * compare-and-swap at the SQL level and the Jblink {@code database/balance_monitor_state_test.go}
  * re-arm rules.
  */
 @SpringBootTest(
@@ -154,7 +154,7 @@ class BalanceMonitorIsolationIT {
     assertThat(row.stateVersion()).isEqualTo(6);
   }
 
-  // Blnk TestUpdateMonitor_RearmsOnlyWhenWatchChanges.
+  // Jblink TestUpdateMonitor_RearmsOnlyWhenWatchChanges.
   @Test
   void anUpdateReArmsTheEdgeStateOnlyWhenWhatItWatchesChanges() {
     BalanceMonitorRow m = create(tenantA, balanceA);

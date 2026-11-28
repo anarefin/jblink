@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * The daily balance snapshots (03 §12, 02 §2.9; Blnk's daily {@code TakeBalanceSnapshots}):
+ * The daily balance snapshots (03 §12, 02 §2.9; Jblink's daily {@code TakeBalanceSnapshots}):
  * {@code @Scheduled} on every worker and guarded by a ShedLock lock ({@value #LOCK_NAME}), so one
  * node snapshots every tenant, tenant by tenant. A second run on the same UTC day writes nothing,
  * since the snapshot writer skips balances that already have one that day.

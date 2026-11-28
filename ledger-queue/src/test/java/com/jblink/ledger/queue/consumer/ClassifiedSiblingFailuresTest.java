@@ -33,7 +33,7 @@ class ClassifiedSiblingFailuresTest {
   }
 
   @Test
-  void insufficientFundsIsRejectedWithBlnksMessage() {
+  void insufficientFundsIsRejectedWithJblinksMessage() {
     SiblingFailurePolicy.Rejection rejection =
         policy(false)
             .onSiblingFailure(

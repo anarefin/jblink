@@ -9,9 +9,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code POST /balances} (05 §3, Blnk {@code api/model.CreateBalance}). {@code precision} is read
+ * {@code POST /balances} (05 §3, Jblink {@code api/model.CreateBalance}). {@code precision} is read
  * as a decimal so a fractional value can be refused rather than truncated (D-15). Failures use
- * Blnk's legacy {@code errors} key (06 §1) with {@code BAL_VALIDATION_ERROR}.
+ * Jblink's legacy {@code errors} key (06 §1) with {@code BAL_VALIDATION_ERROR}.
  */
 @ValidationEnvelope(code = ErrorCode.BAL_VALIDATION_ERROR, legacyErrorsKey = true)
 @ValidCreateBalance

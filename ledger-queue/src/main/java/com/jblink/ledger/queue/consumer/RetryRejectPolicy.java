@@ -292,7 +292,7 @@ public class RetryRejectPolicy implements FailurePolicy {
         task.traceparent());
   }
 
-  /** The error code (or class) and message: ids and Blnk messages, no amounts or bodies. */
+  /** The error code (or class) and message: ids and Jblink messages, no amounts or bodies. */
   private static String describe(RuntimeException e) {
     String kind = e instanceof LedgerException le ? le.code().name() : e.getClass().getSimpleName();
     return e instanceof LedgerException || e instanceof IllegalArgumentException

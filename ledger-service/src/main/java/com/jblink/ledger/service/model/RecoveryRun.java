@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  *     /transactions/recover})
  * @param tenantId the one tenant of a manual run; {@code null} for every tenant
  * @param examined stuck rows looked at
- * @param recovered rows settled: applied, found already processed, or rejected (Blnk counts every
+ * @param recovered rows settled: applied, found already processed, or rejected (Jblink counts every
  *     row that no longer needs recovery)
  * @param rejected of {@code recovered}, the rows given a REJECTED queue copy
  * @param failed rows left QUEUED for the next run

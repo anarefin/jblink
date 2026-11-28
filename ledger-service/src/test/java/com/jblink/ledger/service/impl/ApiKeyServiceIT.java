@@ -41,7 +41,7 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
- * 07 §4.3, 02 §2.11, 01 §3.8 against PostgreSQL. Ports Blnk {@code database/api_key_test.go} and
+ * 07 §4.3, 02 §2.11, 01 §3.8 against PostgreSQL. Ports Jblink {@code database/api_key_test.go} and
  * {@code api/apikeys_test.go TestResolveAPIKeyOwner}.
  */
 @SpringBootTest(

@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Hooks (05 §12, 08 §2; port of Blnk {@code api/hooks.go}). Only the tenant master key, a {@code
+ * Hooks (05 §12, 08 §2; port of Jblink {@code api/hooks.go}). Only the tenant master key, a {@code
  * tenant_admin} JWT or an API key with {@code hooks:*} gets here (ScopeMatrix, 07 §5); errors use
  * the bare shape ({@link ErrorShape.Shape#BARE}, 06 §1).
  */

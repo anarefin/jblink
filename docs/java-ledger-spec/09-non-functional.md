@@ -2,81 +2,81 @@
 
 ## 1. Configuration
 - All settings are bound with `@ConfigurationProperties(prefix = "ledger")` to **records** validated with `@Validated`. Durations use `java.time.Duration` (for example `5m`) and sizes use `DataSize` (for example `5MB`).
-- **Compatibility:** every Blnk `BLNK_*` environment variable is accepted through an `EnvironmentPostProcessor` that maps the legacy names onto the properties below. A Blnk `.env` file therefore works unchanged. The native Spring names (`LEDGER_…` relaxed binding) take precedence. A `blnk.json` file is **not** supported; use YAML instead.
+- **Compatibility:** every Jblink `JBLINK_*` environment variable is accepted through an `EnvironmentPostProcessor` that maps the legacy names onto the properties below. A Jblink `.env` file therefore works unchanged. The native Spring names (`LEDGER_…` relaxed binding) take precedence. A `jblink.json` file is **not** supported; use YAML instead.
 - **Required at start-up** (validation fails otherwise): the datasource URL and the Redis address.
 - **Per-tenant overrides:** a few settings can be overridden in `tenants.settings`: `enable-queued-checks`, `insufficient-fund-retries`, webhook settings, and rate limits.
 
-### 1.1 Property map (Blnk → Spring)
-| Blnk env var | Spring property | Default |
+### 1.1 Property map (Jblink → Spring)
+| Jblink env var | Spring property | Default |
 |---|---|---|
-| BLNK_PROJECT_NAME | `ledger.project-name` | `ledger` |
-| BLNK_SERVER_PORT | `server.port` | 5001 |
-| BLNK_SERVER_SSL, BLNK_SERVER_SSL_DOMAIN, BLNK_SERVER_SSL_EMAIL, BLNK_CERT_STORAGE_PATH | `server.ssl.*` (bundle). **ACME is not ported**; terminate TLS at ingress | off |
-| BLNK_SERVER_SECURE | `ledger.security.secure` | true (false allowed only with profile `local`) |
-| BLNK_SERVER_SECRET_KEY | Bootstrap master key for the **default tenant** created at first start-up: `ledger.tenancy.bootstrap.master-key` | — |
-| BLNK_METRICS_BEARER_TOKEN | `ledger.security.metrics-bearer-token` | — |
-| BLNK_SERVER_MAX_UPLOAD_SIZE_MB | `spring.servlet.multipart.max-file-size` / `max-request-size` | 256MB |
-| BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB | `ledger.http.max-request-body-size` | 5MB |
-| BLNK_UPLOAD_DOMAIN_WHITELIST | `ledger.reconciliation.upload-domain-whitelist` | [] (deny all) |
-| BLNK_UPLOAD_URL_TIMEOUT_SEC | `ledger.reconciliation.upload-url-timeout` | 30s |
-| BLNK_DATA_SOURCE_DNS | `spring.datasource.url` / `username` / `password` (parsed from a `postgres://` DSN) | **required** |
-| BLNK_DATABASE_MAX_OPEN_CONNS | `spring.datasource.hikari.maximum-pool-size` | 50 |
-| BLNK_DATABASE_MAX_IDLE_CONNS | `spring.datasource.hikari.minimum-idle` | 25 |
-| BLNK_DATABASE_CONN_MAX_LIFETIME | `spring.datasource.hikari.max-lifetime` | 30m |
-| BLNK_DATABASE_CONN_MAX_IDLE_TIME | `spring.datasource.hikari.idle-timeout` | 5m |
-| BLNK_REDIS_DNS | `spring.data.redis.url`, plus Redisson config (single, cluster when there are several addresses, `rediss://` for TLS) | **required** |
-| BLNK_REDIS_SKIP_TLS_VERIFY | `ledger.redis.skip-tls-verify` | false |
-| BLNK_REDIS_POOL_SIZE | `ledger.redis.connection-pool-size` | 100 |
-| BLNK_REDIS_MIN_IDLE_CONNS | `ledger.redis.connection-minimum-idle-size` | 20 |
-| BLNK_REDIS_CONN_MAX_IDLE_TIME | `ledger.redis.idle-connection-timeout` | 2m |
-| BLNK_TYPESENSE_DNS | `ledger.search.typesense.url` (empty disables search) | "" |
-| BLNK_TYPESENSE_KEY | `ledger.search.typesense.api-key` | — |
-| BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL | `ledger.search.backpressure-retry-interval` | 5s |
-| BLNK_RATE_LIMIT_RPS / BLNK_RATE_LIMIT_BURST | `ledger.rate-limit.rps` / `burst` | unset means unlimited (07 §6) |
-| BLNK_RATE_LIMIT_CLEANUP_INTERVAL_SEC | `ledger.rate-limit.bucket-expiry` | 3h |
-| BLNK_SLACK_WEBHOOK_URL | `ledger.notifications.slack-webhook-url` | — |
-| BLNK_WEBHOOK_URL / BLNK_WEBHOOK_HEADERS | Default-tenant `webhook_url` / `webhook_headers` (bootstrap) | — |
-| BLNK_TRANSACTION_BATCH_SIZE | `ledger.transaction.batch-size` (hard cap 10000) | 1000 |
-| BLNK_TRANSACTION_MAX_QUEUE_SIZE | `ledger.transaction.max-queue-size` | 1000 |
-| BLNK_TRANSACTION_MAX_WORKERS | `ledger.transaction.max-workers` | 10 |
-| BLNK_TRANSACTION_LOCK_DURATION | `ledger.transaction.lock-duration` | 5m |
-| BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT | `ledger.transaction.lock-wait-timeout` | 3s |
-| BLNK_TRANSACTION_INDEX_QUEUE_PREFIX | `ledger.transaction.index-queue-prefix` | transactions |
-| BLNK_TRANSACTION_ENABLE_COALESCING | `ledger.transaction.enable-coalescing` (**honoured**, D-6) | true |
-| BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS | `ledger.transaction.enable-queued-checks` (worker path only; the sync path always checks, D-14) | false |
-| (new, no Blnk equivalent) | `ledger.transaction.idempotent-replay` (D-13) | true |
-| BLNK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK | `ledger.transaction.disable-batch-reference-check` | false |
-| BLNK_TRANSACTION_HASHCHAIN_ENABLED | `ledger.transaction.hashchain.enabled` | false |
-| BLNK_TRANSACTION_HASHCHAIN_POLL_INTERVAL | `ledger.transaction.hashchain.poll-interval` | 5s |
-| BLNK_TRANSACTION_HASHCHAIN_BATCH_SIZE | `ledger.transaction.hashchain.batch-size` | 1000 |
-| BLNK_TRANSACTION_HASHCHAIN_TRAILING_DELAY | `ledger.transaction.hashchain.trailing-delay` | 30s |
-| BLNK_RECONCILIATION_DEFAULT_STRATEGY | `ledger.reconciliation.default-strategy` | one_to_one |
-| BLNK_RECONCILIATION_PROGRESS_INTERVAL | `ledger.reconciliation.progress-interval` | 100 |
-| BLNK_RECONCILIATION_MAX_RETRIES | `ledger.reconciliation.max-retries` | 3 |
-| BLNK_RECONCILIATION_RETRY_DELAY | `ledger.reconciliation.retry-delay` | 5s |
-| BLNK_QUEUE_TRANSACTION / BLNK_QUEUE_WEBHOOK / BLNK_QUEUE_INDEX / BLNK_QUEUE_INFLIGHT_EXPIRY / BLNK_QUEUE_INFLIGHT_COMMIT | `ledger.queue.names.*` | `ledger:q:txn`, `ledger:q:webhook`, `ledger:q:index`, `ledger:q:inflight-expiry`, `ledger:q:inflight-commit` |
-| BLNK_QUEUE_NUMBER_OF_QUEUES | `ledger.queue.number-of-queues` | 20 |
-| BLNK_QUEUE_ENABLE_HOT_LANE | `ledger.queue.hot-lane.enabled` | false |
-| BLNK_QUEUE_HOT_QUEUE_NAME | `ledger.queue.hot-lane.queue-name` | `ledger:q:txn:hot` |
-| BLNK_QUEUE_HOT_QUEUE_CONCURRENCY | `ledger.queue.hot-lane.concurrency` | 1 |
-| BLNK_QUEUE_HOT_PAIR_TTL | `ledger.queue.hot-lane.pair-ttl` (**Duration**, D-6) | 5m |
-| BLNK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD | `ledger.queue.hot-lane.lock-contention-threshold` | 3 |
-| BLNK_QUEUE_REJECT_LOCK_CONTENTION_IMMEDIATELY | `ledger.queue.reject-lock-contention-immediately` | false |
-| BLNK_QUEUE_INSUFFICIENT_FUND_RETRIES | `ledger.queue.insufficient-fund-retries` | false |
-| BLNK_QUEUE_MAX_RETRY_ATTEMPTS | `ledger.queue.max-retry-attempts` | 5 |
-| BLNK_QUEUE_MONITORING_PORT | `management.server.port` (worker profile) | 5004 |
-| BLNK_QUEUE_WEBHOOK_CONCURRENCY | `ledger.queue.webhook-concurrency` | 20 |
-| BLNK_QUEUE_TRANSACTION_WORKER_CONCURRENCY | `ledger.queue.inflight-workers`. Transaction partitions are always 1 consumer each (D-4) | 4 |
-| BLNK_QUEUE_ENABLE_BACKPRESSURE | `ledger.queue.backpressure.enabled` | true |
-| BLNK_QUEUE_BACKPRESSURE_MEMORY_PERCENT | `ledger.queue.backpressure.memory-percent` | 85 |
-| BLNK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS | `ledger.queue.backpressure.max-pending-tasks` | 0 (off) |
-| BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL | `ledger.queue.backpressure.check-interval` | 500ms |
-| BLNK_BACKUP_DIR | `ledger.backup.dir` | /var/lib/ledger/backups |
-| BLNK_S3_ENDPOINT / BLNK_S3_BUCKET_NAME / BLNK_S3_REGION, BLNK_AWS_ACCESS_KEY_ID / BLNK_AWS_SECRET_ACCESS_KEY | `ledger.backup.s3.endpoint` (also sets `path-style=true`, as Blnk) / `.bucket` / `.region`, `.access-key-id` / `.secret-access-key` (standard AWS credential chain when unset) | — |
-| BLNK_TOKENIZATION_SECRET | `ledger.tokenization.local-secret` (32 bytes; `local` KeyProvider) | — |
-| BLNK_ENABLE_OBSERVABILITY | `management.tracing.enabled` / OTLP export | false |
-| BLNK_ENABLE_TELEMETRY | **Not ported.** There is no phone-home telemetry | — |
-| BLNK_MONITORING_DSN | `management.otlp.metrics.export.url` / `management.opentelemetry.tracing.export.otlp.endpoint` | — |
+| JBLINK_PROJECT_NAME | `ledger.project-name` | `ledger` |
+| JBLINK_SERVER_PORT | `server.port` | 5001 |
+| JBLINK_SERVER_SSL, JBLINK_SERVER_SSL_DOMAIN, JBLINK_SERVER_SSL_EMAIL, JBLINK_CERT_STORAGE_PATH | `server.ssl.*` (bundle). **ACME is not ported**; terminate TLS at ingress | off |
+| JBLINK_SERVER_SECURE | `ledger.security.secure` | true (false allowed only with profile `local`) |
+| JBLINK_SERVER_SECRET_KEY | Bootstrap master key for the **default tenant** created at first start-up: `ledger.tenancy.bootstrap.master-key` | — |
+| JBLINK_METRICS_BEARER_TOKEN | `ledger.security.metrics-bearer-token` | — |
+| JBLINK_SERVER_MAX_UPLOAD_SIZE_MB | `spring.servlet.multipart.max-file-size` / `max-request-size` | 256MB |
+| JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB | `ledger.http.max-request-body-size` | 5MB |
+| JBLINK_UPLOAD_DOMAIN_WHITELIST | `ledger.reconciliation.upload-domain-whitelist` | [] (deny all) |
+| JBLINK_UPLOAD_URL_TIMEOUT_SEC | `ledger.reconciliation.upload-url-timeout` | 30s |
+| JBLINK_DATA_SOURCE_DNS | `spring.datasource.url` / `username` / `password` (parsed from a `postgres://` DSN) | **required** |
+| JBLINK_DATABASE_MAX_OPEN_CONNS | `spring.datasource.hikari.maximum-pool-size` | 50 |
+| JBLINK_DATABASE_MAX_IDLE_CONNS | `spring.datasource.hikari.minimum-idle` | 25 |
+| JBLINK_DATABASE_CONN_MAX_LIFETIME | `spring.datasource.hikari.max-lifetime` | 30m |
+| JBLINK_DATABASE_CONN_MAX_IDLE_TIME | `spring.datasource.hikari.idle-timeout` | 5m |
+| JBLINK_REDIS_DNS | `spring.data.redis.url`, plus Redisson config (single, cluster when there are several addresses, `rediss://` for TLS) | **required** |
+| JBLINK_REDIS_SKIP_TLS_VERIFY | `ledger.redis.skip-tls-verify` | false |
+| JBLINK_REDIS_POOL_SIZE | `ledger.redis.connection-pool-size` | 100 |
+| JBLINK_REDIS_MIN_IDLE_CONNS | `ledger.redis.connection-minimum-idle-size` | 20 |
+| JBLINK_REDIS_CONN_MAX_IDLE_TIME | `ledger.redis.idle-connection-timeout` | 2m |
+| JBLINK_TYPESENSE_DNS | `ledger.search.typesense.url` (empty disables search) | "" |
+| JBLINK_TYPESENSE_KEY | `ledger.search.typesense.api-key` | — |
+| JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL | `ledger.search.backpressure-retry-interval` | 5s |
+| JBLINK_RATE_LIMIT_RPS / JBLINK_RATE_LIMIT_BURST | `ledger.rate-limit.rps` / `burst` | unset means unlimited (07 §6) |
+| JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC | `ledger.rate-limit.bucket-expiry` | 3h |
+| JBLINK_SLACK_WEBHOOK_URL | `ledger.notifications.slack-webhook-url` | — |
+| JBLINK_WEBHOOK_URL / JBLINK_WEBHOOK_HEADERS | Default-tenant `webhook_url` / `webhook_headers` (bootstrap) | — |
+| JBLINK_TRANSACTION_BATCH_SIZE | `ledger.transaction.batch-size` (hard cap 10000) | 1000 |
+| JBLINK_TRANSACTION_MAX_QUEUE_SIZE | `ledger.transaction.max-queue-size` | 1000 |
+| JBLINK_TRANSACTION_MAX_WORKERS | `ledger.transaction.max-workers` | 10 |
+| JBLINK_TRANSACTION_LOCK_DURATION | `ledger.transaction.lock-duration` | 5m |
+| JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT | `ledger.transaction.lock-wait-timeout` | 3s |
+| JBLINK_TRANSACTION_INDEX_QUEUE_PREFIX | `ledger.transaction.index-queue-prefix` | transactions |
+| JBLINK_TRANSACTION_ENABLE_COALESCING | `ledger.transaction.enable-coalescing` (**honoured**, D-6) | true |
+| JBLINK_TRANSACTION_ENABLE_QUEUED_CHECKS | `ledger.transaction.enable-queued-checks` (worker path only; the sync path always checks, D-14) | false |
+| (new, no Jblink equivalent) | `ledger.transaction.idempotent-replay` (D-13) | true |
+| JBLINK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK | `ledger.transaction.disable-batch-reference-check` | false |
+| JBLINK_TRANSACTION_HASHCHAIN_ENABLED | `ledger.transaction.hashchain.enabled` | false |
+| JBLINK_TRANSACTION_HASHCHAIN_POLL_INTERVAL | `ledger.transaction.hashchain.poll-interval` | 5s |
+| JBLINK_TRANSACTION_HASHCHAIN_BATCH_SIZE | `ledger.transaction.hashchain.batch-size` | 1000 |
+| JBLINK_TRANSACTION_HASHCHAIN_TRAILING_DELAY | `ledger.transaction.hashchain.trailing-delay` | 30s |
+| JBLINK_RECONCILIATION_DEFAULT_STRATEGY | `ledger.reconciliation.default-strategy` | one_to_one |
+| JBLINK_RECONCILIATION_PROGRESS_INTERVAL | `ledger.reconciliation.progress-interval` | 100 |
+| JBLINK_RECONCILIATION_MAX_RETRIES | `ledger.reconciliation.max-retries` | 3 |
+| JBLINK_RECONCILIATION_RETRY_DELAY | `ledger.reconciliation.retry-delay` | 5s |
+| JBLINK_QUEUE_TRANSACTION / JBLINK_QUEUE_WEBHOOK / JBLINK_QUEUE_INDEX / JBLINK_QUEUE_INFLIGHT_EXPIRY / JBLINK_QUEUE_INFLIGHT_COMMIT | `ledger.queue.names.*` | `ledger:q:txn`, `ledger:q:webhook`, `ledger:q:index`, `ledger:q:inflight-expiry`, `ledger:q:inflight-commit` |
+| JBLINK_QUEUE_NUMBER_OF_QUEUES | `ledger.queue.number-of-queues` | 20 |
+| JBLINK_QUEUE_ENABLE_HOT_LANE | `ledger.queue.hot-lane.enabled` | false |
+| JBLINK_QUEUE_HOT_QUEUE_NAME | `ledger.queue.hot-lane.queue-name` | `ledger:q:txn:hot` |
+| JBLINK_QUEUE_HOT_QUEUE_CONCURRENCY | `ledger.queue.hot-lane.concurrency` | 1 |
+| JBLINK_QUEUE_HOT_PAIR_TTL | `ledger.queue.hot-lane.pair-ttl` (**Duration**, D-6) | 5m |
+| JBLINK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD | `ledger.queue.hot-lane.lock-contention-threshold` | 3 |
+| JBLINK_QUEUE_REJECT_LOCK_CONTENTION_IMMEDIATELY | `ledger.queue.reject-lock-contention-immediately` | false |
+| JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES | `ledger.queue.insufficient-fund-retries` | false |
+| JBLINK_QUEUE_MAX_RETRY_ATTEMPTS | `ledger.queue.max-retry-attempts` | 5 |
+| JBLINK_QUEUE_MONITORING_PORT | `management.server.port` (worker profile) | 5004 |
+| JBLINK_QUEUE_WEBHOOK_CONCURRENCY | `ledger.queue.webhook-concurrency` | 20 |
+| JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY | `ledger.queue.inflight-workers`. Transaction partitions are always 1 consumer each (D-4) | 4 |
+| JBLINK_QUEUE_ENABLE_BACKPRESSURE | `ledger.queue.backpressure.enabled` | true |
+| JBLINK_QUEUE_BACKPRESSURE_MEMORY_PERCENT | `ledger.queue.backpressure.memory-percent` | 85 |
+| JBLINK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS | `ledger.queue.backpressure.max-pending-tasks` | 0 (off) |
+| JBLINK_QUEUE_BACKPRESSURE_CHECK_INTERVAL | `ledger.queue.backpressure.check-interval` | 500ms |
+| JBLINK_BACKUP_DIR | `ledger.backup.dir` | /var/lib/ledger/backups |
+| JBLINK_S3_ENDPOINT / JBLINK_S3_BUCKET_NAME / JBLINK_S3_REGION, JBLINK_AWS_ACCESS_KEY_ID / JBLINK_AWS_SECRET_ACCESS_KEY | `ledger.backup.s3.endpoint` (also sets `path-style=true`, as Jblink) / `.bucket` / `.region`, `.access-key-id` / `.secret-access-key` (standard AWS credential chain when unset) | — |
+| JBLINK_TOKENIZATION_SECRET | `ledger.tokenization.local-secret` (32 bytes; `local` KeyProvider) | — |
+| JBLINK_ENABLE_OBSERVABILITY | `management.tracing.enabled` / OTLP export | false |
+| JBLINK_ENABLE_TELEMETRY | **Not ported.** There is no phone-home telemetry | — |
+| JBLINK_MONITORING_DSN | `management.otlp.metrics.export.url` / `management.opentelemetry.tracing.export.otlp.endpoint` | — |
 | (JSON only) `account_number_generation.*` | `ledger.account-number-generation.enable-auto-generation`, `.http-service.url`, `.timeout`, `.headers` | false |
 | *(new)* | `ledger.outbox.poll-interval` (1s), `.batch-size` (100), `.lease` (30s), `.max-attempts` (5), `.retention` (7d) | |
 | *(new)* | `ledger.recovery.interval` (30m), `.stuck-threshold` (2h), `.batch-size` (100), `.max-attempts` (3) Ticket 17 adds `.enabled` (true), `.minimum-threshold` (2m), `.sweep-interval` (1m), `.scheduled-grace` (2m), `.sweep-batch-size` (100), `.reenqueue-cooldown` (10m) and `ledger.outbox.lag-threshold` (5m, readiness `outboxLag`) | |
@@ -89,7 +89,7 @@
 - **Tracing:** Micrometer Tracing with an OpenTelemetry bridge and OTLP export. W3C propagation.
   - Spans: HTTP, JDBC (datasource-micrometer), Redisson, queue consume, outbox dispatch, and webhook HTTP.
   - The trace context is propagated through queue payloads using the `traceparent` field.
-- **Metrics:** Micrometer, Prometheus scrape at `/metrics`, with optional OTLP push. Port Blnk's instruments (`internal/metrics/metrics.go`) with the `ledger.` prefix:
+- **Metrics:** Micrometer, Prometheus scrape at `/metrics`, with optional OTLP push. Port Jblink's instruments (`internal/metrics/metrics.go`) with the `ledger.` prefix:
 
 | Metric | Type | Tags |
 |---|---|---|
@@ -113,7 +113,7 @@
 
   The tenant tag is limited by `ledger.metrics.tenant-tag-enabled`, default false, to avoid a cardinality explosion.
 - **Health:** Actuator `/actuator/health`, with liveness and readiness groups. Readiness includes `db`, `redis`, `typesense` (only if enabled) and `outboxLag`. `/health` is aliased to it and returns `{"status":"UP"}`, or 503 `DOWN` if the database is unreachable (`cmd/server.go:180-202`).
-- **Queue dashboard:** Blnk's asynqmon is replaced by Actuator endpoints `/actuator/queues` (partition depth, lease owner, retry and DLQ counts) and Grafana dashboards shipped in `ops/grafana/`.
+- **Queue dashboard:** Jblink's asynqmon is replaced by Actuator endpoints `/actuator/queues` (partition depth, lease owner, retry and DLQ counts) and Grafana dashboards shipped in `ops/grafana/`.
 - **Error notifications:** an optional Slack webhook (`ledger.notifications.slack-webhook-url`) for `ERROR`-level events, through a Logback appender with rate limiting.
 
 ## 3. Performance and capacity targets (initial SLOs)
@@ -142,8 +142,8 @@ Load tests with Gatling or k6 live in `perf/`, and run in CI nightly against Tes
   - `api`: HTTP, outbox relay and ENQUEUE fast path.
   - `worker`: partition consumers, inflight, webhook, index and hook queues, recovery, sweeper, snapshots, hash chain and reconciliation runs.
   - Both profiles together give a single-node dev setup.
-- **CLI commands**, run as an `ApplicationRunner` with `--ledger.command=<cmd>`, replacing Blnk's cobra commands:
-  - `migrate` (Flyway migrate, then exit). Blnk's `migrate down` is not ported; roll forward only.
+- **CLI commands**, run as an `ApplicationRunner` with `--ledger.command=<cmd>`, replacing Jblink's cobra commands:
+  - `migrate` (Flyway migrate, then exit). Jblink's `migrate down` is not ported; roll forward only.
     Migrations are `V<ticket>.N`, so parallel tickets merge out of numeric order; `spring.flyway.out-of-order=true` lets a database migrated at an intermediate point apply a lower-numbered migration it missed (decision of the 26–40 final review, pinned by `MigrationOrderIT`). The 26–40 files were not renumbered.
   - `verify-chain [--tenant=]`
   - `reindex [--tenant=]`

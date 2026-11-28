@@ -27,7 +27,7 @@ import org.springframework.test.annotation.DirtiesContext;
  * Ticket 36 end to end with the worker role on (08 §5.4, 10 §4 "reconciliation run"): upload a
  * statement, create a rule, {@code POST /reconciliation/start}, and poll {@code GET
  * /reconciliation/{id}} until the bounded executor has completed the run; the same for an instant
- * run. Ports Blnk {@code api/reconciliation_api_test.go} start/get scenarios over HTTP.
+ * run. Ports Jblink {@code api/reconciliation_api_test.go} start/get scenarios over HTTP.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -165,6 +165,6 @@ class ReconciliationWorkerIT {
   }
 
   RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

@@ -7,9 +7,9 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A balance monitor (05 §4, Blnk {@code model.BalanceMonitor}, in its field order). {@code
+ * A balance monitor (05 §4, Jblink {@code model.BalanceMonitor}, in its field order). {@code
  * call_back_url} has no field here: it is stored but never serialized (01 §3.5). {@code
- * description} and {@code condition_state} are Blnk's {@code omitempty} fields; {@code
+ * description} and {@code condition_state} are Jblink's {@code omitempty} fields; {@code
  * condition_state} is shown for edge monitors only.
  */
 public record BalanceMonitorResponse(

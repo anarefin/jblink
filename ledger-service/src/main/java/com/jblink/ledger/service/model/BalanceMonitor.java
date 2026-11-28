@@ -6,11 +6,11 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A balance monitor as clients see it (01 §3.5; Blnk {@code model.BalanceMonitor}). The stored
+ * A balance monitor as clients see it (01 §3.5; Jblink {@code model.BalanceMonitor}). The stored
  * {@code call_back_url} is deliberately absent: it never leaves the service layer.
  *
  * @param conditionState the last evaluated truth value; {@code null} for a {@code level} monitor,
- *     which never records one (Blnk {@code resolveMonitorState})
+ *     which never records one (Jblink {@code resolveMonitorState})
  */
 public record BalanceMonitor(
     String monitorId,

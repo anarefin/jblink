@@ -14,7 +14,7 @@ import org.springframework.validation.annotation.Validated;
  * IDT_TOKENIZATION_DISABLED}.
  *
  * @param provider {@code local} (default) or {@code aws-kms}
- * @param localSecret {@code BLNK_TOKENIZATION_SECRET}: 32 bytes, or base64 of 32 bytes
+ * @param localSecret {@code JBLINK_TOKENIZATION_SECRET}: 32 bytes, or base64 of 32 bytes
  * @param awsKms the {@code aws-kms} provider's key
  */
 @Validated

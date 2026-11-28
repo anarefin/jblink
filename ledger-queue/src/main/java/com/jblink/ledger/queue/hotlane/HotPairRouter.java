@@ -12,9 +12,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Picks the lane of a queued task as it is enqueued (04 §3.6; Blnk {@code ResolveQueueLane}): a HOT
- * pair's tasks go to the hot lane, every other one to its partition. A pair changes lane only once
- * nothing else of it is still pending, so its transactions are never reordered:
+ * Picks the lane of a queued task as it is enqueued (04 §3.6; Jblink {@code ResolveQueueLane}): a
+ * HOT pair's tasks go to the hot lane, every other one to its partition. A pair changes lane only
+ * once nothing else of it is still pending, so its transactions are never reordered:
  *
  * <ul>
  *   <li>PROMOTING: to the hot lane, and HOT, once the pair's other queued transactions are done;
@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
  *   <li>COOLING_DOWN: to the hot lane until the pair's backlog is done, then NORMAL.
  * </ul>
  *
- * Fails open: a Redis or database error routes to the partition (as Blnk does).
+ * Fails open: a Redis or database error routes to the partition (as Jblink does).
  */
 public class HotPairRouter implements QueueLaneRouter {
 

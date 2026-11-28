@@ -22,17 +22,17 @@ import org.springframework.core.env.MutablePropertySources;
 import org.springframework.core.env.StandardEnvironment;
 
 /**
- * Maps legacy Blnk {@code BLNK_*} environment variables onto Spring properties (09 §1.1), so a Blnk
- * {@code .env} file keeps working.
+ * Maps legacy Jblink {@code JBLINK_*} environment variables onto Spring properties (09 §1.1), so a
+ * Jblink {@code .env} file keeps working.
  *
  * <p>The mapped values sit directly below the OS environment: native names ({@code SERVER_PORT},
  * {@code SPRING_DATASOURCE_URL}, {@code LEDGER_…}), system properties and command-line arguments
  * win, while the mapped values still beat the defaults in {@code application.yml}. Values are never
  * logged. Later tickets add their own mappings here.
  */
-public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
+public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
-  static final String PROPERTY_SOURCE_NAME = "blnkLegacyEnvironment";
+  static final String PROPERTY_SOURCE_NAME = "jblinkLegacyEnvironment";
 
   private static final Pattern POSTGRES_DSN =
       Pattern.compile(
@@ -48,35 +48,35 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
   public void postProcessEnvironment(
       ConfigurableEnvironment environment, SpringApplication application) {
     Map<String, Object> mapped = new LinkedHashMap<>();
-    String port = environment.getProperty("BLNK_SERVER_PORT");
+    String port = environment.getProperty("JBLINK_SERVER_PORT");
     if (port != null && !port.isBlank()) {
       mapped.put("server.port", port.trim());
     }
-    String dsn = environment.getProperty("BLNK_DATA_SOURCE_DNS");
+    String dsn = environment.getProperty("JBLINK_DATA_SOURCE_DNS");
     if (dsn != null && !dsn.isBlank()) {
       mapDataSource(dsn.trim(), mapped);
     }
-    String redis = environment.getProperty("BLNK_REDIS_DNS");
+    String redis = environment.getProperty("JBLINK_REDIS_DNS");
     if (redis != null && !redis.isBlank()) {
       mapRedis(redis.trim(), mapped);
     }
-    String secretKey = environment.getProperty("BLNK_SERVER_SECRET_KEY");
+    String secretKey = environment.getProperty("JBLINK_SERVER_SECRET_KEY");
     if (secretKey != null && !secretKey.isBlank()) {
       mapped.put("ledger.tenancy.bootstrap.master-key", secretKey.trim());
     }
-    String secure = environment.getProperty("BLNK_SERVER_SECURE");
+    String secure = environment.getProperty("JBLINK_SERVER_SECURE");
     if (secure != null && !secure.isBlank()) {
       mapped.put("ledger.security.secure", secure.trim());
     }
-    String bodyMb = environment.getProperty("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB");
+    String bodyMb = environment.getProperty("JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB");
     if (bodyMb != null && !bodyMb.isBlank()) {
       mapped.put(
           "ledger.http.max-request-body-size",
-          megabytes("BLNK_SERVER_MAX_REQUEST_BODY_SIZE_MB", bodyMb));
+          megabytes("JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB", bodyMb));
     }
-    String uploadMb = environment.getProperty("BLNK_SERVER_MAX_UPLOAD_SIZE_MB");
+    String uploadMb = environment.getProperty("JBLINK_SERVER_MAX_UPLOAD_SIZE_MB");
     if (uploadMb != null && !uploadMb.isBlank()) {
-      String size = megabytes("BLNK_SERVER_MAX_UPLOAD_SIZE_MB", uploadMb);
+      String size = megabytes("JBLINK_SERVER_MAX_UPLOAD_SIZE_MB", uploadMb);
       mapped.put("spring.servlet.multipart.max-file-size", size);
       mapped.put("spring.servlet.multipart.max-request-size", size);
     }
@@ -108,8 +108,9 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
     for (Map.Entry<String, String> e :
         Map.of(
-                "BLNK_TRANSACTION_HASHCHAIN_ENABLED", "ledger.transaction.hashchain.enabled",
-                "BLNK_TRANSACTION_HASHCHAIN_BATCH_SIZE", "ledger.transaction.hashchain.batch-size")
+                "JBLINK_TRANSACTION_HASHCHAIN_ENABLED", "ledger.transaction.hashchain.enabled",
+                "JBLINK_TRANSACTION_HASHCHAIN_BATCH_SIZE",
+                    "ledger.transaction.hashchain.batch-size")
             .entrySet()) {
       String value = environment.getProperty(e.getKey());
       if (value != null && !value.isBlank()) {
@@ -118,9 +119,9 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     }
     for (Map.Entry<String, String> e :
         Map.of(
-                "BLNK_TRANSACTION_HASHCHAIN_POLL_INTERVAL",
+                "JBLINK_TRANSACTION_HASHCHAIN_POLL_INTERVAL",
                     "ledger.transaction.hashchain.poll-interval",
-                "BLNK_TRANSACTION_HASHCHAIN_TRAILING_DELAY",
+                "JBLINK_TRANSACTION_HASHCHAIN_TRAILING_DELAY",
                     "ledger.transaction.hashchain.trailing-delay")
             .entrySet()) {
       String value = environment.getProperty(e.getKey());
@@ -132,19 +133,19 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
 
   /** 09 §1.1: the webhook delivery queue's consumers per worker (ticket 26). */
   private static void mapWebhook(ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String concurrency = environment.getProperty("BLNK_QUEUE_WEBHOOK_CONCURRENCY");
+    String concurrency = environment.getProperty("JBLINK_QUEUE_WEBHOOK_CONCURRENCY");
     if (concurrency != null && !concurrency.isBlank()) {
       mapped.put("ledger.queue.webhook-concurrency", concurrency.trim());
     }
   }
 
   /**
-   * Ruling 7, 09 §1.1: {@code BLNK_TOKENIZATION_SECRET} is the {@code local} key provider's 32-byte
-   * master key. It is not trimmed: Blnk uses the bytes as given.
+   * Ruling 7, 09 §1.1: {@code JBLINK_TOKENIZATION_SECRET} is the {@code local} key provider's
+   * 32-byte master key. It is not trimmed: Jblink uses the bytes as given.
    */
   private static void mapTokenization(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String secret = environment.getProperty("BLNK_TOKENIZATION_SECRET");
+    String secret = environment.getProperty("JBLINK_TOKENIZATION_SECRET");
     if (secret != null && !secret.isBlank()) {
       mapped.put("ledger.tokenization.local-secret", secret);
     }
@@ -152,20 +153,20 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
 
   /**
    * 09 §1.1: the backup directory and S3 target (ticket 39). An endpoint means an S3-compatible
-   * store such as MinIO, which Blnk always addresses path-style. The AWS keys are not trimmed.
+   * store such as MinIO, which Jblink always addresses path-style. The AWS keys are not trimmed.
    */
   private static void mapBackup(ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    putTrimmed(environment, mapped, "BLNK_BACKUP_DIR", "ledger.backup.dir");
-    putTrimmed(environment, mapped, "BLNK_S3_BUCKET_NAME", "ledger.backup.s3.bucket");
-    putTrimmed(environment, mapped, "BLNK_S3_REGION", "ledger.backup.s3.region");
-    if (putTrimmed(environment, mapped, "BLNK_S3_ENDPOINT", "ledger.backup.s3.endpoint")) {
+    putTrimmed(environment, mapped, "JBLINK_BACKUP_DIR", "ledger.backup.dir");
+    putTrimmed(environment, mapped, "JBLINK_S3_BUCKET_NAME", "ledger.backup.s3.bucket");
+    putTrimmed(environment, mapped, "JBLINK_S3_REGION", "ledger.backup.s3.region");
+    if (putTrimmed(environment, mapped, "JBLINK_S3_ENDPOINT", "ledger.backup.s3.endpoint")) {
       mapped.put("ledger.backup.s3.path-style", "true");
     }
-    String keyId = environment.getProperty("BLNK_AWS_ACCESS_KEY_ID");
+    String keyId = environment.getProperty("JBLINK_AWS_ACCESS_KEY_ID");
     if (keyId != null && !keyId.isBlank()) {
       mapped.put("ledger.backup.s3.access-key-id", keyId);
     }
-    String secret = environment.getProperty("BLNK_AWS_SECRET_ACCESS_KEY");
+    String secret = environment.getProperty("JBLINK_AWS_SECRET_ACCESS_KEY");
     if (secret != null && !secret.isBlank()) {
       mapped.put("ledger.backup.s3.secret-access-key", secret);
     }
@@ -184,18 +185,18 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     return true;
   }
 
-  /** 09 §1.1: rate limits; Blnk's cleanup interval (seconds) becomes the idle-bucket expiry. */
+  /** 09 §1.1: rate limits; Jblink's cleanup interval (seconds) becomes the idle-bucket expiry. */
   private static void mapRateLimit(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String rps = environment.getProperty("BLNK_RATE_LIMIT_RPS");
+    String rps = environment.getProperty("JBLINK_RATE_LIMIT_RPS");
     if (rps != null && !rps.isBlank()) {
       mapped.put("ledger.rate-limit.rps", rps.trim());
     }
-    String burst = environment.getProperty("BLNK_RATE_LIMIT_BURST");
+    String burst = environment.getProperty("JBLINK_RATE_LIMIT_BURST");
     if (burst != null && !burst.isBlank()) {
       mapped.put("ledger.rate-limit.burst", burst.trim());
     }
-    String cleanup = environment.getProperty("BLNK_RATE_LIMIT_CLEANUP_INTERVAL_SEC");
+    String cleanup = environment.getProperty("JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC");
     if (cleanup != null && !cleanup.isBlank()) {
       mapped.put("ledger.rate-limit.bucket-expiry", cleanup.trim() + "s");
     }
@@ -207,14 +208,14 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
    */
   private static void mapTransaction(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String queuedChecks = environment.getProperty("BLNK_TRANSACTION_ENABLE_QUEUED_CHECKS");
+    String queuedChecks = environment.getProperty("JBLINK_TRANSACTION_ENABLE_QUEUED_CHECKS");
     if (queuedChecks != null && !queuedChecks.isBlank()) {
       mapped.put("ledger.transaction.enable-queued-checks", queuedChecks.trim());
     }
     for (Map.Entry<String, String> e :
         Map.of(
-                "BLNK_TRANSACTION_LOCK_DURATION", "ledger.transaction.lock-duration",
-                "BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT", "ledger.transaction.lock-wait-timeout")
+                "JBLINK_TRANSACTION_LOCK_DURATION", "ledger.transaction.lock-duration",
+                "JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT", "ledger.transaction.lock-wait-timeout")
             .entrySet()) {
       String value = environment.getProperty(e.getKey());
       if (value != null && !value.isBlank()) {
@@ -228,14 +229,14 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
     for (Map.Entry<String, String> e :
         Map.of(
-                "BLNK_TRANSACTION_ENABLE_COALESCING", "ledger.transaction.enable-coalescing",
-                "BLNK_TRANSACTION_BATCH_SIZE", "ledger.transaction.batch-size",
-                "BLNK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK",
+                "JBLINK_TRANSACTION_ENABLE_COALESCING", "ledger.transaction.enable-coalescing",
+                "JBLINK_TRANSACTION_BATCH_SIZE", "ledger.transaction.batch-size",
+                "JBLINK_TRANSACTION_DISABLE_BATCH_REFERENCE_CHECK",
                     "ledger.transaction.disable-batch-reference-check",
-                "BLNK_QUEUE_ENABLE_HOT_LANE", "ledger.queue.hot-lane.enabled",
-                "BLNK_QUEUE_HOT_QUEUE_NAME", "ledger.queue.hot-lane.queue-name",
-                "BLNK_QUEUE_HOT_QUEUE_CONCURRENCY", "ledger.queue.hot-lane.concurrency",
-                "BLNK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD",
+                "JBLINK_QUEUE_ENABLE_HOT_LANE", "ledger.queue.hot-lane.enabled",
+                "JBLINK_QUEUE_HOT_QUEUE_NAME", "ledger.queue.hot-lane.queue-name",
+                "JBLINK_QUEUE_HOT_QUEUE_CONCURRENCY", "ledger.queue.hot-lane.concurrency",
+                "JBLINK_QUEUE_HOT_PAIR_LOCK_CONTENTION_THRESHOLD",
                     "ledger.queue.hot-lane.lock-contention-threshold")
             .entrySet()) {
       String value = environment.getProperty(e.getKey());
@@ -243,11 +244,11 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
         mapped.put(e.getValue(), value.trim());
       }
     }
-    String pairTtl = environment.getProperty("BLNK_QUEUE_HOT_PAIR_TTL");
+    String pairTtl = environment.getProperty("JBLINK_QUEUE_HOT_PAIR_TTL");
     if (pairTtl != null && !pairTtl.isBlank()) {
       mapped.put(
           "ledger.queue.hot-lane.pair-ttl",
-          goDuration("BLNK_QUEUE_HOT_PAIR_TTL", pairTtl.trim()).toMillis() + "ms");
+          goDuration("JBLINK_QUEUE_HOT_PAIR_TTL", pairTtl.trim()).toMillis() + "ms");
     }
   }
 
@@ -256,10 +257,10 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
     for (Map.Entry<String, String> e :
         Map.of(
-                "BLNK_QUEUE_ENABLE_BACKPRESSURE", "ledger.queue.backpressure.enabled",
-                "BLNK_QUEUE_BACKPRESSURE_MEMORY_PERCENT",
+                "JBLINK_QUEUE_ENABLE_BACKPRESSURE", "ledger.queue.backpressure.enabled",
+                "JBLINK_QUEUE_BACKPRESSURE_MEMORY_PERCENT",
                     "ledger.queue.backpressure.memory-percent",
-                "BLNK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS",
+                "JBLINK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS",
                     "ledger.queue.backpressure.max-pending-tasks")
             .entrySet()) {
       String value = environment.getProperty(e.getKey());
@@ -267,7 +268,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
         mapped.put(e.getValue(), value.trim());
       }
     }
-    String interval = environment.getProperty("BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL");
+    String interval = environment.getProperty("JBLINK_QUEUE_BACKPRESSURE_CHECK_INTERVAL");
     if (interval != null && !interval.isBlank()) {
       try {
         mapped.put(
@@ -275,27 +276,27 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
             GoDurations.parse(interval.trim()).toMillis() + "ms");
       } catch (IllegalArgumentException e) {
         throw new IllegalStateException(
-            "BLNK_QUEUE_BACKPRESSURE_CHECK_INTERVAL is not a duration: " + e.getMessage(), e);
+            "JBLINK_QUEUE_BACKPRESSURE_CHECK_INTERVAL is not a duration: " + e.getMessage(), e);
       }
     }
   }
 
-  /** 09 §1.1 reconciliation run settings (ticket 36); the delay is whole seconds as in Blnk. */
+  /** 09 §1.1 reconciliation run settings (ticket 36); the delay is whole seconds as in Jblink. */
   private static void mapReconciliationRun(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String strategy = environment.getProperty("BLNK_RECONCILIATION_DEFAULT_STRATEGY");
+    String strategy = environment.getProperty("JBLINK_RECONCILIATION_DEFAULT_STRATEGY");
     if (strategy != null && !strategy.isBlank()) {
       mapped.put("ledger.reconciliation.default-strategy", strategy.strip());
     }
-    String interval = environment.getProperty("BLNK_RECONCILIATION_PROGRESS_INTERVAL");
+    String interval = environment.getProperty("JBLINK_RECONCILIATION_PROGRESS_INTERVAL");
     if (interval != null && !interval.isBlank()) {
       mapped.put("ledger.reconciliation.progress-interval", interval.strip());
     }
-    String retries = environment.getProperty("BLNK_RECONCILIATION_MAX_RETRIES");
+    String retries = environment.getProperty("JBLINK_RECONCILIATION_MAX_RETRIES");
     if (retries != null && !retries.isBlank()) {
       mapped.put("ledger.reconciliation.max-retries", retries.strip());
     }
-    String delay = environment.getProperty("BLNK_RECONCILIATION_RETRY_DELAY");
+    String delay = environment.getProperty("JBLINK_RECONCILIATION_RETRY_DELAY");
     if (delay != null && !delay.isBlank()) {
       String d = delay.strip();
       mapped.put("ledger.reconciliation.retry-delay", d.matches("\\d+") ? d + "s" : d);
@@ -305,7 +306,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
   /** 09 §1.1, ticket 35: the URL-upload whitelist (comma-separated) and timeout (seconds). */
   private static void mapReconciliationUpload(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String whitelist = environment.getProperty("BLNK_UPLOAD_DOMAIN_WHITELIST");
+    String whitelist = environment.getProperty("JBLINK_UPLOAD_DOMAIN_WHITELIST");
     if (whitelist != null && !whitelist.isBlank()) {
       mapped.put(
           "ledger.reconciliation.upload-domain-whitelist",
@@ -316,11 +317,11 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
                   .filter(h -> !h.isEmpty())
                   .toList()));
     }
-    String timeout = environment.getProperty("BLNK_UPLOAD_URL_TIMEOUT_SEC");
+    String timeout = environment.getProperty("JBLINK_UPLOAD_URL_TIMEOUT_SEC");
     if (timeout != null && !timeout.isBlank()) {
       if (!timeout.strip().matches("\\d+")) {
         throw new IllegalStateException(
-            "BLNK_UPLOAD_URL_TIMEOUT_SEC must be a whole number of seconds");
+            "JBLINK_UPLOAD_URL_TIMEOUT_SEC must be a whole number of seconds");
       }
       mapped.put("ledger.reconciliation.upload-url-timeout", timeout.strip() + "s");
     }
@@ -331,7 +332,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
 
   /**
    * A Go {@code time.Duration} string ({@code 1m30s}, {@code 500ms}); a bare number is seconds.
-   * Like Blnk ({@code config.go:432}), a positive value below one second is taken as seconds.
+   * Like Jblink ({@code config.go:432}), a positive value below one second is taken as seconds.
    */
   static Duration goDuration(String name, String value) {
     Duration duration = goDurationExact(name, value);
@@ -379,7 +380,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     if (!m.matches()) {
       // Never echo the DSN: it carries the password.
       throw new IllegalArgumentException(
-          "BLNK_DATA_SOURCE_DNS must be a postgres:// DSN"
+          "JBLINK_DATA_SOURCE_DNS must be a postgres:// DSN"
               + " (postgres://user:password@host:port/database)");
     }
     String port = m.group("port") == null ? "5432" : m.group("port");
@@ -392,17 +393,17 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
   }
 
   /**
-   * 09 §1.1: the metrics token, OTLP export ({@code BLNK_ENABLE_OBSERVABILITY}; the spec's {@code
+   * 09 §1.1: the metrics token, OTLP export ({@code JBLINK_ENABLE_OBSERVABILITY}; the spec's {@code
    * management.tracing.enabled} is gone in Boot 4 and is honoured here under its old name) to the
-   * OTLP/HTTP base URL {@code BLNK_MONITORING_DSN}, and the Typesense address.
+   * OTLP/HTTP base URL {@code JBLINK_MONITORING_DSN}, and the Typesense address.
    */
   private static void mapObservability(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String token = environment.getProperty("BLNK_METRICS_BEARER_TOKEN");
+    String token = environment.getProperty("JBLINK_METRICS_BEARER_TOKEN");
     if (token != null && !token.isBlank()) {
       mapped.put("ledger.security.metrics-bearer-token", token.trim());
     }
-    String observability = environment.getProperty("BLNK_ENABLE_OBSERVABILITY");
+    String observability = environment.getProperty("JBLINK_ENABLE_OBSERVABILITY");
     if (observability == null || observability.isBlank()) {
       observability = environment.getProperty("management.tracing.enabled");
     }
@@ -410,7 +411,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       mapped.put("management.tracing.export.otlp.enabled", observability.trim());
       mapped.put("management.otlp.metrics.export.enabled", observability.trim());
     }
-    String dsn = environment.getProperty("BLNK_MONITORING_DSN");
+    String dsn = environment.getProperty("JBLINK_MONITORING_DSN");
     if (dsn != null && !dsn.isBlank()) {
       String base = dsn.trim().replaceAll("/+$", "");
       if (!base.contains("://")) {
@@ -419,7 +420,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
       mapped.put("management.opentelemetry.tracing.export.otlp.endpoint", base + "/v1/traces");
       mapped.put("management.otlp.metrics.export.url", base + "/v1/metrics");
     }
-    String typesense = environment.getProperty("BLNK_TYPESENSE_DNS");
+    String typesense = environment.getProperty("JBLINK_TYPESENSE_DNS");
     if (typesense != null && !typesense.isBlank()) {
       mapped.put("ledger.search.typesense.url", typesense.trim());
     }
@@ -428,15 +429,15 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
 
   /** 09 §1.1: the Typesense key and backpressure interval (ticket 33). */
   private static void mapSearch(ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String key = environment.getProperty("BLNK_TYPESENSE_KEY");
+    String key = environment.getProperty("JBLINK_TYPESENSE_KEY");
     if (key != null && !key.isBlank()) {
       mapped.put("ledger.search.typesense.api-key", key.trim());
     }
-    String interval = environment.getProperty("BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL");
+    String interval = environment.getProperty("JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL");
     if (interval != null && !interval.isBlank()) {
       mapped.put(
           "ledger.search.backpressure-retry-interval",
-          goDuration("BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL", interval.trim()).toMillis()
+          goDuration("JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL", interval.trim()).toMillis()
               + "ms");
     }
   }
@@ -452,7 +453,7 @@ public final class BlnkEnvironmentPostProcessor implements EnvironmentPostProces
     }
   }
 
-  /** Blnk sizes are whole megabytes; Spring's {@code DataSize} reads {@code "<n>MB"}. */
+  /** Jblink sizes are whole megabytes; Spring's {@code DataSize} reads {@code "<n>MB"}. */
   private static String megabytes(String variable, String raw) {
     String value = raw.trim();
     if (!value.matches("-?\\d{1,9}")) {

@@ -24,7 +24,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Ticket 10 over HTTP against PostgreSQL and Redis: sync splits (03 §3 step 7, §5; 05 §6.1). Ports
- * the split scenarios of Blnk {@code api/transaction_api_test.go} and {@code transaction_test.go}.
+ * the split scenarios of Jblink {@code api/transaction_api_test.go} and {@code
+ * transaction_test.go}.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -267,7 +268,7 @@ class SplitTransactionsIT {
     as(master).body(single(src, a, reference + "_1")).post("/transactions").then().statusCode(201);
   }
 
-  // A failing leg returns its own error (Blnk); earlier legs stay applied until ticket 23.
+  // A failing leg returns its own error (Jblink); earlier legs stay applied until ticket 23.
   @Test
   void aFailingLegReturnsItsError() {
     String src = balance();
@@ -399,6 +400,6 @@ class SplitTransactionsIT {
   }
 
   private RequestSpecification as(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 }

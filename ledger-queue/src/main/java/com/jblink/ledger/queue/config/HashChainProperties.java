@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * The transaction hash chain under {@code ledger.transaction.hashchain.*} (ticket 32; 03 §13, 09
- * §1.1 {@code BLNK_TRANSACTION_HASHCHAIN_*}). The sealing job runs on worker instances only.
+ * §1.1 {@code JBLINK_TRANSACTION_HASHCHAIN_*}). The sealing job runs on worker instances only.
  *
  * @param enabled whether the sealing job runs; off, rows keep null chain columns
  * @param pollInterval how often the job ticks
@@ -23,7 +23,7 @@ public record HashChainProperties(
     @DefaultValue("30s") Duration trailingDelay,
     @DefaultValue("10m") Duration lockAtMostFor) {
 
-  /** Blnk {@code maxBatchesPerTick}: one tick seals at most this many batches per tenant. */
+  /** Jblink {@code maxBatchesPerTick}: one tick seals at most this many batches per tenant. */
   public static final int MAX_BATCHES_PER_TICK = 50;
 
   public HashChainProperties {

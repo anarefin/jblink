@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link LineageQueryService} (ticket 38), a port of Blnk {@code GetBalanceLineage} and {@code
+ * {@link LineageQueryService} (ticket 38), a port of Jblink {@code GetBalanceLineage} and {@code
  * GetTransactionLineage}. Everything is read under RLS, so another tenant's ids are not found.
  */
 @Service
@@ -92,7 +92,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
             .toList());
   }
 
-  /** Blnk {@code extractFundAllocation}: the list's map entries, {@code null} when absent. */
+  /** Jblink {@code extractFundAllocation}: the list's map entries, {@code null} when absent. */
   private static @Nullable List<Map<String, Object>> fundAllocation(@Nullable Object stored) {
     if (!(stored instanceof List<?> list)) {
       return null;

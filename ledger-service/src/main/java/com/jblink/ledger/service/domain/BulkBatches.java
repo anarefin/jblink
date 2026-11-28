@@ -9,7 +9,7 @@ public final class BulkBatches {
   /** The id prefix of a batch (ID-2). */
   public static final String PREFIX = "bulk";
 
-  /** The rejection reason of a queued item whose atomic batch already failed (Blnk parity). */
+  /** The rejection reason of a queued item whose atomic batch already failed (Jblink parity). */
   public static final String BATCH_FAILED = "another transaction in this atomic batch was rejected";
 
   /** The webhook event names (08 §1) are {@code bulk_transaction.<status>}. */
@@ -53,7 +53,7 @@ public final class BulkBatches {
   }
 
   /**
-   * Blnk {@code batchFailureMessage}: why an atomic batch failed and what its rollback did, built
+   * Jblink {@code batchFailureMessage}: why an atomic batch failed and what its rollback did, built
    * after the rollback, so it reports reversals that happened.
    *
    * @param inflight the batch's top-level flag, which picks the wording when nothing was reversed
@@ -88,7 +88,7 @@ public final class BulkBatches {
         + rest;
   }
 
-  /** BK-5 (Blnk parity): a non-atomic batch keeps what it applied. */
+  /** BK-5 (Jblink parity): a non-atomic batch keeps what it applied. */
   public static String nonAtomicFailure(String error) {
     return error + ". Previous transactions were not rolled back.";
   }

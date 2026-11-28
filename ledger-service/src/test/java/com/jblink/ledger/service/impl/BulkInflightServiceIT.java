@@ -62,7 +62,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Bulk inflight commit and void (03 §7 IF-12, BK-7) and the bulk-parent action (IF-10) against
- * PostgreSQL. Ports Blnk {@code transaction_inflight_bulk_test.go} ({@code
+ * PostgreSQL. Ports Jblink {@code transaction_inflight_bulk_test.go} ({@code
  * TestClassifyInflightError} as observed codes, {@code TestBulkInflightUpdate_InputValidation}) and
  * {@code api/inflight_queue_test.go TestInflightCommit_QueuedBulkBatchParent} at the service seam.
  * Every hold is 100.00 at precision 100 (precise 10000).
@@ -384,7 +384,8 @@ class BulkInflightServiceIT {
     assertBalances(0, 0, 0, 0);
   }
 
-  // IF-10 with an amount (Blnk transaction_inflight.go InflightWorker: the one amount goes to every
+  // IF-10 with an amount (Jblink transaction_inflight.go InflightWorker: the one amount goes to
+  // every
   // leg): each leg commits that amount, a leg that cannot take it is skipped.
   @Test
   void anAmountWithABulkBatchIdIsCommittedOnEveryLeg() {

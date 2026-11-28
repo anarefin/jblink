@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Import;
 /**
  * {@code POST /transactions/bulk} over HTTP against PostgreSQL and Redis with the worker on (03
  * §11, 05 §5; ticket 23), including the end-to-end "atomic bulk rollback" scenario (10 §4) through
- * the partition worker and the Redis batch marks. Ports Blnk {@code
+ * the partition worker and the Redis batch marks. Ports Jblink {@code
  * api/transaction_bulk_error_code_test.go} ({@code TestBulkMissingBalanceReportsBalanceNotFound})
  * and {@code TestWorker_AtomicBulkRefundKeepsTheBatchID}. Amounts are at precision 100.
  */
@@ -180,7 +180,7 @@ class BulkTransactionsIT {
     balanceOf(src).body("balance", equalTo(10_000));
   }
 
-  // Blnk QueueTransaction: a split item is recorded as one item per leg under the batch, sync and
+  // Jblink QueueTransaction: a split item is recorded as one item per leg under the batch, sync and
   // queued, and a dry run previews its legs.
   @Test
   void aSplitItemIsRecordedOneItemPerLeg() {
@@ -300,7 +300,7 @@ class BulkTransactionsIT {
     as().get("/transactions/reference/" + third.get("reference") + "_q")
         .then()
         .body(
-            "meta_data.blnk_rejection_reason",
+            "meta_data.jblink_rejection_reason",
             equalTo("another transaction in this atomic batch was rejected"));
   }
 
@@ -376,7 +376,7 @@ class BulkTransactionsIT {
   }
 
   private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Blnk-Key", key).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 
   private RequestSpecification as() {

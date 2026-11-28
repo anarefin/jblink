@@ -23,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The reads of an inflight action, each in a read-only transaction of the bound tenant: the legs an
- * action addresses, what each still holds, and the replay rule for an action reference (IF-8; Blnk
- * {@code findInflightActionByRef}). The settlement itself re-checks under the locks ({@link
+ * action addresses, what each still holds, and the replay rule for an action reference (IF-8;
+ * Jblink {@code findInflightActionByRef}). The settlement itself re-checks under the locks ({@link
  * InflightActionWriter}).
  */
 @Service
@@ -94,7 +94,7 @@ public class InflightLegs {
 
   /**
    * The earlier child under {@code childReference}, if any, when it is the same action on {@code
-   * leg} (Blnk {@code findInflightActionByRef}): same parent, status APPLIED for a commit or VOID
+   * leg} (Jblink {@code findInflightActionByRef}): same parent, status APPLIED for a commit or VOID
    * for a void, and for a commit with an amount, the same amount.
    *
    * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when the reference holds anything
@@ -129,11 +129,11 @@ public class InflightLegs {
 
   /**
    * The commit amount in minor units for {@code leg}: {@code preciseAmount}, else {@code amount}
-   * with the leg's precision (Blnk {@code ApplyPrecisionWithDBLookup}), else {@code null} for the
+   * with the leg's precision (Jblink {@code ApplyPrecisionWithDBLookup}), else {@code null} for the
    * full remainder.
    *
    * @throws ValidationException {@code TXN_INVALID_AMOUNT} when {@code amount} rounds to zero minor
-   *     units, which Blnk would read as "commit everything"
+   *     units, which Jblink would read as "commit everything"
    */
   static @Nullable BigInteger requested(
       PreparedTransaction leg,

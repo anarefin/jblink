@@ -9,7 +9,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
- * 03 §3 step 3 (Blnk {@code getOrCreateBalanceByIndicator}, {@code balance.go:189}): an {@code
+ * 03 §3 step 3 (Jblink {@code getOrCreateBalanceByIndicator}, {@code balance.go:189}): an {@code
  * @indicator} is looked up by (tenant, indicator, currency) and, if absent, created in the general
  * ledger with the transaction's currency and precision (D-15). Creation is race-safe: each step
  * runs in its own database transaction, and a loser of the {@code uq_indicator_currency} race

@@ -11,8 +11,8 @@ import org.springframework.util.unit.DataSize;
  * settings of the same prefix separately.
  *
  * @param uploadDomainWhitelist hosts a URL upload may fetch from (exact, case-insensitive); empty
- *     denies every URL upload ({@code BLNK_UPLOAD_DOMAIN_WHITELIST})
- * @param uploadUrlTimeout the whole fetch, body included ({@code BLNK_UPLOAD_URL_TIMEOUT_SEC})
+ *     denies every URL upload ({@code JBLINK_UPLOAD_DOMAIN_WHITELIST})
+ * @param uploadUrlTimeout the whole fetch, body included ({@code JBLINK_UPLOAD_URL_TIMEOUT_SEC})
  * @param maxDownloadSize the largest body fetched; defaults to the multipart limit (API-8)
  */
 @ConfigurationProperties("ledger.reconciliation")

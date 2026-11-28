@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
- * Blnk {@code queue_recovery_test.go}, on the recovery's collaborators: the store (Postgres), the
+ * Jblink {@code queue_recovery_test.go}, on the recovery's collaborators: the store (Postgres), the
  * worker executor and the rejecter.
  */
 class QueueRecoveryTest {

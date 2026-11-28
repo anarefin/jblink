@@ -60,7 +60,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 
 /**
- * Bulk transactions against PostgreSQL (03 §11 BK-1..BK-6; ticket 23). Ports Blnk {@code
+ * Bulk transactions against PostgreSQL (03 §11 BK-1..BK-6; ticket 23). Ports Jblink {@code
  * transaction_bulk_test.go} ({@code TestCreateBulkTransactions_SemaphoreSaturated}), {@code
  * transaction_core_coverage_test.go} ({@code TestRollbackBatch_RefundsNonInflightBatch}, {@code
  * TestRollbackBatch_VoidsInflightBatch}, {@code
@@ -320,7 +320,7 @@ class BulkTransactionServiceIT {
     assertThat(webhooks(result.batchId())).containsExactly("bulk_transaction.failed");
   }
 
-  // Blnk TestRecovery_StuckItemOfFailedAtomicBatchIsRejected (ticket 17's AtomicBatchCheck):
+  // Jblink TestRecovery_StuckItemOfFailedAtomicBatchIsRejected (ticket 17's AtomicBatchCheck):
   // recovery rejects what is left of a failed batch instead of replaying it.
   @Test
   void recoveryRejectsTheStuckItemsOfAFailedAtomicBatch() {
@@ -341,7 +341,7 @@ class BulkTransactionServiceIT {
     clock.advance(Duration.ofMinutes(10));
     RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
 
-    // A rejection counts as settled ("recovered"), as in Blnk.
+    // A rejection counts as settled ("recovered"), as in Jblink.
     assertThat(run.rejected()).isEqualTo(1);
     assertThat(run.failed()).isZero();
     assertThat(children(ids.get(2))).hasSize(1).allMatch(c -> c.startsWith("REJECTED|"));
@@ -362,7 +362,7 @@ class BulkTransactionServiceIT {
     assertThat(items(result.batchId())).containsExactly("QUEUED|1|3000");
   }
 
-  // Blnk TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch: recovery landing the last item
+  // Jblink TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch: recovery landing the last item
   // of a queued async atomic batch reports the batch, once.
   @Test
   void recoveryLandingTheLastItemOfAnAsyncAtomicBatchReportsTheBatch() {
@@ -497,7 +497,7 @@ class BulkTransactionServiceIT {
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(1_000));
   }
 
-  // BK-6 (Blnk trackQueuedAtomicBatch): a queued async atomic batch is reported once, by the
+  // BK-6 (Jblink trackQueuedAtomicBatch): a queued async atomic batch is reported once, by the
   // worker, when its last item has landed; a worker rejection reports only failed.
   @Test
   void aQueuedAsyncAtomicBatchIsReportedOnceItsItemsLand() {
@@ -557,7 +557,7 @@ class BulkTransactionServiceIT {
         .isEqualTo(BulkResult.PROCESSING);
   }
 
-  // Blnk QueueTransaction (transaction_queue.go): a split item records one item per leg, each
+  // Jblink QueueTransaction (transaction_queue.go): a split item records one item per leg, each
   // under the batch with the item's sequence, referenced <ref>_<n>.
   @Test
   void aSyncBatchAppliesEachLegOfASplitItem() {
@@ -669,7 +669,7 @@ class BulkTransactionServiceIT {
     return TransactionServiceIT.txn(amount, from, to).skipQueue(skipQueue).build();
   }
 
-  // Ruling carry-over (Blnk transaction_queue.go:281): an atomic split rolls back its legs.
+  // Ruling carry-over (Jblink transaction_queue.go:281): an atomic split rolls back its legs.
   @Test
   void anAtomicSplitRollsBackItsEarlierLegsWhenALegFails() {
     String a = balance("USD");

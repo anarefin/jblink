@@ -13,7 +13,7 @@ import org.springframework.core.env.Environment;
 /**
  * Tracing and logging glue (09 §2). Spans are always created, so every log line of a request
  * carries {@code trace_id} and {@code span_id}; whether they leave the process is {@code
- * management.tracing.export.otlp.enabled} ({@code BLNK_ENABLE_OBSERVABILITY}).
+ * management.tracing.export.otlp.enabled} ({@code JBLINK_ENABLE_OBSERVABILITY}).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(OutboxLagProperties.class)

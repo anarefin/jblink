@@ -16,7 +16,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Typesense documents of the ledger's entities (08 §4), as Blnk's {@code HandleNotification}
+ * Typesense documents of the ledger's entities (08 §4), as Jblink's {@code HandleNotification}
  * normalizes them: times as epoch seconds, big integers as strings (with an int64 {@code _sort}
  * companion when they fit), required fields filled with their type's zero value, and {@code
  * meta_data} an object. Every document carries {@code tenant_id}; its {@code id} is the entity id,
@@ -118,7 +118,7 @@ final class SearchDocuments {
   }
 
   /**
-   * A reconciliation run (08 §4, item 18): Blnk's {@code reconciliations} fields; an unfinished
+   * A reconciliation run (08 §4, item 18): Jblink's {@code reconciliations} fields; an unfinished
    * run's {@code completed_at} is 0.
    */
   static Map<String, Object> reconciliation(Reconciliation r, String tenantId) {
@@ -133,7 +133,7 @@ final class SearchDocuments {
     return finish(SearchCollections.RECONCILIATIONS, doc, r.reconciliationId(), tenantId);
   }
 
-  /** Sets {@code id} and {@code tenant_id} and fills missing required fields (Blnk defaults). */
+  /** Sets {@code id} and {@code tenant_id} and fills missing required fields (Jblink defaults). */
   static Map<String, Object> finish(
       String collection, Map<String, Object> doc, String id, String tenantId) {
     for (Map<String, Object> field : SearchSchemas.fields(collection)) {

@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * API slice of {@code POST/GET /search/reindex} over the real security chain (05 §10, 06 §3, 07 §1,
- * §5; ticket 34). Ports Blnk {@code api/search_api_test.go} {@code TestReindexProgressLifecycle}
+ * §5; ticket 34). Ports Jblink {@code api/search_api_test.go} {@code TestReindexProgressLifecycle}
  * (404 before any start, 202 with progress, progress afterwards) and the 409 of {@code
  * TestReindexConflictWithTypesense}.
  */
@@ -106,7 +106,7 @@ class SearchReindexControllerTest {
     assertThat(r).bodyJson().extractingPath("$.progress.batch_size").isEqualTo(1000);
   }
 
-  // User ruling (Blnk api/search_api_test.go:87): a batch_size <= 0, > 1000 or not an integer
+  // User ruling (Jblink api/search_api_test.go:87): a batch_size <= 0, > 1000 or not an integer
   // falls back to the default (0 here; SearchReindexer.begin makes it 1000) and the reindex starts.
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
@@ -135,7 +135,7 @@ class SearchReindexControllerTest {
     verify(reindex).start(TENANT, 0);
   }
 
-  // Blnk: an empty body, or one without batch_size, starts with the default batch size.
+  // Jblink: an empty body, or one without batch_size, starts with the default batch size.
   @Test
   void noBodyOrNoBatchSizeUsesTheDefault() {
     given(reindex.start(eq(TENANT), anyInt()))

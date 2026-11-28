@@ -269,7 +269,7 @@ class BackupIT {
   }
 
   private RequestSpecification key(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private String apiKey(List<String> scopes) {

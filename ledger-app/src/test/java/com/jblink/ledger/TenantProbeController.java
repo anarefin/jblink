@@ -23,7 +23,7 @@ class TenantProbeController {
     this.tx = tx;
   }
 
-  /** Echoes a JSON body as the controller received it (after {@code BLNK_GENERATED_BY}). */
+  /** Echoes a JSON body as the controller received it (after {@code JBLINK_GENERATED_BY}). */
   @org.springframework.web.bind.annotation.PostMapping("/test-probe/echo")
   Map<String, Object> echo(
       @org.springframework.web.bind.annotation.RequestBody Map<String, Object> body) {

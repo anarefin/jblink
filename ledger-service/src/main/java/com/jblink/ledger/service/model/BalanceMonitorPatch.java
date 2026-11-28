@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code PUT /balance-monitors/{id}}, a partial update (05 §4; Blnk {@code UpdateMonitor}): an
+ * {@code PUT /balance-monitors/{id}}, a partial update (05 §4; Jblink {@code UpdateMonitor}): an
  * absent field keeps the stored one. Presence is tracked where the value alone cannot tell (a sent
  * {@code ""} description clears it; a sent {@code 0} value is a real threshold).
  *

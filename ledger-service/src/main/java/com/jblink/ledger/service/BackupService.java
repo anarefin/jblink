@@ -2,7 +2,7 @@ package com.jblink.ledger.service;
 
 /**
  * Full logical backups of the ledger database for the platform admin (08 §9, 05 §12), a port of
- * Blnk {@code internal/pg-backups}. Kept for Blnk parity: production should rely on managed
+ * Jblink {@code internal/pg-backups}. Kept for Jblink parity: production should rely on managed
  * PostgreSQL point-in-time recovery. Every attempt is audited (07 §11).
  */
 public interface BackupService {

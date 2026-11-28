@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * 05 §13.2 compilation to parameterised native SQL. Ports Blnk {@code
+ * 05 §13.2 compilation to parameterised native SQL. Ports Jblink {@code
  * internal/filter/filter_test.go} ({@code TestValidate}, {@code TestBuild}, {@code
  * TestBuildWithOptions}, {@code TestBuildConditionExpression}, {@code TestBuildOrderBy}, {@code
  * TestValidateSortByForTable}, {@code TestBuildBalanceIdCondition}) plus the SQL-injection cases of

@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * One search-index task (08 §4, Blnk {@code IndexTask}): the {@code INDEX} outbox payload and the
+ * One search-index task (08 §4, Jblink {@code IndexTask}): the {@code INDEX} outbox payload and the
  * {@code ledger:q:index} stream entry. It names documents only; the indexer re-reads every one from
  * Postgres under {@code tenantId} before upserting, so a late or repeated task never writes a stale
  * snapshot.

@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * {@code ledger.queue.*} (09 §1.1). Later queue tickets add their settings here.
  *
  * @param numberOfQueues the partition count N of {@code ledger:q:txn:{1..N}} ({@code
- *     BLNK_QUEUE_NUMBER_OF_QUEUES}); changing it moves sources between partitions, so drain the
+ *     JBLINK_QUEUE_NUMBER_OF_QUEUES}); changing it moves sources between partitions, so drain the
  *     queues first
  * @param worker the partition worker (ticket 14)
  */

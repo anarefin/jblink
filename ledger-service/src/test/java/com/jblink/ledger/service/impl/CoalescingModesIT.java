@@ -17,7 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
- * The same queued workloads under each coalescing setting (D-6, 09 §1.1; Blnk {@code
+ * The same queued workloads under each coalescing setting (D-6, 09 §1.1; Jblink {@code
  * TestBatchReferenceCheckEnabled}): processed task by task in partition order, with ticket 15's
  * first-try rejections, they end in identical rows and balances whether coalescing is on, off, or
  * checks references one by one.

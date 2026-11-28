@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 /**
- * A queued inflight action (03 §7 IF-7; Blnk {@code queuedInflightResponse}): the still-INFLIGHT
+ * A queued inflight action (03 §7 IF-7; Jblink {@code queuedInflightResponse}): the still-INFLIGHT
  * hold's fields at the top level, plus {@code "queued": true}.
  */
 @JsonPropertyOrder({"transaction", "queued"})

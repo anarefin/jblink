@@ -114,7 +114,7 @@ class AdminVerifyChainIT {
     assertError(
         given()
             .port(port)
-            .header("X-Blnk-Key", created.masterKey())
+            .header("X-Jblink-Key", created.masterKey())
             .get("/admin/verify-chain")
             .then(),
         403,

@@ -84,7 +84,7 @@ class TenantAdminAndAuthIT {
 
     given()
         .port(port)
-        .header("X-Blnk-Key", a[1])
+        .header("X-Jblink-Key", a[1])
         .get("/test-probe/tenant")
         .then()
         .statusCode(200)
@@ -180,7 +180,7 @@ class TenantAdminAndAuthIT {
   }
 
   @Test
-  void badCredentialsGetBlnkStyleAuthErrors() {
+  void badCredentialsGetJblinkStyleAuthErrors() {
     String[] t = createTenant();
 
     assertError(given().port(port).get("/test-probe/tenant").then(), 401, "AUTH_MISSING_API_KEY");
@@ -198,7 +198,7 @@ class TenantAdminAndAuthIT {
     given().port(port).get("/").then().statusCode(200);
     given().port(port).get("/health").then().statusCode(200);
     given().port(port).get("/actuator/health/liveness").then().statusCode(200);
-    given().port(port).header("X-Blnk-Key", "garbage").get("/health").then().statusCode(200);
+    given().port(port).header("X-Jblink-Key", "garbage").get("/health").then().statusCode(200);
   }
 
   @Test
@@ -233,7 +233,7 @@ class TenantAdminAndAuthIT {
   }
 
   private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Blnk-Key", key);
+    return given().port(port).header("X-Jblink-Key", key);
   }
 
   private static void assertError(ValidatableResponse response, int status, String code) {

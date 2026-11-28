@@ -6,12 +6,12 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The rows of the queued path (03 §1, §3 step 6; Blnk {@code createQueueCopy}, {@code
+ * The rows of the queued path (03 §1, §3 step 6; Jblink {@code createQueueCopy}, {@code
  * transaction_queue.go:435}).
  */
 public final class QueueCopies {
 
-  /** Set on the QUEUED parent to its own id (Blnk parity); the queue copy inherits it. */
+  /** Set on the QUEUED parent to its own id (Jblink parity); the queue copy inherits it. */
   public static final String QUEUED_PARENT_TRANSACTION =
       com.jblink.ledger.service.domain.ServerOwnedFlags.QUEUED_PARENT_TRANSACTION;
 
@@ -41,7 +41,7 @@ public final class QueueCopies {
   }
 
   /**
-   * The queue copy as the worker stores it (03 §2, Blnk {@code transaction_execution.go:199}):
+   * The queue copy as the worker stores it (03 §2, Jblink {@code transaction_execution.go:199}):
    * {@link #of} with the parent's status mapped by {@link #workerStatus}.
    */
   public static PreparedTransaction applied(PreparedTransaction parent, String copyId) {
@@ -54,12 +54,12 @@ public final class QueueCopies {
         workerStatus(parent.status(), parent.inflight()));
   }
 
-  /** {@code meta_data} key of a REJECTED copy's reason (03 §14, Blnk parity). */
-  public static final String REJECTION_REASON = "blnk_rejection_reason";
+  /** {@code meta_data} key of a REJECTED copy's reason (03 §14, Jblink parity). */
+  public static final String REJECTION_REASON = "jblink_rejection_reason";
 
   /**
-   * The REJECTED queue copy (03 §14, Blnk {@code RejectTransaction}): {@link #of} with status
-   * REJECTED and {@code meta_data.blnk_rejection_reason = reason}.
+   * The REJECTED queue copy (03 §14, Jblink {@code RejectTransaction}): {@link #of} with status
+   * REJECTED and {@code meta_data.jblink_rejection_reason = reason}.
    */
   public static PreparedTransaction rejected(
       PreparedTransaction parent, String copyId, String reason) {

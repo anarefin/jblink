@@ -20,7 +20,7 @@ public record BulkResult(
 
   /**
    * A failed batch: the failing item's code, and the sentence that says what happened to the rest
-   * of the batch (Blnk {@code batchFailureMessage}).
+   * of the batch (Jblink {@code batchFailureMessage}).
    */
   public record Failure(ErrorCode code, String message) {}
 

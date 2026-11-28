@@ -202,9 +202,9 @@ public class InflightActionWriter {
   }
 
   /**
-   * Blnk {@code finalizeCommitment} / {@code finalizeVoidTransaction}: a copy of the leg with a new
-   * id, {@code parent_transaction} = the leg, the settled amount, the inflight flag off (D-9) and a
-   * fresh hash and creation time.
+   * Jblink {@code finalizeCommitment} / {@code finalizeVoidTransaction}: a copy of the leg with a
+   * new id, {@code parent_transaction} = the leg, the settled amount, the inflight flag off (D-9)
+   * and a fresh hash and creation time.
    */
   private PreparedTransaction child(
       PreparedTransaction leg, InflightAction action, BigInteger x, String reference) {

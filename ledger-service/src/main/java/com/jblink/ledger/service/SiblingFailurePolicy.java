@@ -17,7 +17,7 @@ public interface SiblingFailurePolicy {
   /**
    * A rejection to write in the batch.
    *
-   * @param reason the stored {@code blnk_rejection_reason}
+   * @param reason the stored {@code jblink_rejection_reason}
    * @param reasonTag the bounded {@code ledger.transaction.rejected.total} reason tag
    */
   record Rejection(String reason, String reasonTag) {}

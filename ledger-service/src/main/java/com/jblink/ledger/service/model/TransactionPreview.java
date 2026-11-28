@@ -13,8 +13,8 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The projected effect of a request evaluated with {@code dry_run} and never applied (03 §10; Blnk
- * {@code model/transaction_preview.go}). Nothing behind it was written, locked or emitted.
+ * The projected effect of a request evaluated with {@code dry_run} and never applied (03 §10;
+ * Jblink {@code model/transaction_preview.go}). Nothing behind it was written, locked or emitted.
  *
  * @param wouldApply whether a real call would apply against the balances as they stand now
  * @param rejection why not, with the code a real call would return; {@code null} when it would
@@ -46,7 +46,7 @@ public record TransactionPreview(
     legs = List.copyOf(legs);
     notes = List.copyOf(notes);
     if (!wouldApply) {
-      // Blnk Finalize: a projection that would not apply has no resulting status.
+      // Jblink Finalize: a projection that would not apply has no resulting status.
       status = null;
     }
   }
@@ -55,7 +55,7 @@ public record TransactionPreview(
    * Why a projection would not apply.
    *
    * @param code the code a real call would answer with
-   * @param reason a short category (Blnk {@code categorizeRejectionReason}): {@code
+   * @param reason a short category (Jblink {@code categorizeRejectionReason}): {@code
    *     insufficient_funds}, {@code overdraft_limit}, or the code without its prefix in lower case
    * @param message the message a real call would answer with
    */
@@ -78,7 +78,7 @@ public record TransactionPreview(
   }
 
   /**
-   * One balance before and after (Blnk {@code BalanceProjection}).
+   * One balance before and after (Jblink {@code BalanceProjection}).
    *
    * @param role {@code source} or {@code destination}, as the balance was first touched
    * @param virtual an {@code @indicator} that does not exist yet: projected from zero, not created

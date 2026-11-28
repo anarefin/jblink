@@ -131,7 +131,7 @@ public class LineageStore {
   }
 
   /**
-   * Records {@code allocation} as {@code BLNK_FUND_ALLOCATION} on the original (and, as every
+   * Records {@code allocation} as {@code JBLINK_FUND_ALLOCATION} on the original (and, as every
    * transaction metadata update does, its child rows), bypassing the client-key stripping, and
    * publishes {@code transaction.metadata.updated}.
    */

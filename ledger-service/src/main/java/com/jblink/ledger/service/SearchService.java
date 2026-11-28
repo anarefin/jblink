@@ -4,7 +4,7 @@ import java.util.Map;
 
 /**
  * Tenant-scoped full-text search over the Typesense collections (05 §10, 07 §3, 08 §4), a port of
- * Blnk {@code search.go}. Every query runs for the bound tenant only: its {@code filter_by} is
+ * Jblink {@code search.go}. Every query runs for the bound tenant only: its {@code filter_by} is
  * combined with {@code tenant_id:=<tenant>} and it is sent with a scoped search key that embeds the
  * same filter, so no client expression can widen it.
  */

@@ -7,9 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The {@code balance.monitor} webhook's {@code data} (08 §1, §3): the monitor in Blnk's field order
- * ({@code model.BalanceMonitor}, never {@code call_back_url}) plus, under {@code balance}, the
- * snapshot that fired it. Amounts are JSON numbers (API-4).
+ * The {@code balance.monitor} webhook's {@code data} (08 §1, §3): the monitor in Jblink's field
+ * order ({@code model.BalanceMonitor}, never {@code call_back_url}) plus, under {@code balance},
+ * the snapshot that fired it. Amounts are JSON numbers (API-4).
  */
 final class BalanceMonitorJson {
 

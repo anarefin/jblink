@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import org.junit.jupiter.api.Test;
 
-/** The event catalogue of 08 §1 (Blnk {@code getEventFromStatus}, {@code webhooks.go:49}). */
+/** The event catalogue of 08 §1 (Jblink {@code getEventFromStatus}, {@code webhooks.go:49}). */
 class WebhookEventsTest {
 
   @Test

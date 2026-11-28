@@ -29,15 +29,15 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * API-11, port of Blnk {@code injectAPIKeyToMetadata}: a POST JSON object body sent with an API key
- * gets {@code meta_data.BLNK_GENERATED_BY = <api_key_id>}, and one sent with a bearer JWT {@code
- * <sub>}, so the tenant can see which key or user wrote a record. A missing or non-object {@code
- * meta_data} is replaced; a body that is not a JSON object is passed on unchanged. Master-key
- * requests are never stamped. Runs after authorization.
+ * API-11, port of Jblink {@code injectAPIKeyToMetadata}: a POST JSON object body sent with an API
+ * key gets {@code meta_data.JBLINK_GENERATED_BY = <api_key_id>}, and one sent with a bearer JWT
+ * {@code <sub>}, so the tenant can see which key or user wrote a record. A missing or non-object
+ * {@code meta_data} is replaced; a body that is not a JSON object is passed on unchanged.
+ * Master-key requests are never stamped. Runs after authorization.
  */
 public final class GeneratedByFilter extends OncePerRequestFilter {
 
-  public static final String GENERATED_BY = "BLNK_GENERATED_BY";
+  public static final String GENERATED_BY = "JBLINK_GENERATED_BY";
 
   /** Numbers keep their exact text: a decimal never passes through {@code double} (AM-6). */
   private static final JsonMapper JSON =

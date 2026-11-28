@@ -18,8 +18,9 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes security failures in the Blnk error envelope (06 §1, §2) and records each one in the audit
- * log (07 §11), for the entry points, the access-denied handler and the authentication filters.
+ * Writes security failures in the Jblink error envelope (06 §1, §2) and records each one in the
+ * audit log (07 §11), for the entry points, the access-denied handler and the authentication
+ * filters.
  */
 public final class ErrorEnvelopeWriter {
 

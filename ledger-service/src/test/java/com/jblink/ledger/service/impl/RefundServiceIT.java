@@ -55,7 +55,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
- * Refunds against PostgreSQL (03 §8; 10 §4). Ports Blnk {@code transaction_test.go} ({@code
+ * Refunds against PostgreSQL (03 §8; 10 §4). Ports Jblink {@code transaction_test.go} ({@code
  * TestStandardTransactionRefund}, {@code TestRefundWorkerFullFlow}, {@code
  * TestRefundAlreadyRefundedTransaction}), {@code transaction_core_coverage_test.go} ({@code
  * TestRefundTransaction_*}) and {@code api/transaction_refund_idempotence_test.go} at the service

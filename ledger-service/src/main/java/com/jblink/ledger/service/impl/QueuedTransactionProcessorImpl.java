@@ -19,7 +19,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Applies one queued task (04 §3.3; 03 §2, §4; CG-2; Blnk {@code ProcessQueuedTransaction}):
+ * Applies one queued task (04 §3.3; 03 §2, §4; CG-2; Jblink {@code ProcessQueuedTransaction}):
  *
  * <ol>
  *   <li>binds the task's tenant (07 §2);

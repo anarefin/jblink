@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Rule evaluation (08 §5.2), a port of Blnk {@code reconciliation.go} {@code matchesRules}, {@code
- * matchesGroupAmount}, {@code matchesGroupDate}, {@code matchesString}, {@code partialMatch} and
- * {@code matchesCurrency}. A rule is a list of criteria; it matches when <b>all</b> its criteria
- * pass, and a rule set matches when <b>any</b> rule does. An empty rule matches vacuously, as in
- * Blnk (validation refuses one before it is stored).
+ * Rule evaluation (08 §5.2), a port of Jblink {@code reconciliation.go} {@code matchesRules},
+ * {@code matchesGroupAmount}, {@code matchesGroupDate}, {@code matchesString}, {@code partialMatch}
+ * and {@code matchesCurrency}. A rule is a list of criteria; it matches when <b>all</b> its
+ * criteria pass, and a rule set matches when <b>any</b> rule does. An empty rule matches vacuously,
+ * as in Jblink (validation refuses one before it is stored).
  *
  * <ul>
  *   <li>amount {@code equals}: {@code |ext − int| ≤ drift × |ext|} (ticket 36: drift is relative to
@@ -101,7 +101,7 @@ public final class ReconciliationMatcher {
   static final int MAX_COMPARED = 255;
 
   /**
-   * Blnk {@code partialMatch} over the first {@value #MAX_COMPARED} code points of each text:
+   * Jblink {@code partialMatch} over the first {@value #MAX_COMPARED} code points of each text:
    * containment either way, else a Levenshtein distance of at most {@code floor(longer length ×
    * drift / 100)}, computed only within that bound.
    */

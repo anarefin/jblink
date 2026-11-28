@@ -19,7 +19,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Refund construction (03 §8), porting Blnk {@code transaction_refunds_options_test.go} ({@code
+ * Refund construction (03 §8), porting Jblink {@code transaction_refunds_options_test.go} ({@code
  * TestPrepareRefund*}) and {@code model/transaction_refund_test.go TestRefundReference}.
  */
 class RefundsTest {

@@ -4,7 +4,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 
 /**
- * {@code GET /balances/{id}/at} (05 §3, 03 §12; Blnk {@code api/balance.go GetBalanceAtTime}).
+ * {@code GET /balances/{id}/at} (05 §3, 03 §12; Jblink {@code api/balance.go GetBalanceAtTime}).
  *
  * @param timestamp the instant asked for, in UTC
  */

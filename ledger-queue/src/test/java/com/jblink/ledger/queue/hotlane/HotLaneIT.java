@@ -50,8 +50,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The hot-pair lane (04 §3.6, ticket 19) against {@code postgres:18} and {@code redis:8}. Ports
- * Blnk {@code internal/hotpairs/hotpairs_test.go} ({@code TestRecordContentionPromotesPair}, {@code
- * TestHotPairLifecycle}, {@code TestAssignQueueLaneDefaultsToNormal}, {@code
+ * Jblink {@code internal/hotpairs/hotpairs_test.go} ({@code TestRecordContentionPromotesPair},
+ * {@code TestHotPairLifecycle}, {@code TestAssignQueueLaneDefaultsToNormal}, {@code
  * TestResolveQueueLanePromotesOnlyAfterNormalDrain}) and {@code queue_enqueue_test.go} {@code
  * TestEnqueue_HotLaneRoutingAndLookup}. The pair TTL is 7 s here, to show it is used as given
  * (D-6).

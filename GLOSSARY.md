@@ -1,6 +1,6 @@
 # Ledger
 
-A multi-tenant, double-entry ledger that records how value moves between balances. It is a Blnk-compatible re-implementation, so its language follows Blnk's wherever Blnk is precise.
+A multi-tenant, double-entry ledger that records how value moves between balances. It is a Jblink-compatible re-implementation, so its language follows Jblink's wherever Jblink is precise.
 
 ## Parties and containers
 

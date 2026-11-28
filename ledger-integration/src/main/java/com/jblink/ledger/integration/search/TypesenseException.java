@@ -4,9 +4,9 @@ import java.util.Locale;
 
 /**
  * A Typesense request that failed: an HTTP error answer, or no answer at all ({@link
- * #isTransport()}). Port of Blnk {@code internal/search/errors.go}: an answer at Typesense's memory
- * limit ({@code OUT_OF_MEMORY}) or a 503 is {@linkplain #isBackpressure() backpressure}, which the
- * indexer retries without counting an attempt (08 §4). The message never holds a key.
+ * #isTransport()}). Port of Jblink {@code internal/search/errors.go}: an answer at Typesense's
+ * memory limit ({@code OUT_OF_MEMORY}) or a 503 is {@linkplain #isBackpressure() backpressure},
+ * which the indexer retries without counting an attempt (08 §4). The message never holds a key.
  */
 public class TypesenseException extends RuntimeException {
 

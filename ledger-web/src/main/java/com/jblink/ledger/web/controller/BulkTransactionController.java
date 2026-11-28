@@ -43,7 +43,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /transactions/bulk} (05 §5, 03 §11), a port of Blnk {@code CreateBulkTransactions}
+ * {@code POST /transactions/bulk} (05 §5, 03 §11), a port of Jblink {@code CreateBulkTransactions}
  * ({@code api/transactions.go:577}). The batch size is checked first (BK-1), then every item by the
  * {@code POST /transactions} rules, each failure naming {@code transactions[i]}; nothing is written
  * until every item passed; with {@code dry_run} the batch is then previewed (03 §10). Scope: {@code
@@ -120,7 +120,7 @@ public class BulkTransactionController {
       }
       RecordTransactionRequest valid = Objects.requireNonNull(item);
       if (TransactionMapper.isSplit(valid)) {
-        // Blnk QueueTransaction: recorded as one item per leg (03 §11 as built).
+        // Jblink QueueTransaction: recorded as one item per leg (03 §11 as built).
         NewSplitTransaction split = TransactionMapper.toSplitModel(valid);
         splits.put(i, split);
         transactions.add(split.transaction());
@@ -170,7 +170,7 @@ public class BulkTransactionController {
                 result.batchId(), result.status(), result.transactionCount()));
   }
 
-  /** Blnk: {@code transactions[i]: <reason>} under the legacy {@code errors} key. */
+  /** Jblink: {@code transactions[i]: <reason>} under the legacy {@code errors} key. */
   private @Nullable ResponseEntity<?> validate(
       int index, @Nullable RecordTransactionRequest item, boolean dryRun) {
     String prefix = "transactions[" + index + "]";

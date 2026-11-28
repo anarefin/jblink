@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
- * {@code POST /transactions/recover} end to end (05 §5, 04 §6; Blnk {@code
+ * {@code POST /transactions/recover} end to end (05 §5, 04 §6; Jblink {@code
  * TestRecoverQueuedTransactions}). No worker runs, so a queued transfer stays QUEUED until the
  * clock passes the threshold and recovery replays it; {@code /actuator/queues} then shows the run.
  */
@@ -75,7 +75,7 @@ class TransactionRecoveryIT {
             .path("ledger_id");
   }
 
-  // Blnk: "Invalid threshold".
+  // Jblink: "Invalid threshold".
   @Test
   void anInvalidThresholdIs400() {
     as().post("/transactions/recover?threshold=bogus")
@@ -94,7 +94,7 @@ class TransactionRecoveryIT {
         .body("error", containsString("2m0s"));
   }
 
-  // Blnk: "Clean state returns counts and threshold echo".
+  // Jblink: "Clean state returns counts and threshold echo".
   @Test
   void aCleanStateAnswersTheCountAndEchoesTheThreshold() {
     as().post("/transactions/recover?threshold=24h")
@@ -105,7 +105,7 @@ class TransactionRecoveryIT {
     as().post("/transactions/recover").then().statusCode(200).body("threshold", equalTo("2m0s"));
   }
 
-  // Blnk: "Recovers backdated queued transaction", and the run is on /actuator/queues.
+  // Jblink: "Recovers backdated queued transaction", and the run is on /actuator/queues.
   @Test
   void aQueuedTransactionOlderThanTheThresholdIsRecovered() {
     String src = balance();
@@ -168,6 +168,6 @@ class TransactionRecoveryIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

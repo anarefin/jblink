@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param tenantClaim the claim holding the tenant id
  * @param rolesClaim the claim listing roles ({@code tenant_admin}, {@code platform_admin}), for
  *     example {@code realm_access.roles} for Keycloak
- * @param scopesClaim an optional claim listing Blnk-style {@code resource:action} scopes, read in
+ * @param scopesClaim an optional claim listing Jblink-style {@code resource:action} scopes, read in
  *     addition to {@code ledger:<resource>:<action>} values of {@code scope} / {@code scp}
  */
 @ConfigurationProperties("ledger.security.jwt")

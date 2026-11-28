@@ -9,7 +9,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * The rules of {@code POST /transactions} (05 §6.1; Blnk {@code ValidateRecordTransaction}), each
+ * The rules of {@code POST /transactions} (05 §6.1; Jblink {@code ValidateRecordTransaction}), each
  * reported on the field it concerns.
  */
 @Documented

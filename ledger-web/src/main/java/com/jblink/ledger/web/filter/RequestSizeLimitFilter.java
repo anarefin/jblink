@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * API-8: caps non-multipart request bodies at {@code ledger.http.max-request-body-size} (port of
- * Blnk {@code middleware.RequestSizeLimit}). A declared {@code Content-Length} over the cap is
+ * Jblink {@code middleware.RequestSizeLimit}). A declared {@code Content-Length} over the cap is
  * answered 413 {@code GEN_PAYLOAD_TOO_LARGE} before anything reads the body; a body without one
  * (chunked) is cut off with a {@link PayloadTooLargeException} as soon as it passes the cap.
  * Multipart uploads are exempt: {@code spring.servlet.multipart.max-file-size} limits them. A

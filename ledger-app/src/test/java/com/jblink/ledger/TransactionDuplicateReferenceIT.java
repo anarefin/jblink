@@ -17,8 +17,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * {@code ledger.transaction.idempotent-replay=false} (TE-2, D-13, 06 §4): a repeated reference is
- * Blnk's plain 409 {@code TXN_DUPLICATE_REFERENCE}, whatever the body. Ports the
- * duplicate-reference scenarios of Blnk {@code api/transaction_api_test.go} and {@code
+ * Jblink's plain 409 {@code TXN_DUPLICATE_REFERENCE}, whatever the body. Ports the
+ * duplicate-reference scenarios of Jblink {@code api/transaction_api_test.go} and {@code
  * api/transaction_queue_durability_test.go} ({@code
  * TestQueuedTransactionDuplicateReferenceConflicts}, on the sync path until ticket 13).
  */
@@ -51,7 +51,8 @@ class TransactionDuplicateReferenceIT {
             .path("ledger_id");
   }
 
-  // TestRecordTransaction duplicate reference: an identical resend is refused with Blnk's message.
+  // TestRecordTransaction duplicate reference: an identical resend is refused with Jblink's
+  // message.
   @Test
   void anIdenticalResendIs409DuplicateReference() {
     String reference = "ref_" + UUID.randomUUID();
@@ -107,6 +108,6 @@ class TransactionDuplicateReferenceIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

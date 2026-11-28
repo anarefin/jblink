@@ -41,7 +41,7 @@ public final class FilterSchemas {
           .build();
 
   /**
-   * {@code ledger.transactions} (Blnk {@code validation.go:70}): the virtual {@code balance_id}
+   * {@code ledger.transactions} (Jblink {@code validation.go:70}): the virtual {@code balance_id}
    * ({@code source} or {@code destination}) and {@code indicator} (the indicator of either side's
    * balance); {@code amount} is in major units.
    */
@@ -75,7 +75,7 @@ public final class FilterSchemas {
           .build();
 
   /**
-   * {@code ledger.identity} (05 §13.2, Blnk {@code validation.go:70}). A tokenized field compares
+   * {@code ledger.identity} (05 §13.2, Jblink {@code validation.go:70}). A tokenized field compares
    * against its stored token, never the plaintext.
    */
   public static final FilterSchema IDENTITIES =
@@ -104,7 +104,7 @@ public final class FilterSchemas {
           .build();
 
   /**
-   * {@code ledger.accounts} (05 §13.2, Blnk {@code validation.go:70}); {@code ledger_id} compares
+   * {@code ledger.accounts} (05 §13.2, Jblink {@code validation.go:70}); {@code ledger_id} compares
    * against the stored id, so the service translates {@code general_ledger_id} first.
    */
   public static final FilterSchema ACCOUNTS =

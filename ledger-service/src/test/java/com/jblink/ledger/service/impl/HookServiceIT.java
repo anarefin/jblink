@@ -40,7 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Ticket 27 (05 §12, 02 §2.12, 08 §2, 07 §3, §11): hook CRUD in PostgreSQL per tenant, the
  * read-through cache of active hooks and its eviction after every committed change, and the audit
- * log. Ports the scenarios of Blnk {@code internal/hooks/manager_test.go TestListHooks}.
+ * log. Ports the scenarios of Jblink {@code internal/hooks/manager_test.go TestListHooks}.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
@@ -173,7 +173,7 @@ class HookServiceIT {
     });
   }
 
-  // Blnk TestListHooks: empty type returns all, each type filter, empty registry.
+  // Jblink TestListHooks: empty type returns all, each type filter, empty registry.
   @Test
   void listReturnsAllHooksOrThoseOfOneType() {
     assertThat(as(tenant, () -> hooks.list(null))).isEmpty();

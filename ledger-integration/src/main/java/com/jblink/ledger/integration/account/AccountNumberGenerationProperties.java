@@ -9,9 +9,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * {@code ledger.account-number-generation.*} (09 §1; Blnk {@code account_number_generation}, JSON
- * only, so there is no {@code BLNK_*} variable). Checked at startup: when enabled, the URL must be
- * an absolute {@code http}/{@code https} URL and the timeout positive.
+ * {@code ledger.account-number-generation.*} (09 §1; Jblink {@code account_number_generation}, JSON
+ * only, so there is no {@code JBLINK_*} variable). Checked at startup: when enabled, the URL must
+ * be an absolute {@code http}/{@code https} URL and the timeout positive.
  *
  * @param enableAutoGeneration whether a missing number or bank name is fetched from the service
  */

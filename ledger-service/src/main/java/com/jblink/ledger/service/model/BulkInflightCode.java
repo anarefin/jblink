@@ -4,8 +4,8 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The per-item codes of a bulk commit or void (03 §7 IF-12; Blnk {@code classifyInflightError}),
- * chosen from the error code, never from the message (D-3). As in Blnk they are reported as
+ * The per-item codes of a bulk commit or void (03 §7 IF-12; Jblink {@code classifyInflightError}),
+ * chosen from the error code, never from the message (D-3). As in Jblink they are reported as
  * observed: a void of a committed hold is {@link #ALREADY_COMMITTED}.
  */
 public enum BulkInflightCode {

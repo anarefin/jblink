@@ -9,8 +9,9 @@ import java.util.HexFormat;
 
 /**
  * {@code hash = sha256_hex(amount_str + reference + currency + source + destination)} (01 §3.3,
- * Blnk {@code model/model.go:69}). Not unique. Blnk hashes before resolving indicators and before
- * deriving the amount from {@code precise_amount}, so the inputs are the request's own values.
+ * Jblink {@code model/model.go:69}). Not unique. Jblink hashes before resolving indicators and
+ * before deriving the amount from {@code precise_amount}, so the inputs are the request's own
+ * values.
  */
 public final class TransactionHash {
 

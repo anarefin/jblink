@@ -56,7 +56,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * The sync ({@code skip_queue}) path against PostgreSQL (03 §3-§4, §6; D-1, D-15; BAL-4, TXN-4;
- * CG-1). Ports the sync scenarios of Blnk {@code transaction_core_coverage_test.go} and {@code
+ * CG-1). Ports the sync scenarios of Jblink {@code transaction_core_coverage_test.go} and {@code
  * transaction_test.go} ({@code TestRecordTransaction*}).
  */
 @SpringBootTest(
@@ -199,7 +199,7 @@ class TransactionServiceIT {
   // TXN-4: under the lock an existing reference is refused before any balance is written; with
   // replay on (D-13) a different request under it is a mismatch.
   @Test
-  void aDuplicateReferenceIsRefusedWithBlnksMessage() {
+  void aDuplicateReferenceIsRefusedWithJblinksMessage() {
     String src = balance("USD", null);
     String dst = balance("USD", null);
     String reference = "ref_" + UUID.randomUUID();

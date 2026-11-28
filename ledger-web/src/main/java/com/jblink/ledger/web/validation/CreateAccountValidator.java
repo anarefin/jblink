@@ -6,9 +6,9 @@ import jakarta.validation.ConstraintValidatorContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Checks {@link ValidCreateAccount} with Blnk's messages ({@code api/model/model.go:382}): without
- * a {@code balance_id} the ledger, identity and currency are required; with one, a {@code
- * ledger_id} or {@code currency} is refused. Blank counts as absent, as in Blnk.
+ * Checks {@link ValidCreateAccount} with Jblink's messages ({@code api/model/model.go:382}):
+ * without a {@code balance_id} the ledger, identity and currency are required; with one, a {@code
+ * ledger_id} or {@code currency} is refused. Blank counts as absent, as in Jblink.
  */
 public class CreateAccountValidator
     implements ConstraintValidator<ValidCreateAccount, CreateAccountRequest> {

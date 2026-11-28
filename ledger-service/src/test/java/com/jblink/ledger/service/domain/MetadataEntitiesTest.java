@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** ID-4, 05 §9: the metadata entity from the ID prefix (Blnk {@code metadata_test.go}). */
+/** ID-4, 05 §9: the metadata entity from the ID prefix (Jblink {@code metadata_test.go}). */
 class MetadataEntitiesTest {
 
   // TestGetEntityTypeFromID: the prefixes wired so far.

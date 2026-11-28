@@ -9,7 +9,9 @@ import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.TransactionPreview;
 import org.springframework.stereotype.Component;
 
-/** The dry run of a single {@code POST /transactions} (03 §10; Blnk {@code PreviewTransaction}). */
+/**
+ * The dry run of a single {@code POST /transactions} (03 §10; Jblink {@code PreviewTransaction}).
+ */
 @Component
 class TransactionPreviewer {
 

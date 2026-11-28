@@ -10,8 +10,8 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code POST /transactions} (05 §6.1, Blnk {@code api/model.RecordTransaction}). Numbers are read
- * as decimals, never {@code double} (AM-6), so a fractional {@code precision} or {@code
+ * {@code POST /transactions} (05 §6.1, Jblink {@code api/model.RecordTransaction}). Numbers are
+ * read as decimals, never {@code double} (AM-6), so a fractional {@code precision} or {@code
  * precise_amount} can be refused rather than truncated. Dates stay strings until they are checked
  * as RFC 3339. Failures use the legacy {@code errors} key (06 §1); the validator picks the code.
  * With {@code dry_run} (ticket 25) the request is previewed and nothing is written (03 §10).

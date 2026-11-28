@@ -5,7 +5,7 @@ import com.jblink.ledger.service.model.ChainStatus;
 import java.time.Instant;
 
 /**
- * The bound tenant's tamper-evident transaction hash chain (03 §13, 02 §2.10; Blnk {@code
+ * The bound tenant's tamper-evident transaction hash chain (03 §13, 02 §2.10; Jblink {@code
  * chain_worker.go}, {@code database/chain.go}).
  */
 public interface HashChainService {

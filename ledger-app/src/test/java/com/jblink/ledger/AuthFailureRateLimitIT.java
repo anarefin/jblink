@@ -78,8 +78,8 @@ class AuthFailureRateLimitIT {
     String wrongMaster = "mk_" + t.tenant().tenantId() + "_wrong-secret";
     List<UnaryOperator<RequestSpecification>> badCredentials =
         List.of(
-            r -> r.header("X-Blnk-Key", "not-a-real-api-key-" + UUID.randomUUID()),
-            r -> r.header("X-Blnk-Key", wrongMaster),
+            r -> r.header("X-Jblink-Key", "not-a-real-api-key-" + UUID.randomUUID()),
+            r -> r.header("X-Jblink-Key", wrongMaster),
             r -> r.header("X-Platform-Key", "wrong-platform-key"),
             r -> r.header("Authorization", "Bearer not.a.jwt"));
 
@@ -96,13 +96,13 @@ class AuthFailureRateLimitIT {
       assertThat(Long.parseLong(limited.header("Retry-After"))).isPositive();
     }
     // The blocked address is refused before its credential is checked; probes stay open.
-    assertThat(call(ipv4(), r -> r.header("X-Blnk-Key", t.masterKey())).statusCode())
+    assertThat(call(ipv4(), r -> r.header("X-Jblink-Key", t.masterKey())).statusCode())
         .isEqualTo(429);
     for (String path : List.of("/", "/health", "/actuator/health/liveness")) {
       assertThat(ipv4().get(path).statusCode()).isEqualTo(200);
     }
 
-    assertThat(call(ipv6(), r -> r.header("X-Blnk-Key", t.masterKey())).statusCode())
+    assertThat(call(ipv6(), r -> r.header("X-Jblink-Key", t.masterKey())).statusCode())
         .isEqualTo(200);
     assertThat(call(ipv6(), badCredentials.get(0)).statusCode()).isEqualTo(401);
   }
@@ -118,7 +118,7 @@ class AuthFailureRateLimitIT {
         statuses.add(
             pool.submit(() -> {
               start.await();
-              return call(ipv4(), r -> r.header("X-Blnk-Key", "bad-" + UUID.randomUUID()))
+              return call(ipv4(), r -> r.header("X-Jblink-Key", "bad-" + UUID.randomUUID()))
                   .statusCode();
             }));
       }
@@ -141,9 +141,9 @@ class AuthFailureRateLimitIT {
     String master = tenant().masterKey();
 
     for (int i = 0; i < LIMIT * 3; i++) {
-      assertThat(call(ipv4(), r -> r.header("X-Blnk-Key", master)).statusCode()).isEqualTo(200);
+      assertThat(call(ipv4(), r -> r.header("X-Jblink-Key", master)).statusCode()).isEqualTo(200);
     }
-    assertThat(call(ipv4(), r -> r.header("X-Blnk-Key", "bad-" + UUID.randomUUID())).statusCode())
+    assertThat(call(ipv4(), r -> r.header("X-Jblink-Key", "bad-" + UUID.randomUUID())).statusCode())
         .isEqualTo(401);
   }
 

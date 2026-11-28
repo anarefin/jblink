@@ -13,14 +13,15 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Port of Blnk's document normalization scenarios ({@code ConvertNumberField}, {@code
+ * Port of Jblink's document normalization scenarios ({@code ConvertNumberField}, {@code
  * NormalizeTimeFields}, {@code ProcessMetadata}, {@code ensureSchemaFields}), plus tenancy.
  */
 class SearchDocumentsTest {
 
   static final Instant CREATED = Instant.parse("2026-01-02T03:04:05.678Z");
 
-  // Item 18: a reconciliation run carries Blnk's fields, epoch times and its tenant; an unfinished
+  // Item 18: a reconciliation run carries Jblink's fields, epoch times and its tenant; an
+  // unfinished
   // run's completed_at defaults to 0 (required in the schema).
   @Test
   void aReconciliationHasItsCountsAndEpochTimes() {

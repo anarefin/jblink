@@ -2,7 +2,7 @@ package com.jblink.ledger.service.model;
 
 /**
  * One entry of a split's {@code sources} or {@code destinations} (01 §3.4). Absent strings are
- * {@code ""}, as in Blnk.
+ * {@code ""}, as in Jblink.
  *
  * @param distribution {@code "NN%"}, a decimal fixed amount in major units, or {@code "left"}
  * @param preciseDistribution a fixed amount in minor units, or {@code "left"}

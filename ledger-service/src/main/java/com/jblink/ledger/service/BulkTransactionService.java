@@ -4,7 +4,7 @@ import com.jblink.ledger.service.model.BulkResult;
 import com.jblink.ledger.service.model.NewBulkTransaction;
 
 /**
- * {@code POST /transactions/bulk} for the bound tenant (03 §11), a port of Blnk {@code
+ * {@code POST /transactions/bulk} for the bound tenant (03 §11), a port of Jblink {@code
  * transaction_bulk.go}. Idempotent replay (D-13) does not apply: a batch keeps its {@code batch_id}
  * semantics, and a repeated item reference fails that item.
  */

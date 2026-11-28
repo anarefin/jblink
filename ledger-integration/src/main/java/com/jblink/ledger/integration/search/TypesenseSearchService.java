@@ -114,7 +114,7 @@ public class TypesenseSearchService implements SearchService {
     String tenant = TenantContext.require();
     Map<String, String> query = new LinkedHashMap<>();
     parameters.forEach((k, v) -> {
-      // meta_data is the API-11 stamp on every POST body; Blnk's binding drops it too.
+      // meta_data is the API-11 stamp on every POST body; Jblink's binding drops it too.
       if (!GENERATED_BY_STAMP.equals(k)) {
         query.put(allowed(k), noJoin(k, scalar(k, v)));
       }

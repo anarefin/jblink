@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param typesense the server; an empty {@code url} turns search off
  * @param backpressureRetryInterval how long the indexer waits before retrying a batch Typesense
  *     refused at its memory limit or with 503; such a retry is not an attempt ({@code
- *     BLNK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL})
+ *     JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL})
  * @param requestTimeout per Typesense request
  * @param indexBatchSize index tasks imported together
  * @param indexMaxAttempts failed attempts before an index task is dropped
@@ -48,8 +48,8 @@ public record SearchProperties(
   /**
    * The Typesense server.
    *
-   * @param url {@code BLNK_TYPESENSE_DNS}
-   * @param apiKey the admin key ({@code BLNK_TYPESENSE_KEY}); never logged
+   * @param url {@code JBLINK_TYPESENSE_DNS}
+   * @param apiKey the admin key ({@code JBLINK_TYPESENSE_KEY}); never logged
    */
   public record Typesense(@DefaultValue("") String url, @DefaultValue("") String apiKey) {
 

@@ -12,5 +12,5 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("spring.datasource")
 public record DataSourceRequirement(
-    @NotBlank(message = "is required (set SPRING_DATASOURCE_URL or BLNK_DATA_SOURCE_DNS)")
+    @NotBlank(message = "is required (set SPRING_DATASOURCE_URL or JBLINK_DATA_SOURCE_DNS)")
         @Nullable String url) {}

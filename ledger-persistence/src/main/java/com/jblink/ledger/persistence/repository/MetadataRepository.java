@@ -13,7 +13,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code POST /{entity-id}/metadata} writes (05 §9), a port of Blnk {@code database/metadata.go}.
+ * {@code POST /{entity-id}/metadata} writes (05 §9), a port of Jblink {@code database/metadata.go}.
  * Each merge is one {@code UPDATE … SET meta_data = meta_data || :patch}: the database merges, so
  * concurrent updates to different keys all survive (never read-modify-write). Rows of other tenants
  * are invisible under RLS, so they are simply not found.
@@ -79,8 +79,8 @@ public class MetadataRepository {
 
   /**
    * Merges into the transaction and every row whose {@code parent_transaction} it is (its queue
-   * copy, split legs, commits and voids), as Blnk does. The immutability trigger still refuses any
-   * change but {@code meta_data} (TXN-1).
+   * copy, split legs, commits and voids), as Jblink does. The immutability trigger still refuses
+   * any change but {@code meta_data} (TXN-1).
    *
    * @return each touched row's {@code transaction_id} and merged {@code meta_data}; empty when
    *     nothing matched

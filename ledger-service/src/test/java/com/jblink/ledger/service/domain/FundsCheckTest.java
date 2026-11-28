@@ -12,7 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Every branch of the 03 §6 funds and overdraft check (AM-8, 06 §4, ruling 6). Ports Blnk {@code
+ * Every branch of the 03 §6 funds and overdraft check (AM-8, 06 §4, ruling 6). Ports Jblink {@code
  * model/model_test.go TestCanProcessTransaction} and {@code model/precision_edge_test.go
  * TestCanProcessTransaction_OverdraftBoundary}.
  *

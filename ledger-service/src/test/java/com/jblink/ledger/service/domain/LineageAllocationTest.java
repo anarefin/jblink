@@ -16,8 +16,8 @@ import net.jqwik.api.constraints.UniqueElements;
 import org.junit.jupiter.api.Test;
 
 /**
- * 08 §6. Ports Blnk {@code lineage_test.go} {@code TestSequentialAllocation_FIFO}, {@code
- * TestCalculateAllocation} and {@code TestProportionalAllocation}; expected values are Blnk's
+ * 08 §6. Ports Jblink {@code lineage_test.go} {@code TestSequentialAllocation_FIFO}, {@code
+ * TestCalculateAllocation} and {@code TestProportionalAllocation}; expected values are Jblink's
  * literals in minor units.
  */
 class LineageAllocationTest {

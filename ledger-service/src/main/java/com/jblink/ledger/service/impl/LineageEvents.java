@@ -30,7 +30,7 @@ class LineageEvents {
 
   /**
    * The {@code LINEAGE} event of an applied row whose source is tracked, or whose destination is
-   * tracked and which names a {@code BLNK_LINEAGE_PROVIDER}; nothing otherwise. Deduplicated by
+   * tracked and which names a {@code JBLINK_LINEAGE_PROVIDER}; nothing otherwise. Deduplicated by
    * {@code transaction_id}.
    *
    * @return the outbox id, or {@code null} when no event was needed

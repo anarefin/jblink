@@ -189,7 +189,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
     }
   }
 
-  /** Port of Blnk {@code resolveAPIKeyOwner}. */
+  /** Port of Jblink {@code resolveAPIKeyOwner}. */
   private static String resolveOwner(Caller caller, @Nullable String requested) {
     String owner = requested == null || requested.isBlank() ? null : requested;
     return switch (caller) {

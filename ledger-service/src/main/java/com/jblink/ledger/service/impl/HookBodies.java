@@ -10,7 +10,7 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The body of a hook call (08 §2; Blnk {@code HookPayload}): {@code {transaction_id, hook_type,
+ * The body of a hook call (08 §2; Jblink {@code HookPayload}): {@code {transaction_id, hook_type,
  * timestamp, data: <transaction>}}, the transaction in the API's snake_case shape as the webhook
  * bodies render it.
  */

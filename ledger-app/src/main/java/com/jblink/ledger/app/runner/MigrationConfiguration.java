@@ -10,9 +10,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Flyway runs only under {@code --ledger.command=migrate} (09 §5): a dedicated job applies the
- * migrations as {@code ledger_owner} before the API starts, and the API and workers connect as
- * {@code ledger_app}, which cannot run DDL. Roll forward only; {@code migrate down} is not ported.
+ * Flyway runs under {@code --ledger.command=migrate} (09 §5), a dedicated job that applies the
+ * migrations as {@code ledger_owner} before the API starts, or at start-up when {@code
+ * ledger.migrate-on-startup=true} (docker compose). Either way Flyway connects as {@code
+ * spring.flyway.user}, and the API and workers connect as {@code ledger_app}, which cannot run DDL.
+ * Roll forward only; {@code migrate down} is not ported.
  */
 @Configuration(proxyBeanMethods = false)
 public class MigrationConfiguration {
@@ -22,14 +24,16 @@ public class MigrationConfiguration {
   @Bean
   FlywayMigrationStrategy ledgerFlywayMigrationStrategy(LedgerProperties properties) {
     return flyway -> {
-      if (properties.isMigrate()) {
+      if (properties.isMigrate() || properties.migrateOnStartup()) {
         MigrateResult result = flyway.migrate();
         log.info(
             "Applied {} migration(s); schema version is now {}",
             result.migrationsExecuted,
             result.targetSchemaVersion);
       } else {
-        log.info("Skipping database migrations at start-up (run --ledger.command=migrate)");
+        log.info(
+            "Skipping database migrations at start-up (set ledger.migrate-on-startup=true or run"
+                + " --ledger.command=migrate)");
       }
     };
   }

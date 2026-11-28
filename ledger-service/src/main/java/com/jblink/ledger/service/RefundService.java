@@ -3,7 +3,7 @@ package com.jblink.ledger.service;
 import com.jblink.ledger.service.model.RefundRequest;
 import com.jblink.ledger.service.model.Transaction;
 
-/** Refunds of the bound tenant (03 §8), a port of Blnk {@code transaction_refunds.go}. */
+/** Refunds of the bound tenant (03 §8), a port of Jblink {@code transaction_refunds.go}. */
 public interface RefundService {
 
   /**

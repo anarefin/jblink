@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * {@code --ledger.command=verify-chain [--tenant=<id>]} (09 §5, 03 §13; Blnk {@code
+ * {@code --ledger.command=verify-chain [--tenant=<id>]} (09 §5, 03 §13; Jblink {@code
  * cmd/verify_chain.go}): replays each selected tenant's hash chain from genesis and prints one line
  * per tenant. The process exits 0 when every chain is intact and {@value #BROKEN_EXIT_CODE} when
  * one diverges, naming the tenant, {@code chain_seq} and {@code transaction_id} of the first

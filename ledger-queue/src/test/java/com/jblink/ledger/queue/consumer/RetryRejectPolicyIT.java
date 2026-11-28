@@ -379,7 +379,7 @@ class RetryRejectPolicyIT {
 
   private String rejectionReason(String parent) {
     return query(
-            "SELECT parent_transaction, meta_data->>'blnk_rejection_reason' FROM"
+            "SELECT parent_transaction, meta_data->>'jblink_rejection_reason' FROM"
                 + " ledger.transactions WHERE tenant_id = ? AND status = 'REJECTED'",
             rs -> rs.getString(1) + "=" + rs.getString(2))
         .stream()

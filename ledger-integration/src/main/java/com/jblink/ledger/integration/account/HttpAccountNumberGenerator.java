@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Blnk {@code applyExternalAccount} (08 §8): {@code GET http-service.url} with the configured
+ * Jblink {@code applyExternalAccount} (08 §8): {@code GET http-service.url} with the configured
  * headers, through Spring {@code RestClient} on the JDK {@code HttpClient} (so the call gets the
  * client observation span), answered with {@code {account_number, bank_name}}. {@code timeout}
  * bounds the connect and the wait for the response; redirects are not followed; the body is capped

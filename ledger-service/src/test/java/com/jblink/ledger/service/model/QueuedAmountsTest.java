@@ -7,7 +7,7 @@ import java.math.BigInteger;
 import org.junit.jupiter.api.Test;
 
 /**
- * Parsing the queued sums as the database returns them. Ports Blnk {@code
+ * Parsing the queued sums as the database returns them. Ports Jblink {@code
  * database/transactions_test.go} {@code TestGetQueuedAmounts_InvalidAmount} (the success and empty
  * cases run against PostgreSQL in {@code QueuedDebitGuardIT}).
  */

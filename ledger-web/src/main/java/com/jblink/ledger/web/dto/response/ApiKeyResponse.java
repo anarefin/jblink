@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * An API key (01 §3.8). {@code key}, the plaintext, is present only in the creation response;
- * {@code revoked_at} only once revoked (Blnk {@code omitempty}).
+ * {@code revoked_at} only once revoked (Jblink {@code omitempty}).
  */
 public record ApiKeyResponse(
     String apiKeyId,

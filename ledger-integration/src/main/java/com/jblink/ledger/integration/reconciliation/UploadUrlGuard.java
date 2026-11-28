@@ -11,7 +11,7 @@ import java.util.Collection;
 import java.util.function.Supplier;
 
 /**
- * The reconciliation face of the 07 §10 {@link OutboundUrlGuard}, a port of Blnk {@code
+ * The reconciliation face of the 07 §10 {@link OutboundUrlGuard}, a port of Jblink {@code
  * api/reconciliation_api.go} ({@code downloadAndUpload}, {@code hostAllowed}): hosts must be in
  * {@code ledger.reconciliation.upload-domain-whitelist} (empty denies everything). A malformed URL
  * is {@code RECON_UPLOAD_URL_INVALID}; anything else refused, on the first request or any redirect

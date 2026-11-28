@@ -12,7 +12,7 @@ import java.util.HexFormat;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The transaction hash chain's link hash (03 §13; Blnk {@code model/chain.go:53} {@code
+ * The transaction hash chain's link hash (03 §13; Jblink {@code model/chain.go:53} {@code
  * ComputeChainHash}): {@code sha256_hex(prev|transaction_id|source|destination|amount|
  * precise_amount|currency|status|reference|created_at)}, UTF-8, with a NULL column as the empty
  * string, the amounts as PostgreSQL renders {@code NUMERIC::text}, and {@code created_at} in Go's

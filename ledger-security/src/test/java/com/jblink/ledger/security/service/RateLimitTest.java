@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class RateLimitTest {
 
   @Test
-  void unsetMeansBlnksEffectivelyUnlimitedDefault() {
+  void unsetMeansJblinksEffectivelyUnlimitedDefault() {
     assertThat(RateLimit.of(null, null)).isEmpty();
   }
 

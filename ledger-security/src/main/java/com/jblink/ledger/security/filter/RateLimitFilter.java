@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * or the JWT subject, ruling 9), {@code ledger:ratelimit:principal:<name>} for the platform admin,
  * and {@code ledger:ratelimit:ip:<client ip>} for unauthenticated requests. A tenant's {@code
  * settings.rate_limit} wins over {@code ledger.rate-limit.*} (09 §1). With no limit configured no
- * bucket is consulted (Blnk's effectively unlimited default).
+ * bucket is consulted (Jblink's effectively unlimited default).
  *
  * <p>Over the limit: 429 {@code GEN_RATE_LIMITED} in the standard envelope, with {@code
  * Retry-After} in whole seconds. Health probes are never limited. If Redis cannot answer, the

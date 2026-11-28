@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * QueueProperties}.
  *
  * @param webhookConcurrency consumers of {@code ledger:q:webhook} per worker instance ({@code
- *     BLNK_QUEUE_WEBHOOK_CONCURRENCY})
+ *     JBLINK_QUEUE_WEBHOOK_CONCURRENCY})
  */
 @ConfigurationProperties("ledger.queue")
 public record WebhookQueueProperties(@DefaultValue("20") int webhookConcurrency) {

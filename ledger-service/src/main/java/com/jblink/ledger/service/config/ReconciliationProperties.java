@@ -10,12 +10,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * settings of the same prefix separately.
  *
  * @param defaultStrategy the strategy of an instant run that names none ({@code
- *     BLNK_RECONCILIATION_DEFAULT_STRATEGY})
+ *     JBLINK_RECONCILIATION_DEFAULT_STRATEGY})
  * @param progressInterval external transactions (or groups) processed per checkpoint ({@code
- *     BLNK_RECONCILIATION_PROGRESS_INTERVAL})
+ *     JBLINK_RECONCILIATION_PROGRESS_INTERVAL})
  * @param maxRetries attempts of a failing step before the run is marked failed ({@code
- *     BLNK_RECONCILIATION_MAX_RETRIES})
- * @param retryDelay the pause between those attempts ({@code BLNK_RECONCILIATION_RETRY_DELAY})
+ *     JBLINK_RECONCILIATION_MAX_RETRIES})
+ * @param retryDelay the pause between those attempts ({@code JBLINK_RECONCILIATION_RETRY_DELAY})
  * @param workers runs processed at once by one worker instance (the bounded executor)
  * @param pollInterval how often a worker looks for runs to start or resume
  * @param maxInstantTransactions the most external transactions one instant run takes (05 §11)

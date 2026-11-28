@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The {@code bulk_transaction.<status>} webhook outbox row of a batch (BK-6, 08 §1; Blnk {@code
+ * The {@code bulk_transaction.<status>} webhook outbox row of a batch (BK-6, 08 §1; Jblink {@code
  * bulkTransactionWebhook}), in its own database transaction of the bound tenant. The aggregate is
  * the batch, so the event never holds back a partition's ENQUEUE events (04 §8); ticket 26 delivers
  * it. Its dedup key is {@code <event>:<batch>}, so a batch reports each status once.

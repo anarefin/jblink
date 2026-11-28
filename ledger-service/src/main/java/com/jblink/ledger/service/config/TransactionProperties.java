@@ -8,10 +8,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * {@code ledger.transaction.*} (09 §1.1). Later tickets add their settings here.
  *
  * @param lockWaitTimeout how long a request waits for its balance locks before 423 ({@code
- *     BLNK_TRANSACTION_LOCK_WAIT_TIMEOUT})
- * @param lockDuration the lease of each balance lock ({@code BLNK_TRANSACTION_LOCK_DURATION})
+ *     JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT})
+ * @param lockDuration the lease of each balance lock ({@code JBLINK_TRANSACTION_LOCK_DURATION})
  * @param idempotentReplay a repeated reference with the same request replays the stored row (D-13);
- *     off, it is Blnk's 409 {@code TXN_DUPLICATE_REFERENCE}
+ *     off, it is Jblink's 409 {@code TXN_DUPLICATE_REFERENCE}
  */
 @ConfigurationProperties("ledger.transaction")
 public record TransactionProperties(

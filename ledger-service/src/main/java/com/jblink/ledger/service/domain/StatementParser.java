@@ -32,7 +32,7 @@ import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
 
 /**
- * Streams an external statement (08 §5.1) into {@link ExternalRecord}s, a port of Blnk {@code
+ * Streams an external statement (08 §5.1) into {@link ExternalRecord}s, a port of Jblink {@code
  * internal/files/files.go} ({@code ProcessCSV}, {@code ProcessJSON}, {@code DetectFileType}).
  *
  * <ul>
@@ -52,7 +52,7 @@ import tools.jackson.core.json.JsonFactory;
  * #MAX_FIELDS} fields, and a JSON string at most {@value #MAX_FIELD_CHARS} characters, so one
  * record never holds more than a bounded amount of memory.
  *
- * <p>Unlike Blnk, which stores 0 or the zero time for a value it cannot read, any unreadable row
+ * <p>Unlike Jblink, which stores 0 or the zero time for a value it cannot read, any unreadable row
  * fails the whole statement with {@code RECON_UPLOAD_FAILED}; the message names the row, never its
  * values.
  */

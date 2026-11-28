@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Transactions (05 §5), a port of Blnk {@code api/transactions.go}. Ticket 08 serves {@code POST
+ * Transactions (05 §5), a port of Jblink {@code api/transactions.go}. Ticket 08 serves {@code POST
  * /transactions} with {@code skip_queue}; the queries arrive with ticket 11.
  */
 @RestController

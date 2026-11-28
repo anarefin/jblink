@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One criterion of a matching rule (01 §3.10, 08 §5.2), Blnk {@code model.MatchingCriteria}.
+ * One criterion of a matching rule (01 §3.10, 08 §5.2), Jblink {@code model.MatchingCriteria}.
  *
  * @param field {@code amount}, {@code date}, {@code description}, {@code reference} or {@code
  *     currency}

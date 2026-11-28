@@ -9,7 +9,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A queued inflight action on {@code ledger:q:inflight-commit} (03 §7 IF-7; Blnk {@code
+ * A queued inflight action on {@code ledger:q:inflight-commit} (03 §7 IF-7; Jblink {@code
  * InflightActionPayload}, {@code queue.go:70}). Like {@link TransactionTask} it only points at
  * Postgres: the worker re-reads the hold.
  *
@@ -49,7 +49,9 @@ public record InflightActionTask(
     return TASK_ID_PREFIX + transactionId;
   }
 
-  /** The stream entry; {@code precise_amount} {@code "0"} means the full remainder, as in Blnk. */
+  /**
+   * The stream entry; {@code precise_amount} {@code "0"} means the full remainder, as in Jblink.
+   */
   public Map<String, String> toFields() {
     Map<String, String> fields = new LinkedHashMap<>();
     fields.put(TENANT_ID, tenantId);

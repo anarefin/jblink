@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Authenticates an {@code X-Blnk-Key} API key (07 §4.3): a cache hit under its prefix is checked
+ * Authenticates an {@code X-Jblink-Key} API key (07 §4.3): a cache hit under its prefix is checked
  * against the key's SHA-256 digest in constant time; a miss goes to {@link ApiKeyService#verify}
  * (SECURITY DEFINER lookup + bcrypt) and caches the result. A suspended tenant's keys are refused
  * with {@code TENANT_SUSPENDED}, as its master key is: a miss reads the tenant's status, a hit the

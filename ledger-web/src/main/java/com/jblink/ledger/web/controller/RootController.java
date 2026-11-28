@@ -9,11 +9,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Unauthenticated liveness endpoints (API-7, Blnk {@code api/api.go}, {@code cmd/server.go}). */
+/** Unauthenticated liveness endpoints (API-7, Jblink {@code api/api.go}, {@code cmd/server.go}). */
 @RestController
 public class RootController {
 
-  /** Blnk answers {@code c.JSON(200, "server running...")}, i.e. a JSON string literal. */
+  /** Jblink answers {@code c.JSON(200, "server running...")}, i.e. a JSON string literal. */
   static final String SERVER_RUNNING = "\"server running...\"";
 
   private final HealthService healthService;

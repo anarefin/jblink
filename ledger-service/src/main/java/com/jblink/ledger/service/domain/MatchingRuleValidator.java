@@ -9,12 +9,12 @@ import java.math.BigDecimal;
 import java.util.Set;
 
 /**
- * Matching-rule validation (08 §5.2), a port of Blnk {@code reconciliation.go} {@code
+ * Matching-rule validation (08 §5.2), a port of Jblink {@code reconciliation.go} {@code
  * validateRule}, {@code validateCriteria} and {@code validateDrift}, with the messages kept.
  *
- * <p>Drift: as in Blnk, an {@code equals} criterion on {@code amount} takes a fraction 0–1 and on
- * {@code date} non-negative seconds. Beyond Blnk (ticket 35), a {@code contains} criterion takes a
- * similarity percentage 0–100. Any drift must also be a printable decimal (at most 18 decimal
+ * <p>Drift: as in Jblink, an {@code equals} criterion on {@code amount} takes a fraction 0–1 and on
+ * {@code date} non-negative seconds. Beyond Jblink (ticket 35), a {@code contains} criterion takes
+ * a similarity percentage 0–100. Any drift must also be a printable decimal (at most 18 decimal
  * places and below 10^15), because it is stored and answered as a plain JSON number.
  */
 public final class MatchingRuleValidator {

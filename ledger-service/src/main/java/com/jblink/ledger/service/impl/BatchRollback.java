@@ -30,7 +30,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 /**
- * Reverses what an atomic batch or split applied (03 §11 BK-4, §5; Blnk {@code
+ * Reverses what an atomic batch or split applied (03 §11 BK-4, §5; Jblink {@code
  * rollbackBatchTransactions}, {@code rollBackQueuedAtomicBatch}): an APPLIED item is refunded and
  * an INFLIGHT item voided, both synchronously through {@link RefundService} and {@link
  * InflightService}, so the balances are back when it returns. A queued item is reversed through its
@@ -127,7 +127,7 @@ public class BatchRollback {
   }
 
   /**
-   * After a worker rejected a queued item of atomic batch {@code batchId} (Blnk {@code
+   * After a worker rejected a queued item of atomic batch {@code batchId} (Jblink {@code
    * failQueuedAtomicBatch}): reverses the batch unless an earlier pass completed, and then reports
    * it once with {@code bulk_transaction.failed}. The batch is already marked failed.
    *

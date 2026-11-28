@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * API slice of {@code /hooks} over the real security chain (05 §12, 07 §5, 06 §1; ticket 27). Ports
- * Blnk {@code api/hooks_test.go}: {@code TestEnsureHookManagementAuthorized} (master key allowed,
+ * Jblink {@code api/hooks_test.go}: {@code TestEnsureHookManagementAuthorized} (master key allowed,
  * API key denied), {@code TestRegisterHook} (invalid JSON, valid registration), {@code
  * TestUpdateHook} (invalid JSON), {@code TestGetHook} (not found), {@code TestListHooks} (all, by
  * type) and {@code TestDeleteHook} (non-existent).
@@ -129,7 +129,7 @@ class HooksControllerTest {
     assertThat(call(HttpMethod.GET, "/hooks", apiKey("hooks:*"))).hasStatusOk();
   }
 
-  // 07 §5, Blnk "API key is denied": every hook endpoint needs master, tenant_admin or hooks:*.
+  // 07 §5, Jblink "API key is denied": every hook endpoint needs master, tenant_admin or hooks:*.
   @ParameterizedTest(name = "{0} {1}")
   @CsvSource({
     "POST, /hooks",
@@ -150,7 +150,7 @@ class HooksControllerTest {
     verifyNoInteractions(hooks);
   }
 
-  // Blnk "Invalid JSON": a body that is not a hook is HOOK_INVALID in the bare shape.
+  // Jblink "Invalid JSON": a body that is not a hook is HOOK_INVALID in the bare shape.
   @Test
   void anUnreadableBodyIsHookInvalidInTheBareShape() {
     assertThat(post("/hooks", "{not json", master()))
@@ -184,7 +184,7 @@ class HooksControllerTest {
                 + "\"message\":\"retry_count must be between 0 and 10\",\"details\":null}}");
   }
 
-  // Blnk "Hook not found" / "Delete non-existent hook".
+  // Jblink "Hook not found" / "Delete non-existent hook".
   @Test
   void anUnknownHookIsHookNotFoundInTheBareShape() {
     given(hooks.get("hook_x"))
@@ -224,7 +224,7 @@ class HooksControllerTest {
             new NewHook("audit", "https://hooks.example/a", "PRE_TRANSACTION", null, null, null));
   }
 
-  // Blnk "List all hooks" / "List hooks by type".
+  // Jblink "List all hooks" / "List hooks by type".
   @Test
   void listReturnsAllHooksOrThoseOfTheGivenType() {
     given(hooks.list(null)).willReturn(List.of(HOOK));
@@ -247,7 +247,7 @@ class HooksControllerTest {
   }
 
   @Test
-  void deleteAnswersTheBlnkMessage() {
+  void deleteAnswersTheJblinkMessage() {
     assertThat(call(HttpMethod.DELETE, "/hooks/hook_1", master()))
         .hasStatusOk()
         .bodyJson()

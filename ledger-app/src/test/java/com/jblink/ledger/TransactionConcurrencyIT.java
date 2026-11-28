@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Import;
 
 /**
  * CG-1 under load (10 §4 concurrency row, 04 §2): many virtual threads against PostgreSQL and Redis
- * through the HTTP API. Ports the concurrent sync scenarios of Blnk {@code
+ * through the HTTP API. Ports the concurrent sync scenarios of Jblink {@code
  * api/transaction_api_test.go} and {@code transaction_core_coverage_test.go}.
  */
 @SpringBootTest(
@@ -235,6 +235,6 @@ class TransactionConcurrencyIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Blnk-Key", master).contentType(ContentType.JSON);
+    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
   }
 }

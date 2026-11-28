@@ -1,5 +1,5 @@
 -- Ticket 28 (02 §2.6, 01 §3.5, 08 §3). Runs as ledger_owner.
--- value is the threshold as sent (NUMERIC, not Blnk's DOUBLE PRECISION); precise_value is
+-- value is the threshold as sent (NUMERIC, not Jblink's DOUBLE PRECISION); precise_value is
 -- round_half_up(value x precision) in minor units, which is what conditions compare against.
 -- condition_state / state_version are the edge trigger's compare-and-swap state: state_version is
 -- the balance version of the last evaluation that won the CAS, so an older evaluation never wins.

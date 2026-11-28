@@ -1,4 +1,4 @@
--- Ticket 32 (02 §2.10, §4; 03 §13; Blnk sql/1781162328.sql). Runs as ledger_owner.
+-- Ticket 32 (02 §2.10, §4; 03 §13; Jblink sql/1781162328.sql). Runs as ledger_owner.
 -- One tamper-evident hash chain per tenant: chain_state is its bookmark (the sealed length and
 -- head), locked FOR UPDATE by every sealing batch so concurrent sealers serialise per tenant.
 CREATE TABLE ledger.chain_state (

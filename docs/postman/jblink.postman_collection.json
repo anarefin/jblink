@@ -9,7 +9,7 @@
     "apikey": [
       {
         "key": "key",
-        "value": "X-Blnk-Key",
+        "value": "X-Jblink-Key",
         "type": "string"
       },
       {
@@ -333,7 +333,7 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
                   "const t = pm.response.json().find(x => x.name === 'default');",
-                  "pm.test('default tenant exists (set BLNK_SERVER_SECRET_KEY)', () => pm.expect(t).to.be.an('object'));",
+                  "pm.test('default tenant exists (set JBLINK_SERVER_SECRET_KEY)', () => pm.expect(t).to.be.an('object'));",
                   "pm.collectionVariables.set('tenant_id', t.tenant_id);",
                   "pm.collectionVariables.set('master_key', 'mk_' + t.tenant_id + '_' + pm.variables.get('default_secret'));"
                 ]
@@ -349,7 +349,7 @@
               }
             ],
             "url": "{{base_url}}/admin/tenants?limit=100",
-            "description": "Builds master_key = mk_<tenant_id>_<BLNK_SERVER_SECRET_KEY>. Every tenant request uses it.",
+            "description": "Builds master_key = mk_<tenant_id>_<JBLINK_SERVER_SECRET_KEY>. Every tenant request uses it.",
             "auth": {
               "type": "noauth"
             }
@@ -737,7 +737,7 @@
             "method": "POST",
             "header": [],
             "url": "{{base_url}}/identities/{{identity_id}}/tokenize/email_address?mode=format_preserving",
-            "description": "403 IDT_TOKENIZATION_DISABLED unless BLNK_TOKENIZATION_SECRET is set."
+            "description": "403 IDT_TOKENIZATION_DISABLED unless JBLINK_TOKENIZATION_SECRET is set."
           }
         },
         {
@@ -1974,7 +1974,7 @@
             "url": "{{base_url}}/transactions",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"BLNK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"JBLINK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2325,7 +2325,7 @@
             "url": "{{base_url}}/accounts",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"{{identity_id}}\",\n  \"currency\": \"USD\",\n  \"bank_name\": \"Blnk Bank\",\n  \"number\": \"{{acct_no}}\",\n  \"meta_data\": {\n    \"purpose\": \"savings\"\n  }\n}",
+              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"{{identity_id}}\",\n  \"currency\": \"USD\",\n  \"bank_name\": \"Jblink Bank\",\n  \"number\": \"{{acct_no}}\",\n  \"meta_data\": {\n    \"purpose\": \"savings\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2358,7 +2358,7 @@
             "url": "{{base_url}}/accounts",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"balance_id\": \"{{bal_bob}}\",\n  \"identity_id\": \"{{identity_org_id}}\",\n  \"name\": \"Bob operating\",\n  \"bank_name\": \"Blnk Bank\",\n  \"number\": \"9{{run}}\"\n}",
+              "raw": "{\n  \"balance_id\": \"{{bal_bob}}\",\n  \"identity_id\": \"{{identity_org_id}}\",\n  \"name\": \"Bob operating\",\n  \"bank_name\": \"Jblink Bank\",\n  \"number\": \"9{{run}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2641,7 +2641,7 @@
               "apikey": [
                 {
                   "key": "key",
-                  "value": "X-Blnk-Key",
+                  "value": "X-Jblink-Key",
                   "type": "string"
                 },
                 {
@@ -2695,7 +2695,7 @@
               "apikey": [
                 {
                   "key": "key",
-                  "value": "X-Blnk-Key",
+                  "value": "X-Jblink-Key",
                   "type": "string"
                 },
                 {
@@ -2748,7 +2748,7 @@
               "apikey": [
                 {
                   "key": "key",
-                  "value": "X-Blnk-Key",
+                  "value": "X-Jblink-Key",
                   "type": "string"
                 },
                 {
@@ -3244,7 +3244,7 @@
           }
         }
       ],
-      "description": "Returns 503 SRCH_FAILED unless Typesense runs and BLNK_TYPESENSE_DNS is set."
+      "description": "Returns 503 SRCH_FAILED unless Typesense runs and JBLINK_TYPESENSE_DNS is set."
     },
     {
       "name": "18 Platform admin",
@@ -3637,7 +3637,7 @@
               "apikey": [
                 {
                   "key": "key",
-                  "value": "X-Blnk-Key",
+                  "value": "X-Jblink-Key",
                   "type": "string"
                 },
                 {

@@ -35,7 +35,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 /**
- * Bulk inflight commit and void (03 §7 IF-12; Blnk {@code BulkInflightUpdate}, {@code
+ * Bulk inflight commit and void (03 §7 IF-12; Jblink {@code BulkInflightUpdate}, {@code
  * queueBulkInflight}). Each item is exactly one {@link InflightService#act} with no reference, so
  * it gets the per-hold rules, locks (action lock, then balance locks), database transaction, child
  * row, outbox rows and metrics of a single action, and an id of another tenant is not found (RLS).
@@ -157,7 +157,7 @@ public class BulkInflightServiceImpl implements BulkInflightService {
           : new BulkInflightOutcome.Result(id, BulkInflightOutcome.SUCCEEDED, null, null);
     } catch (LedgerException e) {
       if (!skipQueue && e.code() == ErrorCode.GEN_CONFLICT) {
-        // IF-7: the one pending action per transaction is already there; accepted, as in Blnk.
+        // IF-7: the one pending action per transaction is already there; accepted, as in Jblink.
         return new BulkInflightOutcome.Result(
             id,
             BulkInflightOutcome.QUEUED,

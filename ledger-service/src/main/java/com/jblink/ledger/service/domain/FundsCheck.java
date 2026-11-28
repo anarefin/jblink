@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 
 /**
- * The funds and overdraft check against the source balance (03 §6), a port of Blnk {@code
+ * The funds and overdraft check against the source balance (03 §6), a port of Jblink {@code
  * canProcessTransaction} ({@code model/model.go:160}). Indicator sources such as {@code @World} get
  * no special treatment.
  */

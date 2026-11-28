@@ -15,7 +15,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Port of Blnk {@code api/middleware/metrics_security_test.go} (07 §7, API-7): the bearer token
+ * Port of Jblink {@code api/middleware/metrics_security_test.go} (07 §7, API-7): the bearer token
  * matrix of the metrics endpoint. Same scenario names as the Go table.
  */
 class MetricsBearerTokenFilterTest {
@@ -199,7 +199,7 @@ class MetricsBearerTokenFilterTest {
   }
 
   @Test
-  void lockdownResponseIsTheBlnkJsonEnvelope() throws Exception {
+  void lockdownResponseIsTheJblinkJsonEnvelope() throws Exception {
     MockHttpServletResponse response = new MockHttpServletResponse();
 
     filter(true, null)

@@ -6,7 +6,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Port of Blnk {@code api/middleware/scope.go} behaviour ({@code HasPermission}, {@code
+ * Port of Jblink {@code api/middleware/scope.go} behaviour ({@code HasPermission}, {@code
  * ScopeCovers}, {@code CanGrantScopes}) and {@code api/apikeys_test.go TestValidateGrantedScopes}.
  */
 class ScopesTest {

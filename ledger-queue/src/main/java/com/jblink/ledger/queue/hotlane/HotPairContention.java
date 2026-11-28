@@ -11,7 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Ticket 15's lock-contention hook as the hot-pair counter (04 §3.6; Blnk {@code
+ * Ticket 15's lock-contention hook as the hot-pair counter (04 §3.6; Jblink {@code
  * hotpairs.RecordContention}): each lock failure of a queued task counts against its pair, and the
  * threshold marks the pair PROMOTING. Counted in {@code ledger.hotpairs.contention.total}. Never
  * throws: a lookup or Redis failure is logged and the task's retry goes on.

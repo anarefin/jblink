@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** Balance monitors (05 §4, ticket 28), a port of Blnk {@code api/balance.go:195-376}. */
+/** Balance monitors (05 §4, ticket 28), a port of Jblink {@code api/balance.go:195-376}. */
 @RestController
 @Validated
 @RequestMapping("/balance-monitors")
@@ -67,7 +67,7 @@ public class BalanceMonitorController {
         monitors.listByBalance(balanceId).stream().map(BalanceMonitorMapper::toResponse).toList());
   }
 
-  /** A partial update; {@code precision_unchanged} as Blnk sends it. */
+  /** A partial update; {@code precision_unchanged} as Jblink sends it. */
   @PutMapping("/{id}")
   public ResponseEntity<Map<String, Object>> update(
       @PathVariable String id, @RequestBody JsonNode body) {

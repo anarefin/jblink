@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * 07 §8: AES-256-GCM tokens and Blnk's format-preserving tokens. Ports Blnk {@code
+ * 07 §8: AES-256-GCM tokens and Jblink's format-preserving tokens. Ports Jblink {@code
  * internal/tokenization/tokenization_test.go}.
  */
 class PiiTokenizerTest {
@@ -56,7 +56,8 @@ class PiiTokenizerTest {
   }
 
   // TestTokenizeDetokenize_FormatPreservingMode, TestUTF8FormatPreservation, with two changes
-  // from Blnk (security review): every letter or digit is masked, not only ASCII ones, and the HMAC
+  // from Jblink (security review): every letter or digit is masked, not only ASCII ones, and the
+  // HMAC
   // key is HKDF-SHA256(data key, info "jblink-ledger/fpt-hmac/v1") rather than the AES key. The
   // expected values come from an independent Python implementation of those rules.
   @ParameterizedTest

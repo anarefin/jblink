@@ -6,10 +6,10 @@ import com.jblink.ledger.service.model.InflightAction;
 import java.util.List;
 
 /**
- * {@code POST /transactions/inflight/bulk/{commit|void}} (03 §7 IF-12, BK-7), a port of Blnk {@code
- * BulkInflightUpdate} and {@code queueBulkInflight}: each item is one {@link InflightService#act}
- * of its own (its own action lock, balance locks and database transaction), run on a bounded pool;
- * one item's failure is reported in its result and never stops the others.
+ * {@code POST /transactions/inflight/bulk/{commit|void}} (03 §7 IF-12, BK-7), a port of Jblink
+ * {@code BulkInflightUpdate} and {@code queueBulkInflight}: each item is one {@link
+ * InflightService#act} of its own (its own action lock, balance locks and database transaction),
+ * run on a bounded pool; one item's failure is reported in its result and never stops the others.
  */
 public interface BulkInflightService {
 
