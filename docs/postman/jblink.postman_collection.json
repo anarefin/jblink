@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Jblink Ledger: seed & test",
-    "description": "Runs top to bottom against a fresh `docker compose up`. Each run seeds a ledger, an identity, balances and transactions, chaining ids through collection variables, and asserts every response. See docs/run-and-test-guide.html.",
+    "description": "Newman API suite for Jblink. Runs top to bottom against a fresh `docker compose up`, or one API folder at a time via `./gradlew apiTest -PapiFolder=05` (see api-tests/README.md). Each run seeds a ledger, an identity, balances and transactions, chaining ids through collection variables. Requests named `NEG <status> [CODE] ...` are negative cases: the collection-level test script asserts their status, the error envelope and the error code from the name.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -148,6 +148,10 @@
     {
       "key": "new_tenant_id",
       "value": ""
+    },
+    {
+      "key": "unknown",
+      "value": "01a22565-59ce-718a-98dc-a5996f66ebba"
     }
   ],
   "event": [
@@ -156,7 +160,44 @@
       "script": {
         "type": "text/javascript",
         "exec": [
+          "// {{run}} keeps references and names unique; set here too so single-folder runs work.",
+          "if (!pm.collectionVariables.get('run')) pm.collectionVariables.set('run', String(Date.now()));",
           "if (!pm.collectionVariables.get('now')) pm.collectionVariables.set('now', new Date().toISOString().replace(/\\.\\d+Z$/, 'Z'));"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Shared checks for every request.",
+          "const maxMs = Number(pm.variables.get('max_ms') || 2000);",
+          "pm.test(`[shared] responds within ${maxMs} ms`, () => pm.expect(pm.response.responseTime).to.be.below(maxMs));",
+          "const reqPath = '/' + pm.request.url.path.join('/');",
+          "if (pm.response.text() && reqPath !== '/metrics') {",
+          "  pm.test('[shared] JSON content type', () => pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^application\\/([a-z.0-9-]+\\+)?json/));",
+          "}",
+          "// Negative cases: 'NEG <status> [ERROR_CODE] description'.",
+          "const neg = pm.info.requestName.match(/^NEG (\\d{3})(?: ([A-Z][A-Z0-9_]+))?/);",
+          "if (neg) {",
+          "  pm.test(`[shared] status is ${neg[1]}`, () => pm.response.to.have.status(Number(neg[1])));",
+          "  let body = null;",
+          "  try { body = pm.response.json(); } catch (e) { /* asserted below */ }",
+          "  pm.test('[shared] error envelope: error_detail {code, message, details}', () => {",
+          "    pm.expect(body, 'JSON object body').to.be.an('object');",
+          "    pm.expect(body.error_detail).to.be.an('object');",
+          "    pm.expect(body.error_detail.code).to.be.a('string').and.not.be.empty;",
+          "    pm.expect(body.error_detail.message).to.be.a('string');",
+          "    pm.expect(body.error_detail).to.have.property('details');",
+          "  });",
+          "  if (body && reqPath.startsWith('/hooks') && neg[1] !== '401') {",
+          "    pm.test('[shared] bare hook envelope (06 §1)', () => pm.expect(body).to.include.keys('code', 'message', 'details'));",
+          "  } else if (body) {",
+          "    pm.test(\"[shared] standard envelope has 'error' or 'errors'\", () => pm.expect(Object.keys(body)).to.include.oneOf(['error', 'errors']));",
+          "  }",
+          "  if (neg[2]) pm.test(`[shared] error code ${neg[2]}`, () => pm.expect(body && body.error_detail && body.error_detail.code).to.eql(neg[2]));",
+          "}"
         ]
       }
     }
@@ -173,7 +214,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('server running', () => pm.expect(pm.response.json()).to.eql('server running...'));"
                 ]
               }
@@ -207,7 +248,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
                 ]
               }
@@ -230,7 +271,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));",
+                  "}"
                 ]
               }
             }
@@ -252,8 +296,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('has paths', () => pm.expect(pm.response.json()).to.have.property('paths'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has paths', () => pm.expect(pm.response.json()).to.have.property('paths'));",
+                  "{",
+                  "  const doc = pm.response.json();",
+                  "  pm.test('OpenAPI 3.1', () => pm.expect(doc.openapi).to.match(/^3\\.1/));",
+                  "  pm.test('documents core paths', () => pm.expect(Object.keys(doc.paths)).to.include.members(['/ledgers', '/balances', '/transactions', '/identities']));",
+                  "}"
                 ]
               }
             }
@@ -275,7 +324,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('prometheus text', () => pm.expect(pm.response.text()).to.include('# HELP'));"
                 ]
               }
@@ -296,16 +345,13 @@
           }
         },
         {
-          "name": "No credential is rejected",
+          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
-                  "pm.test('AUTH_MISSING_API_KEY', () => pm.expect(pm.response.json().error_detail.code).to.eql('AUTH_MISSING_API_KEY'));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -313,6 +359,17 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/ledgers",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_METRICS_TOKEN_REQUIRED metrics without bearer token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/metrics",
             "auth": {
               "type": "noauth"
             }
@@ -331,7 +388,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const t = pm.response.json().find(x => x.name === 'default');",
                   "pm.test('default tenant exists (set JBLINK_SERVER_SECRET_KEY)', () => pm.expect(t).to.be.an('object'));",
                   "pm.collectionVariables.set('tenant_id', t.tenant_id);",
@@ -363,7 +420,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "}"
                 ]
               }
             }
@@ -372,6 +432,22 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/ledgers?limit=1"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND unknown route",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/no-such-route"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR non-numeric limit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers?limit=abc"
           }
         }
       ]
@@ -387,9 +463,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('ldg_ id', () => pm.expect(pm.response.json().ledger_id).to.match(/^ldg_/));",
-                  "pm.collectionVariables.set('ledger_id', pm.response.json().ledger_id);"
+                  "pm.collectionVariables.set('ledger_id', pm.response.json().ledger_id);",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('echoes name', () => pm.expect(b.name).to.eql('Seed Ledger ' + pm.collectionVariables.get('run')));",
+                  "  pm.test('echoes meta_data', () => pm.expect(b.meta_data).to.eql({ env: 'local', seed: true }));",
+                  "  pm.test('created_at is RFC 3339', () => pm.expect(new Date(b.created_at).toString()).to.not.eql('Invalid Date'));",
+                  "}"
                 ]
               }
             }
@@ -422,8 +504,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('same id', () => pm.expect(pm.response.json().ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same id', () => pm.expect(pm.response.json().ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));",
+                  "{",
+                  "  pm.test('has name and meta_data', () => pm.expect(pm.response.json()).to.include.keys('name', 'meta_data', 'created_at'));",
+                  "}"
                 ]
               }
             }
@@ -442,8 +527,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('renamed', () => pm.expect(pm.response.json().name).to.include('renamed'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('renamed', () => pm.expect(pm.response.json().name).to.include('renamed'));",
+                  "{",
+                  "  pm.test('same id', () => pm.expect(pm.response.json().ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));",
+                  "}"
                 ]
               }
             }
@@ -476,8 +564,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "{",
+                  "  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(10));",
+                  "  pm.test('rows are ledgers', () => pm.response.json().forEach(l => pm.expect(l.ledger_id).to.match(/^(ldg_|general_ledger_id$)/)));",
+                  "}"
                 ]
               }
             }
@@ -496,8 +588,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('one match', () => pm.expect(pm.response.json().total_count).to.eql(1));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('one match', () => pm.expect(pm.response.json().total_count).to.eql(1));",
+                  "{",
+                  "  pm.test('match is the seed ledger', () => pm.expect(pm.response.json().data[0].ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));",
+                  "}"
                 ]
               }
             }
@@ -521,6 +616,146 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR create ledger without name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meta_data\": {\n    \"seed\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_MALFORMED_REQUEST create ledger with malformed JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 LGR_NOT_FOUND get unknown ledger",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers/ldg_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 404 LGR_NOT_FOUND rename unknown ledger",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers/ldg_{{unknown}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ghost\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR rename to blank name",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers/{{ledger_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter with unknown operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"name\",\n      \"operator\": \"bogus\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -535,8 +770,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('identity_id', pm.response.json().identity_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('identity_id', pm.response.json().identity_id);",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));",
+                  "  pm.test('echoes fields', () => { pm.expect(b.identity_type).to.eql('individual'); pm.expect(b.first_name).to.eql('Jane'); pm.expect(b.email_address).to.eql('jane.doe@example.com'); });",
+                  "  pm.test('dob as RFC 3339', () => pm.expect(b.dob).to.eql('1990-05-01T00:00:00Z'));",
+                  "}"
                 ]
               }
             }
@@ -569,8 +810,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('identity_org_id', pm.response.json().identity_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('identity_org_id', pm.response.json().identity_id);",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));",
+                  "  pm.test('organization', () => { pm.expect(b.identity_type).to.eql('organization'); pm.expect(b.category).to.eql('merchant'); });",
+                  "}"
                 ]
               }
             }
@@ -603,8 +849,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('Jane', () => pm.expect(pm.response.json().first_name).to.eql('Jane'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Jane', () => pm.expect(pm.response.json().first_name).to.eql('Jane'));",
+                  "{",
+                  "  pm.test('same id', () => pm.expect(pm.response.json().identity_id).to.eql(pm.collectionVariables.get('identity_id')));",
+                  "}"
                 ]
               }
             }
@@ -623,7 +872,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Identity updated successfully'));"
                 ]
               }
@@ -657,7 +906,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('array of identities', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array'); a.forEach(i => pm.expect(i.identity_id).to.match(/^idt_/)); });",
+                  "}"
                 ]
               }
             }
@@ -676,7 +928,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('every row matches first_name=Jane', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array').that.is.not.empty; a.forEach(i => pm.expect(i.first_name).to.eql('Jane')); });",
+                  "  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(5));",
+                  "}"
                 ]
               }
             }
@@ -709,7 +965,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('tokenized_fields array', () => pm.expect(pm.response.json().tokenized_fields).to.be.an('array'));",
+                  "}"
                 ]
               }
             }
@@ -728,7 +987,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200 or 403', () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));"
+                  "// Tokenization needs a per-tenant key; docker compose ships without one.",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));",
+                  "} else {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "}"
                 ]
               }
             }
@@ -748,7 +1012,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200 or 403', () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));"
+                  "if (pm.response.code === 403) {",
+                  "  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));",
+                  "} else {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "}"
                 ]
               }
             }
@@ -781,7 +1049,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200 or 400', () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));"
+                  "// Only tokenized when the tokenize calls above succeeded.",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test('IDT_FIELD_NOT_TOKENIZED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_FIELD_NOT_TOKENIZED'));",
+                  "} else {",
+                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "  pm.test('plaintext back', () => pm.expect(JSON.stringify(pm.response.json())).to.include('jane.doe@example.com'));",
+                  "}"
                 ]
               }
             }
@@ -801,7 +1075,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('fields object', () => pm.expect(pm.response.json().fields).to.be.an('object'));",
+                  "}"
                 ]
               }
             }
@@ -815,6 +1092,126 @@
               }
             ],
             "url": "{{base_url}}/identities/{{identity_id}}/detokenize",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND get unknown identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/identities/idt_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND update unknown identity",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/identities/idt_{{unknown}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"+15550000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/identities/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND tokenized fields of unknown identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/identities/idt_{{unknown}}/tokenized-fields"
+          }
+        },
+        {
+          "name": "NEG 400 IDT_FIELD_NOT_TOKENIZABLE tokenize unknown field",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/identities/{{identity_id}}/tokenize/no_such_field"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR tokenize with no fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/identities/{{identity_id}}/tokenize",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND detokenize field of unknown identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/identities/idt_{{unknown}}/detokenize/email_address"
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND detokenize unknown identity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/identities/idt_{{unknown}}/detokenize",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fields\": []\n}",
@@ -839,8 +1236,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('bal_alice', pm.response.json().balance_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bal_alice', pm.response.json().balance_id);",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('bln_ id in seed ledger', () => { pm.expect(b.balance_id).to.match(/^bln_/); pm.expect(b.ledger_id).to.eql(pm.collectionVariables.get('ledger_id')); });",
+                  "  pm.test('starts at zero', () => ['balance', 'credit_balance', 'debit_balance', 'inflight_balance'].forEach(k => pm.expect(b[k]).to.eql(0)));",
+                  "  pm.test('currency and precision', () => { pm.expect(b.currency).to.eql('USD'); pm.expect(b.precision).to.eql(100); });",
+                  "}"
                 ]
               }
             }
@@ -873,8 +1276,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('bal_bob', pm.response.json().balance_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bal_bob', pm.response.json().balance_id);",
+                  "{",
+                  "  pm.test('bln_ id', () => pm.expect(pm.response.json().balance_id).to.match(/^bln_/));",
+                  "}"
                 ]
               }
             }
@@ -907,8 +1313,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('lineage on, FIFO', () => { pm.expect(b.track_fund_lineage).to.eql(true); pm.expect(b.allocation_strategy).to.eql('FIFO'); });",
+                  "  pm.test('linked identity', () => pm.expect(b.identity_id).to.eql(pm.collectionVariables.get('identity_id')));",
+                  "}"
                 ]
               }
             }
@@ -941,8 +1352,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('bal_cash', pm.response.json().balance_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bal_cash', pm.response.json().balance_id);",
+                  "{",
+                  "  pm.test('indicator echoed', () => pm.expect(pm.response.json().indicator).to.eql('@cash_' + pm.collectionVariables.get('run')));",
+                  "}"
                 ]
               }
             }
@@ -975,8 +1389,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('embeds ledger', () => pm.expect(pm.response.json().ledger).to.be.an('object'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('embeds ledger', () => pm.expect(pm.response.json().ledger).to.be.an('object'));",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('embedded ledger is the seed ledger', () => pm.expect(b.ledger.ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));",
+                  "  pm.test('queued totals present', () => pm.expect(b).to.include.keys('queued_debit_balance', 'queued_credit_balance'));",
+                  "}"
                 ]
               }
             }
@@ -995,7 +1414,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('same balance', () => pm.expect(pm.response.json().balance_id).to.eql(pm.collectionVariables.get('bal_cash')));"
                 ]
               }
@@ -1015,7 +1434,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Balance identity updated successfully'));",
+                  "}"
                 ]
               }
             }
@@ -1048,7 +1470,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('every row in seed ledger', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array').that.is.not.empty; a.forEach(x => pm.expect(x.ledger_id).to.eql(pm.collectionVariables.get('ledger_id'))); });",
+                  "}"
                 ]
               }
             }
@@ -1067,8 +1492,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('3 balances in seed ledger', () => pm.expect(pm.response.json().total_count).to.eql(3));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('3 balances in seed ledger', () => pm.expect(pm.response.json().total_count).to.eql(3));",
+                  "{",
+                  "  pm.test('sorted by created_at asc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort()); });",
+                  "}"
                 ]
               }
             }
@@ -1092,6 +1520,154 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 400 BAL_VALIDATION_ERROR create balance without ledger_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_BAD_REQUEST create balance in unknown ledger",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"ldg_{{unknown}}\",\n  \"currency\": \"USD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND get unknown balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/bln_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND unknown indicator",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@no_such_{{run}}/currency/USD"
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND link balance to unknown identity",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/{{bal_bob}}/identity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND link unknown balance to identity",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/bln_{{unknown}}/identity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter limit out of range",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"limit\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -1106,11 +1682,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "const b = pm.response.json();",
                   "pm.test('APPLIED', () => pm.expect(b.status).to.eql('APPLIED'));",
                   "pm.test('minor units', () => pm.expect(Number(b.precise_amount)).to.eql(100000));",
-                  "pm.collectionVariables.set('txn_fund', b.transaction_id);"
+                  "pm.collectionVariables.set('txn_fund', b.transaction_id);",
+                  "{",
+                  "  const b = pm.response.json();",
+                  "  pm.test('txn_ id', () => pm.expect(b.transaction_id).to.match(/^txn_/));",
+                  "  pm.test('destination is Alice', () => pm.expect(b.destination).to.eql(pm.collectionVariables.get('bal_alice')));",
+                  "  pm.test('hash present', () => pm.expect(b.hash).to.match(/^[0-9a-f]{64}$/));",
+                  "}"
                 ]
               }
             }
@@ -1143,7 +1725,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('Idempotent-Replayed header', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));",
                   "pm.test('same txn', () => pm.expect(pm.response.json().transaction_id).to.eql(pm.collectionVariables.get('txn_fund')));"
                 ]
@@ -1178,9 +1760,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));",
-                  "pm.collectionVariables.set('txn_queued', pm.response.json().transaction_id);"
+                  "pm.collectionVariables.set('txn_queued', pm.response.json().transaction_id);",
+                  "{",
+                  "  pm.test('amount in minor units', () => pm.expect(pm.response.json().precise_amount).to.eql(10000));",
+                  "}"
                 ]
               }
             }
@@ -1251,8 +1836,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('would apply', () => pm.expect(pm.response.json().would_apply).to.eql(true));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('would apply', () => pm.expect(pm.response.json().would_apply).to.eql(true));",
+                  "{",
+                  "  pm.test('nothing persisted: dry_run flag', () => pm.expect(pm.response.json().dry_run).to.eql(true));",
+                  "  pm.test('source resulting balance = current - 5000', () => { const s = pm.response.json().balances.find(x => x.role === 'source'); pm.expect(s.resulting_balance).to.eql(s.current_balance - 5000); });",
+                  "}"
                 ]
               }
             }
@@ -1285,8 +1874,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.test('two legs', () => pm.expect(pm.response.json().destinations.length).to.eql(2));"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('two legs', () => pm.expect(pm.response.json().destinations.length).to.eql(2));",
+                  "{",
+                  "  pm.test('each leg has its own txn and echoes its distribution', () => { const d = pm.response.json().destinations; pm.expect(d.map(x => x.distribution)).to.eql(['60%', 'left']); d.forEach(x => pm.expect(x.transaction_id).to.match(/^txn_/)); });",
+                  "}"
                 ]
               }
             }
@@ -1312,16 +1904,13 @@
           }
         },
         {
-          "name": "Overdraft is rejected (sync)",
+          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS overdraft is rejected (sync)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
-                  "pm.test('TXN_INSUFFICIENT_FUNDS', () => pm.expect(pm.response.json().error_detail.code).to.eql('TXN_INSUFFICIENT_FUNDS'));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -1354,8 +1943,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.test('SCHEDULED', () => pm.expect(pm.response.json().status).to.eql('SCHEDULED'));"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('SCHEDULED', () => pm.expect(pm.response.json().status).to.eql('SCHEDULED'));",
+                  "{",
+                  "  pm.test('scheduled_for echoed', () => pm.expect(pm.response.json().scheduled_for).to.match(/^2030-01-01T00:00:00/));",
+                  "}"
                 ]
               }
             }
@@ -1379,6 +1971,138 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 400 TXN_INVALID_AMOUNT empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_INVALID_AMOUNT negative amount",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": -5.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-negative-{{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_VALIDATION_ERROR missing reference",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_VALIDATION_ERROR currency mismatch with balance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"EUR\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-eur-{{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 409 TXN_IDEMPOTENCY_MISMATCH reused reference with a different body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 2000.0,\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"seed-fund-{{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_MALFORMED_REQUEST malformed JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\": 1,",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -1393,7 +2117,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('same txn, APPLIED', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_fund')); pm.expect(b.status).to.eql('APPLIED'); });",
+                  "}"
                 ]
               }
             }
@@ -1412,7 +2139,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('same txn', () => pm.expect(pm.response.json().transaction_id).to.eql(pm.collectionVariables.get('txn_fund')));",
+                  "}"
                 ]
               }
             }
@@ -1431,7 +2161,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('every row APPLIED USD, limit 10', () => { const a = pm.response.json(); pm.expect(a.length).to.be.at.most(10); a.forEach(t => { pm.expect(t.status).to.eql('APPLIED'); pm.expect(t.currency).to.eql('USD'); }); });",
+                  "}"
                 ]
               }
             }
@@ -1450,7 +2183,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('every row touches Alice and is APPLIED/INFLIGHT', () => { const a = pm.response.json().data; const id = pm.collectionVariables.get('bal_alice'); pm.expect(a).to.not.be.empty; a.forEach(t => { pm.expect([t.source, t.destination]).to.include(id); pm.expect(['APPLIED', 'INFLIGHT']).to.include(t.status); }); });",
+                  "  pm.test('sorted by created_at desc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "}"
                 ]
               }
             }
@@ -1483,7 +2220,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('every row has channel=seed', () => { const a = pm.response.json(); const rows = Array.isArray(a) ? a : a.data; pm.expect(rows).to.not.be.empty; rows.forEach(t => pm.expect(t.meta_data.channel).to.eql('seed')); });",
+                  "}"
                 ]
               }
             }
@@ -1516,8 +2256,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('threshold echoed', () => pm.expect(pm.response.json().threshold).to.eql('5m0s'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('threshold echoed', () => pm.expect(pm.response.json().threshold).to.eql('5m0s'));",
+                  "{",
+                  "  pm.test('recovered count', () => pm.expect(pm.response.json().recovered).to.be.a('number'));",
+                  "}"
                 ]
               }
             }
@@ -1526,6 +2269,52 @@
             "method": "POST",
             "header": [],
             "url": "{{base_url}}/transactions/recover?threshold=5m"
+          }
+        },
+        {
+          "name": "NEG 404 TXN_NOT_FOUND get unknown transaction",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/transactions/txn_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 404 TXN_NOT_FOUND unknown reference",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/transactions/reference/no-such-ref-{{run}}"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR recover with unparseable threshold",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/transactions/recover?threshold=banana"
           }
         }
       ]
@@ -1541,7 +2330,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));",
                   "pm.collectionVariables.set('hold_1', pm.response.json().transaction_id);"
                 ]
@@ -1576,7 +2365,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('child of hold 1, APPLIED 5000', () => { const b = pm.response.json(); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('hold_1')); pm.expect(b.status).to.eql('APPLIED'); pm.expect(b.precise_amount).to.eql(5000); });",
+                  "}"
                 ]
               }
             }
@@ -1609,8 +2401,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('VOID', () => pm.expect(pm.response.json().status).to.eql('VOID'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('VOID', () => pm.expect(pm.response.json().status).to.eql('VOID'));",
+                  "{",
+                  "  pm.test('voids the remaining 15000', () => pm.expect(pm.response.json().precise_amount).to.eql(15000));",
+                  "}"
                 ]
               }
             }
@@ -1643,8 +2438,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('hold_2', pm.response.json().transaction_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('hold_2', pm.response.json().transaction_id);",
+                  "{",
+                  "  pm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));",
+                  "}"
                 ]
               }
             }
@@ -1677,8 +2475,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('hold_3', pm.response.json().transaction_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('hold_3', pm.response.json().transaction_id);",
+                  "{",
+                  "  pm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));",
+                  "}"
                 ]
               }
             }
@@ -1711,8 +2512,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('1 succeeded', () => pm.expect(pm.response.json().succeeded).to.eql(1));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 succeeded', () => pm.expect(pm.response.json().succeeded).to.eql(1));",
+                  "{",
+                  "  pm.test('none failed', () => pm.expect(pm.response.json().failed).to.eql(0));",
+                  "}"
                 ]
               }
             }
@@ -1745,8 +2549,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('1 succeeded', () => pm.expect(pm.response.json().succeeded).to.eql(1));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('1 succeeded', () => pm.expect(pm.response.json().succeeded).to.eql(1));",
+                  "{",
+                  "  pm.test('none failed', () => pm.expect(pm.response.json().failed).to.eql(0));",
+                  "}"
                 ]
               }
             }
@@ -1770,6 +2577,150 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 400 TXN_INVALID_STATUS_ACTION unsupported status action",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/{{hold_1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"refund\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TXN_NOT_FOUND commit unknown hold",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/txn_{{unknown}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"commit\",\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 409 TXN_ALREADY_VOIDED commit a voided hold",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/{{hold_1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"commit\",\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_BULK_EMPTY bulk commit with no transactions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/bulk/commit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_BULK_EMPTY bulk void with no ids",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/bulk/void",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transaction_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Bulk commit unknown hold reports a per-item failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/bulk/commit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactions\": [\n    {\n      \"transaction_id\": \"txn_{{unknown}}\"\n    }\n  ],\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('0 succeeded, 1 failed', () => { const b = pm.response.json(); pm.expect(b.succeeded).to.eql(0); pm.expect(b.failed).to.eql(1); pm.expect(b.results[0].status).to.eql('failed'); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1784,9 +2735,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('2 txns', () => pm.expect(pm.response.json().transaction_count).to.eql(2));",
-                  "pm.collectionVariables.set('batch_id', pm.response.json().batch_id);"
+                  "pm.collectionVariables.set('batch_id', pm.response.json().batch_id);",
+                  "{",
+                  "  pm.test('applied, bulk_ id', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('applied'); pm.expect(b.batch_id).to.match(/^bulk_/); });",
+                  "}"
                 ]
               }
             }
@@ -1819,7 +2773,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 202', () => pm.expect(pm.response.code).to.be.oneOf([202]));"
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "{",
+                  "  pm.test('processing, bulk_ id', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('processing'); pm.expect(b.batch_id).to.match(/^bulk_/); });",
+                  "}"
                 ]
               }
             }
@@ -1852,8 +2809,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('txn_refundable', pm.response.json().transaction_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('txn_refundable', pm.response.json().transaction_id);",
+                  "{",
+                  "  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
+                  "}"
                 ]
               }
             }
@@ -1886,8 +2846,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.test('reference <id>_refund', () => pm.expect(pm.response.json().reference).to.eql(pm.collectionVariables.get('txn_refundable') + '_refund'));"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('reference <id>_refund', () => pm.expect(pm.response.json().reference).to.eql(pm.collectionVariables.get('txn_refundable') + '_refund'));",
+                  "{",
+                  "  pm.test('reverses the legs', () => { const b = pm.response.json(); pm.expect(b.source).to.eql(pm.collectionVariables.get('bal_bob')); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('txn_refundable')); pm.expect(b.precise_amount).to.eql(2500); });",
+                  "}"
                 ]
               }
             }
@@ -1913,15 +2876,13 @@
           }
         },
         {
-          "name": "Refund again is refused",
+          "name": "NEG 409 TXN_ALREADY_REFUNDED refund again is refused",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -1934,6 +2895,50 @@
               }
             ],
             "url": "{{base_url}}/refund-transaction/{{txn_refundable}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_BULK_EMPTY bulk with no transactions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TXN_NOT_FOUND refund unknown transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/refund-transaction/txn_{{unknown}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"skip_queue\": true\n}",
@@ -1958,7 +2963,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "{",
+                  "  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
+                  "}"
                 ]
               }
             }
@@ -1991,7 +2999,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.collectionVariables.set('txn_lineage_out', pm.response.json().transaction_id);"
                 ]
               }
@@ -2025,7 +3033,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('stripe provider: 30000 in, 12000 spent, 18000 left', () => { const b = pm.response.json(); const p = b.providers.find(x => x.provider === 'stripe'); pm.expect(p.amount).to.eql(30000); pm.expect(p.spent).to.eql(12000); pm.expect(p.available).to.eql(18000); pm.expect(b.total_with_lineage).to.eql(18000); });",
+                  "}"
                 ]
               }
             }
@@ -2044,7 +3055,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('allocated to stripe', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_lineage_out')); pm.expect(b.fund_allocation).to.deep.include({ amount: 12000, provider: 'stripe' }); });",
+                  "}"
                 ]
               }
             }
@@ -2053,6 +3067,22 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/transactions/{{txn_lineage_out}}/lineage"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND lineage of unknown balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/bln_{{unknown}}/lineage"
+          }
+        },
+        {
+          "name": "NEG 404 TXN_NOT_FOUND lineage of unknown transaction",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/transactions/txn_{{unknown}}/lineage"
           }
         }
       ]
@@ -2068,8 +3098,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('Alice has money', () => pm.expect(Number(pm.response.json().balance)).to.be.above(0));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Alice has money', () => pm.expect(Number(pm.response.json().balance)).to.be.above(0));",
+                  "{",
+                  "  pm.test('balance = credit - debit', () => { const b = pm.response.json(); pm.expect(b.balance).to.eql(b.credit_balance - b.debit_balance); });",
+                  "}"
                 ]
               }
             }
@@ -2088,7 +3121,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('historic balance for Alice', () => { const b = pm.response.json(); pm.expect(b.balance.balance_id).to.eql(pm.collectionVariables.get('bal_alice')); pm.expect(b.from_source).to.eql(false); });",
+                  "}"
                 ]
               }
             },
@@ -2116,7 +3152,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('from_source', () => pm.expect(pm.response.json().from_source).to.eql(true));",
+                  "}"
                 ]
               }
             }
@@ -2135,7 +3174,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.include('Snapshotting'));",
+                  "}"
                 ]
               }
             }
@@ -2144,6 +3186,30 @@
             "method": "POST",
             "header": [],
             "url": "{{base_url}}/balances-snapshots?batch_size=500"
+          }
+        },
+        {
+          "name": "NEG 400 BAL_INVALID_TIMESTAMP non-ISO timestamp",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{bal_alice}}/at?timestamp=yesterday"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND history of unknown balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/bln_{{unknown}}/at?timestamp={{now}}"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR snapshots with negative batch_size",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/balances-snapshots?batch_size=-1"
           }
         }
       ]
@@ -2159,8 +3225,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('monitor_id', pm.response.json().monitor_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('monitor_id', pm.response.json().monitor_id);",
+                  "{",
+                  "  pm.test('mon_ id, precise value', () => { const b = pm.response.json(); pm.expect(b.monitor_id).to.match(/^mon_/); pm.expect(b.condition.precise_value).to.eql(500000); });",
+                  "}"
                 ]
               }
             }
@@ -2193,7 +3262,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('same monitor', () => pm.expect(pm.response.json().monitor_id).to.eql(pm.collectionVariables.get('monitor_id')));",
+                  "}"
                 ]
               }
             }
@@ -2212,7 +3284,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('includes seed monitor', () => pm.expect(pm.response.json().map(m => m.monitor_id)).to.include(pm.collectionVariables.get('monitor_id')));",
+                  "}"
                 ]
               }
             }
@@ -2231,7 +3306,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('only Alice', () => pm.response.json().forEach(m => pm.expect(m.balance_id).to.eql(pm.collectionVariables.get('bal_alice'))));",
+                  "}"
                 ]
               }
             }
@@ -2250,7 +3328,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('BalanceMonitor updated successfully'));",
+                  "}"
                 ]
               }
             }
@@ -2274,6 +3355,100 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR create monitor with empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balance-monitors",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR create monitor with unknown operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balance-monitors",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"balance_id\": \"{{bal_alice}}\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \"~\",\n    \"value\": 1,\n    \"precision\": 100\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 BAL_MONITOR_NOT_FOUND get unknown monitor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balance-monitors/mon_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_MONITOR_NOT_FOUND update unknown monitor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balance-monitors/mon_{{unknown}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"ghost\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Monitors for unknown balance is empty",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balance-monitors/balances/bln_{{unknown}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('empty array', () => pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2288,8 +3463,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.collectionVariables.set('acct_no', pm.response.json().account_number);"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('acct_no', pm.response.json().account_number);",
+                  "{",
+                  "  pm.test('10-digit account number', () => pm.expect(pm.response.json().account_number).to.match(/^\\d{10}$/));",
+                  "}"
                 ]
               }
             }
@@ -2308,8 +3486,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('account_id', pm.response.json().account_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('account_id', pm.response.json().account_id);",
+                  "{",
+                  "  pm.test('acc_ id with a new balance', () => { const b = pm.response.json(); pm.expect(b.account_id).to.match(/^acc_/); pm.expect(b.balance_id).to.match(/^bln_/); pm.expect(b.number).to.eql(pm.collectionVariables.get('acct_no')); });",
+                  "}"
                 ]
               }
             }
@@ -2342,7 +3523,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "{",
+                  "  pm.test('reuses Bob\\'s balance', () => pm.expect(pm.response.json().balance_id).to.eql(pm.collectionVariables.get('bal_bob')));",
+                  "}"
                 ]
               }
             }
@@ -2375,8 +3559,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('balance embedded', () => pm.expect(pm.response.json().balance).to.be.an('object'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('balance embedded', () => pm.expect(pm.response.json().balance).to.be.an('object'));",
+                  "{",
+                  "  pm.test('identity and ledger embedded', () => { const b = pm.response.json(); pm.expect(b.identity).to.be.an('object'); pm.expect(b.ledger).to.be.an('object'); });",
+                  "}"
                 ]
               }
             }
@@ -2395,7 +3582,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(10));",
+                  "}"
                 ]
               }
             }
@@ -2414,7 +3604,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('every row in seed ledger', () => { const b = pm.response.json(); pm.expect(b.total_count).to.be.at.least(2); b.data.forEach(a => pm.expect(a.ledger_id).to.eql(pm.collectionVariables.get('ledger_id'))); });",
+                  "}"
                 ]
               }
             }
@@ -2438,6 +3631,80 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR create account with empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/accounts",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 IDT_NOT_FOUND create account for unknown identity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/accounts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"idt_{{unknown}}\",\n  \"currency\": \"USD\",\n  \"number\": \"1{{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 ACC_NOT_FOUND get unknown account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/accounts/acc_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/accounts/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -2452,8 +3719,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('merged', () => pm.expect(pm.response.json().meta_data.owner).to.eql('alice'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('merged', () => pm.expect(pm.response.json().meta_data.owner).to.eql('alice'));",
+                  "{",
+                  "  pm.test('new keys added', () => pm.expect(pm.response.json().meta_data).to.include({ tier: 'gold', kyc: 'passed' }));",
+                  "}"
                 ]
               }
             }
@@ -2486,7 +3756,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ note: 'seeded', channel: 'seed' }));",
+                  "}"
                 ]
               }
             }
@@ -2519,7 +3792,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ region: 'us', env: 'local' }));",
+                  "}"
                 ]
               }
             }
@@ -2552,7 +3828,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ segment: 'retail', customer_tier: 'gold' }));",
+                  "}"
                 ]
               }
             }
@@ -2576,12 +3855,142 @@
               }
             }
           }
+        },
+        {
+          "name": "NEG 404 META_ENTITY_NOT_FOUND metadata on unknown balance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bln_{{unknown}}/metadata",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meta_data\": {\n    \"a\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 META_UNSUPPORTED_ENTITY metadata on unsupported id prefix",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/zzz_{{unknown}}/metadata",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meta_data\": {\n    \"a\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_MALFORMED_REQUEST metadata without meta_data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/{{bal_alice}}/metadata",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
     {
       "name": "14 API keys & scopes",
       "item": [
+        {
+          "name": "NEG 401 AUTH_INVALID_API_KEY wrong master key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers?limit=1",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-Jblink-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "mk_{{tenant_id}}_wrong-secret",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_MISSING_API_KEY list balances without credential",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_MISSING_API_KEY record without credential",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-noauth-{{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
         {
           "name": "Create read-only key",
           "event": [
@@ -2590,11 +3999,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "const k = pm.response.json();",
                   "pm.test('plaintext key returned once', () => pm.expect(k.key).to.be.a('string'));",
                   "pm.collectionVariables.set('api_key', k.key);",
-                  "pm.collectionVariables.set('api_key_id', k.api_key_id);"
+                  "pm.collectionVariables.set('api_key_id', k.api_key_id);",
+                  "{",
+                  "  pm.test('scopes echoed, not revoked', () => pm.expect(pm.response.json().scopes).to.eql(['ledgers:read', 'balances:read']));",
+                  "  pm.test('api_key_ id', () => pm.expect(pm.response.json().api_key_id).to.match(/^api_key_/));",
+                  "}"
                 ]
               }
             }
@@ -2627,7 +4040,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -2659,16 +4072,13 @@
           }
         },
         {
-          "name": "Write with key: forbidden",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS read-only key cannot write",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
-                  "pm.test('AUTH_INSUFFICIENT_PERMISSIONS', () => pm.expect(pm.response.json().error_detail.code).to.eql('AUTH_INSUFFICIENT_PERMISSIONS'));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -2713,15 +4123,13 @@
           }
         },
         {
-          "name": "Key without api-keys scope cannot mint keys",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS key without api-keys scope cannot mint keys",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -2773,7 +4181,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('no plaintext keys in listing', () => pm.response.json().forEach(k => pm.expect(k).to.not.have.property('key')));",
+                  "  pm.test('includes seed key', () => pm.expect(pm.response.json().map(k => k.api_key_id)).to.include(pm.collectionVariables.get('api_key_id')));",
+                  "}"
                 ]
               }
             }
@@ -2782,6 +4194,50 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/api-keys?owner=seed-user"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR create key with empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api-keys",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 APIKEY_INVALID create key with unknown scope",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api-keys",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"nope:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]
@@ -2797,8 +4253,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('hook_id', pm.response.json().id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('hook_id', pm.response.json().id);",
+                  "{",
+                  "  pm.test('hook_ id, inactive', () => { const b = pm.response.json(); pm.expect(b.id).to.match(/^hook_/); pm.expect(b.active).to.eql(false); });",
+                  "}"
                 ]
               }
             }
@@ -2831,7 +4290,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('same hook', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('hook_id')));",
+                  "}"
                 ]
               }
             }
@@ -2850,7 +4312,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('updated fields', () => { const b = pm.response.json(); pm.expect(b.type).to.eql('POST_TRANSACTION'); pm.expect(b.timeout).to.eql(15); pm.expect(b.retry_count).to.eql(2); });",
+                  "}"
                 ]
               }
             }
@@ -2883,7 +4348,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('only POST_TRANSACTION', () => pm.response.json().forEach(h => pm.expect(h.type).to.eql('POST_TRANSACTION')));",
+                  "}"
                 ]
               }
             }
@@ -2892,6 +4360,102 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/hooks?type=POST_TRANSACTION"
+          }
+        },
+        {
+          "name": "NEG 400 HOOK_INVALID create hook without name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/hooks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 HOOK_INVALID create hook with relative url",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/hooks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"url\": \"not-a-url\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 HOOK_INVALID create hook with unreadable body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/hooks",
+            "body": {
+              "mode": "raw",
+              "raw": "garbage",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 HOOK_NOT_FOUND get unknown hook",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/hooks/hook_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 404 HOOK_NOT_FOUND update unknown hook",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/hooks/hook_{{unknown}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ghost\",\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ],
@@ -2908,8 +4472,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
-                  "pm.collectionVariables.set('rule_id', pm.response.json().rule_id);"
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('rule_id', pm.response.json().rule_id);",
+                  "{",
+                  "  pm.test('rule_ id, 2 criteria', () => { const b = pm.response.json(); pm.expect(b.rule_id).to.match(/^rule_/); pm.expect(b.criteria).to.have.length(2); });",
+                  "}"
                 ]
               }
             }
@@ -2942,7 +4509,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('drift now 0', () => pm.expect(pm.response.json().criteria[0].allowable_drift).to.eql(0));",
+                  "}"
                 ]
               }
             }
@@ -2975,9 +4545,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('3 records', () => pm.expect(pm.response.json().record_count).to.eql(3));",
-                  "pm.collectionVariables.set('upload_id', pm.response.json().upload_id);"
+                  "pm.collectionVariables.set('upload_id', pm.response.json().upload_id);",
+                  "{",
+                  "  pm.test('upload_ id', () => pm.expect(pm.response.json().upload_id).to.match(/^upload_/));",
+                  "}"
                 ]
               }
             }
@@ -3012,8 +4585,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.collectionVariables.set('recon_id', pm.response.json().reconciliation_id);"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('recon_id', pm.response.json().reconciliation_id);",
+                  "{",
+                  "  pm.test('recon_ id', () => pm.expect(pm.response.json().reconciliation_id).to.match(/^recon_/));",
+                  "}"
                 ]
               }
             }
@@ -3046,8 +4622,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.collectionVariables.set('recon_instant_id', pm.response.json().reconciliation_id);"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('recon_instant_id', pm.response.json().reconciliation_id);",
+                  "{",
+                  "  pm.test('recon_ id', () => pm.expect(pm.response.json().reconciliation_id).to.match(/^recon_/));",
+                  "}"
                 ]
               }
             }
@@ -3080,7 +4659,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('completed with 1 match', () => { const r = pm.response.json(); pm.expect(r.status).to.eql('completed'); pm.expect(r.matched_transactions).to.eql(1); });"
                 ]
               }
@@ -3109,7 +4688,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('statement rows do not match seed refs', () => { const b = pm.response.json(); pm.expect(b.upload_id).to.eql(pm.collectionVariables.get('upload_id')); pm.expect(b.matched_transactions + b.unmatched_transactions).to.eql(3); });",
+                  "}"
                 ]
               }
             }
@@ -3118,6 +4700,155 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/reconciliation/{{recon_id}}"
+          }
+        },
+        {
+          "name": "NEG 400 RECON_RULE_INVALID create rule without name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reconciliation/matching-rules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"criteria\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 RECON_RULE_NOT_FOUND update unknown rule",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reconciliation/matching-rules/rule_{{unknown}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ghost\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 RECON_UPLOAD_FAILED JSON upload without url",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reconciliation/upload",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"bank\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 RECON_UPLOAD_HOST_NOT_ALLOWED form upload from a private host",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/reconciliation/upload",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "url",
+                  "value": "http://127.0.0.1:1/statement.csv",
+                  "type": "text"
+                },
+                {
+                  "key": "source",
+                  "value": "bank",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "NEG 400 RECON_UPLOAD_FAILED upload with no file or url",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/reconciliation/upload"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_MALFORMED_REQUEST start without upload_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reconciliation/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"strategy\": \"one_to_one\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 RECON_EXTERNAL_TXNS_REQUIRED instant start without transactions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reconciliation/start-instant",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"strategy\": \"one_to_one\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 RECON_NOT_FOUND get unknown reconciliation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/reconciliation/recon_{{unknown}}"
           }
         }
       ]
@@ -3133,7 +4864,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201 or 503', () => pm.expect(pm.response.code).to.be.oneOf([201, 503]));"
+                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
+                  "if (pm.response.code === 503) {",
+                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
+                  "  return;",
+                  "}",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('hits array', () => pm.expect(pm.response.json().hits).to.be.an('array'));"
                 ]
               }
             }
@@ -3166,7 +4903,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200 or 503', () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));"
+                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
+                  "if (pm.response.code === 503) {",
+                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
+                  "  return;",
+                  "}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('one result per search', () => pm.expect(pm.response.json().results).to.have.length(2));"
                 ]
               }
             }
@@ -3199,7 +4942,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 202 or 409 or 503', () => pm.expect(pm.response.code).to.be.oneOf([202, 409, 503]));"
+                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
+                  "if (pm.response.code === 503) {",
+                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
+                  "  return;",
+                  "}",
+                  "pm.test('202 started or 409 already running', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));"
                 ]
               }
             }
@@ -3232,7 +4980,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200 or 404 or 503', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 503]));"
+                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
+                  "if (pm.response.code === 503) {",
+                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
+                  "  return;",
+                  "}",
+                  "pm.test('200 progress or 404 never run', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));"
                 ]
               }
             }
@@ -3241,6 +4994,114 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/search/reindex"
+          }
+        },
+        {
+          "name": "Search unknown collection is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.",
+                  "const code = pm.response.json().error_detail.code;",
+                  "if (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));",
+                  "else pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/search/no_such_collection",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"q\": \"x\",\n  \"query_by\": \"name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Search without query_by is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.",
+                  "const code = pm.response.json().error_detail.code;",
+                  "if (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));",
+                  "else pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/search/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"q\": \"seed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Multi-search with no searches is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.",
+                  "const code = pm.response.json().error_detail.code;",
+                  "if (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));",
+                  "else pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/multi-search",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"searches\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ],
@@ -3257,9 +5118,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));",
-                  "pm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);"
+                  "pm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);",
+                  "{",
+                  "  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));",
+                  "}"
                 ]
               }
             }
@@ -3299,7 +5163,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('includes new tenant', () => pm.expect(pm.response.json().map(t => t.tenant_id)).to.include(pm.collectionVariables.get('new_tenant_id')));",
+                  "}"
                 ]
               }
             }
@@ -3326,7 +5193,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('secret stored, not shown', () => pm.expect(pm.response.json().webhook_secret_set).to.eql(true));"
                 ]
               }
@@ -3354,7 +5221,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('SUSPENDED', () => pm.expect(pm.response.json().status).to.eql('SUSPENDED'));"
                 ]
               }
@@ -3395,7 +5262,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('new master key for tenant', () => pm.expect(pm.response.json().master_key).to.match(new RegExp('^mk_' + pm.collectionVariables.get('new_tenant_id') + '_')));",
+                  "}"
                 ]
               }
             }
@@ -3422,8 +5292,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test('verified flag', () => pm.expect(pm.response.json()).to.have.property('verified'));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('verified flag', () => pm.expect(pm.response.json()).to.have.property('verified'));",
+                  "{",
+                  "  pm.test('every tenant verified', () => { const b = pm.response.json(); pm.expect(b.verified).to.eql(true); b.tenants.forEach(t => pm.expect(t.verified, t.tenant_id).to.eql(true)); });",
+                  "}"
                 ]
               }
             }
@@ -3443,15 +5316,13 @@
           }
         },
         {
-          "name": "Tenant key on /admin is refused",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -3469,7 +5340,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
+                  "}"
                 ]
               }
             }
@@ -3496,7 +5370,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
+                  "}"
                 ]
               }
             }
@@ -3510,6 +5387,160 @@
               }
             ],
             "url": "{{base_url}}/backup-s3",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_MISSING_API_KEY admin without credential",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/admin/tenants",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "wrong-platform-key"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS verify-chain with tenant key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/admin/verify-chain"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR create tenant without name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR set unknown tenant status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants/{{new_tenant_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELETED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TENANT_NOT_FOUND get unknown tenant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants/tnt_{{unknown}}",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TENANT_NOT_FOUND patch unknown tenant",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants/tnt_{{unknown}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants/tnt_{{unknown}}/rotate-master-key",
             "auth": {
               "type": "noauth"
             }
@@ -3528,11 +5559,22 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('BalanceMonitor deleted successfully'));",
+                  "}"
                 ]
               }
             }
           ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/balance-monitors/{{monitor_id}}"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_MONITOR_NOT_FOUND delete monitor again",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -3547,11 +5589,22 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('hook deleted successfully'));",
+                  "}"
                 ]
               }
             }
           ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/hooks/{{hook_id}}"
+          }
+        },
+        {
+          "name": "NEG 404 HOOK_NOT_FOUND delete hook again",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -3566,7 +5619,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "{",
+                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Matching rule deleted successfully'));",
+                  "}"
                 ]
               }
             }
@@ -3578,15 +5634,21 @@
           }
         },
         {
-          "name": "Delete identity in use is refused",
+          "name": "NEG 404 RECON_RULE_NOT_FOUND delete rule again",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/reconciliation/matching-rules/{{rule_id}}"
+          }
+        },
+        {
+          "name": "NEG 409 GEN_CONFLICT delete identity in use is refused",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));"
-                ]
+                "exec": []
               }
             }
           ],
@@ -3597,6 +5659,14 @@
           }
         },
         {
+          "name": "NEG 404 IDT_NOT_FOUND delete unknown identity",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/identities/idt_{{unknown}}"
+          }
+        },
+        {
           "name": "Revoke API key",
           "event": [
             {
@@ -3604,7 +5674,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
@@ -3616,15 +5686,40 @@
           }
         },
         {
-          "name": "Revoked key is rejected",
+          "name": "Revoke again is idempotent",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api-keys/{{api_key_id}}?owner=seed-user"
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));"
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
                 ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NEG 404 APIKEY_NOT_FOUND revoke with another owner",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api-keys/{{api_key_id}}?owner=someone-else"
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_INVALID_API_KEY revoked key is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
               }
             }
           ],

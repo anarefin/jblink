@@ -152,7 +152,7 @@
   <p>A step-by-step guide to starting the Java/Spring Boot ledger on your laptop (fully in Docker, or with a local JDK), seeding it
   with realistic data from the bundled Postman collection, and calling each endpoint by hand.</p>
   <div class="stats">
-    <div class="stat"><b>117</b>requests in the collection</div>
+    <div class="stat"><b>213</b>requests in the collection (98 negative)</div>
     <div class="stat"><b>20</b>API areas</div>
     <div class="stat"><b>port 5001</b></div>
     <div class="stat">Verified with Newman against a fresh <code>docker compose up</code></div>
@@ -302,7 +302,7 @@ data set, chains every id into collection variables, and asserts each response. 
 references and names, so you can run it again and again against the same database.</p>
 <div class="tablewrap"><table>
   <tr><th>File</th><th>What</th></tr>
-  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 20 folders, 117 requests</td></tr>
+  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 20 folders, 213 requests, 98 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
   <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code>, <code>platform_key</code>, <code>default_secret</code>, <code>metrics_token</code></td></tr>
   <tr><td><a href="postman/recon-statement.csv">docs/postman/recon-statement.csv</a></td><td>Bank statement used by the reconciliation upload</td></tr>
 </table></div>
@@ -325,16 +325,18 @@ references and names, so you can run it again and again against the same databas
   </ol>
 </div>
 <div class="tabpanel card" id="tab-newman" hidden>
-<pre><code>npx -y newman@6.2.1 run docs/postman/jblink.postman_collection.json \
-  -e docs/postman/jblink-local.postman_environment.json \
-  --working-dir docs/postman
+<pre><code>./gradlew apiTestStack apiTest              # start docker compose, run every folder
+./gradlew apiTest -PapiFolder=05            # one area, plus the folders it depends on
+./gradlew apiTest -PapiFolder=07,15         # several areas
+./gradlew apiTestStack apiTest -PapiSearch  # with Typesense, so folder 17 searches for real
 
-# one area only (01 Bootstrap is needed first for the master key):
-npx -y newman@6.2.1 run docs/postman/jblink.postman_collection.json \
-  -e docs/postman/jblink-local.postman_environment.json --working-dir docs/postman \
-  --folder "00 Health & public" --folder "01 Bootstrap: default tenant & master key" --folder "05 Transactions"</code></pre>
-<p>Expected summary on a default stack: <strong>117 requests, 162 assertions, 0 failed</strong> in about 10–15 s. Search
-returns 503 unless the <code>search</code> profile is on, and the assertions accept that.</p>
+# without Gradle
+cd api-tests &amp;&amp; npm ci &amp;&amp; node run.mjs --folder 05</code></pre>
+<p>Expected summary on a default stack: <strong>213 requests, 1080 assertions, 0 failed</strong> in about 20 s. Reports land in
+<code>build/reports/newman/</code> (HTML and JUnit). Requests named <code>NEG &lt;status&gt; [CODE] …</code> are negative cases; the
+collection-level script asserts their status, error envelope and code. Search is strict both ways: 503
+<code>SRCH_FAILED</code> without Typesense, real results with it. Details, the 401 rate-limit budget and how to add cases:
+<a href="../api-tests/README.md">api-tests/README.md</a>.</p>
 </div>
 
 <h2 id="seeddata"><span class="step">8</span>What the run seeds</h2>

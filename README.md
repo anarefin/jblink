@@ -9,6 +9,15 @@ and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 Step-by-step guide with a seeding Postman collection for every endpoint:
 [`docs/run-and-test-guide.html`](docs/run-and-test-guide.html) (collection in [`docs/postman/`](docs/postman/)).
 
+API tests (Newman, happy path plus negative cases for every endpoint), see [`api-tests/`](api-tests/README.md):
+
+```sh
+./gradlew apiTestStack apiTest           # start docker compose, run every folder
+./gradlew apiTest -PapiFolder=07         # one API folder (+ the folders it depends on)
+```
+
+Reports: `build/reports/newman/` (HTML and JUnit).
+
 Prerequisites: Docker with Compose v2. No local JDK is needed, because the image builds the jar.
 
 ```sh

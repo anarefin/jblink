@@ -1,0 +1,15 @@
+{
+  "name": "jblink-api-tests",
+  "private": true,
+  "description": "Newman runner for docs/postman/jblink.postman_collection.json",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "coverage": "node coverage.mjs",
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "newman": "6.2.3",
+    "newman-reporter-htmlextra": "1.23.1"
+  }
+}

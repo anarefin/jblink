@@ -9,3 +9,4 @@ build/
 .env
 out/
 .jqwik-database
+api-tests/node_modules/
