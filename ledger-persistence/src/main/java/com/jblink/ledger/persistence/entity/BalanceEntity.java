@@ -26,7 +26,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Hot balances (jledger 14, D-114): when {@code shard_count} is set, the amounts live in {@code
  * ledger.balance_shards} and every amount column and the version are read as this row's value plus
- * the shards' sum ({@code ledger.shard_sum}, STABLE, so one load sees one snapshot). The same
+ * the shards' sum (the {@code ledger.shards_*} functions of V120.1, STABLE, so one load sees one
+ * snapshot; their names avoid every column name, which a transformer would rewrite). The same
  * expressions back the {@code ledger.balances_aggregate} view used by native reads.
  */
 @Entity
@@ -59,49 +60,49 @@ public class BalanceEntity {
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN balance ELSE balance"
-              + " + ledger.shard_sum(balance_id, 1) END")
+              + " + ledger.shards_net(balance_id) END")
   @Column(name = "balance", nullable = false, updatable = false, precision = 78)
   private BigInteger balance = BigInteger.ZERO;
 
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN credit_balance ELSE credit_balance"
-              + " + ledger.shard_sum(balance_id, 2) END")
+              + " + ledger.shards_credit(balance_id) END")
   @Column(name = "credit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger creditBalance = BigInteger.ZERO;
 
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN debit_balance ELSE debit_balance"
-              + " + ledger.shard_sum(balance_id, 3) END")
+              + " + ledger.shards_debit(balance_id) END")
   @Column(name = "debit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger debitBalance = BigInteger.ZERO;
 
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN inflight_balance ELSE inflight_balance"
-              + " + ledger.shard_sum(balance_id, 4) END")
+              + " + ledger.shards_inflight_net(balance_id) END")
   @Column(name = "inflight_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger inflightBalance = BigInteger.ZERO;
 
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN inflight_credit_balance ELSE inflight_credit_balance"
-              + " + ledger.shard_sum(balance_id, 5) END")
+              + " + ledger.shards_inflight_credit(balance_id) END")
   @Column(name = "inflight_credit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger inflightCreditBalance = BigInteger.ZERO;
 
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN inflight_debit_balance ELSE inflight_debit_balance"
-              + " + ledger.shard_sum(balance_id, 6) END")
+              + " + ledger.shards_inflight_debit(balance_id) END")
   @Column(name = "inflight_debit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger inflightDebitBalance = BigInteger.ZERO;
 
   @ColumnTransformer(
       read =
           "CASE WHEN shard_count IS NULL THEN version ELSE version"
-              + " + CAST(ledger.shard_sum(balance_id, 7) AS bigint) END")
+              + " + ledger.shards_writes(balance_id) END")
   @Column(name = "version", nullable = false, updatable = false)
   private long version = 1;
 
