@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blnk (Go) vs Jblink (Java) — what changed</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --sunken: #f3f1ec; --ink: #1d1f23; --muted: #5d636e; --line: #e3e0d8;
+    --accent: #1f5fbf; --accent-soft: #e8f0fc; --ok: #1d7a4c; --ok-soft: #e4f4ec; --warn: #9a5b00; --warn-soft: #fbf0dc;
+    --bad: #b42d2d; --bad-soft: #fbe6e6; --grey: #5d636e; --grey-soft: #eeece7;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--sans); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: 12.5px; background: var(--sunken); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1400px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 18px 40px; border-right: 1px solid var(--line); background: var(--surface); }
+  nav.toc .brand { font-weight: 700; font-size: 17px; margin-bottom: 2px; }
+  nav.toc .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 18px; }
+  nav.toc h4 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; }
+  nav.toc a { display: block; padding: 3px 8px; border-radius: 5px; color: var(--ink); font-size: 13.5px; }
+  nav.toc a:hover { background: var(--accent-soft); text-decoration: none; }
+  main { padding: 32px 48px 96px; min-width: 0; }
+  header.hero { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 8px; }
+  header.hero h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.01em; }
+  header.hero p { color: var(--muted); margin: 0; max-width: 80ch; }
+  h2 { font-size: 22px; margin: 44px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16.5px; margin: 28px 0 8px; }
+  p, li { max-width: 92ch; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card b { display: block; margin-bottom: 4px; }
+  .card span { color: var(--muted); font-size: 13.5px; }
+  .callout { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 6px; margin: 14px 0; max-width: 92ch; }
+  .callout.info { border-color: var(--accent); background: var(--accent-soft); }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 10px 0 18px; font-size: 13.8px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--sunken); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  td.topic { font-weight: 600; width: 14%; }
+  td.ev, .ev { font-family: var(--mono); font-size: 11.5px; color: var(--muted); word-break: break-word; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
+  .t-intent { background: var(--ok-soft); color: var(--ok); }
+  .t-undoc { background: var(--warn-soft); color: var(--warn); }
+  .t-gap { background: var(--bad-soft); color: var(--bad); }
+  .t-kept { background: var(--grey-soft); color: var(--grey); }
+  .filters { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  .filters button { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 3px 12px; cursor: pointer; }
+  .filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  body.f-intent tr[data-tag]:not([data-tag="intent"]),
+  body.f-undoc tr[data-tag]:not([data-tag="undoc"]),
+  body.f-gap tr[data-tag]:not([data-tag="gap"]),
+  body.f-kept tr[data-tag]:not([data-tag="kept"]) { display: none; }
+  ol.sugg > li { margin-bottom: 10px; }
+  footer { margin-top: 60px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 14px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav.toc { position: static; height: auto; } main { padding: 20px; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <div class="brand">Blnk → Jblink</div>
+  <div class="sub">What the Java rewrite changed</div>
+  <h4>Overview</h4>
+  <a href="#summary">Summary</a>
+  <a href="#reading">How to read this</a>
+  <h4>Architecture &amp; stack</h4>
+  <a href="#a-runtime">Language &amp; runtime</a>
+  <a href="#a-modules">Module layout</a>
+  <a href="#a-persistence">Persistence</a>
+  <a href="#a-locking">Concurrency &amp; locking</a>
+  <a href="#a-queue">Queue &amp; workers</a>
+  <a href="#a-cache-search">Cache &amp; search</a>
+  <a href="#a-obs">Observability</a>
+  <a href="#a-config">Configuration</a>
+  <a href="#a-security">Security</a>
+  <a href="#a-deploy">Docker &amp; deployment</a>
+  <h4>API &amp; behaviour</h4>
+  <a href="#b-endpoints">Endpoints</a>
+  <a href="#b-auth">Auth, headers, scopes</a>
+  <a href="#b-errors">Error format</a>
+  <a href="#b-txn-shape">Transaction shape</a>
+  <a href="#b-txn-behaviour">Transaction behaviour</a>
+  <a href="#b-listing">Listing &amp; filters</a>
+  <a href="#b-webhooks">Webhooks &amp; hooks</a>
+  <a href="#b-other">Other endpoints</a>
+  <h4>Features</h4>
+  <a href="#c-dropped">Dropped / partial</a>
+  <a href="#c-added">Added</a>
+  <h4>Next steps</h4>
+  <a href="#suggestions">Suggestions</a>
+  <a href="#decisions">Decision index</a>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>Blnk (Go) vs Jblink (Java): what changed</h1>
+  <p>Jblink rewrites the <a href="https://github.com/blnkfinance/blnk">Blnk</a> ledger in Java and Spring Boot. Most behaviour is kept, but several decisions changed on purpose, and a few changed without being written down. This page lists the differences in architecture and stack, API behaviour, and features. Every row cites code on both sides: <b>B:</b> paths are under <code>reference/blnk/</code>, and <b>J:</b> paths are in this repo. Line numbers were taken from branch <code>jblink-frontend</code> in December 2026.</p>
+</header>
+
+<h2 id="summary">Summary: the big changes</h2>
+<div class="cards">
+  <div class="card"><b>Multi-tenant</b><span>Every table has a <code>tenant_id</code> enforced by PostgreSQL Row-Level Security. Each tenant has its own master key (<code>mk_&lt;tenant&gt;_&lt;secret&gt;</code>), and a new platform-admin API manages tenants. Blnk is single-tenant. (A-5, D-8, D-10)</span></div>
+  <div class="card"><b>Transactional outbox</b><span>Webhooks, search indexing, hooks, monitors and lineage go through an <code>outbox_events</code> table and are delivered at least once. Blnk fires goroutines after commit, so a crash loses them. (D-2)</span></div>
+  <div class="card"><b>Redis Streams, not Asynq</b><span>Each partition has exactly one consumer, which holds a lease, so order is strict FIFO. Poison messages go to a retry stream and then a dead-letter queue. The sharding hash is the same as Blnk's. (D-4, ADR 0001/0002)</span></div>
+  <div class="card"><b>Safer money semantics</b><span>A repeated request is replayed instead of returning 409. A currency mismatch is rejected. Balances have a fixed precision. The sync path always counts queued debits. Amounts are <code>BigDecimal</code> and never pass through <code>double</code>. (D-1, D-13, D-14, D-15)</span></div>
+  <div class="card"><b>Renamed wire contract</b><span><code>X-Blnk-Key</code> → <code>X-Jblink-Key</code>, <code>X-Blnk-Signature</code> → <code>X-Jblink-Signature</code>, <code>BLNK_*</code> → <code>JBLINK_*</code>. There are no aliases, so <b>existing Blnk SDKs, <code>.env</code> files and webhook receivers will not work unchanged</b>.</span></div>
+  <div class="card"><b>New Java stack</b><span>Java 25, Spring Boot 4.1, virtual threads, JPA with native SQL on the hot path, Flyway, Redisson, nine Gradle modules guarded by ArchUnit, Error Prone with NullAway, and an 85 % coverage gate.</span></div>
+</div>
+
+<h2 id="reading">How to read this</h2>
+<p>Each row is tagged:</p>
+<ul>
+  <li><span class="tag t-intent">Intentional</span> recorded as a decision (A-n), deviation (D-n) or ADR in <code>docs/java-ledger-spec/00-index.md</code> / <code>docs/adr/</code>.</li>
+  <li><span class="tag t-undoc">Undocumented</span> the behaviour differs from Blnk, but no decision records it. It needs either a D-number or a fix.</li>
+  <li><span class="tag t-gap">Gap</span> the Jblink spec promises it, but the code does not do it.</li>
+  <li><span class="tag t-kept">Kept</span> the behaviour matches Blnk; it is listed so readers don't have to wonder.</li>
+</ul>
+<div class="callout info"><b>Naming trap:</b> after the blanket rename, the spec and many Java comments say "Jblink" when they mean upstream Blnk. For example, <code>RedissonBalanceLocker.java</code> says "port of Jblink <code>internal/lock/lock.go</code>", and the spec's table is titled "Deviations from Jblink". In those places, read "Jblink" as "the Go original".</div>
+
+<div class="filters" id="filters">
+  <span>Show:</span>
+  <button data-f="" class="on">All</button>
+  <button data-f="intent">Intentional</button>
+  <button data-f="undoc">Undocumented</button>
+  <button data-f="gap">Gap</button>
+  <button data-f="kept">Kept</button>
+</div>
+
+<!-- ============================ ARCHITECTURE ============================ -->
+<h2 id="a-runtime">1. Language, framework &amp; runtime</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Language / build</td><td>Go 1.25, Go modules, Makefile</td><td>Java 25 toolchain, Gradle 9 Kotlin DSL, version catalog, <code>buildSrc</code> convention plugin</td><td><span class="tag t-intent">Rewrite</span></td><td class="ev">B: go.mod:3<br>J: buildSrc/…/ledger.java-conventions.gradle.kts:17, gradle/libs.versions.toml</td></tr>
+<tr data-tag="intent"><td class="topic">Web framework</td><td>Gin</td><td>Spring Boot 4.1.3 with Spring MVC, layered rather than Modulith</td><td><span class="tag t-intent">A-12</span></td><td class="ev">B: api/api.go:166<br>J: libs.versions.toml:2</td></tr>
+<tr data-tag="intent"><td class="topic">Concurrency</td><td>Goroutines</td><td>Virtual threads (<code>spring.threads.virtual.enabled</code>)</td><td><span class="tag t-intent">A-10</span></td><td class="ev">J: ledger-app/…/application.yml:327</td></tr>
+<tr data-tag="intent"><td class="topic">CLI</td><td>cobra: <code>start</code>, <code>workers</code>, <code>migrate up/down</code>, <code>verify-chain</code></td><td>Single jar: <code>--ledger.command=migrate|reindex|verify-chain|create-tenant</code>. Command mode turns off the web server and workers</td><td><span class="tag t-intent">Replaced</span></td><td class="ev">B: cmd/main.go:119-134<br>J: ledger-app/…/config/CommandModeEnvironmentPostProcessor.java, app/runner/*</td></tr>
+<tr data-tag="intent"><td class="topic">JSON</td><td><code>encoding/json</code>, <code>float64</code> amounts</td><td>Jackson 3: snake_case, <code>BigDecimal</code> for floats, UTC</td><td><span class="tag t-intent">Money safety</span></td><td class="ev">J: ledger-app/…/config/JsonConfiguration.java</td></tr>
+<tr data-tag="intent"><td class="topic">Quality gates</td><td>go test, testify, sqlmock, miniredis</td><td>Error Prone + NullAway, <code>-Werror</code>, Spotless, 85 % JaCoCo gate, jqwik, ArchUnit, Testcontainers (PG/Redis/Toxiproxy), WireMock, Newman API suite</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: ledger.java-conventions.gradle.kts:33-95, root build.gradle.kts</td></tr>
+</table>
+
+<h2 id="a-modules">2. Module layout</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Structure</td><td>One Go module. Domain logic sits flat in the root package (<code>transaction_*.go</code>, <code>balance.go</code>, <code>queue.go</code>), with <code>api/</code>, <code>database/</code>, <code>internal/*</code> alongside</td><td>Nine Gradle modules, layered: common ← persistence ← service ← queue ← security/integration ← web ← app</td><td><span class="tag t-intent">A-12</span></td><td class="ev">J: settings.gradle.kts, docs/java-ledger-spec/10-project-structure-and-testing.md:15-35</td></tr>
+<tr data-tag="intent"><td class="topic">Enforced rules</td><td>Convention only</td><td>ArchUnit checks that controllers never touch repositories or entities, only services are <code>@Transactional</code>, <code>service.domain</code> has no Spring/JPA/Redisson, and money paths use no float or double</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: ledger-app/src/test/…/architecture/ArchitectureTest.java, LedgerArchitectureRulesTest.java</td></tr>
+<tr data-tag="intent"><td class="topic">Ports &amp; adapters</td><td><code>internal/lock</code>, <code>internal/hotpairs</code></td><td>The lock port <code>service/lock/BalanceLocker</code> has the adapter <code>queue/lock/RedissonBalanceLocker</code>. Hot pairs live in <code>queue/hotlane/*</code></td><td><span class="tag t-intent">Refactor</span></td><td class="ev">J: ledger-service/…/lock/BalanceLocker.java, ledger-queue/…/lock/RedissonBalanceLocker.java</td></tr>
+</table>
+
+<h2 id="a-persistence">3. Persistence</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Data access</td><td>Hand-written raw SQL with <code>database/sql</code> and <code>lib/pq</code></td><td>Spring Data JPA entities and repositories. The hot path (version-checked balance updates, queued-debit aggregates) stays native SQL, with no dirty checking</td><td><span class="tag t-intent">A-8</span></td><td class="ev">B: database/*.go<br>J: ledger-persistence/…/repository/</td></tr>
+<tr data-tag="intent"><td class="topic">Pool</td><td><code>sql.DB</code>, MaxOpenConns 50</td><td>HikariCP, max 50 / min-idle 25, plus a second pool for <code>ledger_admin</code></td><td><span class="tag t-intent">Same size</span></td><td class="ev">B: config/config.go:102<br>J: application.yml:336-341, AdminDatabase.java</td></tr>
+<tr data-tag="intent"><td class="topic">Migrations</td><td>rubenv/sql-migrate on embedded <code>sql/*.sql</code>, with up <b>and down</b></td><td>Flyway <code>V&lt;ticket&gt;.N__*.sql</code>, forward-only, <code>out-of-order</code>, run as <code>ledger_owner</code></td><td><span class="tag t-intent">A-9</span></td><td class="ev">B: cmd/migrate.go:30-102<br>J: ledger-persistence/src/main/resources/db/migration/</td></tr>
+<tr data-tag="intent"><td class="topic">Schema &amp; roles</td><td>Schema <code>blnk</code>, one DB user</td><td>Schema <code>ledger</code>. Three roles: <code>ledger_owner</code> (DDL), <code>ledger_app</code> (runtime, subject to RLS), <code>ledger_admin</code> (BYPASSRLS)</td><td><span class="tag t-intent">A-5</span></td><td class="ev">B: database/db.go:71<br>J: V1__baseline_schema_and_roles.sql:15-39</td></tr>
+<tr data-tag="intent"><td class="topic">Tenancy</td><td>None. <code>UNIQUE(indicator, currency)</code> applies globally</td><td><code>tenant_id</code> on every table, RLS policy reading <code>app.tenant_id</code> (set per transaction), <code>UNIQUE(tenant_id, indicator, currency)</code></td><td><span class="tag t-intent">A-5, D-8, D-10</span></td><td class="ev">J: V3.1__tenants_and_ledgers.sql:21-35, TenantBindingJpaTransactionManager.java, V7.1__balances.sql:37</td></tr>
+<tr data-tag="intent"><td class="topic">Amount columns</td><td>Started as BIGINT, later unbounded <code>NUMERIC</code></td><td><code>NUMERIC(78,0)</code> integer minor units for all six balance columns and <code>precise_amount</code></td><td><span class="tag t-intent">Tightened</span></td><td class="ev">B: sql/1741885443.sql<br>J: V7.1__balances.sql:12-17, V8.1__transactions_and_journal.sql:10</td></tr>
+<tr data-tag="intent"><td class="topic">Balance precision</td><td>None on balances</td><td><code>balances.precision</code>, check ≥ 1, immutable (enforced by trigger)</td><td><span class="tag t-intent">D-15, ADR 0003</span></td><td class="ev">J: V7.1__balances.sql:11,25,46-55</td></tr>
+<tr data-tag="intent"><td class="topic">Keys / time</td><td><code>SERIAL</code>, <code>TIMESTAMP</code></td><td><code>BIGINT GENERATED ALWAYS AS IDENTITY</code>, <code>TIMESTAMPTZ</code></td><td><span class="tag t-intent">Modernised</span></td><td class="ev">J: V7.1__balances.sql</td></tr>
+<tr data-tag="intent"><td class="topic">Execution flags</td><td>Kept only in <code>meta_data</code></td><td>Real columns (<code>inflight</code>, <code>atomic</code>, <code>allow_overdraft</code>, <code>overdraft_limit</code>), also mirrored into meta_data</td><td><span class="tag t-intent">D-9</span></td><td class="ev">J: V8.1__transactions_and_journal.sql</td></tr>
+<tr data-tag="intent"><td class="topic">Outbox</td><td>Only <code>lineage_outbox</code></td><td>General <code>outbox_events</code> (ENQUEUE, WEBHOOK, INDEX, HOOK, LINEAGE, MONITOR_EVAL), claimed with <code>FOR UPDATE SKIP LOCKED</code></td><td><span class="tag t-intent">D-2</span></td><td class="ev">B: transaction_execution.go:224-228<br>J: V13.1__outbox_events.sql, OutboxRelayRepository.java</td></tr>
+<tr data-tag="intent"><td class="topic">Hooks storage</td><td>Redis keys <code>hooks:*</code></td><td>Postgres table, cached in Redis</td><td><span class="tag t-intent">D-5</span></td><td class="ev">B: internal/hooks/manager.go:34<br>J: V27.1__hooks.sql</td></tr>
+<tr data-tag="intent"><td class="topic">Audit journal</td><td>—</td><td><code>transaction_journal</code>, filled by a trigger</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: V8.1__transactions_and_journal.sql:99-122</td></tr>
+</table>
+
+<h2 id="a-locking">4. Concurrency &amp; locking</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Balance lock</td><td>Hand-written single-Redis <code>SETNX</code> with Lua unlock/extend scripts. Imported under the alias "redlock", but it is not the Redlock algorithm</td><td>Redisson <code>RedissonMultiLock</code> over sorted keys, <code>tryLock(3s wait, 5m lease)</code>, no watchdog. RedLock is avoided on purpose. On a contended <code>skip_queue</code> request it answers 423 with Retry-After</td><td><span class="tag t-intent">A-4</span></td><td class="ev">B: internal/lock/lock.go:73-303<br>J: RedissonBalanceLocker.java:16-46, application.yml:47-48</td></tr>
+<tr data-tag="kept"><td class="topic">Optimistic version</td><td><code>WHERE balance_id=$1 AND version=$10</code></td><td>Same check in native SQL</td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: database/balance.go:882<br>J: BalanceWriteRepository.java:30</td></tr>
+<tr data-tag="intent"><td class="topic">DB locks</td><td>—</td><td><code>pg_advisory_xact_lock</code> for tenant bootstrap. <code>FOR UPDATE</code> on the hash-chain state and on monitors. <code>PESSIMISTIC_WRITE</code> on identities</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: TenantRepository.java:149, ChainRepository.java:103, IdentityRepository.java:23</td></tr>
+<tr data-tag="intent"><td class="topic">Leader election</td><td>The recovery processor runs in every worker</td><td>ShedLock (Redis) for the snapshot and hash-chain jobs. Redisson leases for the delayed mover, recovery and sweeper</td><td><span class="tag t-intent">Added</span></td><td class="ev">B: cmd/workers.go:574<br>J: ledger-queue/…/scheduler/LeaderElectedJob.java</td></tr>
+</table>
+
+<h2 id="a-queue">5. Queue &amp; workers</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Technology</td><td>Asynq on Redis</td><td>Redis Streams through Redisson <code>RStream</code>: a consumer group, XACK, XAUTOCLAIM. Delayed work sits in a ZSET. (<code>RReliableQueue</code> needs Redisson PRO.)</td><td><span class="tag t-intent">ADR 0001</span></td><td class="ev">B: queue.go:42, cmd/workers.go:433<br>J: TransactionEnqueueDispatcher.java, PartitionStream.java</td></tr>
+<tr data-tag="kept"><td class="topic">Sharding</td><td><code>fnv32a(source) % 20 + 1</code></td><td><code>fnv1a32(source) mod 20 + 1</code></td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: queue.go:383-395<br>J: ledger-service/…/domain/Partitions.java</td></tr>
+<tr data-tag="intent"><td class="topic">Ordering</td><td>Several workers pull from each partition (concurrency 4), so order is not guaranteed</td><td>Exactly one consumer per partition, held by the lease <code>ledger:lease:txn:{p}</code>. Strict FIFO</td><td><span class="tag t-intent">D-4</span></td><td class="ev">B: config/config.go:89<br>J: PartitionLeases.java, application.yml:115-125</td></tr>
+<tr data-tag="intent"><td class="topic">Retry / poison</td><td>Asynq <code>MaxRetry(5)</code> in the same queue</td><td>3 inline retries, then a per-partition retry stream with exponential backoff from 1 s to 5 m (5 attempts), then a <b>DLQ</b>. Later messages may overtake a failing one</td><td><span class="tag t-intent">ADR 0002</span></td><td class="ev">B: queue.go:93<br>J: RetryStream.java, DeadLetterQueue.java, application.yml:101-114</td></tr>
+<tr data-tag="intent"><td class="topic">Queue names</td><td><code>new:transaction_N</code>, <code>new:webhook</code>, <code>new:index</code>, <code>hot_transactions</code>…</td><td><code>ledger:q:txn:{p}</code>, <code>…:hot</code>, <code>…:retry</code>, <code>ledger:q:dlq</code>, <code>ledger:q:webhook</code>, <code>ledger:q:index</code>, <code>ledger:q:inflight-*</code>…</td><td><span class="tag t-intent">Renamed</span></td><td class="ev">B: config/config.go:73-81<br>J: application.yml:94-107</td></tr>
+<tr data-tag="kept"><td class="topic">Backpressure</td><td>Redis memory 85 %, checked every 500 ms</td><td>Same, plus a per-tenant cap on pending work</td><td><span class="tag t-kept">Kept +</span></td><td class="ev">B: config/config.go:90-92<br>J: application.yml:43,134-138</td></tr>
+<tr data-tag="intent"><td class="topic">Monitoring UI</td><td>asynqmon at <code>/monitoring</code> on worker port 5004</td><td><code>GET /actuator/queues</code> (JSON, no web UI)</td><td><span class="tag t-intent">Replaced</span></td><td class="ev">B: cmd/workers.go:641-654<br>J: ledger-app/…/observability/QueuesEndpoint.java</td></tr>
+</table>
+
+<h2 id="a-cache-search">6. Cache &amp; search</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Cache</td><td>go-redis/cache with a 1-minute local TinyLFU tier in front of Redis</td><td>Redisson buckets and maps only, no local tier. Monitors cached 5 m per tenant; API keys cached in Redis</td><td><span class="tag t-intent">A-4</span></td><td class="ev">B: internal/cache/cache.go:82-87<br>J: RedisBalanceMonitorCache.java, RedisApiKeyCache.java</td></tr>
+<tr data-tag="kept"><td class="topic">Redis cluster</td><td><code>NewUniversalClient</code></td><td><code>JBLINK_REDIS_DNS</code> mapped to cluster nodes or a URL</td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: internal/redis-db/redisdb.go:169<br>J: JblinkEnvironmentPostProcessor.java:449</td></tr>
+<tr data-tag="intent"><td class="topic">Search client</td><td><code>typesense-go</code> SDK, fed by goroutines after commit</td><td>Hand-written JDK <code>HttpClient</code> (no maintained Java SDK fits). Fed by outbox INDEX events, re-reading the row from PG. Scoped keys with a <code>tenant_id</code> filter</td><td><span class="tag t-intent">A-7, D-2</span></td><td class="ev">B: internal/search/search.go:93<br>J: ledger-integration/…/search/TypesenseClient.java, TypesenseSearchService.java</td></tr>
+</table>
+
+<h2 id="a-obs">7. Observability</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Tracing</td><td>Hand-wired OTel SDK plus <code>otelgin</code></td><td>Spring Boot OTel starter through the Micrometer bridge, plus JDBC spans (<code>datasource-micrometer</code>). OTLP is off unless <code>JBLINK_ENABLE_OBSERVABILITY</code> is set</td><td><span class="tag t-intent">Framework</span></td><td class="ev">B: internal/traces/otel.go<br>J: ledger-app/build.gradle.kts, application.yml:401-416</td></tr>
+<tr data-tag="intent"><td class="topic">Metrics</td><td>Prometheus client, open <code>/metrics</code></td><td>Micrometer/Prometheus. <code>/metrics</code> is an alias of <code>/actuator/prometheus</code> and needs a bearer token. A <code>LedgerMetrics</code> catalogue defines the ledger metrics</td><td><span class="tag t-intent">Secured</span></td><td class="ev">J: MetricsAliasController.java, LedgerMetrics.java</td></tr>
+<tr data-tag="intent"><td class="topic">Logging</td><td>logrus</td><td>SLF4J/Logback as ECS JSON (on every profile except local), with trace_id, span_id and request_id in the MDC</td><td><span class="tag t-intent">Framework</span></td><td class="ev">J: application.yml:318-321,430-438</td></tr>
+<tr data-tag="intent"><td class="topic">Health</td><td><code>/health</code> runs a DB ping and returns a <code>reason</code> when down</td><td>Actuator liveness and readiness (db, redis, outbox lag, typesense). <code>/health</code> no longer returns a <code>reason</code></td><td><span class="tag t-intent">Replaced</span></td><td class="ev">B: cmd/server.go:183-196<br>J: OutboxLagHealthIndicator.java, HealthResponse.java</td></tr>
+</table>
+
+<h2 id="a-config">8. Configuration</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Source</td><td>Requires a <code>blnk.json</code> file, overlaid by <code>BLNK_*</code> env vars (envconfig)</td><td><code>application.yml</code> with profiles <code>api</code>, <code>worker</code>, <code>local</code>, <code>prod</code>. No JSON config file</td><td><span class="tag t-intent">09 §1</span></td><td class="ev">B: config/config.go:293,307<br>J: application.yml:418-448</td></tr>
+<tr data-tag="gap"><td class="topic">Legacy env vars</td><td>About 70 <code>BLNK_*</code> vars</td><td><code>JblinkEnvironmentPostProcessor</code> maps about 45 <code>JBLINK_*</code> names and parses a <code>postgres://</code> DSN. Not mapped: DB/Redis pool settings, <code>QUEUE_*</code>, <code>NUMBER_OF_QUEUES</code>, <code>WEBHOOK_URL/HEADERS</code>, <code>SLACK_WEBHOOK_URL</code>, SSL, telemetry and others. The spec says a <code>.env</code> "works unchanged"</td><td><span class="tag t-gap">Partial</span></td><td class="ev">J: ledger-app/…/config/JblinkEnvironmentPostProcessor.java, README.md:116-121, 09-non-functional.md §1.1</td></tr>
+<tr data-tag="intent"><td class="topic">Config bugs</td><td>Coalescing cannot be turned off, and the hot-pair TTL is multiplied twice</td><td>Both settings are honoured and use <code>Duration</code></td><td><span class="tag t-intent">D-6</span></td><td class="ev">B: config/config.go:440,497</td></tr>
+</table>
+
+<h2 id="a-security">9. Security</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Master key</td><td>One global <code>BLNK_SERVER_SECRET_KEY</code>, sent as <code>X-Blnk-Key</code></td><td>One key per tenant, <code>X-Jblink-Key: mk_&lt;tenant&gt;_&lt;secret&gt;</code>, stored as bcrypt. The env key only bootstraps the default tenant. A new <code>X-Platform-Key</code> admin role exists</td><td><span class="tag t-intent">D-8, A-14</span></td><td class="ev">B: api/middleware/auth.go:35<br>J: CredentialAuthenticationFilter.java:25-34</td></tr>
+<tr data-tag="kept"><td class="topic">API keys</td><td>bcrypt</td><td>bcrypt with lookup by prefix (SECURITY DEFINER function), SHA-256 digest cached in Redis</td><td><span class="tag t-kept">Kept +</span></td><td class="ev">B: database/api_key.go:23<br>J: V4.1__api_keys.sql, ApiKeyAuthenticator.java</td></tr>
+<tr data-tag="intent"><td class="topic">JWT</td><td>—</td><td>OAuth2 resource server with tenant claim <code>ledger.tenant_id</code> and scopes <code>ledger:&lt;res&gt;:&lt;action&gt;</code></td><td><span class="tag t-intent">A-6</span></td><td class="ev">J: LedgerJwtDecoders.java, JwtCallerConverter.java</td></tr>
+<tr data-tag="intent"><td class="topic">Rate limiting</td><td>Tollbooth, in memory, per IP</td><td>Bucket4j on Redis per tenant and credential, plus a pre-auth guard of 20 failed authentications per minute per IP</td><td><span class="tag t-intent">Hardened</span></td><td class="ev">B: api/middleware/middleware.go:41<br>J: RateLimitFilter.java, AuthFailureRateLimitFilter.java</td></tr>
+<tr data-tag="intent"><td class="topic">TLS</td><td>certmagic ACME inside the app</td><td>None in the app; terminate TLS at the ingress</td><td><span class="tag t-intent">09 §1</span></td><td class="ev">B: cmd/server.go:63-95</td></tr>
+<tr data-tag="intent"><td class="topic">PII tokenization</td><td>One server key</td><td>A data key per tenant, wrapped by a local key or <b>AWS KMS</b> (encryption context bound to the tenant)</td><td><span class="tag t-intent">Hardened</span></td><td class="ev">J: ledger-integration/…/kms/AwsKmsKeyProvider.java</td></tr>
+<tr data-tag="intent"><td class="topic">Outbound calls</td><td>Allow-list for recon uploads only</td><td>SSRF guard with DNS pinning on webhooks, hooks, the account generator and recon URLs</td><td><span class="tag t-intent">Hardened</span></td><td class="ev">J: ledger-integration/…/net/OutboundUrlGuard.java, PinnedHttpClient.java</td></tr>
+</table>
+
+<h2 id="a-deploy">10. Docker &amp; deployment</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Compose</td><td>Separate <code>server</code> and <code>worker</code> containers, redis 7.2, postgres 16, typesense 29, jaeger and prometheus <code>:latest</code>. Mounts <code>blnk.json</code></td><td>One <code>ledger</code> container with profiles <code>api,worker</code>. postgres 18.7, redis 8.12 (AOF), MinIO. Optional profiles <code>search</code>, <code>ui</code>, <code>tracing</code>, <code>monitoring</code> (Grafana). All versions pinned</td><td><span class="tag t-intent">A-13</span></td><td class="ev">B: docker-compose.yaml<br>J: docker-compose.yaml:27-204, ops/</td></tr>
+<tr data-tag="intent"><td class="topic">Image</td><td>golang alpine builder, then debian-slim</td><td>Temurin 25 JRE plus <code>pg_dump</code> 18 (for backups), non-root user, <code>MaxRAMPercentage=75</code></td><td><span class="tag t-intent">Hardened</span></td><td class="ev">J: Dockerfile:11-33</td></tr>
+<tr data-tag="intent"><td class="topic">Scope</td><td>Helm chart and cloud deployment exist upstream</td><td>Laptop docker-compose only. CI, Helm/K8s, load tests and SLO checks are deferred</td><td><span class="tag t-intent">A-13</span></td><td class="ev">J: 00-index.md:51</td></tr>
+</table>
+
+<!-- ============================ API ============================ -->
+<h2 id="b-endpoints">11. Endpoint inventory</h2>
+<p>Every Blnk route (<span class="ev">B: api/api.go:52-148</span>, plus <code>/health</code> and <code>/metrics</code>) exists in Jblink with the same method and path. <b>None were removed or renamed.</b></p>
+<table>
+<tr><th>Route(s)</th><th>Change</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic"><code>/admin/tenants</code> (POST, GET), <code>/admin/tenants/{id}</code> (GET, PATCH), <code>…/rotate-master-key</code></td><td>New platform-admin tenant management (<code>X-Platform-Key</code>)</td><td><span class="tag t-intent">D-8</span></td><td class="ev">J: ledger-web/…/AdminTenantController.java:33-70</td></tr>
+<tr data-tag="intent"><td class="topic"><code>GET /admin/verify-chain</code></td><td>HTTP form of the <code>verify-chain</code> CLI command</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: AdminChainController.java</td></tr>
+<tr data-tag="intent"><td class="topic"><code>/actuator/health/**</code>, <code>/actuator/queues</code>, <code>/v3/api-docs</code>, Swagger UI</td><td>Public health checks and OpenAPI 3.1 (Swagger is off in prod)</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: OpenApiConfiguration.java, CredentialAuthenticationFilter.java:107-118</td></tr>
+<tr data-tag="kept"><td class="topic"><code>POST /reconciliation/upload</code></td><td>Split into four handlers by content type (Blnk has one handler that branches). Same behaviour</td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: api/reconciliation_api.go:105<br>J: ReconciliationController.java:127-156</td></tr>
+</table>
+
+<h2 id="b-auth">12. Auth, headers &amp; scopes</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Key header</td><td><code>X-Blnk-Key</code></td><td><code>X-Jblink-Key</code>, <code>X-Platform-Key</code>, <code>Authorization: Bearer</code>. <b>No alias for the old header</b></td><td><span class="tag t-intent">Rename</span></td><td class="ev">B: api/middleware/auth.go:35<br>J: CredentialAuthenticationFilter.java:33-34</td></tr>
+<tr data-tag="intent"><td class="topic">Metadata stamp</td><td><code>meta_data.BLNK_GENERATED_BY</code>, API keys only</td><td><code>JBLINK_GENERATED_BY</code>, also stamped for a JWT's <code>sub</code>. Never added to multipart or form bodies</td><td><span class="tag t-intent">Rename</span></td><td class="ev">B: auth.go:186<br>J: GeneratedByFilter.java:40</td></tr>
+<tr data-tag="undoc"><td class="topic">Hooks access</td><td>Master key only; an API key always gets <code>AUTH_MASTER_KEY_REQUIRED</code></td><td>Also allows an API key with scope <code>hooks:*</code>, or a <code>tenant_admin</code> JWT</td><td><span class="tag t-undoc">Undocumented</span></td><td class="ev">B: api/hooks.go:33-39<br>J: ScopeMatrix.java:83</td></tr>
+<tr data-tag="undoc"><td class="topic">Detokenize scope</td><td><code>GET …/detokenize/{field}</code> needs <code>identities:read</code></td><td>Both detokenize routes need <code>identities:write</code></td><td><span class="tag t-undoc">Undocumented*</span></td><td class="ev">J: ScopeMatrix.java:118-125 (cites ticket 29, 07 §8)</td></tr>
+<tr data-tag="intent"><td class="topic"><code>/balances-snapshots</code></td><td>Not in the scope table, so API keys get 403 <code>AUTH_UNKNOWN_RESOURCE</code></td><td>Mapped to the <code>balances</code> scope</td><td><span class="tag t-intent">Bug fix</span></td><td class="ev">B: auth.go:51-64<br>J: ScopeMatrix.java:26</td></tr>
+<tr data-tag="intent"><td class="topic">Backups</td><td><code>/backup</code> works with an API key that has the <code>backup</code> scope</td><td><code>/backup</code> and <code>/backup-s3</code> are platform-admin only. Tenant master keys are refused too</td><td><span class="tag t-intent">Tenancy</span></td><td class="ev">B: auth.go:63<br>J: SecurityConfiguration.java:157-158</td></tr>
+<tr data-tag="undoc"><td class="topic">Extra scope checks</td><td>One scope per route</td><td>Each search collection needs its own read scope. Account create and <code>include</code> need balances, identities and ledgers scopes. <code>PUT /balances/{id}/identity</code> needs <code>identities:read</code></td><td><span class="tag t-undoc">Stricter</span></td><td class="ev">J: SearchController.java:58, spec 05 §8</td></tr>
+<tr data-tag="intent"><td class="topic"><code>secure=false</code></td><td>Skips authentication entirely</td><td>Skips only scope checks. A tenant credential is still required, and the setting is refused under <code>prod</code></td><td><span class="tag t-intent">07 §4</span></td><td class="ev">B: auth.go:238-244<br>J: ObservabilitySecurityConfiguration.java:69-70</td></tr>
+<tr data-tag="intent"><td class="topic">New response headers</td><td>—</td><td><code>Idempotent-Replayed</code>, <code>X-Request-Id</code>, <code>Retry-After</code> on 423 and 429</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: TransactionController.java:35, RequestIdFilter.java</td></tr>
+</table>
+<p class="ev">* The code comment cites an internal ticket, but the change is not in the D-table.</p>
+
+<h2 id="b-errors">13. Error format</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="kept"><td class="topic">Status codes</td><td colspan="2">Every error code both sides share maps to the same HTTP status (checked by diffing <code>codes.go</code> against <code>ErrorCode.java</code>)</td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: internal/apierror/codes.go:140-175<br>J: ErrorCode.java</td></tr>
+<tr data-tag="intent"><td class="topic">Error codes</td><td>Chosen by matching substrings of the error message</td><td>Typed <code>LedgerException</code> hierarchy</td><td><span class="tag t-intent">D-3</span></td><td class="ev">B: api/errors.go:198-274<br>J: ledger-common/…/exception/</td></tr>
+<tr data-tag="undoc"><td class="topic"><code>details</code></td><td>Left out when empty (<code>omitempty</code>)</td><td>Always present, <code>null</code> when empty</td><td><span class="tag t-undoc">Undocumented</span></td><td class="ev">B: internal/apierror/apierror.go:45<br>J: ErrorEnvelope.java:73</td></tr>
+<tr data-tag="undoc"><td class="topic">Legacy <code>errors</code> key</td><td>One flat string (the ozzo message). Bulk items read <code>"transactions[i]: msg"</code></td><td>A map of field to message, copied into <code>error_detail.details</code>. Bulk keys look like <code>transactions[i].&lt;field&gt;</code></td><td><span class="tag t-undoc">Undocumented</span></td><td class="ev">B: api/errors.go:184-193, transactions.go:601<br>J: LedgerExceptionHandler.java:116-121</td></tr>
+<tr data-tag="undoc"><td class="topic">Validation codes</td><td>Amount and negative-split failures both return <code>TXN_VALIDATION_ERROR</code></td><td><code>TXN_INVALID_AMOUNT</code> / <code>TXN_INVALID_DISTRIBUTION</code></td><td><span class="tag t-undoc">Undocumented</span></td><td class="ev">B: transactions.go:148, api/model/model.go:113<br>J: RecordTransactionValidator.java:112,223</td></tr>
+<tr data-tag="undoc"><td class="topic">Unknown route</td><td>Gin's plain-text 404</td><td>JSON 404 <code>GEN_NOT_FOUND</code></td><td><span class="tag t-undoc">Improvement</span></td><td class="ev">J: LedgerExceptionHandler.java:200-206</td></tr>
+<tr data-tag="undoc"><td class="topic">Messages</td><td>Malformed JSON: <code>"Invalid input"</code></td><td><code>"malformed request body"</code> (same code, <code>GEN_MALFORMED_REQUEST</code>)</td><td><span class="tag t-undoc">Wording</span></td><td class="ev">B: transactions.go:166<br>J: LedgerExceptionHandler.java:151-165</td></tr>
+<tr data-tag="intent"><td class="topic">New codes</td><td>—</td><td><code>TENANT_SUSPENDED</code> (403), <code>TENANT_NOT_FOUND</code> (404), <code>TXN_IDEMPOTENCY_MISMATCH</code> (409)</td><td><span class="tag t-intent">Tenancy, D-13</span></td><td class="ev">J: ErrorCode.java:93-95</td></tr>
+</table>
+
+<h2 id="b-txn-shape">14. Transactions: request &amp; response shape</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Number types</td><td><code>amount</code>, <code>precision</code>, <code>overdraft_limit</code> are <code>float64</code>; <code>precise_amount</code> is <code>big.Int</code></td><td>All <code>BigDecimal</code>. A fractional <code>precise_amount</code> returns <code>TXN_INVALID_AMOUNT</code>, not a bind error</td><td><span class="tag t-intent">Money safety</span></td><td class="ev">B: api/model/transaction.go:26-29<br>J: RecordTransactionRequest.java, RecordTransactionValidator.java:100</td></tr>
+<tr data-tag="intent"><td class="topic">Response <code>amount</code></td><td>The stored <code>float64</code></td><td>Exact <code>precise_amount / precision</code> to 34 significant digits. <code>precision</code> is returned as an integer</td><td><span class="tag t-intent">05 §6.2</span></td><td class="ev">J: TransactionResponse.java</td></tr>
+<tr data-tag="undoc"><td class="topic">Unset dates</td><td><code>scheduled_for</code>, <code>inflight_expiry_date</code>, <code>inflight_commit_date</code> come back as <code>"0001-01-01T00:00:00Z"</code></td><td>Left out when null. <b>But</b> balance <code>inflight_expires_at</code> and identity <code>dob</code> still return Go's zero time, which is inconsistent</td><td><span class="tag t-undoc">Inconsistent</span></td><td class="ev">B: model/transaction.go:82-84<br>J: TransactionResponse.java, BalanceMapper.java:20,70</td></tr>
+<tr data-tag="undoc"><td class="topic">New limits</td><td>None</td><td>At most 100 <code>sources</code> and 100 <code>destinations</code>. Amount range check. <code>"precision is too large"</code> above Long.MAX</td><td><span class="tag t-undoc">Stricter</span></td><td class="ev">J: RecordTransactionRequest.java:49, RecordTransactionValidator.java:36,86</td></tr>
+<tr data-tag="undoc"><td class="topic"><code>effective_date</code></td><td>Bound to <code>*time.Time</code>; a bad value fails with "Invalid input"</td><td>Validated as RFC 3339, with a field-level message</td><td><span class="tag t-undoc">Message</span></td><td class="ev">J: RecordTransactionValidator.java:54</td></tr>
+<tr data-tag="undoc"><td class="topic">Dead field</td><td>Accepts <code>balance_id</code> on a transaction and ignores it</td><td>Field removed</td><td><span class="tag t-undoc">Cleanup</span></td><td class="ev">B: api/model/transaction.go:39</td></tr>
+</table>
+
+<h2 id="b-txn-behaviour">15. Transaction behaviour</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Duplicate reference</td><td>Always 409 <code>TXN_DUPLICATE_REFERENCE</code>, so a client that timed out cannot retry safely</td><td>Identical request: 200 with the stored row and <code>Idempotent-Replayed: true</code>. Different request: 409 <code>TXN_IDEMPOTENCY_MISMATCH</code>. Controlled by <code>ledger.transaction.idempotent-replay</code> (default on)</td><td><span class="tag t-intent">D-13</span></td><td class="ev">B: transaction_coalescing.go:557<br>J: TransactionReplays.java:46-54</td></tr>
+<tr data-tag="intent"><td class="topic">Currency mismatch</td><td>Only a dry-run warning</td><td>Rejected with <code>TXN_VALIDATION_ERROR "currency mismatch"</code></td><td><span class="tag t-intent">D-1</span></td><td class="ev">B: transaction_dryrun.go:612-624<br>J: BalanceChecks.java:30</td></tr>
+<tr data-tag="intent"><td class="topic">Balance precision</td><td><code>POST /balances</code> accepts <code>precision</code> and drops it</td><td>Stored and fixed. A transaction with a different precision is rejected. <code>precision</code> appears in the balance response</td><td><span class="tag t-intent">D-15</span></td><td class="ev">B: api/model/balance.go:22<br>J: BalanceChecks.java:36, CreateBalanceValidator.java:40</td></tr>
+<tr data-tag="intent"><td class="topic">Sync funds check</td><td>Subtracts queued debits only when <code>enable_queued_checks</code> is on</td><td>The <code>skip_queue</code> path always subtracts queued debits</td><td><span class="tag t-intent">D-14</span></td><td class="ev">B: balance.go:222-234<br>J: TransactionWriter.java:90</td></tr>
+<tr data-tag="undoc"><td class="topic">Bulk</td><td>Up to 10,000 items</td><td>Same item cap, plus 10,000 legs in total, a 400 when an item sets <code>dry_run</code> without the top-level one, and 429 with Retry-After</td><td><span class="tag t-undoc">Stricter</span></td><td class="ev">B: api/model/transaction.go:127<br>J: BulkTransactionController.java:110,197</td></tr>
+<tr data-tag="undoc"><td class="topic">Recover threshold</td><td>A threshold under 2 m is silently raised to 2 m</td><td>400 <code>"threshold must be at least 2m"</code>. Recovers only the caller's tenant</td><td><span class="tag t-undoc">Stricter</span></td><td class="ev">B: queue_recovery.go:140<br>J: QueuedTransactionRecoveryImpl.java:187-191</td></tr>
+<tr data-tag="kept"><td class="topic">Inflight, refunds, dry run</td><td colspan="2">Commit/void (single and bulk), refunds and dry runs return the same response shapes</td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: api/transactions.go:242-566<br>J: InflightTransactionController, RefundController</td></tr>
+</table>
+
+<h2 id="b-listing">16. Listing, filters &amp; pagination</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="undoc"><td class="topic">Unknown query params</td><td>Silently ignored</td><td>400 <code>GEN_VALIDATION_ERROR</code> for any key that is not reserved and not <code>&lt;field&gt;_&lt;op&gt;</code>. For example, <code>?foo=bar</code> now fails</td><td><span class="tag t-undoc">Breaking</span></td><td class="ev">B: internal/filter/parser.go:75-80<br>J: ledger-common/…/filter/FilterRequests.java:94-108</td></tr>
+<tr data-tag="undoc"><td class="topic"><code>limit &gt; 100</code></td><td>Quietly reset to 20</td><td>400 <code>"Invalid limit value"</code></td><td><span class="tag t-undoc">Breaking</span></td><td class="ev">B: database/ledger.go:85-87<br>J: FilterRequests.java:72-74</td></tr>
+<tr data-tag="undoc"><td class="topic">Reserved params</td><td><code>pagesize</code>, <code>order_dir</code>, <code>instance_id</code>, <code>org_id</code></td><td><code>include</code>, <code>with_queued</code>, <code>from_source</code>, <code>timestamp</code>, <code>owner</code>, <code>type</code></td><td><span class="tag t-undoc">Different set</span></td><td class="ev">B: internal/filter/reserved.go:5-18<br>J: FilterRequests.java:34-49</td></tr>
+<tr data-tag="undoc"><td class="topic">Balance <code>include</code></td><td><code>GET /balances/{id}?include=identity</code> joins the identity fields</td><td>Only <code>include=ledger</code> works; <code>identity</code> is ignored and the response has no identity field</td><td><span class="tag t-undoc">Dropped</span></td><td class="ev">B: database/balance.go:59-72<br>J: BalanceController.java:67-81</td></tr>
+<tr data-tag="intent"><td class="topic">API key list</td><td>Returns the hashed <code>key</code></td><td>The <code>key</code> appears only in the create response</td><td><span class="tag t-intent">Security</span></td><td class="ev">B: database/api_key.go:297<br>J: ApiKeyResponse.java</td></tr>
+</table>
+
+<h2 id="b-webhooks">17. Webhooks &amp; hooks</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Signature headers</td><td><code>X-Blnk-Signature</code>, <code>X-Blnk-Timestamp</code></td><td><code>X-Jblink-Signature</code>, <code>X-Jblink-Timestamp</code>. Same HMAC algorithm</td><td><span class="tag t-intent">Rename</span></td><td class="ev">B: webhooks.go:106-107<br>J: WebhookSigner.java</td></tr>
+<tr data-tag="intent"><td class="topic">Secret &amp; URL</td><td>Global server key, one global URL from env</td><td>Secret per tenant, encrypted at rest. <code>webhook_url</code> per tenant, set with <code>PATCH /admin/tenants/{id}</code></td><td><span class="tag t-intent">D-11</span></td><td class="ev">B: webhooks.go:85-93<br>J: WebhookSender.java</td></tr>
+<tr data-tag="undoc"><td class="topic">Custom headers</td><td>Applied after signing, so they can overwrite the signature</td><td>Applied first; the signature always wins</td><td><span class="tag t-undoc">Bug fix</span></td><td class="ev">B: webhooks.go:112-114<br>J: WebhookSender.java:148-158</td></tr>
+<tr data-tag="intent"><td class="topic">Delivery</td><td>Goroutine after commit, lost on a crash</td><td>Outbox, at least once. <code>transaction.*</code> payloads are re-read from the DB when delivered (so a receiver may see a newer status)</td><td><span class="tag t-intent">D-2</span></td><td class="ev">J: WebhookBodiesImpl.java:20-33</td></tr>
+<tr data-tag="kept"><td class="topic">Event names</td><td colspan="2">Unchanged</td><td><span class="tag t-kept">Kept</span></td><td class="ev">—</td></tr>
+<tr data-tag="intent"><td class="topic">Pre-hooks</td><td>Queued, non-blocking</td><td>Same. Blocking mode (<code>ledger.hooks.pre-blocking</code>) is deferred</td><td><span class="tag t-intent">D-12</span></td><td class="ev">B: internal/hooks/manager.go:300</td></tr>
+<tr data-tag="undoc"><td class="topic">Hook validation</td><td>Any URL</td><td>URL must be a public http(s) host. <code>GET /hooks?type=bad</code> returns 400 <code>HOOK_INVALID</code></td><td><span class="tag t-undoc">Stricter</span></td><td class="ev">J: HookServiceImpl.java:94-101</td></tr>
+</table>
+
+<h2 id="b-other">18. Other endpoints</h2>
+<table>
+<tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
+<tr data-tag="undoc"><td class="topic">Metadata <code>bulk_</code></td><td><code>bulk_…</code> IDs are treated as transactions</td><td>400 <code>META_UNSUPPORTED_ENTITY</code> (only <code>txn</code>, <code>ldg</code>, <code>bln</code>, <code>idt</code> are accepted)</td><td><span class="tag t-undoc">Dropped</span></td><td class="ev">B: metadata.go:75<br>J: MetadataEntities.java:55-66</td></tr>
+<tr data-tag="intent"><td class="topic">Accounts</td><td>Looks up a balance even when <code>balance_id</code> is empty. Missing number or bank name is stored as <code>""</code></td><td>Looks up a balance only when <code>balance_id</code> is given. Extra <code>name</code> field. Missing <code>number</code>/<code>bank_name</code> returns 400 when generation is off (spec only, not checked in code)</td><td><span class="tag t-intent">D-7</span></td><td class="ev">B: account.go:136<br>J: CreateAccountRequest.java</td></tr>
+<tr data-tag="intent"><td class="topic">Mocked account</td><td><code>bank_name: "Blnk Bank"</code></td><td><code>"Jblink Bank"</code></td><td><span class="tag t-intent">Rename</span></td><td class="ev">B: api/accounts.go:193<br>J: MockedAccountController.java:18</td></tr>
+<tr data-tag="undoc"><td class="topic">Instant reconciliation</td><td><code>strategy</code> and <code>matching_rule_ids</code> required</td><td><code>strategy</code> defaults from config. Duplicate external <code>id</code>s are rejected</td><td><span class="tag t-undoc">Looser / stricter</span></td><td class="ev">B: api/reconciliation_api.go:296<br>J: ReconciliationServiceImpl.java:91</td></tr>
+<tr data-tag="undoc"><td class="topic">Tokenization output</td><td>Format-preserving tokens</td><td>Masks every Unicode letter and digit with an HKDF-derived key, so tokens differ from Blnk's for the same input. Accepts a date-only <code>dob</code></td><td><span class="tag t-undoc">Different output</span></td><td class="ev">J: spec 07 §105</td></tr>
+</table>
+
+<!-- ============================ FEATURES ============================ -->
+<h2 id="c-dropped">19. Features dropped or partial</h2>
+<p>Every Blnk <b>engine</b> feature is implemented: ledgers, balances (indicators, <code>/at</code>, snapshots), monitors, queued and sync transactions, scheduled, overdraft, multi-source/destination splits, inflight with expiry and auto-commit, bulk, refunds, dry run, atomic, recover, coalescing, hot lane, backpressure, hooks, webhooks, identities with tokenization, accounts with the number generator, metadata, reconciliation (CSV/JSON/URL, rules, three strategies, instant), Typesense search and reindex, lineage and fund allocation, the hash chain, API keys, and backup to disk and S3. The items dropped are operational:</p>
+<table>
+<tr><th>Feature</th><th>Status in Jblink</th><th>Tag</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">PostHog telemetry heartbeat</td><td>Not ported on purpose</td><td><span class="tag t-intent">09 §78</span></td><td class="ev">B: cmd/server.go:161-170<br>J: 09-non-functional.md:78</td></tr>
+<tr data-tag="intent"><td class="topic">ACME / CertMagic TLS</td><td>Not ported on purpose; TLS terminates at the ingress</td><td><span class="tag t-intent">09 §14</span></td><td class="ev">B: cmd/server.go:63-70</td></tr>
+<tr data-tag="intent"><td class="topic"><code>migrate down</code></td><td>Not ported on purpose; Flyway only rolls forward</td><td><span class="tag t-intent">A-9</span></td><td class="ev">B: cmd/migrate.go:102<br>J: MigrationConfiguration.java</td></tr>
+<tr data-tag="intent"><td class="topic"><code>blnk.json</code> config file</td><td>Not ported on purpose; YAML and env vars only</td><td><span class="tag t-intent">09 §5</span></td><td class="ev">B: config/config.go:307</td></tr>
+<tr data-tag="intent"><td class="topic"><code>start</code>/<code>workers</code> commands, worker port 5004, asynqmon</td><td>Replaced by Spring profiles and <code>/actuator/queues</code></td><td><span class="tag t-intent">Replaced</span></td><td class="ev">B: cmd/workers.go:636-666</td></tr>
+<tr data-tag="gap"><td class="topic">Slack error notifications</td><td><b>Missing</b>. The spec asks for a rate-limited Logback appender and <code>ledger.notifications.slack-webhook-url</code>; there is no code for either</td><td><span class="tag t-gap">Gap</span></td><td class="ev">B: internal/notification/notification.go:40<br>J: 09-non-functional.md:37,117</td></tr>
+<tr data-tag="gap"><td class="topic">Default-tenant webhook from env</td><td><b>Missing</b>. The spec maps <code>JBLINK_WEBHOOK_URL/_HEADERS</code> to the default tenant, but the bootstrap only takes the master key and name</td><td><span class="tag t-gap">Gap</span></td><td class="ev">J: TenancyProperties.java:33, 09-non-functional.md:38</td></tr>
+<tr data-tag="gap"><td class="topic">Cloud monitoring DSN</td><td>Partial. The DSN is treated as a plain OTLP URL. There is no DSN parsing, no project/key headers, no log export, and no <code>CLOUD_DSN</code> alias</td><td><span class="tag t-gap">Partial</span></td><td class="ev">B: internal/monitoringexporter/<br>J: JblinkEnvironmentPostProcessor.java:400-422</td></tr>
+<tr data-tag="gap"><td class="topic">Legacy env-var parity</td><td>Partial; see <a href="#a-config">Configuration</a></td><td><span class="tag t-gap">Partial</span></td><td class="ev">J: README.md:116-121</td></tr>
+<tr data-tag="gap"><td class="topic">Grafana dashboards</td><td>Partial. Only the datasource is provisioned, although the spec says dashboards ship in <code>ops/grafana/</code></td><td><span class="tag t-gap">Partial</span></td><td class="ev">J: ops/grafana/provisioning/datasources/datasources.yml, 09:116</td></tr>
+<tr data-tag="intent"><td class="topic">Blocking pre-hooks</td><td>Deferred; the non-blocking behaviour is kept</td><td><span class="tag t-intent">D-12</span></td><td class="ev">J: 08-integrations.md:31</td></tr>
+<tr data-tag="intent"><td class="topic">CI, Helm/K8s, load tests, SLOs</td><td>Deferred</td><td><span class="tag t-intent">A-13</span></td><td class="ev">J: 00-index.md:51</td></tr>
+<tr data-tag="intent"><td class="topic">Small parity drops</td><td>Bankers rounding in splits (exact decimals instead), fallback from bulk import to single documents, legacy Typesense array fields, a custom index-queue prefix</td><td><span class="tag t-intent">test-parity</span></td><td class="ev">J: docs/java-ledger-spec/test-parity.md:198,517,523,543,587</td></tr>
+</table>
+
+<h2 id="c-added">20. Features added in Jblink</h2>
+<table>
+<tr><th>Feature</th><th>What it is</th><th>Tag</th><th>Evidence</th></tr>
+<tr data-tag="intent"><td class="topic">Multi-tenancy</td><td>RLS, a master key per tenant, the <code>/admin/tenants</code> API, the <code>create-tenant</code> CLI command, and Typesense search isolated per tenant</td><td><span class="tag t-intent">A-5, D-8</span></td><td class="ev">J: V3.1__tenants_and_ledgers.sql, AdminTenantController.java, ScopedSearchKeys.java</td></tr>
+<tr data-tag="intent"><td class="topic">JWT auth</td><td>OAuth2 resource server with tenant claim and scopes</td><td><span class="tag t-intent">A-6</span></td><td class="ev">J: LedgerJwtDecoders.java</td></tr>
+<tr data-tag="intent"><td class="topic">Reliability</td><td>Transactional outbox, strict per-partition FIFO, retry stream, DLQ, outbox-lag health check</td><td><span class="tag t-intent">D-2, D-4</span></td><td class="ev">J: ledger-queue/…/outbox/, DeadLetterQueue.java</td></tr>
+<tr data-tag="intent"><td class="topic">Idempotent replay</td><td>Safe client retries</td><td><span class="tag t-intent">D-13</span></td><td class="ev">J: TransactionReplays.java</td></tr>
+<tr data-tag="intent"><td class="topic">Security hardening</td><td>SSRF guard with DNS pinning, brute-force limiter, AWS KMS data keys, webhook secret per tenant, hardened backups (admin only, streamed S3 multipart, audited)</td><td><span class="tag t-intent">D-11</span></td><td class="ev">J: OutboundUrlGuard.java, AwsKmsKeyProvider.java, ledger-integration/…/backup/</td></tr>
+<tr data-tag="intent"><td class="topic">Operability</td><td>Actuator readiness, <code>/actuator/queues</code>, OpenAPI 3.1 with Swagger UI, audit log, request IDs, ECS JSON logs, <code>reindex</code> CLI, <code>GET /admin/verify-chain</code></td><td><span class="tag t-intent">Added</span></td><td class="ev">J: ledger-app/…/observability/, AuditLog.java</td></tr>
+<tr data-tag="intent"><td class="topic">Frontend test console</td><td>Next.js app on port 3001 (compose profile <code>ui</code>). A server-side proxy adds the keys, and it has a getting-started checklist, tutorials, a form for every feature, a glossary, seed data, an in-browser Newman runner for the Postman scenarios, and Playwright e2e tests</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: frontend/README.md, frontend/src/</td></tr>
+<tr data-tag="intent"><td class="topic">Docs &amp; API tests</td><td><code>docs/documentation/</code> single-page API reference (its build fails on drift from OpenAPI or <code>ErrorCode</code>). <code>api-tests/</code> Newman runner with an endpoint-coverage check. Postman collection. Spec, ADRs, glossary, run guide</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: docs/documentation/build.mjs, api-tests/coverage.mjs, docs/postman/</td></tr>
+<tr data-tag="intent"><td class="topic">Ops assets</td><td>Postgres init script for the owner role, Prometheus scrape config, Grafana datasource, MinIO in compose</td><td><span class="tag t-intent">Added</span></td><td class="ev">J: ops/</td></tr>
+</table>
+
+<!-- ============================ SUGGESTIONS ============================ -->
+<h2 id="suggestions">21. Suggestions</h2>
+<ol class="sugg">
+  <li><b>Decide on Blnk wire compatibility.</b> Decision A-2 says "existing clients keep working", but the header, signature and env names all changed and there are no aliases. Pick one:
+    <ul>
+      <li>accept <code>X-Blnk-Key</code> and <code>BLNK_*</code> as deprecated aliases, and optionally send both signature header sets; or</li>
+      <li>change A-2 to say Jblink is not wire-compatible, and publish a migration note with a rename table.</li>
+    </ul></li>
+  <li><b>Close the spec gaps or move them to "deferred":</b> Slack notifications, the default-tenant <code>JBLINK_WEBHOOK_URL/_HEADERS</code> bootstrap, the unmapped legacy env vars, the cloud monitoring DSN, and Grafana dashboards.</li>
+  <li><b>Give each undocumented behaviour change a D-number</b>, or revert it if it breaks clients. The ones most likely to break clients:
+    <ul>
+      <li>unknown query params now return 400</li>
+      <li><code>limit &gt; 100</code> now returns 400</li>
+      <li><code>include=identity</code> removed on balances</li>
+      <li>the shape of the <code>errors</code> key, and the new <code>TXN_INVALID_AMOUNT</code>/<code>TXN_INVALID_DISTRIBUTION</code> codes</li>
+      <li><code>details: null</code> instead of being left out</li>
+      <li><code>bulk_</code> metadata IDs rejected</li>
+      <li>detokenize needs write scope</li>
+      <li>API keys can now manage hooks</li>
+    </ul></li>
+  <li><b>Make null dates consistent.</b> Transactions leave out unset dates, but balance <code>inflight_expires_at</code> and identity <code>dob</code> still return <code>0001-01-01T00:00:00Z</code>. Pick one rule and apply it everywhere.</li>
+  <li><b>Document the webhook payload change.</b> Because <code>transaction.*</code> payloads are re-read when delivered, a receiver may see a later status than the event name suggests. Receivers should treat the body as current state, not as a snapshot.</li>
+  <li><b>Fix naming in the spec and comments.</b> Replace "Jblink" with "Blnk (upstream)" wherever the text means the Go original (for example <code>00-index.md</code> "Deviations from Jblink" and <code>RedissonBalanceLocker</code>). Also remove the stale <code>typesense-java 2.1.0</code> entry from the version table in <code>00-index.md</code> §6; the code uses its own HTTP client.</li>
+</ol>
+
+<h2 id="decisions">22. Decision index</h2>
+<table>
+<tr><th>ID</th><th>Decision</th><th>See</th></tr>
+<tr><td>A-2</td><td>Blnk-compatible contract (but see suggestion 1)</td><td><a href="#b-auth">§12</a></td></tr>
+<tr><td>A-4</td><td>Redisson: locks, Streams, ZSET delay, cache</td><td><a href="#a-locking">§4</a>, <a href="#a-queue">§5</a></td></tr>
+<tr><td>A-5, D-8, D-10</td><td>Shared-schema multi-tenancy with RLS, master key per tenant, uniqueness scoped to tenant</td><td><a href="#a-persistence">§3</a>, <a href="#a-security">§9</a></td></tr>
+<tr><td>A-6</td><td>JWT and API keys</td><td><a href="#a-security">§9</a></td></tr>
+<tr><td>A-7</td><td>Typesense fed by the outbox</td><td><a href="#a-cache-search">§6</a></td></tr>
+<tr><td>A-8, A-9</td><td>JPA plus native hot path; Flyway</td><td><a href="#a-persistence">§3</a></td></tr>
+<tr><td>A-10, A-12</td><td>Virtual threads; layered Spring MVC</td><td><a href="#a-runtime">§1</a>, <a href="#a-modules">§2</a></td></tr>
+<tr><td>A-13</td><td>CI, Helm, load tests and SLOs deferred</td><td><a href="#a-deploy">§10</a></td></tr>
+<tr><td>A-14</td><td>Master key format <code>mk_&lt;tenant&gt;_&lt;secret&gt;</code></td><td><a href="#a-security">§9</a></td></tr>
+<tr><td>D-1</td><td>Reject currency mismatch</td><td><a href="#b-txn-behaviour">§15</a></td></tr>
+<tr><td>D-2</td><td>Transactional outbox</td><td><a href="#a-persistence">§3</a>, <a href="#b-webhooks">§17</a></td></tr>
+<tr><td>D-3</td><td>Typed exception hierarchy</td><td><a href="#b-errors">§13</a></td></tr>
+<tr><td>D-4</td><td>Strict FIFO per partition</td><td><a href="#a-queue">§5</a></td></tr>
+<tr><td>D-5</td><td>Hooks in Postgres</td><td><a href="#a-persistence">§3</a></td></tr>
+<tr><td>D-6</td><td>Config bugs fixed</td><td><a href="#a-config">§8</a></td></tr>
+<tr><td>D-7</td><td>Account balance lookup only when <code>balance_id</code> is given</td><td><a href="#b-other">§18</a></td></tr>
+<tr><td>D-9</td><td>Execution flags stored as columns</td><td><a href="#a-persistence">§3</a></td></tr>
+<tr><td>D-11</td><td>Webhook secret per tenant</td><td><a href="#b-webhooks">§17</a></td></tr>
+<tr><td>D-12</td><td>Blocking pre-hooks deferred</td><td><a href="#b-webhooks">§17</a></td></tr>
+<tr><td>D-13</td><td>Idempotent replay</td><td><a href="#b-txn-behaviour">§15</a></td></tr>
+<tr><td>D-14</td><td>Sync path always counts queued debits</td><td><a href="#b-txn-behaviour">§15</a></td></tr>
+<tr><td>D-15 / ADR 0003</td><td>Fixed balance precision</td><td><a href="#b-txn-behaviour">§15</a></td></tr>
+<tr><td>ADR 0001</td><td>Redis Streams partition queues</td><td><a href="#a-queue">§5</a></td></tr>
+<tr><td>ADR 0002</td><td>Retry stream trades order for liveness</td><td><a href="#a-queue">§5</a></td></tr>
+</table>
+
+<footer>Generated by comparing <code>reference/blnk</code> (Go) with the <code>ledger-*</code> modules on branch <code>jblink-frontend</code>, December 2026. Decision IDs come from <code>docs/java-ledger-spec/00-index.md</code> and <code>docs/adr/</code>.</footer>
+</main>
+</div>
+<script>
+  document.getElementById('filters').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#filters button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.body.className = b.dataset.f ? 'f-' + b.dataset.f : '';
+  });
+</script>
+</body>
+</html>

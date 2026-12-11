@@ -1,0 +1,965 @@
+[
+  {
+    "method": "GET",
+    "path": "/",
+    "summary": "",
+    "tag": "root-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/{entityId}/metadata",
+    "summary": "",
+    "tag": "metadata-controller",
+    "params": [
+      {
+        "name": "entityId",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/accounts",
+    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "tag": "account-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/accounts",
+    "summary": "",
+    "tag": "account-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/accounts/{id}",
+    "summary": "",
+    "tag": "account-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "include",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "include[]",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/accounts/filter",
+    "summary": "",
+    "tag": "account-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/admin/tenants",
+    "summary": "",
+    "tag": "admin-tenant-controller",
+    "params": [
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/admin/tenants",
+    "summary": "",
+    "tag": "admin-tenant-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/admin/tenants/{id}",
+    "summary": "",
+    "tag": "admin-tenant-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PATCH",
+    "path": "/admin/tenants/{id}",
+    "summary": "",
+    "tag": "admin-tenant-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/admin/tenants/{id}/rotate-master-key",
+    "summary": "",
+    "tag": "admin-tenant-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/admin/verify-chain",
+    "summary": "",
+    "tag": "admin-chain-controller",
+    "params": [
+      {
+        "name": "tenant",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/api-keys",
+    "summary": "",
+    "tag": "api-key-controller",
+    "params": [
+      {
+        "name": "owner",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/api-keys",
+    "summary": "",
+    "tag": "api-key-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "DELETE",
+    "path": "/api-keys/{id}",
+    "summary": "",
+    "tag": "api-key-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "owner",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/backup",
+    "summary": "",
+    "tag": "backup-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/backup-s3",
+    "summary": "",
+    "tag": "backup-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/balance-monitors",
+    "summary": "",
+    "tag": "balance-monitor-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/balance-monitors",
+    "summary": "",
+    "tag": "balance-monitor-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "DELETE",
+    "path": "/balance-monitors/{id}",
+    "summary": "",
+    "tag": "balance-monitor-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/balance-monitors/{id}",
+    "summary": "",
+    "tag": "balance-monitor-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PUT",
+    "path": "/balance-monitors/{id}",
+    "summary": "",
+    "tag": "balance-monitor-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/balance-monitors/balances/{balanceId}",
+    "summary": "",
+    "tag": "balance-monitor-controller",
+    "params": [
+      {
+        "name": "balanceId",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/balances",
+    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "tag": "balance-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/balances",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/balances-snapshots",
+    "summary": "",
+    "tag": "balance-history-controller",
+    "params": [
+      {
+        "name": "batch_size",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/balances/{id}",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "include",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "include[]",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "with_queued",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/balances/{id}/at",
+    "summary": "",
+    "tag": "balance-history-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "timestamp",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "from_source",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PUT",
+    "path": "/balances/{id}/identity",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/balances/{id}/lineage",
+    "summary": "",
+    "tag": "lineage-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/balances/filter",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/balances/indicator/{indicator}/currency/{currency}",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [
+      {
+        "name": "indicator",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "currency",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "summary": "",
+    "tag": "root-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/hooks",
+    "summary": "",
+    "tag": "hooks-controller",
+    "params": [
+      {
+        "name": "type",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/hooks",
+    "summary": "",
+    "tag": "hooks-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "DELETE",
+    "path": "/hooks/{id}",
+    "summary": "",
+    "tag": "hooks-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/hooks/{id}",
+    "summary": "",
+    "tag": "hooks-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PUT",
+    "path": "/hooks/{id}",
+    "summary": "",
+    "tag": "hooks-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/identities",
+    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "tag": "identity-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/identities",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "DELETE",
+    "path": "/identities/{id}",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/identities/{id}",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PUT",
+    "path": "/identities/{id}",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/identities/{id}/detokenize",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/identities/{id}/detokenize/{field}",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "field",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/identities/{id}/tokenize",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "mode",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/identities/{id}/tokenize/{field}",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "field",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "mode",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/identities/{id}/tokenized-fields",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/identities/filter",
+    "summary": "",
+    "tag": "identity-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/ledgers",
+    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "tag": "ledger-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/ledgers",
+    "summary": "",
+    "tag": "ledger-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/ledgers/{id}",
+    "summary": "",
+    "tag": "ledger-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PUT",
+    "path": "/ledgers/{id}",
+    "summary": "",
+    "tag": "ledger-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/ledgers/filter",
+    "summary": "",
+    "tag": "ledger-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/mocked-account",
+    "summary": "",
+    "tag": "mocked-account-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/multi-search",
+    "summary": "",
+    "tag": "search-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/reconciliation/{id}",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/reconciliation/matching-rules",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "DELETE",
+    "path": "/reconciliation/matching-rules/{id}",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "PUT",
+    "path": "/reconciliation/matching-rules/{id}",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/reconciliation/start",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/reconciliation/start-instant",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/reconciliation/upload",
+    "summary": "",
+    "tag": "reconciliation-controller",
+    "params": [
+      {
+        "name": "source",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "url",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/refund-transaction/{id}",
+    "summary": "",
+    "tag": "refund-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/search/{collection}",
+    "summary": "",
+    "tag": "search-controller",
+    "params": [
+      {
+        "name": "collection",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/search/reindex",
+    "summary": "",
+    "tag": "search-reindex-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/search/reindex",
+    "summary": "",
+    "tag": "search-reindex-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/transactions",
+    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "tag": "transaction-query-controller",
+    "params": [],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "summary": "",
+    "tag": "transaction-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/transactions/{id}",
+    "summary": "",
+    "tag": "transaction-query-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/transactions/{id}/lineage",
+    "summary": "",
+    "tag": "lineage-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/bulk",
+    "summary": "",
+    "tag": "bulk-transaction-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/filter",
+    "summary": "",
+    "tag": "transaction-query-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "PUT",
+    "path": "/transactions/inflight/{txID}",
+    "summary": "",
+    "tag": "inflight-transaction-controller",
+    "params": [
+      {
+        "name": "txID",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/inflight/bulk/commit",
+    "summary": "",
+    "tag": "bulk-inflight-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/inflight/bulk/void",
+    "summary": "",
+    "tag": "bulk-inflight-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/recover",
+    "summary": "",
+    "tag": "transaction-recovery-controller",
+    "params": [
+      {
+        "name": "threshold",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/transactions/reference/{reference}",
+    "summary": "",
+    "tag": "transaction-query-controller",
+    "params": [
+      {
+        "name": "reference",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  }
+]

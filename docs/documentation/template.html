@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jblink API Reference</title>
+<meta name="claude:search" content="Developer reference for the Jblink double-entry ledger HTTP API. Browse guides on authentication, errors, pagination, idempotency and webhooks, then every endpoint with parameters, response fields and request examples in cURL, Node.js, Python and Java. Laid out like a modern API docs portal with a grouped sidebar, method badges and a sticky code panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: a professional API reference portal, dense and exact
+   IDEA   a docs portal: grouped sidebar, endpoint page, sticky code panel
+   PICTURE the request/response code panel beside each endpoint; lifecycle flow on concepts
+   COLOUR white / near-black grounds, ink, cobalt accent, method colours on badges only
+   TYPE   Inter 600/400 + JetBrains Mono
+   LAYOUT sidebar 272 | content | code 460 (>=1240); code stacks under header below; drawer <900 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d0f14);--side:light-dark(#fafbfc,#0f1218);--ink:light-dark(#111827,#e6e8ee);--mute:light-dark(#5b6472,#9aa3b2);
+--line:light-dark(#e6e8ec,#232833);--soft:light-dark(#f4f6f9,#161a22);--acc:light-dark(#1f4fd8,#7d9bff);--accbg:light-dark(#eef2ff,#18203a);
+--code:#0f1420;--codeink:#e4e8f1;--codeline:#232a3a;
+--post:light-dark(#0e8a4f,#3ecf8e);--get:light-dark(#1d5fd6,#6ea2ff);--put:light-dark(#b45f06,#f0a54a);--patch:light-dark(#7034d6,#b48cff);--del:light-dark(#c62828,#ff7a7a);
+--note:light-dark(#eef4ff,#141d33);--noteb:light-dark(#bcd0ff,#2b3c69);--warn:light-dark(#fff7e8,#2a2112);--warnb:light-dark(#f3d29b,#5c4520);--tip:light-dark(#ecfbf3,#10251b);--tipb:light-dark(#a9e5c5,#24553b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:not(pre)>code{font-size:.86em;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:.08em .36em;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{position:sticky;top:0;z-index:30;height:60px;display:flex;align-items:center;gap:18px;padding:0 20px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--ink);white-space:nowrap}
+.brand:hover{text-decoration:none}
+.logo{width:26px;height:26px;border-radius:7px;background:var(--acc);display:grid;place-items:center;color:#fff;font-size:14px;font-weight:700}
+.brand small{font-weight:500;color:var(--mute);font-size:14px;border-left:1px solid var(--line);padding-left:10px}
+.tabs{display:flex;gap:4px;height:100%}
+.tabs a{display:flex;align-items:center;padding:0 12px;color:var(--mute);font-weight:500;font-size:14px;border-bottom:2px solid transparent}
+.tabs a:hover{color:var(--ink);text-decoration:none}
+.tabs a.on{color:var(--ink);border-bottom-color:var(--acc)}
+.search{margin-left:auto;position:relative;width:min(320px,40vw)}
+.search input{width:100%;height:36px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:0 54px 0 34px;font-size:14px}
+.search svg{position:absolute;left:10px;top:10px;color:var(--mute)}
+.search kbd{position:absolute;right:8px;top:8px;font:500 11px Inter,sans-serif;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--bg)}
+.menu{display:none;border:1px solid var(--line);background:var(--bg);border-radius:8px;width:40px;height:36px}
+.shell{display:grid;grid-template-columns:272px minmax(0,1fr)}
+.side{position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;border-right:1px solid var(--line);background:var(--side);padding:18px 12px 40px}
+.grp{margin:0 0 18px}
+.grp h4{margin:0 0 6px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.nav a{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:6px;color:var(--mute);font-size:13.5px;line-height:1.35}
+.nav a:hover{background:var(--soft);color:var(--ink);text-decoration:none}
+.nav a.on{background:var(--accbg);color:var(--acc);font-weight:500}
+.m{flex:none;font:600 10px/1 "JetBrains Mono",monospace;width:38px;text-align:right;letter-spacing:.02em}
+.m.POST{color:var(--post)}.m.GET{color:var(--get)}.m.PUT{color:var(--put)}.m.PATCH{color:var(--patch)}.m.DELETE{color:var(--del)}
+.empty{padding:8px 10px;color:var(--mute);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:48px;padding:40px 48px 80px;max-width:1340px}
+main.guide{grid-template-columns:minmax(0,760px) 200px}
+.doc{min-width:0}
+.eyebrow{color:var(--acc);font-weight:600;font-size:13.5px;margin:0 0 6px}
+h1{font-size:32px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:20px;letter-spacing:-.01em;margin:40px 0 12px;padding-top:4px}
+h3{font-size:16px;margin:26px 0 8px}
+.lead{font-size:16.5px;color:var(--mute);margin:0 0 22px;max-width:68ch}
+p,li{max-width:72ch}
+.ep{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px;background:var(--soft);margin:0 0 24px}
+.ep code{background:none;border:0;padding:0;font-size:14px;flex:1;overflow-wrap:anywhere}
+.badge{flex:none;font:700 11.5px/1 "JetBrains Mono",monospace;padding:5px 8px;border-radius:6px;color:#fff}
+.badge.POST{background:var(--post)}.badge.GET{background:var(--get)}.badge.PUT{background:var(--put)}.badge.PATCH{background:var(--patch)}.badge.DELETE{background:var(--del)}
+:root:not([data-theme=light]) .badge{color:#0d0f14}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .badge{color:#fff}}
+.copy{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:4px 9px;color:var(--mute)}
+.copy:hover{color:var(--ink)}
+.sec{border-top:1px solid var(--line);margin-top:30px;padding-top:2px}
+.sec>h2{margin-top:22px}
+.auth{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:14px}
+.param{border-bottom:1px solid var(--line);padding:14px 0}
+.param:last-child{border-bottom:0}
+.ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.pn{font:600 13.5px "JetBrains Mono",monospace;color:var(--ink);background:none!important;border:0!important;padding:0!important}
+.pt{font-size:12.5px;color:var(--mute)}
+.req{font-size:11.5px;font-weight:600;color:var(--del);background:color-mix(in srgb,var(--del) 10%,transparent);border-radius:4px;padding:1px 6px}
+.def{font-size:12px;color:var(--mute)}
+.def code{font-size:11.5px}
+.pd{margin:6px 0 0;color:var(--ink);font-size:14px}
+.pd p{margin:0}
+.en{margin-top:6px;font-size:12.5px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.kids{margin-top:10px;border:1px solid var(--line);border-radius:8px}
+.kids>summary{cursor:pointer;padding:7px 12px;font-size:13px;color:var(--mute);list-style:none}
+.kids>summary::before{content:"+ ";font-weight:600}
+.kids[open]>summary::before{content:"\2212  "}
+.kids>div{padding:0 14px;border-top:1px solid var(--line)}
+.call{border:1px solid var(--noteb);background:var(--note);border-radius:10px;padding:12px 14px;margin:16px 0;font-size:14px}
+.call b{display:block;font-size:13px;margin-bottom:2px}
+.call.warning{border-color:var(--warnb);background:var(--warn)}
+.call.tip{border-color:var(--tipb);background:var(--tip)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:12px 0 18px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-weight:600;background:var(--soft);color:var(--ink)}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.st{font:600 12.5px "JetBrains Mono",monospace;white-space:nowrap}
+.s2{color:var(--post)}.s4{color:var(--put)}.s5{color:var(--del)}
+.rel{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:8px}
+.rel a,.card{display:block;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink);font-size:14px;font-weight:500}
+.rel a:hover,.card:hover{border-color:var(--acc);text-decoration:none}
+.card span{display:block;color:var(--mute);font-weight:400;font-size:13.5px;margin-top:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:14px 0}
+.pn2{display:flex;justify-content:space-between;gap:12px;margin-top:48px;border-top:1px solid var(--line);padding-top:20px}
+.pn2 a{border:1px solid var(--line);border-radius:10px;padding:10px 14px;color:var(--ink);font-weight:500;font-size:14px;max-width:48%}
+.pn2 a small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.pn2 a:hover{border-color:var(--acc);text-decoration:none}
+.pn2 .nx{margin-left:auto;text-align:right}
+.panel{position:sticky;top:84px;align-self:start;display:flex;flex-direction:column;gap:16px;max-height:calc(100vh - 104px)}
+.cb{background:var(--code);color:var(--codeink);border:1px solid var(--codeline);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.cb.req-c{flex:0 0 auto;max-height:52%}
+.cb.res-c{flex:1 1 auto}
+.cbh{display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;border-bottom:1px solid var(--codeline);min-height:42px;flex-wrap:wrap}
+.cbh .ttl{font:500 12.5px "JetBrains Mono",monospace;color:#9aa6bd;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt{display:flex;gap:2px}
+.lt button{background:none;border:0;color:#8c97ad;font-size:12.5px;padding:10px 8px;border-bottom:2px solid transparent}
+.lt button.on{color:#fff;border-bottom-color:#7d9bff}
+.cb .copy{background:#1a2132;border-color:#2c3550;color:#b8c2d8}
+.cb pre{margin:0;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.6;flex:1;min-height:0}
+pre.blk{background:var(--code);color:var(--codeink);border:1px solid var(--codeline);border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:12.5px;line-height:1.6;position:relative;margin:12px 0 18px}
+pre.blk .copy{position:absolute;right:8px;top:8px;background:#1a2132;border-color:#2c3550;color:#b8c2d8}
+.k{color:#9ecbff}.s{color:#a5e3a1}.nu{color:#f5b971}.b{color:#ff9fb2}.c{color:#6f7b91}
+.toc{position:sticky;top:84px;align-self:start;font-size:13px}
+.toc h5{margin:0 0 8px;font-size:12.5px;color:var(--ink)}
+.toc a{display:block;color:var(--mute);padding:3px 0 3px 10px;border-left:1px solid var(--line)}
+.toc a:hover{color:var(--ink);text-decoration:none}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--soft);margin:14px 0 20px}
+.flow .node{border-radius:8px;padding:7px 11px;font:600 12.5px "JetBrains Mono",monospace;border:1px solid var(--line);background:var(--bg);white-space:nowrap}
+.flow .arr{color:var(--mute);font-size:13px;white-space:nowrap}
+.flow .col{display:flex;flex-direction:column;gap:8px}
+.node.ok{border-color:var(--post);color:var(--post)}.node.hold{border-color:var(--put);color:var(--put)}.node.bad{border-color:var(--del);color:var(--del)}.node.q{border-color:var(--get);color:var(--get)}
+.steps{counter-reset:s;padding:0;list-style:none}
+.steps>li{counter-increment:s;position:relative;padding-left:40px;margin:0 0 22px;max-width:none}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--accbg);color:var(--acc);font-weight:600;font-size:13px;display:grid;place-items:center}
+.steps h3{margin:2px 0 6px}
+.scrim{display:none}
+@media (max-width:1240px){main{grid-template-columns:minmax(0,1fr);padding:32px 36px 72px}main.guide{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none;margin-top:8px}.panel.top-panel{order:0}.toc{display:none}.cb pre{max-height:520px}}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.menu{display:grid;place-items:center}.side{position:fixed;left:0;top:60px;bottom:0;width:min(300px,86vw);z-index:40;transform:translateX(-102%);transition:transform .2s}.side.open{transform:none;box-shadow:0 10px 40px rgba(0,0,0,.25)}.scrim.open{display:block;position:fixed;inset:60px 0 0;background:rgba(0,0,0,.3);z-index:35}.tabs{display:none}main{padding:24px max(16px,4vw) 64px}}
+@media (max-width:600px){h1{font-size:26px}.search{width:auto;flex:1}.search kbd{display:none}.search input{padding-right:10px}.brand small{display:none}.top{gap:10px;padding:0 12px}table{font-size:13px}th,td{padding:7px 8px}.pn2 a{max-width:none}.pn2{flex-direction:column}}
+@media (prefers-reduced-motion:reduce){.side{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="menu" id="menu" aria-label="Open navigation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <a class="brand" href="#introduction"><span class="logo">J</span>Jblink<small>API Reference</small></a>
+  <nav class="tabs"><a href="#introduction" id="tab-g">Guides</a><a href="#create-ledger" id="tab-r">API reference</a></nav>
+  <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search endpoints and guides" autocomplete="off" aria-label="Search"><kbd>&#8984;K</kbd></label>
+</header>
+<div class="shell">
+  <aside class="side" id="side"><nav class="nav" id="nav"></nav></aside>
+  <div class="scrim" id="scrim"></div>
+  <main id="main"><div class="doc" id="doc"><h1>Jblink API Reference</h1><p class="lead">Loading the reference…</p></div></main>
+</div>
+
+<!-- ====================== GUIDES ====================== -->
+<template id="g-introduction" data-title="Introduction" data-sum="What Jblink is, base URL and a five-call quickstart.">
+<p class="eyebrow">Get started</p>
+<h1>Jblink API</h1>
+<p class="lead">Jblink is a double-entry ledger that runs beside your product. Over a plain JSON HTTP API you create ledgers and balances, move money between balances with transactions, hold funds while an external party confirms, and reconcile against your bank statements. This reference documents every endpoint and the rules behind them.</p>
+<div class="cards">
+  <a class="card" href="#authentication">Authenticate<span>Master key, scoped API keys and JWTs.</span></a>
+  <a class="card" href="#core-concepts">Core concepts<span>Ledgers, balances, precision and the transaction lifecycle.</span></a>
+  <a class="card" href="#record-transaction">Record a transaction<span>The endpoint you will call most.</span></a>
+  <a class="card" href="#errors">Errors<span>Envelope shape and every error code.</span></a>
+  <a class="card" href="#webhooks">Webhooks<span>Events, signatures and delivery.</span></a>
+  <a class="card" href="#recipes">Integration recipes<span>Hold then commit, payouts, fees, retries.</span></a>
+</div>
+<h2 id="base-url">Base URL and conventions</h2>
+<p>Jblink is self-hosted, so the base URL is your instance, for example <code>http://localhost:5001</code> for a local install or <code>https://ledger.internal.example.com</code> in your network. Paths have <b>no version prefix</b>.</p>
+<ul>
+<li>Request and response bodies are JSON with <code>snake_case</code> keys. Send <code>Content-Type: application/json</code>.</li>
+<li>Timestamps are RFC 3339. Responses are always UTC with a <code>Z</code> suffix, for example <code>2026-12-09T04:15:10.924007Z</code>.</li>
+<li>Money is stored as integers in minor units. See <a href="#core-concepts">amounts and precision</a>.</li>
+<li>IDs are prefixed UUIDv7 strings, such as <code>ldg_01a2…</code> for a ledger and <code>txn_01a2…</code> for a transaction.</li>
+<li>Every response carries an <code>X-Request-Id</code> header. Send your own (letters, digits, <code>. _ : -</code>, up to 128 characters) to correlate logs; quote it when you report a problem.</li>
+</ul>
+<div class="call warning"><b>Call Jblink from your backend only</b>Keys grant direct access to money movement. The API does not allow cross-origin browser calls (CORS is off); keep keys on your servers.</div>
+<h2 id="setup">Set up your shell</h2>
+<p>All examples in this reference read the base URL and your key from environment variables. Ask your Jblink operator for a master key or a scoped API key.</p>
+<pre class="blk" data-lang="bash">export JBLINK_URL=http://localhost:5001
+export JBLINK_KEY=&lt;your master key or API key&gt;</pre>
+<h2 id="quickstart">Quickstart: move your first money</h2>
+<p>These five calls create a ledger and two USD wallets, fund one from the outside world, transfer between them and read the result. They use <code>jq</code> to keep the returned IDs.</p>
+<ol class="steps">
+<li><h3>Create a ledger</h3><p>A ledger groups related balances, for example all customer wallets.</p>
+<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s "$JBLINK_URL/ledgers" \
+  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+  -d '{"name": "Customer wallets", "meta_data": {"team": "payments"}}' | jq -r .ledger_id)</pre></li>
+<li><h3>Create two balances</h3><p><code>precision: 100</code> means amounts are stored in cents. A balance's precision is fixed once set.</p>
+<pre class="blk" data-lang="bash">ALICE=$(curl -s "$JBLINK_URL/balances" \
+  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+  -d "{\"ledger_id\": \"$LEDGER_ID\", \"currency\": \"USD\", \"precision\": 100}" | jq -r .balance_id)
+BOB=$(curl -s "$JBLINK_URL/balances" \
+  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+  -d "{\"ledger_id\": \"$LEDGER_ID\", \"currency\": \"USD\", \"precision\": 100}" | jq -r .balance_id)</pre></li>
+<li><h3>Fund Alice from the outside world</h3><p><code>@World</code> is an indicator balance that stands for money entering or leaving the system. It is created on first use and must be allowed to go negative.</p>
+<pre class="blk" data-lang="bash">curl -s "$JBLINK_URL/transactions" \
+  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+  -d "{\"amount\": 500, \"precision\": 100, \"currency\": \"USD\",
+       \"reference\": \"deposit-0001\", \"description\": \"Card top-up\",
+       \"source\": \"@World\", \"destination\": \"$ALICE\",
+       \"allow_overdraft\": true, \"skip_queue\": true}"</pre></li>
+<li><h3>Transfer from Alice to Bob</h3><p><code>skip_queue: true</code> applies the transaction before the response, so the status is final: <code>APPLIED</code>.</p>
+<pre class="blk" data-lang="bash">curl -s "$JBLINK_URL/transactions" \
+  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+  -d "{\"amount\": 125.50, \"precision\": 100, \"currency\": \"USD\",
+       \"reference\": \"p2p-0001\", \"description\": \"Dinner split\",
+       \"source\": \"$ALICE\", \"destination\": \"$BOB\", \"skip_queue\": true}"</pre></li>
+<li><h3>Read Alice's balance</h3><p>Amounts come back in minor units: <code>37450</code> is $374.50.</p>
+<pre class="blk" data-lang="bash">curl -s "$JBLINK_URL/balances/$ALICE" -H "X-Jblink-Key: $JBLINK_KEY" | jq '{balance, credit_balance, debit_balance, precision}'</pre>
+<pre class="blk" data-lang="json">__QS_RESULT__</pre></li>
+</ol>
+<p>Next, read <a href="#core-concepts">Core concepts</a> to understand queued versus synchronous processing, then <a href="#idempotency">Idempotency &amp; retries</a> before you go to production.</p>
+</template>
+
+<template id="g-authentication" data-title="Authentication" data-sum="Credentials, scopes and authentication errors.">
+<p class="eyebrow">Get started</p>
+<h1>Authentication</h1>
+<p class="lead">Every request except a few public paths must carry one credential. Jblink is multi-tenant: the credential decides which tenant's data you see, and its scopes decide what you may do.</p>
+<h2 id="credentials">Credentials</h2>
+<div class="tbl"><table>
+<thead><tr><th>Credential</th><th>How to send it</th><th>Access</th></tr></thead>
+<tbody>
+<tr><td>Master key</td><td><code>X-Jblink-Key: mk_&lt;tenant_id&gt;_&lt;secret&gt;</code></td><td>Everything in the tenant. Issued by your Jblink operator when the tenant is created.</td></tr>
+<tr><td>API key</td><td><code>X-Jblink-Key: &lt;key&gt;</code></td><td>Only its scopes. Created with <a href="#create-api-key">Create API key</a>; can expire and be revoked.</td></tr>
+<tr><td>Bearer JWT</td><td><code>Authorization: Bearer &lt;jwt&gt;</code></td><td>Available when your operator connects an identity provider. Scopes come from the token.</td></tr>
+<tr><td>Platform key</td><td><code>X-Platform-Key: &lt;key&gt;</code></td><td>Operators only: tenant administration, chain verification, backups.</td></tr>
+</tbody></table></div>
+<pre class="blk" data-lang="bash">curl "$JBLINK_URL/ledgers" -H "X-Jblink-Key: $JBLINK_KEY"</pre>
+<div class="call tip"><b>Use the master key to mint keys, not to run your services</b>Give each service its own API key with the narrowest scopes it needs and an expiry date. A leaked scoped key can be revoked without rotating the tenant's master key.</div>
+<h2 id="api-keys">API keys</h2>
+<p>Create a key with <a href="#create-api-key"><code>POST /api-keys</code></a>, naming its <code>scopes</code>, an <code>owner</code> and an <code>expires_at</code>. The plaintext key is returned <b>once</b>, in that response; store it in your secrets manager. Every write made with an API key or JWT is stamped with <code>meta_data.JBLINK_GENERATED_BY</code> set to the key ID (or the JWT subject), so you can audit who created what.</p>
+<h2 id="jwt">Bearer JWTs</h2>
+<p>If your operator configured an OIDC issuer, Jblink accepts its access tokens. Issuer and audience are enforced. The token must carry:</p>
+<ul>
+<li>a tenant claim, <code>ledger.tenant_id</code> by default, naming your tenant;</li>
+<li>optionally a <code>roles</code> claim: <code>tenant_admin</code> acts like the master key;</li>
+<li>scopes in <code>scope</code> or <code>scp</code>, written as <code>ledger:&lt;resource&gt;:&lt;action&gt;</code>, for example <code>ledger:transactions:write</code>.</li>
+</ul>
+<h2 id="scopes">Scopes</h2>
+<p>A scope is <code>resource:action</code>. Either side may be <code>*</code>: <code>transactions:*</code> grants every action on transactions, <code>*:read</code> grants read everywhere. A <code>write</code> scope also satisfies <code>read</code> checks on related resources.</p>
+<div class="tbl"><table>
+<thead><tr><th>Resource</th><th>Covers</th></tr></thead>
+<tbody>
+<tr><td><code>ledgers</code></td><td><code>/ledgers</code></td></tr>
+<tr><td><code>balances</code></td><td><code>/balances</code>, <code>/balances-snapshots</code></td></tr>
+<tr><td><code>balance-monitors</code></td><td><code>/balance-monitors</code></td></tr>
+<tr><td><code>transactions</code></td><td><code>/transactions</code>, <code>/refund-transaction</code></td></tr>
+<tr><td><code>identities</code></td><td><code>/identities</code></td></tr>
+<tr><td><code>accounts</code></td><td><code>/accounts</code>, <code>/mocked-account</code></td></tr>
+<tr><td><code>metadata</code></td><td><code>/{id}/metadata</code></td></tr>
+<tr><td><code>reconciliation</code></td><td><code>/reconciliation</code></td></tr>
+<tr><td><code>search</code></td><td><code>/search</code>, <code>/multi-search</code></td></tr>
+<tr><td><code>hooks</code></td><td><code>/hooks</code></td></tr>
+<tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
+<tr><td><code>backup</code></td><td>Reserved for operator backups</td></tr>
+</tbody></table></div>
+<p>The action comes from the HTTP method:</p>
+<div class="tbl"><table>
+<thead><tr><th>Method</th><th>Action</th></tr></thead>
+<tbody><tr><td><code>GET</code>, <code>HEAD</code></td><td><code>read</code></td></tr><tr><td><code>POST</code>, <code>PUT</code>, <code>PATCH</code></td><td><code>write</code></td></tr><tr><td><code>DELETE</code></td><td><code>delete</code></td></tr></tbody></table></div>
+<h3>Special cases</h3>
+<ul>
+<li><code>POST /{ledgers,balances,accounts,identities,transactions}/filter</code>, <code>POST /search/{collection}</code> and <code>POST /multi-search</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
+<li>Search needs <code>search:read</code> <b>and</b> read access to each collection searched, for example <code>identities:read</code> to search identities.</li>
+<li>Detokenizing identity fields needs <code>identities:write</code>, even on <code>GET</code>, because it reveals personal data.</li>
+<li><code>/hooks</code> needs the master key, a <code>tenant_admin</code> JWT or a <code>hooks:*</code> scope.</li>
+<li>Some endpoints touch more than one resource. For example creating an account without a <code>balance_id</code> also needs <code>balances:write</code>. Each endpoint page lists these extra scopes.</li>
+<li>An API key cannot create a key with broader scopes than its own, or one that outlives it.</li>
+</ul>
+<h2 id="public">Public endpoints</h2>
+<p><code>GET /</code>, <code>GET /health</code>, <code>GET /actuator/health/liveness</code>, <code>GET /actuator/health/readiness</code> and <code>GET /v3/api-docs</code> (the OpenAPI document, when enabled) need no credential.</p>
+<h2 id="auth-errors">Authentication errors</h2>
+<div class="tbl"><table>
+<thead><tr><th class="n">Status</th><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="n st s4">401</td><td><code>AUTH_MISSING_API_KEY</code></td><td>No credential was sent.</td></tr>
+<tr><td class="n st s4">401</td><td><code>AUTH_INVALID_API_KEY</code></td><td>Unknown, wrong or revoked key.</td></tr>
+<tr><td class="n st s4">401</td><td><code>AUTH_EXPIRED_API_KEY</code></td><td>The API key's <code>expires_at</code> has passed.</td></tr>
+<tr><td class="n st s4">401</td><td><code>AUTH_INVALID_BEARER_TOKEN</code></td><td>JWT signature, issuer, audience or expiry check failed.</td></tr>
+<tr><td class="n st s4">401</td><td><code>AUTH_MISSING_PRINCIPAL</code></td><td>The credential resolves to no tenant, for example a platform key on a tenant route.</td></tr>
+<tr><td class="n st s4">403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>The key lacks the scope; the message names it, e.g. <code>Insufficient permissions for transactions:write</code>.</td></tr>
+<tr><td class="n st s4">403</td><td><code>AUTH_MASTER_KEY_REQUIRED</code></td><td>Hooks management without master-level access.</td></tr>
+<tr><td class="n st s4">403</td><td><code>AUTH_UNKNOWN_RESOURCE</code></td><td>The path maps to no known resource, or is not in canonical form.</td></tr>
+<tr><td class="n st s4">403</td><td><code>TENANT_SUSPENDED</code></td><td>Your operator suspended the tenant.</td></tr>
+<tr><td class="n st s4">429</td><td><code>GEN_RATE_LIMITED</code></td><td>More than 20 failed authentications from your address in a minute. Fix the credential, then wait.</td></tr>
+</tbody></table></div>
+</template>
+
+<template id="g-core-concepts" data-title="Core concepts" data-sum="Resources, amounts, precision and the transaction lifecycle.">
+<p class="eyebrow">Get started</p>
+<h1>Core concepts</h1>
+<p class="lead">A short tour of the objects you work with and the rules that keep the ledger balanced.</p>
+<h2 id="resources">Resources</h2>
+<div class="tbl"><table>
+<thead><tr><th>Object</th><th>ID prefix</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><a href="#create-ledger">Ledger</a></td><td><code>ldg_</code></td><td>A named group of balances, such as "Customer wallets". Every tenant also has a system ledger, <code>general_ledger_id</code>, that holds indicator balances.</td></tr>
+<tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger, optionally owned by an identity. It is never called an account.</td></tr>
+<tr><td><a href="#record-transaction">Transaction</a></td><td><code>txn_</code></td><td>An immutable movement of an amount from a source balance to a destination balance.</td></tr>
+<tr><td><a href="#create-identity">Identity</a></td><td><code>idt_</code></td><td>A person or organisation that owns balances. Personal fields can be tokenized.</td></tr>
+<tr><td><a href="#create-account">Account</a></td><td><code>acc_</code></td><td>A record of an external bank account number linked to one balance.</td></tr>
+<tr><td><a href="#create-monitor">Balance monitor</a></td><td><code>mon_</code></td><td>A condition on a balance that sends a webhook when it becomes true.</td></tr>
+<tr><td><a href="#bulk-transactions">Bulk batch</a></td><td><code>bulk_</code></td><td>A group of transactions submitted together.</td></tr>
+<tr><td><a href="#create-hook">Hook</a></td><td><code>hook_</code></td><td>Your URL called before or after each transaction. Not the same as a webhook.</td></tr>
+<tr><td><a href="#create-api-key">API key</a></td><td><code>api_key_</code></td><td>A scoped credential.</td></tr>
+<tr><td><a href="#start-reconciliation">Reconciliation</a></td><td><code>recon_</code>, <code>rule_</code>, <code>upload_</code></td><td>A matching run of external records against ledger transactions.</td></tr>
+</tbody></table></div>
+<h2 id="amounts">Amounts and precision</h2>
+<p>Jblink stores money as whole integers in <b>minor units</b>. <code>precision</code> is the scale factor between the amount you send and the stored integer: with <code>precision: 100</code>, <code>amount: 125.50</code> is stored as <code>precise_amount: 12550</code>. Precision is a multiplier such as 100 or 1000, not a number of decimal places.</p>
+<ul>
+<li>Send exactly one of <code>amount</code> (a decimal, at most 15 significant digits, rounded half-up) or <code>precise_amount</code> (the integer).</li>
+<li>A balance's precision is fixed by <code>POST /balances</code> or by its first transaction. A later transaction with a different precision is rejected with <code>TXN_VALIDATION_ERROR</code>.</li>
+<li>Currencies must match: a USD transaction cannot touch a EUR balance.</li>
+<li>Responses include <code>amount_string</code> with the exact decimal value; integer amounts are JSON numbers and can exceed 2<sup>53</sup>, so parse them with a big-number library in JavaScript.</li>
+</ul>
+<h2 id="balances">Balance fields</h2>
+<div class="tbl"><table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>credit_balance</code>, <code>debit_balance</code></td><td>Totals of applied credits and debits.</td></tr>
+<tr><td><code>balance</code></td><td><code>credit_balance − debit_balance</code>.</td></tr>
+<tr><td><code>inflight_credit_balance</code>, <code>inflight_debit_balance</code>, <code>inflight_balance</code></td><td>The same for funds on hold that are not yet committed.</td></tr>
+<tr><td><code>queued_credit_balance</code>, <code>queued_debit_balance</code></td><td>Queued transactions not yet applied. Returned only with <code>?with_queued=true</code>.</td></tr>
+<tr><td><code>version</code></td><td>Increases on every change.</td></tr>
+</tbody></table></div>
+<h3>Indicator balances</h3>
+<p>An indicator is a named balance such as <code>@World</code> or <code>@fee_gl</code> in the general ledger. Use it as a source or destination by name; it is created automatically, in the transaction's currency, the first time a transaction mentions it. <code>@World</code> represents everything outside your system, so funding from it needs <code>allow_overdraft: true</code>.</p>
+<h2 id="lifecycle">Transaction lifecycle</h2>
+<div class="flow" role="img" aria-label="Transaction lifecycle: a request becomes QUEUED or SCHEDULED, then APPLIED, INFLIGHT or REJECTED; an INFLIGHT hold is committed to APPLIED or voided to VOID.">
+  <span class="node">POST /transactions</span><span class="arr">&#8594;</span>
+  <span class="col"><span class="node q">QUEUED</span><span class="node q">SCHEDULED</span></span><span class="arr">&#8594; worker &#8594;</span>
+  <span class="col"><span class="node ok">APPLIED</span><span class="node hold">INFLIGHT</span><span class="node bad">REJECTED</span></span><span class="arr">INFLIGHT &#8594; commit / void &#8594;</span>
+  <span class="col"><span class="node ok">APPLIED</span><span class="node bad">VOID</span></span>
+</div>
+<div class="tbl"><table>
+<thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>QUEUED</code></td><td>Accepted and waiting for a worker. No money has moved. Never report it as moved.</td></tr>
+<tr><td><code>SCHEDULED</code></td><td>Accepted with a future <code>scheduled_for</code>.</td></tr>
+<tr><td><code>APPLIED</code></td><td>Final. Both balances changed.</td></tr>
+<tr><td><code>INFLIGHT</code></td><td>Funds are on hold. Commit or void with <a href="#commit-or-void-inflight">Commit or void inflight</a>.</td></tr>
+<tr><td><code>VOID</code></td><td>A hold that was released.</td></tr>
+<tr><td><code>REJECTED</code></td><td>The worker refused it, for example for insufficient funds. The reason is in <code>meta_data</code>.</td></tr>
+</tbody></table></div>
+<p>Rows never change after they are written. Every later step is a new row whose <code>parent_transaction</code> points back, and whose reference is derived from yours:</p>
+<div class="tbl"><table><thead><tr><th>Reference</th><th>Row</th></tr></thead><tbody>
+<tr><td><code>&lt;reference&gt;_q</code></td><td>The outcome a worker wrote for a queued transaction.</td></tr>
+<tr><td><code>&lt;reference&gt;_1</code>, <code>_2</code>…</td><td>The legs of a split transaction.</td></tr>
+</tbody></table></div>
+<h2 id="modes">Synchronous or queued</h2>
+<div class="tbl"><table>
+<thead><tr><th>Mode</th><th>Request</th><th>Response</th><th>When money moves</th></tr></thead>
+<tbody>
+<tr><td>Queued (default)</td><td><code>skip_queue</code> omitted</td><td><code>201</code>, status <code>QUEUED</code></td><td>Shortly after, by a worker</td></tr>
+<tr><td>Synchronous</td><td><code>skip_queue: true</code></td><td><code>201</code>, status <code>APPLIED</code>, or an error</td><td>Before the response</td></tr>
+<tr><td>Synchronous hold</td><td><code>skip_queue: true, inflight: true</code></td><td><code>201</code>, status <code>INFLIGHT</code></td><td>Reserved now, committed or voided later</td></tr>
+</tbody></table></div>
+<p>Use synchronous calls when a person is waiting for a definite answer. Use the queued default for high volume and for transactions that hit busy shared balances such as fee accounts. For queued transactions, learn the outcome from <a href="#webhooks">webhooks</a> or by reading <code>GET /transactions/reference/&lt;reference&gt;_q</code>.</p>
+<h2 id="metadata">Metadata</h2>
+<p>Most objects accept <code>meta_data</code>, a free-form JSON object for your own keys (order IDs, customer IDs). Keys starting with <code>JBLINK_</code> are reserved for the ledger. Update metadata later with <a href="#update-metadata"><code>POST /{id}/metadata</code></a>.</p>
+</template>
+
+<template id="g-errors" data-title="Errors" data-sum="Error envelope and the full error-code catalogue.">
+<p class="eyebrow">Get started</p>
+<h1>Errors</h1>
+<p class="lead">Jblink uses HTTP status codes for the class of failure and a stable <code>error_detail.code</code> for the exact reason. Branch on the code; show the message to people.</p>
+<h2 id="envelope">Error envelope</h2>
+<pre class="blk" data-lang="json">{
+  "error": "ledger not found",
+  "error_detail": {
+    "code": "LGR_NOT_FOUND",
+    "message": "ledger not found",
+    "details": null
+  }
+}</pre>
+<p>Validation failures on create requests also include an <code>errors</code> object keyed by field:</p>
+<pre class="blk" data-lang="json">{
+  "errors": { "name": "cannot be blank" },
+  "error_detail": {
+    "code": "GEN_VALIDATION_ERROR",
+    "message": "name: cannot be blank.",
+    "details": null
+  }
+}</pre>
+<div class="call note"><b>Two endpoint families use a different shape</b><a href="#create-hook">Hooks</a> return the detail at the top level (<code>{"code", "message", "details", "error_detail"}</code>) and the operator <a href="#backup">backup</a> endpoints nest it under <code>error</code>. <code>error_detail</code> is present in every shape, so read the code from there.</div>
+<h2 id="status">Status codes</h2>
+<div class="tbl"><table>
+<thead><tr><th class="n">Status</th><th>Meaning</th><th>Retry?</th></tr></thead>
+<tbody>
+<tr><td class="n st s2">200 / 201 / 202 / 204</td><td>Success. <code>202</code> means accepted for background processing.</td><td>No</td></tr>
+<tr><td class="n st s4">400</td><td>The request is invalid or a business rule refused it.</td><td>No: fix the request</td></tr>
+<tr><td class="n st s4">401 / 403</td><td>Credential or permission problem.</td><td>No</td></tr>
+<tr><td class="n st s4">404</td><td>Not found, or not visible to your tenant.</td><td>No</td></tr>
+<tr><td class="n st s4">409</td><td>Conflicts with current state: duplicate reference, already committed.</td><td>No</td></tr>
+<tr><td class="n st s4">413</td><td>Body over 5 MB (JSON) or 256 MB (uploads).</td><td>No</td></tr>
+<tr><td class="n st s4">423</td><td>A balance is locked by another transaction. Nothing was written.</td><td>Yes, after <code>Retry-After</code></td></tr>
+<tr><td class="n st s4">429</td><td>Rate limited.</td><td>Yes, after <code>Retry-After</code></td></tr>
+<tr><td class="n st s5">500</td><td>Unexpected server error. The message is always <code>internal server error</code>.</td><td>Yes, with the same reference</td></tr>
+<tr><td class="n st s5">503</td><td>Queue under pressure, or the feature is disabled.</td><td>Yes, with backoff</td></tr>
+</tbody></table></div>
+<h2 id="codes">Error codes</h2>
+<p>The full catalogue. Codes are stable; new ones may be added.</p>
+<div class="tbl"><table class="stack" id="errtbl"><thead><tr><th>Code</th><th class="n">Status</th><th>Meaning</th></tr></thead><tbody></tbody></table></div>
+</template>
+
+<template id="g-pagination" data-title="Pagination & filtering" data-sum="List filters, the filter endpoint and paging.">
+<p class="eyebrow">Get started</p>
+<h1>Pagination &amp; filtering</h1>
+<p class="lead">Ledgers, balances, transactions, identities and accounts can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
+<h2 id="query">Query-string filters</h2>
+<p>On <code>GET</code> list endpoints, write each filter as <code>&lt;field&gt;_&lt;operator&gt;=&lt;value&gt;</code>:</p>
+<pre class="blk" data-lang="bash">curl "$JBLINK_URL/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;created_at_gte=2026-12-01T00:00:00Z&amp;limit=50&amp;offset=0" \
+  -H "X-Jblink-Key: $JBLINK_KEY"</pre>
+<div class="tbl"><table>
+<thead><tr><th>Operator</th><th>Meaning</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><code>eq</code>, <code>ne</code></td><td>Equal, not equal</td><td><code>status_eq=APPLIED</code></td></tr>
+<tr><td><code>gt</code>, <code>gte</code>, <code>lt</code>, <code>lte</code></td><td>Comparisons</td><td><code>amount_gte=100</code></td></tr>
+<tr><td><code>in</code></td><td>Any of a comma-separated list (up to 100)</td><td><code>currency_in=USD,EUR</code></td></tr>
+<tr><td><code>between</code></td><td>Inclusive range, values separated by <code>|</code></td><td><code>created_at_between=2026-12-01T00:00:00Z|2026-12-31T23:59:59Z</code></td></tr>
+<tr><td><code>like</code>, <code>ilike</code></td><td>Pattern match (<code>%</code> wildcard); <code>ilike</code> ignores case</td><td><code>name_ilike=%wallet%</code></td></tr>
+<tr><td><code>isnull</code>, <code>isnotnull</code></td><td>Field is or is not set</td><td><code>identity_id_isnotnull=true</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><code>limit</code> is 1–100. The default is 10 for ledgers and balances and 20 for the others. <code>offset</code> starts at 0.</li>
+<li>Filters are combined with AND; send <code>logical_operator=or</code> to combine with OR.</li>
+<li>Up to 20 filters, each value up to 1000 characters. Values that look like numbers or booleans are compared as such.</li>
+<li>Lists are sorted newest first (<code>created_at</code> descending) and return a bare JSON array. To sort differently, use the filter endpoint below.</li>
+<li>Filter on your own metadata with <code>meta_data.&lt;key&gt;</code>, for example <code>meta_data.order_id_eq=ord_123</code>.</li>
+</ul>
+<h2 id="filter-body">The filter endpoint</h2>
+<p><code>POST /&lt;entity&gt;/filter</code> takes the same filters as JSON, plus sorting and an optional total count:</p>
+<pre class="blk" data-lang="json">{
+  "filters": [
+    { "field": "status", "operator": "eq", "value": "APPLIED" },
+    { "field": "currency", "operator": "in", "values": ["USD", "EUR"] }
+  ],
+  "logical_operator": "and",
+  "sort_by": "created_at",
+  "sort_order": "desc",
+  "limit": 20,
+  "offset": 0,
+  "include_count": true
+}</pre>
+<p><code>sort_by</code> accepts the filterable fields below except <code>meta_data</code> and the virtual transaction fields <code>balance_id</code> and <code>indicator</code>. With <code>include_count: true</code> the response is <code>{"data": [...], "total_count": 1234}</code>; otherwise it is a bare array.</p>
+<h2 id="fields">Filterable fields</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Entity</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td>Ledgers</td><td><code>ledger_id</code> <code>name</code> <code>created_at</code> <code>meta_data</code></td></tr>
+<tr><td>Balances</td><td><code>balance_id</code> <code>ledger_id</code> <code>identity_id</code> <code>indicator</code> <code>currency</code> <code>balance</code> <code>credit_balance</code> <code>debit_balance</code> <code>inflight_balance</code> <code>inflight_credit_balance</code> <code>inflight_debit_balance</code> <code>created_at</code> <code>meta_data</code></td></tr>
+<tr><td>Transactions</td><td><code>transaction_id</code> <code>parent_transaction</code> <code>amount</code> <code>currency</code> <code>source</code> <code>destination</code> <code>balance_id</code> (source or destination) <code>indicator</code> <code>reference</code> <code>status</code> <code>created_at</code> <code>effective_date</code> <code>description</code> <code>precision</code> <code>meta_data</code></td></tr>
+<tr><td>Identities</td><td><code>identity_id</code> <code>first_name</code> <code>last_name</code> <code>other_names</code> <code>gender</code> <code>dob</code> <code>email_address</code> <code>phone_number</code> <code>nationality</code> <code>street</code> <code>country</code> <code>state</code> <code>organization_name</code> <code>category</code> <code>identity_type</code> <code>post_code</code> <code>city</code> <code>created_at</code> <code>meta_data</code></td></tr>
+<tr><td>Accounts</td><td><code>account_id</code> <code>name</code> <code>number</code> <code>bank_name</code> <code>currency</code> <code>ledger_id</code> <code>identity_id</code> <code>balance_id</code> <code>created_at</code> <code>meta_data</code></td></tr>
+</tbody></table></div>
+<p>An unknown field or operator returns <code>400</code> with the validation envelope.</p>
+</template>
+
+<template id="g-idempotency" data-title="Idempotency & retries" data-sum="Safe retries with references, and which errors to retry.">
+<p class="eyebrow">Get started</p>
+<h1>Idempotency &amp; retries</h1>
+<p class="lead">Networks fail. Jblink makes a retried transaction safe through its <code>reference</code>: one reference per business intent, reused on every retry.</p>
+<h2 id="reference">How references work</h2>
+<p>There is no <code>Idempotency-Key</code> header. The transaction <code>reference</code> plays that role and must be unique in your tenant.</p>
+<div class="tbl"><table>
+<thead><tr><th>You send</th><th>Jblink answers</th></tr></thead>
+<tbody>
+<tr><td>A new reference</td><td>Records the transaction: <code>201</code>.</td></tr>
+<tr><td>The same reference and the same request</td><td>Writes nothing and returns the stored transaction: <code>200</code> with header <code>Idempotent-Replayed: true</code>.</td></tr>
+<tr><td>The same reference with a different amount, parties or flags</td><td><code>409 TXN_IDEMPOTENCY_MISMATCH</code>. This is a bug in the caller; do not retry.</td></tr>
+</tbody></table></div>
+<p><code>description</code>, <code>meta_data</code> and <code>atomic</code> are not compared, so a retry may differ in those.</p>
+<div class="call warning"><b>Never generate a new reference for a retry</b>Use your order ID or request ID. A fresh reference on retry is how double debits happen.</div>
+<h3>Other operations</h3>
+<ul>
+<li><b>Commit or void a hold:</b> send a <code>reference</code> with the action. Repeating the same action with the same reference replays the earlier result.</li>
+<li><b>Refunds:</b> a transaction can be refunded once; a second attempt returns <code>409 TXN_ALREADY_REFUNDED</code>, which you can treat as success.</li>
+<li><b>Bulk:</b> no replay. Each item's reference must be new, or that item fails.</li>
+<li><b>Split transactions</b> are not replayed. On a timeout, look up <code>GET /transactions/reference/&lt;reference&gt;_1</code> before retrying.</li>
+</ul>
+<h2 id="retry">What to retry</h2>
+<div class="tbl"><table>
+<thead><tr><th>Response</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>Timeout, connection reset, <code>500</code></td><td>Retry with the <b>same body and reference</b>. If the first attempt landed you get a replay.</td></tr>
+<tr><td><code>423 GEN_RESOURCE_LOCKED</code></td><td>Nothing was written. Wait <code>Retry-After</code> (1 s), then retry with capped exponential backoff and jitter.</td></tr>
+<tr><td><code>429 GEN_RATE_LIMITED</code></td><td>Wait the seconds in <code>Retry-After</code>, then retry.</td></tr>
+<tr><td><code>503 QUEUE_BACKPRESSURE</code></td><td>The queue is full. Back off and retry with the same reference.</td></tr>
+<tr><td><code>409 TXN_IDEMPOTENCY_MISMATCH</code></td><td>Do not retry; alert.</td></tr>
+<tr><td>Other <code>4xx</code>, e.g. <code>TXN_INSUFFICIENT_FUNDS</code></td><td>Final. Do not retry.</td></tr>
+</tbody></table></div>
+<pre class="blk" data-lang="javascript">// Retry a transaction safely: same body and reference every attempt.
+async function recordWithRetry(body, attempts = 4) {
+  for (let i = 0; i &lt; attempts; i++) {
+    const res = await fetch(`${process.env.JBLINK_URL}/transactions`, {
+      method: "POST",
+      headers: { "X-Jblink-Key": process.env.JBLINK_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() =&gt; null);                       // network error: retry
+    if (res &amp;&amp; res.status &lt; 500 &amp;&amp; ![423, 429].includes(res.status)) return res;
+    const wait = Number(res?.headers.get("Retry-After") ?? 0) * 1000 || 200 * 2 ** i;
+    await new Promise(r =&gt; setTimeout(r, wait + Math.random() * 100));
+  }
+  throw new Error("ledger unavailable");
+}</pre>
+</template>
+
+<template id="g-rate-limits" data-title="Rate limits & limits" data-sum="Request rates, sizes and batch limits.">
+<p class="eyebrow">Get started</p>
+<h1>Rate limits &amp; limits</h1>
+<p class="lead">Limits protect the ledger and other tenants. Your operator sets request rates per tenant; the size limits below apply to everyone.</p>
+<h2 id="rate">Request rate</h2>
+<ul>
+<li>Rates are counted per tenant and credential as a token bucket: a steady requests-per-second rate plus a burst. Your operator configures them per tenant; by default there is no limit.</li>
+<li>Over the limit you get <code>429 GEN_RATE_LIMITED</code> with a <code>Retry-After</code> header in seconds.</li>
+<li>Separately, more than 20 failed authentications per minute from one client address are refused with <code>429</code>.</li>
+</ul>
+<h2 id="sizes">Size and batch limits</h2>
+<div class="tbl"><table>
+<thead><tr><th>Limit</th><th class="n">Value</th></tr></thead>
+<tbody>
+<tr><td>JSON request body</td><td class="n">5 MB</td></tr>
+<tr><td>File upload (reconciliation)</td><td class="n">256 MB</td></tr>
+<tr><td>Items per <code>/transactions/bulk</code> request</td><td class="n">10,000</td></tr>
+<tr><td>Legs across a bulk request</td><td class="n">10,000</td></tr>
+<tr><td>Async bulk batches running per server</td><td class="n">100</td></tr>
+<tr><td>Items per bulk inflight commit or void</td><td class="n">100</td></tr>
+<tr><td><code>sources</code> or <code>destinations</code> per split</td><td class="n">100</td></tr>
+<tr><td>Page size (<code>limit</code>)</td><td class="n">100</td></tr>
+<tr><td>Filters per query</td><td class="n">20</td></tr>
+<tr><td>Values in an <code>in</code> filter</td><td class="n">100</td></tr>
+<tr><td>External records per instant reconciliation</td><td class="n">10,000</td></tr>
+<tr><td>Wait for a balance lock (sync)</td><td class="n">3 s, then <code>423</code></td></tr>
+</tbody></table></div>
+</template>
+
+<template id="g-webhooks" data-title="Webhooks" data-sum="Event catalogue, payloads, signature verification and delivery.">
+<p class="eyebrow">Get started</p>
+<h1>Webhooks</h1>
+<p class="lead">Jblink sends a signed HTTP POST to your endpoint when transactions settle, balances are created, monitors fire and metadata changes. Webhooks are the main way to learn the final status of queued transactions.</p>
+<h2 id="setup">Set up</h2>
+<p>Each tenant has one webhook URL, a signing secret and optional extra headers. Your Jblink operator sets them on the tenant (<a href="#update-tenant">Update tenant</a>); send them the URL and agree a secret.</p>
+<h2 id="payload">Payload</h2>
+<pre class="blk" data-lang="http">POST /webhooks/ledger HTTP/1.1
+Content-Type: application/json
+X-Jblink-Timestamp: 1796789707
+X-Jblink-Signature: 5f2b9c…e41a
+
+{
+  "event": "transaction.applied",
+  "data": {
+    "transaction_id": "txn_01a25903-…",
+    "reference": "p2p-0001_q",
+    "parent_transaction": "txn_01a25902-…",
+    "amount": 125.5,
+    "precise_amount": 12550,
+    "precision": 100,
+    "currency": "USD",
+    "source": "bln_…",
+    "destination": "bln_…",
+    "status": "APPLIED",
+    "meta_data": { "order_id": "ord_123" },
+    "created_at": "2026-12-09T04:15:10.924007Z"
+  }
+}</pre>
+<p><code>data</code> is the object the event is about, in the same shape the API returns: a transaction, balance, ledger, identity, or for monitors the monitor and the balance that triggered it.</p>
+<h2 id="events">Events</h2>
+<div class="tbl"><table>
+<thead><tr><th>Event</th><th>Sent when</th></tr></thead>
+<tbody>
+<tr><td><code>transaction.queued</code>, <code>transaction.scheduled</code></td><td>A transaction is accepted on the queued path.</td></tr>
+<tr><td><code>transaction.applied</code></td><td>Money moved. The final state for most transactions.</td></tr>
+<tr><td><code>transaction.inflight</code></td><td>Funds are on hold.</td></tr>
+<tr><td><code>transaction.void</code></td><td>A hold was released.</td></tr>
+<tr><td><code>transaction.rejected</code></td><td>A queued transaction was refused; the reason is in <code>data.meta_data.jblink_rejection_reason</code>.</td></tr>
+<tr><td><code>transaction.unknown</code></td><td>Fallback for an unexpected status.</td></tr>
+<tr><td><code>bulk_transaction.applied</code>, <code>.inflight</code>, <code>.failed</code></td><td>An async bulk batch finished.</td></tr>
+<tr><td><code>balance.created</code></td><td>A balance was created, including indicator balances created automatically.</td></tr>
+<tr><td><code>balance.monitor</code></td><td>A <a href="#create-monitor">balance monitor</a> condition fired.</td></tr>
+<tr><td><code>ledger.created</code>, <code>identity.created</code></td><td>The object was created.</td></tr>
+<tr><td><code>ledger.metadata.updated</code>, <code>balance.metadata.updated</code>, <code>identity.metadata.updated</code>, <code>transaction.metadata.updated</code></td><td>Metadata changed through <a href="#update-metadata">Update metadata</a>.</td></tr>
+</tbody></table></div>
+<h2 id="verify">Verify the signature</h2>
+<p><code>X-Jblink-Signature</code> is the lowercase hex HMAC-SHA256 of <code>&lt;X-Jblink-Timestamp&gt;.&lt;raw body&gt;</code> using your secret. Compute it over the raw bytes before parsing JSON, compare in constant time, and reject timestamps older than five minutes.</p>
+<div class="lang-switch" data-group="verify">
+<pre class="blk" data-lang="javascript" data-title="Node.js (Express)">import crypto from "node:crypto";
+import express from "express";
+
+const app = express();
+app.post("/webhooks/ledger", express.raw({ type: "application/json" }), (req, res) =&gt; {
+  const ts = req.get("X-Jblink-Timestamp");
+  const sig = req.get("X-Jblink-Signature") ?? "";
+  const expected = crypto.createHmac("sha256", process.env.JBLINK_WEBHOOK_SECRET)
+    .update(`${ts}.${req.body}`).digest("hex");
+  const fresh = Math.abs(Date.now() / 1000 - Number(ts)) &lt; 300;
+  if (!fresh || sig.length !== expected.length ||
+      !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    return res.sendStatus(401);
+  }
+  const { event, data } = JSON.parse(req.body);
+  // enqueue for processing, dedupe on event + data.transaction_id
+  res.sendStatus(200);
+});</pre>
+<pre class="blk" data-lang="python" data-title="Python (Flask)">import hmac, hashlib, os, time
+from flask import Flask, request, abort
+
+app = Flask(__name__)
+SECRET = os.environ["JBLINK_WEBHOOK_SECRET"].encode()
+
+@app.post("/webhooks/ledger")
+def ledger_webhook():
+    ts = request.headers.get("X-Jblink-Timestamp", "0")
+    sig = request.headers.get("X-Jblink-Signature", "")
+    expected = hmac.new(SECRET, f"{ts}.".encode() + request.get_data(), hashlib.sha256).hexdigest()
+    if abs(time.time() - int(ts)) &gt; 300 or not hmac.compare_digest(sig, expected):
+        abort(401)
+    event = request.get_json()
+    # enqueue for processing, dedupe on event + data.transaction_id
+    return "", 200</pre>
+<pre class="blk" data-lang="java" data-title="Java">import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+static boolean verify(String secret, String timestamp, byte[] rawBody, String signature) throws Exception {
+  if (Math.abs(System.currentTimeMillis() / 1000 - Long.parseLong(timestamp)) &gt; 300) return false;
+  Mac mac = Mac.getInstance("HmacSHA256");
+  mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+  mac.update((timestamp + ".").getBytes(StandardCharsets.UTF_8));
+  String expected = HexFormat.of().formatHex(mac.doFinal(rawBody));
+  return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                               signature.getBytes(StandardCharsets.UTF_8));
+}</pre>
+</div>
+<h2 id="delivery">Delivery</h2>
+<ul>
+<li>Answer with any <code>2xx</code> within 30 seconds (connection timeout 5 s). Do the work asynchronously.</li>
+<li>Anything else is retried with exponential backoff, from 1 second up to 1 hour, for 10 attempts.</li>
+<li>Delivery is <b>at least once</b> and ordering is best effort. Deduplicate on <code>event</code> + <code>data.transaction_id</code> (or the object's ID), and never assume <code>applied</code> arrives after <code>queued</code>.</li>
+<li>Match a queued transaction's events to your records with <code>data.reference</code> (strip the <code>_q</code> suffix) or your own <code>meta_data</code>.</li>
+</ul>
+<div class="call note"><b>Webhooks and hooks are different</b>Webhooks are tenant-wide event notifications. <a href="#create-hook">Hooks</a> are URLs you register to be called before or after each transaction with the transaction payload. They use the same signature headers plus <code>X-Hook-ID</code> and <code>X-Hook-Type</code>, and they never block or change a transaction.</div>
+</template>
+
+<template id="g-recipes" data-title="Integration recipes" data-sum="Patterns for payments, payouts, fees and final status.">
+<p class="eyebrow">Get started</p>
+<h1>Integration recipes</h1>
+<p class="lead">Proven patterns for wallets, payment orchestration and back-office jobs. Pick the processing mode per flow: synchronous for certainty when a person waits, queued for throughput.</p>
+<h2 id="by-flow">Mode per flow</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Flow</th><th>Mode</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Peer-to-peer transfer</td><td>Synchronous</td><td>The user is waiting; both balances are customer wallets.</td></tr>
+<tr><td>Cash-out, payout to a bank</td><td>Synchronous hold, then commit or void</td><td>Funds must stay reserved until the other side confirms.</td></tr>
+<tr><td>Card or bank top-up</td><td>Queued, triggered by the rail's confirmation</td><td>The result already arrives asynchronously.</td></tr>
+<tr><td>Fees, commission, tax</td><td>Queued, or a split with sharded fee balances</td><td>Fee balances are hot; nobody waits on these legs.</td></tr>
+<tr><td>Salaries and mass payouts</td><td><code>POST /transactions/bulk</code> with <code>run_async: true</code></td><td>High volume; one webhook per batch.</td></tr>
+<tr><td>Settlement and end-of-day postings</td><td>Queued or bulk</td><td>Back-office work.</td></tr>
+</tbody></table></div>
+<h2 id="hold-commit">Hold, then commit</h2>
+<p>For anything that depends on a party outside the ledger: an agent, a bank, a biller.</p>
+<ol class="steps">
+<li><h3>Hold the funds</h3><pre class="blk" data-lang="json">POST /transactions
+{
+  "amount": 200, "precision": 100, "currency": "USD",
+  "reference": "payout-7781", "description": "Payout to bank",
+  "source": "bln_customer…", "destination": "@payouts_pending",
+  "inflight": true, "skip_queue": true,
+  "inflight_expiry_date": "2026-12-10T12:15:00Z"
+}</pre><p>The response is <code>INFLIGHT</code>: the money is reserved and cannot be spent twice.</p></li>
+<li><h3>Call the external party</h3><p>Keep the transaction ID with your payout record.</p></li>
+<li><h3>Commit or void</h3><pre class="blk" data-lang="json">PUT /transactions/inflight/txn_…
+{ "status": "commit", "reference": "payout-7781-commit" }</pre><p>Use <code>"void"</code> on failure. The reference makes the call safe to retry. Partial commits are allowed with <code>amount</code>.</p></li>
+<li><h3>Safety net</h3><p>If nothing happens, <code>inflight_expiry_date</code> voids the hold automatically. For flows that should succeed unless cancelled, set <code>inflight_commit_date</code> instead.</p></li>
+</ol>
+<h2 id="final-status">Final status of a queued transaction</h2>
+<p>A queued request returns the <code>QUEUED</code> parent, which never changes. The outcome is a separate row with reference <code>&lt;reference&gt;_q</code>.</p>
+<ol>
+<li><b>Webhooks first:</b> handle <code>transaction.applied</code>, <code>.inflight</code>, <code>.rejected</code> and <code>.void</code>.</li>
+<li><b>Poll as a fallback:</b> <code>GET /transactions/reference/&lt;reference&gt;_q</code>. A <code>404</code> means not processed yet; back off from 200 ms doubling to 5 s.</li>
+<li><b>Recover:</b> if a transaction stays queued longer than expected, call <a href="#recover-queued-transactions"><code>POST /transactions/recover</code></a> and alert.</li>
+</ol>
+<h2 id="fees">Fees and hot balances</h2>
+<p>A balance that many transactions hit at once, such as a single fee account, serialises them and produces <code>423</code> responses under load. Spread it across shards: use <code>@fee_gl_00</code> … <code>@fee_gl_15</code> and pick one with <code>hash(customer_id) mod 16</code>. Indicator balances are created on first use; add the shards up for reporting.</p>
+<p>To charge principal and fee together, send one split from the customer:</p>
+<pre class="blk" data-lang="json">{
+  "amount": 101.50, "precision": 100, "currency": "USD",
+  "reference": "p2p-0042", "description": "Transfer with fee",
+  "source": "bln_alice…",
+  "destinations": [
+    { "identifier": "bln_bob…", "distribution": "100.00" },
+    { "identifier": "@fee_gl_07", "distribution": "1.50" }
+  ],
+  "skip_queue": true
+}</pre>
+<h2 id="avoid">Avoid</h2>
+<ul>
+<li>Retrying with a new reference.</li>
+<li>Polling the <code>QUEUED</code> parent and waiting for it to change.</li>
+<li>Counting <code>QUEUED</code> rows as money moved in balances or statements.</li>
+<li>Synchronous posting into one unsharded fee or merchant balance at high volume.</li>
+<li>Sending bulk jobs one request per item instead of <code>POST /transactions/bulk</code>.</li>
+</ul>
+</template>
+
+<script id="ep-data" type="application/json">__ENDPOINTS__</script>
+<script>
+{
+const ENDPOINTS = JSON.parse(document.getElementById('ep-data').textContent);
+const ERRORS = __ERRORS__;
+const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','webhooks','recipes'];
+const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Identities','Accounts','Metadata','Reconciliation','Search','Hooks','API keys','System','Platform administration'];
+const LANGS = [['curl','cURL'],['node','Node.js'],['python','Python'],['java','Java']];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+let store = {}; try { store = JSON.parse(localStorage.getItem('jblink-docs') || '{}'); } catch (e) {}
+const save = () => { try { localStorage.setItem('jblink-docs', JSON.stringify(store)); } catch (e) {} };
+let lang = store.lang || 'curl';
+
+const guideMeta = {};
+for (const id of GUIDES) { const t = document.getElementById('g-' + id); if (t) guideMeta[id] = { title: t.dataset.title, sum: t.dataset.sum }; }
+const groups = {};
+for (const e of ENDPOINTS) (groups[e.group] ||= []).push(e);
+const order = GROUP_ORDER.filter(g => groups[g]).concat(Object.keys(groups).filter(g => !GROUP_ORDER.includes(g)));
+const PAGES = GUIDES.map(id => ({ slug: id, title: guideMeta[id].title, guide: true }))
+  .concat(order.flatMap(g => groups[g].map(e => ({ slug: e.slug, title: e.title, ep: e }))));
+const bySlug = Object.fromEntries(PAGES.map(p => [p.slug, p]));
+const alias = { 'commit-inflight': 'commit-or-void-inflight' };
+
+/* ---------- sidebar ---------- */
+const nav = document.getElementById('nav');
+function renderNav(filter) {
+  const f = (filter || '').trim().toLowerCase();
+  const hit = (...xs) => !f || xs.some(x => String(x || '').toLowerCase().includes(f));
+  let html = '';
+  const gl = GUIDES.filter(id => hit(guideMeta[id].title, guideMeta[id].sum, id));
+  if (gl.length) html += `<div class="grp"><h4>Get started</h4>${gl.map(id => `<a href="#${id}" data-s="${id}">${esc(guideMeta[id].title)}</a>`).join('')}</div>`;
+  for (const g of order) {
+    const items = groups[g].filter(e => hit(e.title, e.path, e.group, e.method, e.summary));
+    if (items.length) html += `<div class="grp"><h4>${esc(g)}</h4>${items.map(e => `<a href="#${esc(e.slug)}" data-s="${esc(e.slug)}"><span class="m ${esc(e.method)}">${e.method === 'DELETE' ? 'DEL' : esc(e.method)}</span><span>${esc(e.title)}</span></a>`).join('')}</div>`;
+  }
+  nav.innerHTML = html || '<p class="empty">No matches.</p>';
+  markNav();
+}
+function markNav() {
+  const cur = current();
+  for (const a of nav.querySelectorAll('a')) a.classList.toggle('on', a.dataset.s === cur);
+}
+
+/* ---------- JSON + code helpers ---------- */
+const hl = json => esc(json).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+  (m, str, colon, kw, num) => str ? (colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`) : kw ? `<span class="b">${kw}</span>` : `<span class="nu">${num}</span>`);
+const pj = v => typeof v === 'string' ? v : JSON.stringify(v, null, 2);
+const indent = (s, n) => s.split('\n').map((l, i) => i ? ' '.repeat(n) + l : l).join('\n');
+function py(v, d = 0) {
+  const pad = '    '.repeat(d + 1), end = '    '.repeat(d);
+  if (v === null) return 'None';
+  if (v === true) return 'True';
+  if (v === false) return 'False';
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (Array.isArray(v)) return v.length ? '[\n' + v.map(x => pad + py(x, d + 1)).join(',\n') + ',\n' + end + ']' : '[]';
+  const ks = Object.keys(v);
+  return ks.length ? '{\n' + ks.map(k => pad + JSON.stringify(k) + ': ' + py(v[k], d + 1)).join(',\n') + ',\n' + end + '}' : '{}';
+}
+function authHeader(e) {
+  if (e.auth === 'public') return null;
+  if (e.auth === 'platform') return ['X-Platform-Key', 'JBLINK_PLATFORM_KEY'];
+  return ['X-Jblink-Key', 'JBLINK_KEY'];
+}
+function genCode(e, l) {
+  const r = (e.examples && e.examples.request) || {};
+  const url = (r.path || e.path) + (r.query || '');
+  const body = r.body ?? null;
+  const ah = authHeader(e);
+  const multipart = /multipart/.test(e.body_type || '');
+  const M = e.method;
+  if (l === 'curl') {
+    const lines = [`curl${M === 'GET' ? '' : ' -X ' + M} "$JBLINK_URL${url}"`];
+    if (ah) lines.push(`-H "${ah[0]}: $${ah[1]}"`);
+    if (body != null && multipart) for (const [k, v] of Object.entries(body)) lines.push(`-F "${k}=${v}"`);
+    else if (body != null) { lines.push('-H "Content-Type: application/json"'); lines.push(`-d '${JSON.stringify(body, null, 2).replace(/'/g, "'\\''")}'`); }
+    return lines.join(' \\\n  ');
+  }
+  if (l === 'node') {
+    const h = [];
+    if (ah) h.push(`"${ah[0]}": process.env.${ah[1]}`);
+    let b = '';
+    if (body != null && multipart) {
+      const pre = ['const form = new FormData();'].concat(Object.entries(body).map(([k, v]) => String(v).startsWith('@')
+        ? `form.append("${k}", new Blob([await fs.readFile("${String(v).slice(1)}")]), "${String(v).slice(1)}");`
+        : `form.append("${k}", ${JSON.stringify(v)});`));
+      return `import fs from "node:fs/promises";\n\n${pre.join('\n')}\n\nconst res = await fetch(\`\${process.env.JBLINK_URL}${url}\`, {\n  method: "${M}",\n  headers: { ${h.join(', ')} },\n  body: form,\n});\nconsole.log(res.status, await res.json());`;
+    }
+    if (body != null) { h.push('"Content-Type": "application/json"'); b = `\n  body: JSON.stringify(${indent(JSON.stringify(body, null, 2), 2)}),`; }
+    const hs = h.length ? `\n  headers: {\n    ${h.join(',\n    ')},\n  },` : '';
+    const opts = (M === 'GET' && !hs && !b) ? '' : `, {\n  method: "${M}",${hs}${b}\n}`;
+    return `const res = await fetch(\`\${process.env.JBLINK_URL}${url}\`${opts});\n${M === 'DELETE' ? 'console.log(res.status);' : 'const data = await res.json();\nconsole.log(res.status, data);'}`;
+  }
+  if (l === 'python') {
+    const args = [`    f"{os.environ['JBLINK_URL']}${url.replace(/[{}]/g, c => c + c)}",`];
+    if (ah) args.push(`    headers={"${ah[0]}": os.environ["${ah[1]}"]},`);
+    if (body != null && multipart) {
+      const files = [], data = [];
+      for (const [k, v] of Object.entries(body)) String(v).startsWith('@') ? files.push(`"${k}": open("${String(v).slice(1)}", "rb")`) : data.push(`"${k}": ${JSON.stringify(v)}`);
+      if (files.length) args.push(`    files={${files.join(', ')}},`);
+      if (data.length) args.push(`    data={${data.join(', ')}},`);
+    } else if (body != null) args.push(`    json=${py(body, 1)},`);
+    return `import os\nimport requests\n\nres = requests.${M.toLowerCase()}(\n${args.join('\n')}\n)\nprint(res.status_code${M === 'DELETE' ? '' : ', res.json()'})`;
+  }
+  // java
+  const hdr = [];
+  if (ah) hdr.push(`    .header("${ah[0]}", System.getenv("${ah[1]}"))`);
+  let pub;
+  if (body != null && multipart) {
+    return `// multipart/form-data: use your HTTP client's multipart support,\n// for example OkHttp's MultipartBody or Spring's RestClient.\n// Parts: ${Object.entries(body).map(([k, v]) => k + '=' + v).join(', ')}\n// Equivalent cURL:\n// ${genCode(e, 'curl').replace(/\n/g, '\n// ')}`;
+  }
+  if (body != null) {
+    hdr.push('    .header("Content-Type", "application/json")');
+    pub = `HttpRequest.BodyPublishers.ofString("""\n        ${indent(JSON.stringify(body, null, 2), 8)}\n        """)`;
+  } else pub = 'HttpRequest.BodyPublishers.noBody()';
+  const verb = M === 'GET' ? '    .GET()' : M === 'DELETE' ? '    .DELETE()' : M === 'PATCH' ? `    .method("PATCH", ${pub})` : `    .${M}(${pub})`;
+  return `var client = HttpClient.newHttpClient();\nvar request = HttpRequest.newBuilder()\n    .uri(URI.create(System.getenv("JBLINK_URL") + "${url.replace(/"/g, '\\"')}"))\n${hdr.concat([verb]).join('\n')}\n    .build();\nvar response = client.send(request, HttpResponse.BodyHandlers.ofString());\nSystem.out.println(response.statusCode() + " " + response.body());`;
+}
+const hlCode = (code, l) => {
+  let h = esc(code);
+  if (l === 'curl') return h.replace(/(^|\s)(-[A-Z]|-F|-d)(?=\s)/g, '$1<span class="b">$2</span>').replace(/(&quot;[^\n]*?&quot;)/g, '<span class="s">$1</span>');
+  return h.replace(/(&quot;(?:[^&\n]|&(?!quot;))*?&quot;|`[^`\n]*`)/g, '<span class="s">$1</span>').replace(/(\/\/[^\n]*|^#[^\n]*)/gm, '<span class="c">$1</span>').replace(/\b(const|await|new|import|from|var|true|false|null|None|True|False|print|return)\b/g, '<span class="k">$1</span>');
+};
+
+/* ---------- endpoint page ---------- */
+function paramRows(list, loc) {
+  return (list || []).map(p => {
+    const kids = p.children && p.children.length ? `<details class="kids"><summary>Show ${p.children.length} child attribute${p.children.length > 1 ? 's' : ''}</summary><div>${paramRows(p.children)}</div></details>` : '';
+    const en = p.enum && p.enum.length ? `<div class="en">One of ${p.enum.map(v => `<code>${esc(v)}</code>`).join(' ')}</div>` : '';
+    const def = p.default != null && p.default !== '' ? `<span class="def">default <code>${esc(p.default)}</code></span>` : '';
+    return `<div class="param"><div class="ph"><code class="pn">${esc(p.name)}</code><span class="pt">${esc(p.type)}${loc ? ' · ' + loc : ''}</span>${p.required ? '<span class="req">required</span>' : ''}${def}</div>${p.description ? `<div class="pd"><p>${md(p.description)}</p></div>` : ''}${en}${kids}</div>`;
+  }).join('');
+}
+function statusCls(s) { s = Number(s); return s < 300 ? 's2' : s < 500 ? 's4' : 's5'; }
+function renderEndpoint(e) {
+  const ah = authHeader(e);
+  const auth = e.auth === 'public' ? '<p>No authentication required.</p>'
+    : `<div class="auth"><span><code>${ah[0]}</code> header${e.auth === 'tenant' ? ' (or <code>Authorization: Bearer</code>)' : ''}</span>${e.scope ? `<span>Scope <code>${esc(e.scope)}</code></span>` : ''}${e.auth === 'platform' ? '<span>Operator only</span>' : ''}</div>`;
+  const sections = [];
+  sections.push(`<section class="sec"><h2 id="authorization">Authorization</h2>${auth}</section>`);
+  if (e.path_params && e.path_params.length) sections.push(`<section class="sec"><h2 id="path">Path parameters</h2>${paramRows(e.path_params, 'path')}</section>`);
+  if (e.query_params && e.query_params.length) sections.push(`<section class="sec"><h2 id="query">Query parameters</h2>${paramRows(e.query_params, 'query')}</section>`);
+  if (e.body && e.body.length) sections.push(`<section class="sec"><h2 id="body">Body <span class="pt">${esc(e.body_type || 'application/json')}</span></h2>${paramRows(e.body)}</section>`);
+  const r = e.response || {};
+  sections.push(`<section class="sec"><h2 id="response">Response <span class="st ${statusCls(r.status)}">${esc(r.status ?? '')}</span></h2>${r.description ? `<p>${md(r.description)}</p>` : ''}${paramRows(r.fields)}</section>`);
+  if (e.errors && e.errors.length) sections.push(`<section class="sec"><h2 id="errors">Errors</h2><div class="tbl"><table class="stack"><thead><tr><th class="n">Status</th><th>Code</th><th>When</th></tr></thead><tbody>${e.errors.map(x => `<tr><td class="n st ${statusCls(x.status)}">${esc(x.status)}</td><td><code>${esc(x.code)}</code></td><td>${md(x.when)}</td></tr>`).join('')}</tbody></table></div><p>All errors use the <a href="#errors">standard envelope</a>.</p></section>`);
+  const callouts = (e.callouts || []).map(c => `<div class="call ${esc(c.type || 'note')}"><b>${c.type === 'warning' ? 'Warning' : c.type === 'tip' ? 'Tip' : 'Note'}</b>${md(c.text)}</div>`).join('');
+  const rel = (e.related || []).map(s => bySlug[alias[s] || s]).filter(Boolean);
+  const relHtml = rel.length ? `<section class="sec"><h2 id="related">Related</h2><div class="rel">${rel.map(p => `<a href="#${esc(p.slug)}">${esc(p.title)}</a>`).join('')}</div></section>` : '';
+  const ex = e.examples || {}, resps = ex.responses || [];
+  const panel = `<aside class="panel">
+    <div class="cb req-c"><div class="cbh"><span class="ttl"><span class="m ${esc(e.method)}">${esc(e.method)}</span> ${esc(e.path)}</span><div class="lt" role="tablist">${LANGS.map(([k, n]) => `<button role="tab" data-lang="${k}" class="${k === lang ? 'on' : ''}">${n}</button>`).join('')}</div><button class="copy" data-copy="req">Copy</button></div><pre id="reqcode"></pre></div>
+    ${resps.length ? `<div class="cb res-c"><div class="cbh"><span class="ttl">Response</span><div class="lt" role="tablist">${resps.map((x, i) => `<button role="tab" data-res="${i}" class="${i ? '' : 'on'}"><span class="${statusCls(x.status)}">${esc(x.status)}</span></button>`).join('')}</div><button class="copy" data-copy="res">Copy</button></div><pre id="rescode"></pre></div>` : ''}
+  </aside>`;
+  const desc = e.description ? `<p>${md(e.description)}</p>` : '';
+  return { html: `<div class="doc"><p class="eyebrow">${esc(e.group)}</p><h1>${esc(e.title)}</h1><p class="lead">${md(e.summary)}</p><div class="ep"><span class="badge ${esc(e.method)}">${esc(e.method)}</span><code>${esc(e.path)}</code><button class="copy" data-copy-text="${esc(e.path)}">Copy</button></div>${desc}${callouts}${sections.join('')}${relHtml}${prevNext(e.slug)}</div>${panel}`, e };
+}
+function prevNext(slug) {
+  const i = PAGES.findIndex(p => p.slug === slug);
+  const p = PAGES[i - 1], n = PAGES[i + 1];
+  return `<nav class="pn2">${p ? `<a href="#${esc(p.slug)}"><small>Previous</small>${esc(p.title)}</a>` : ''}${n ? `<a class="nx" href="#${esc(n.slug)}"><small>Next</small>${esc(n.title)}</a>` : ''}</nav>`;
+}
+
+/* ---------- router ---------- */
+const main = document.getElementById('main');
+function current() { const h = decodeURIComponent(location.hash.slice(1)); return bySlug[alias[h] || h] ? (alias[h] || h) : bySlug[h.split('--')[0]] ? h.split('--')[0] : 'introduction'; }
+let curEp = null;
+function show() {
+  const slug = current(), page = bySlug[slug];
+  curEp = null;
+  if (page.guide) {
+    const t = document.getElementById('g-' + slug);
+    main.className = 'guide';
+    main.innerHTML = '';
+    const doc = document.createElement('div'); doc.className = 'doc';
+    doc.appendChild(t.content.cloneNode(true));
+    doc.insertAdjacentHTML('beforeend', prevNext(slug));
+    main.appendChild(doc);
+    if (slug === 'errors') fillErrors(doc);
+    const hs = [...doc.querySelectorAll('h2[id]')];
+    if (hs.length > 1) main.insertAdjacentHTML('beforeend', `<nav class="toc"><h5>On this page</h5>${hs.map(h => `<a href="#${slug}--${h.id}" data-h="${h.id}">${esc(h.textContent)}</a>`).join('')}</nav>`);
+    decorateBlocks(doc);
+  } else {
+    const { html, e } = renderEndpoint(page.ep);
+    main.className = '';
+    main.innerHTML = html;
+    curEp = e;
+    paintReq(); paintRes(0);
+  }
+  document.title = page.title + ' · Jblink API Reference';
+  document.getElementById('tab-g').classList.toggle('on', !!page.guide);
+  document.getElementById('tab-r').classList.toggle('on', !page.guide);
+  markNav();
+  closeNav();
+  const sub = location.hash.split('--')[1];
+  const target = sub && document.getElementById(sub);
+  if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
+}
+function paintReq() { const pre = document.getElementById('reqcode'); if (pre && curEp) pre.innerHTML = hlCode(genCode(curEp, lang), lang); }
+function paintRes(i) {
+  const pre = document.getElementById('rescode'); if (!pre || !curEp) return;
+  const r = curEp.examples.responses[i]; pre.dataset.i = i;
+  pre.innerHTML = r.body == null || r.body === '' ? '<span class="c">// empty body</span>' : hl(pj(r.body));
+}
+function fillErrors(doc) {
+  const tb = doc.querySelector('#errtbl tbody');
+  tb.innerHTML = ERRORS.map(([c, s, m]) => `<tr><td><code>${esc(c)}</code></td><td class="n st ${statusCls(s)}">${s}</td><td>${md(m)}</td></tr>`).join('');
+}
+function decorateBlocks(root) {
+  for (const pre of root.querySelectorAll('pre.blk')) {
+    const raw = pre.textContent;
+    const l = pre.dataset.lang;
+    pre.innerHTML = (l === 'json' ? hl(raw) : hlCode(raw, l === 'bash' ? 'curl' : l)) ;
+    pre.dataset.raw = raw;
+    pre.insertAdjacentHTML('afterbegin', '<button class="copy" data-copy="blk">Copy</button>');
+  }
+  for (const box of root.querySelectorAll('.lang-switch')) {
+    const pres = [...box.querySelectorAll('pre')];
+    box.insertAdjacentHTML('afterbegin', `<div class="cb" style="border-radius:10px 10px 0 0;border-bottom:0"><div class="cbh"><span class="ttl">Verify a webhook</span><div class="lt">${pres.map((p, i) => `<button data-sw="${i}" class="${i ? '' : 'on'}">${esc(p.dataset.title)}</button>`).join('')}</div></div></div>`);
+    pres.forEach((p, i) => { p.style.marginTop = 0; p.style.borderRadius = '0 0 10px 10px'; p.hidden = !!i; });
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.lang) { lang = b.dataset.lang; store.lang = lang; save(); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); paintReq(); }
+  else if (b.dataset.res != null) { for (const x of b.parentNode.children) x.classList.toggle('on', x === b); paintRes(+b.dataset.res); }
+  else if (b.dataset.sw != null) { const box = b.closest('.lang-switch'); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); box.querySelectorAll('pre').forEach((p, i) => p.hidden = i !== +b.dataset.sw); }
+  else if (b.dataset.copy || b.dataset.copyText != null) {
+    let text = b.dataset.copyText;
+    if (b.dataset.copy === 'req') text = genCode(curEp, lang);
+    if (b.dataset.copy === 'res') { const r = curEp.examples.responses[+document.getElementById('rescode').dataset.i || 0]; text = pj(r.body); }
+    if (b.dataset.copy === 'blk') text = b.parentNode.dataset.raw;
+    const done = ok => { b.textContent = ok ? 'Copied' : 'Select & copy'; setTimeout(() => b.textContent = 'Copy', 1400); };
+    try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+  }
+});
+const side = document.getElementById('side'), scrim = document.getElementById('scrim');
+function closeNav() { side.classList.remove('open'); scrim.classList.remove('open'); }
+document.getElementById('menu').addEventListener('click', () => { side.classList.toggle('open'); scrim.classList.toggle('open'); });
+scrim.addEventListener('click', closeNav);
+const q = document.getElementById('q');
+q.addEventListener('input', () => renderNav(q.value));
+q.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter') { const a = nav.querySelector('a'); if (a) { location.hash = a.getAttribute('href'); q.blur(); } }
+  if (ev.key === 'Escape') { q.value = ''; renderNav(''); q.blur(); }
+});
+document.addEventListener('keydown', ev => {
+  if ((ev.key === 'k' && (ev.metaKey || ev.ctrlKey)) || (ev.key === '/' && document.activeElement !== q && !/INPUT|TEXTAREA/.test(document.activeElement.tagName))) { ev.preventDefault(); q.focus(); q.select(); if (innerWidth <= 900) { side.classList.add('open'); scrim.classList.add('open'); } }
+});
+q.addEventListener('focus', () => { if (innerWidth <= 900) { side.classList.add('open'); scrim.classList.add('open'); } });
+window.addEventListener('hashchange', show);
+renderNav('');
+show();
+}
+</script>
+</body>
+</html>

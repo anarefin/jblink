@@ -1,0 +1,5021 @@
+{
+  "_generated": "by scripts/import-postman.mjs from docs/postman/jblink.postman_collection.json — do not edit",
+  "collection": {
+    "prerequest": "// {{run}} keeps references and names unique; set here too so single-folder runs work.\nif (!pm.collectionVariables.get('run')) pm.collectionVariables.set('run', String(Date.now()));\nif (!pm.collectionVariables.get('now')) pm.collectionVariables.set('now', new Date().toISOString().replace(/\\.\\d+Z$/, 'Z'));",
+    "test": "// Shared checks for every request.\nconst maxMs = Number(pm.variables.get('max_ms') || 2000);\npm.test(`[shared] responds within ${maxMs} ms`, () => pm.expect(pm.response.responseTime).to.be.below(maxMs));\nconst reqPath = '/' + pm.request.url.path.join('/');\nif (pm.response.text() && reqPath !== '/metrics') {\n  pm.test('[shared] JSON content type', () => pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^application\\/([a-z.0-9-]+\\+)?json/));\n}\n// Negative cases: 'NEG <status> [ERROR_CODE] description'.\nconst neg = pm.info.requestName.match(/^NEG (\\d{3})(?: ([A-Z][A-Z0-9_]+))?/);\nif (neg) {\n  pm.test(`[shared] status is ${neg[1]}`, () => pm.response.to.have.status(Number(neg[1])));\n  let body = null;\n  try { body = pm.response.json(); } catch (e) { /* asserted below */ }\n  pm.test('[shared] error envelope: error_detail {code, message, details}', () => {\n    pm.expect(body, 'JSON object body').to.be.an('object');\n    pm.expect(body.error_detail).to.be.an('object');\n    pm.expect(body.error_detail.code).to.be.a('string').and.not.be.empty;\n    pm.expect(body.error_detail.message).to.be.a('string');\n    pm.expect(body.error_detail).to.have.property('details');\n  });\n  if (body && reqPath.startsWith('/hooks') && neg[1] !== '401') {\n    pm.test('[shared] bare hook envelope (06 §1)', () => pm.expect(body).to.include.keys('code', 'message', 'details'));\n  } else if (body) {\n    pm.test(\"[shared] standard envelope has 'error' or 'errors'\", () => pm.expect(Object.keys(body)).to.include.oneOf(['error', 'errors']));\n  }\n  if (neg[2]) pm.test(`[shared] error code ${neg[2]}`, () => pm.expect(body && body.error_detail && body.error_detail.code).to.eql(neg[2]));\n}",
+    "variables": {
+      "run": "",
+      "poll_count": "",
+      "now": "",
+      "tenant_id": "",
+      "master_key": "",
+      "ledger_id": "",
+      "identity_id": "",
+      "identity_org_id": "",
+      "bal_alice": "",
+      "bal_bob": "",
+      "bal_lineage": "",
+      "bal_cash": "",
+      "txn_fund": "",
+      "txn_queued": "",
+      "hold_1": "",
+      "hold_2": "",
+      "hold_3": "",
+      "batch_id": "",
+      "txn_refundable": "",
+      "txn_lineage_out": "",
+      "monitor_id": "",
+      "acct_no": "",
+      "account_id": "",
+      "api_key": "",
+      "api_key_id": "",
+      "hook_id": "",
+      "rule_id": "",
+      "upload_id": "",
+      "recon_id": "",
+      "recon_instant_id": "",
+      "new_tenant_id": "",
+      "unknown": "01a22565-59ce-718a-98dc-a5996f66ebba"
+    }
+  },
+  "folders": [
+    {
+      "id": "00",
+      "name": "Health & public",
+      "fullName": "00 Health & public",
+      "deps": [],
+      "requests": [
+        {
+          "id": "00.01",
+          "folder": "00",
+          "name": "Root",
+          "title": "Root",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "pm.collectionVariables.set('run', String(Date.now()));\npm.collectionVariables.set('poll_count', '0');",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('server running', () => pm.expect(pm.response.json()).to.eql('server running...'));",
+          "checks": [
+            "status is 200",
+            "server running"
+          ]
+        },
+        {
+          "id": "00.02",
+          "folder": "00",
+          "name": "Health",
+          "title": "Health",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/health",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));",
+          "checks": [
+            "status is 200",
+            "UP"
+          ]
+        },
+        {
+          "id": "00.03",
+          "folder": "00",
+          "name": "Readiness",
+          "title": "Readiness",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/actuator/health/readiness",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));\n}",
+          "checks": [
+            "status is 200",
+            "UP"
+          ]
+        },
+        {
+          "id": "00.04",
+          "folder": "00",
+          "name": "OpenAPI document",
+          "title": "OpenAPI document",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/v3/api-docs",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('has paths', () => pm.expect(pm.response.json()).to.have.property('paths'));\n{\n  const doc = pm.response.json();\n  pm.test('OpenAPI 3.1', () => pm.expect(doc.openapi).to.match(/^3\\.1/));\n  pm.test('documents core paths', () => pm.expect(Object.keys(doc.paths)).to.include.members(['/ledgers', '/balances', '/transactions', '/identities']));\n}",
+          "checks": [
+            "status is 200",
+            "has paths",
+            "OpenAPI 3.1",
+            "documents core paths"
+          ]
+        },
+        {
+          "id": "00.05",
+          "folder": "00",
+          "name": "Metrics (bearer token)",
+          "title": "Metrics (bearer token)",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/metrics",
+          "credential": "metrics",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('prometheus text', () => pm.expect(pm.response.text()).to.include('# HELP'));",
+          "checks": [
+            "status is 200",
+            "prometheus text"
+          ]
+        },
+        {
+          "id": "00.06",
+          "folder": "00",
+          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
+          "title": "no credential",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/ledgers",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_MISSING_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "00.07",
+          "folder": "00",
+          "name": "NEG 401 AUTH_METRICS_TOKEN_REQUIRED metrics without bearer token",
+          "title": "metrics without bearer token",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/metrics",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_METRICS_TOKEN_REQUIRED"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "01",
+      "name": "Bootstrap: default tenant & master key",
+      "fullName": "01 Bootstrap: default tenant & master key",
+      "deps": [],
+      "requests": [
+        {
+          "id": "01.01",
+          "folder": "01",
+          "name": "Find default tenant",
+          "title": "Find default tenant",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/admin/tenants?limit=100",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "tenant_id",
+            "master_key"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst t = pm.response.json().find(x => x.name === 'default');\npm.test('default tenant exists (set JBLINK_SERVER_SECRET_KEY)', () => pm.expect(t).to.be.an('object'));\npm.collectionVariables.set('tenant_id', t.tenant_id);\npm.collectionVariables.set('master_key', 'mk_' + t.tenant_id + '_' + pm.variables.get('default_secret'));",
+          "checks": [
+            "status is 200",
+            "default tenant exists (set JBLINK_SERVER_SECRET_KEY)"
+          ]
+        },
+        {
+          "id": "01.02",
+          "folder": "01",
+          "name": "Master key works",
+          "title": "Master key works",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/ledgers?limit=1",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('array', () => pm.expect(pm.response.json()).to.be.an('array'));\n}",
+          "checks": [
+            "status is 200",
+            "array"
+          ]
+        },
+        {
+          "id": "01.03",
+          "folder": "01",
+          "name": "NEG 404 GEN_NOT_FOUND unknown route",
+          "title": "unknown route",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/no-such-route",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "GEN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "01.04",
+          "folder": "01",
+          "name": "NEG 400 GEN_VALIDATION_ERROR non-numeric limit",
+          "title": "non-numeric limit",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/ledgers?limit=abc",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "Ledgers",
+      "fullName": "02 Ledgers",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "02.01",
+          "folder": "02",
+          "name": "Create ledger",
+          "title": "Create ledger",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/ledgers",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Seed Ledger {{run}}\",\n  \"meta_data\": {\n    \"env\": \"local\",\n    \"seed\": true\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "ledger_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('ldg_ id', () => pm.expect(pm.response.json().ledger_id).to.match(/^ldg_/));\npm.collectionVariables.set('ledger_id', pm.response.json().ledger_id);\n{\n  const b = pm.response.json();\n  pm.test('echoes name', () => pm.expect(b.name).to.eql('Seed Ledger ' + pm.collectionVariables.get('run')));\n  pm.test('echoes meta_data', () => pm.expect(b.meta_data).to.eql({ env: 'local', seed: true }));\n  pm.test('created_at is RFC 3339', () => pm.expect(new Date(b.created_at).toString()).to.not.eql('Invalid Date'));\n}",
+          "checks": [
+            "status is 201",
+            "ldg_ id",
+            "echoes name",
+            "echoes meta_data",
+            "created_at is RFC 3339"
+          ]
+        },
+        {
+          "id": "02.02",
+          "folder": "02",
+          "name": "Get ledger",
+          "title": "Get ledger",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/ledgers/{{ledger_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('same id', () => pm.expect(pm.response.json().ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));\n{\n  pm.test('has name and meta_data', () => pm.expect(pm.response.json()).to.include.keys('name', 'meta_data', 'created_at'));\n}",
+          "checks": [
+            "status is 200",
+            "same id",
+            "has name and meta_data"
+          ]
+        },
+        {
+          "id": "02.03",
+          "folder": "02",
+          "name": "Rename ledger",
+          "title": "Rename ledger",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/ledgers/{{ledger_id}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Seed Ledger {{run}} (renamed)\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('renamed', () => pm.expect(pm.response.json().name).to.include('renamed'));\n{\n  pm.test('same id', () => pm.expect(pm.response.json().ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));\n}",
+          "checks": [
+            "status is 200",
+            "renamed",
+            "same id"
+          ]
+        },
+        {
+          "id": "02.04",
+          "folder": "02",
+          "name": "List ledgers",
+          "title": "List ledgers",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/ledgers?limit=10&offset=0",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('array', () => pm.expect(pm.response.json()).to.be.an('array'));\n{\n  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(10));\n  pm.test('rows are ledgers', () => pm.response.json().forEach(l => pm.expect(l.ledger_id).to.match(/^(ldg_|general_ledger_id$)/)));\n}",
+          "checks": [
+            "status is 200",
+            "array",
+            "limit honoured",
+            "rows are ledgers"
+          ]
+        },
+        {
+          "id": "02.05",
+          "folder": "02",
+          "name": "Filter ledgers",
+          "title": "Filter ledgers",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/ledgers/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"name\",\n      \"operator\": \"ilike\",\n      \"value\": \"%{{run}}%\"\n    }\n  ],\n  \"limit\": 20,\n  \"include_count\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('one match', () => pm.expect(pm.response.json().total_count).to.eql(1));\n{\n  pm.test('match is the seed ledger', () => pm.expect(pm.response.json().data[0].ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));\n}",
+          "checks": [
+            "status is 200",
+            "one match",
+            "match is the seed ledger"
+          ]
+        },
+        {
+          "id": "02.06",
+          "folder": "02",
+          "name": "NEG 400 GEN_VALIDATION_ERROR create ledger without name",
+          "title": "create ledger without name",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/ledgers",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"seed\": true\n  }\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "02.07",
+          "folder": "02",
+          "name": "NEG 400 GEN_MALFORMED_REQUEST create ledger with malformed JSON",
+          "title": "create ledger with malformed JSON",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/ledgers",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\"name\": ",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_MALFORMED_REQUEST"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "02.08",
+          "folder": "02",
+          "name": "NEG 404 LGR_NOT_FOUND get unknown ledger",
+          "title": "get unknown ledger",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/ledgers/ldg_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "LGR_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "02.09",
+          "folder": "02",
+          "name": "NEG 404 LGR_NOT_FOUND rename unknown ledger",
+          "title": "rename unknown ledger",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/ledgers/ldg_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"ghost\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "LGR_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "02.10",
+          "folder": "02",
+          "name": "NEG 400 GEN_VALIDATION_ERROR rename to blank name",
+          "title": "rename to blank name",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/ledgers/{{ledger_id}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "02.11",
+          "folder": "02",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "title": "filter on unknown field",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/ledgers/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "02.12",
+          "folder": "02",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter with unknown operator",
+          "title": "filter with unknown operator",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/ledgers/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"name\",\n      \"operator\": \"bogus\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "name": "Identities",
+      "fullName": "03 Identities",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "03.01",
+          "folder": "03",
+          "name": "Create identity",
+          "title": "Create identity",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/identities",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"identity_type\": \"individual\",\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\",\n  \"email_address\": \"jane.doe@example.com\",\n  \"phone_number\": \"+15550100\",\n  \"gender\": \"female\",\n  \"nationality\": \"US\",\n  \"dob\": \"1990-05-01\",\n  \"country\": \"US\",\n  \"city\": \"Austin\",\n  \"meta_data\": {\n    \"customer_tier\": \"gold\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "identity_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('identity_id', pm.response.json().identity_id);\n{\n  const b = pm.response.json();\n  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));\n  pm.test('echoes fields', () => { pm.expect(b.identity_type).to.eql('individual'); pm.expect(b.first_name).to.eql('Jane'); pm.expect(b.email_address).to.eql('jane.doe@example.com'); });\n  pm.test('dob as RFC 3339', () => pm.expect(b.dob).to.eql('1990-05-01T00:00:00Z'));\n}",
+          "checks": [
+            "status is 201",
+            "idt_ id",
+            "echoes fields",
+            "dob as RFC 3339"
+          ]
+        },
+        {
+          "id": "03.02",
+          "folder": "03",
+          "name": "Create identity (organization)",
+          "title": "Create identity (organization)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/identities",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"identity_type\": \"organization\",\n  \"organization_name\": \"Acme Corp {{run}}\",\n  \"category\": \"merchant\",\n  \"email_address\": \"ops@acme.example\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "identity_org_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('identity_org_id', pm.response.json().identity_id);\n{\n  const b = pm.response.json();\n  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));\n  pm.test('organization', () => { pm.expect(b.identity_type).to.eql('organization'); pm.expect(b.category).to.eql('merchant'); });\n}",
+          "checks": [
+            "status is 201",
+            "idt_ id",
+            "organization"
+          ]
+        },
+        {
+          "id": "03.03",
+          "folder": "03",
+          "name": "Get identity",
+          "title": "Get identity",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/identities/{{identity_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('Jane', () => pm.expect(pm.response.json().first_name).to.eql('Jane'));\n{\n  pm.test('same id', () => pm.expect(pm.response.json().identity_id).to.eql(pm.collectionVariables.get('identity_id')));\n}",
+          "checks": [
+            "status is 200",
+            "Jane",
+            "same id"
+          ]
+        },
+        {
+          "id": "03.04",
+          "folder": "03",
+          "name": "Update identity",
+          "title": "Update identity",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/identities/{{identity_id}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"phone_number\": \"+15550199\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('message', () => pm.expect(pm.response.json().message).to.eql('Identity updated successfully'));",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "03.05",
+          "folder": "03",
+          "name": "List identities",
+          "title": "List identities",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/identities?limit=20",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('array of identities', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array'); a.forEach(i => pm.expect(i.identity_id).to.match(/^idt_/)); });\n}",
+          "checks": [
+            "status is 200",
+            "array of identities"
+          ]
+        },
+        {
+          "id": "03.06",
+          "folder": "03",
+          "name": "Filter identities",
+          "title": "Filter identities",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/identities/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"first_name\",\n      \"operator\": \"eq\",\n      \"value\": \"Jane\"\n    }\n  ],\n  \"limit\": 5\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row matches first_name=Jane', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array').that.is.not.empty; a.forEach(i => pm.expect(i.first_name).to.eql('Jane')); });\n  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(5));\n}",
+          "checks": [
+            "status is 200",
+            "every row matches first_name=Jane",
+            "limit honoured"
+          ]
+        },
+        {
+          "id": "03.07",
+          "folder": "03",
+          "name": "Tokenized fields",
+          "title": "Tokenized fields",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/identities/{{identity_id}}/tokenized-fields",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('tokenized_fields array', () => pm.expect(pm.response.json().tokenized_fields).to.be.an('array'));\n}",
+          "checks": [
+            "status is 200",
+            "tokenized_fields array"
+          ]
+        },
+        {
+          "id": "03.08",
+          "folder": "03",
+          "name": "Tokenize one field",
+          "title": "Tokenize one field",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/identities/{{identity_id}}/tokenize/email_address?mode=format_preserving",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200,
+              403
+            ]
+          },
+          "captures": [],
+          "test": "// Tokenization needs a per-tenant key; docker compose ships without one.\nif (pm.response.code === 403) {\n  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));\n} else {\n  pm.test('status is 200', () => pm.response.to.have.status(200));\n}",
+          "checks": [
+            "disabled: IDT_TOKENIZATION_DISABLED",
+            "status is 200"
+          ]
+        },
+        {
+          "id": "03.09",
+          "folder": "03",
+          "name": "Tokenize fields",
+          "title": "Tokenize fields",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/identities/{{identity_id}}/tokenize?mode=standard",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"fields\": [\n    \"first_name\"\n  ]\n}",
+          "expect": {
+            "status": [
+              200,
+              403
+            ]
+          },
+          "captures": [],
+          "test": "if (pm.response.code === 403) {\n  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));\n} else {\n  pm.test('status is 200', () => pm.response.to.have.status(200));\n}",
+          "checks": [
+            "disabled: IDT_TOKENIZATION_DISABLED",
+            "status is 200"
+          ]
+        },
+        {
+          "id": "03.10",
+          "folder": "03",
+          "name": "Detokenize one field",
+          "title": "Detokenize one field",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/identities/{{identity_id}}/detokenize/email_address",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200,
+              400
+            ]
+          },
+          "captures": [],
+          "test": "// Only tokenized when the tokenize calls above succeeded.\nif (pm.response.code === 400) {\n  pm.test('IDT_FIELD_NOT_TOKENIZED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_FIELD_NOT_TOKENIZED'));\n} else {\n  pm.test('status is 200', () => pm.response.to.have.status(200));\n  pm.test('plaintext back', () => pm.expect(JSON.stringify(pm.response.json())).to.include('jane.doe@example.com'));\n}",
+          "checks": [
+            "IDT_FIELD_NOT_TOKENIZED",
+            "status is 200",
+            "plaintext back"
+          ]
+        },
+        {
+          "id": "03.11",
+          "folder": "03",
+          "name": "Detokenize all",
+          "title": "Detokenize all",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/identities/{{identity_id}}/detokenize",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"fields\": []\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('fields object', () => pm.expect(pm.response.json().fields).to.be.an('object'));\n}",
+          "checks": [
+            "status is 200",
+            "fields object"
+          ]
+        },
+        {
+          "id": "03.12",
+          "folder": "03",
+          "name": "NEG 404 IDT_NOT_FOUND get unknown identity",
+          "title": "get unknown identity",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/identities/idt_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.13",
+          "folder": "03",
+          "name": "NEG 404 IDT_NOT_FOUND update unknown identity",
+          "title": "update unknown identity",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/identities/idt_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"phone_number\": \"+15550000\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.14",
+          "folder": "03",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "title": "filter on unknown field",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/identities/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.15",
+          "folder": "03",
+          "name": "NEG 404 IDT_NOT_FOUND tokenized fields of unknown identity",
+          "title": "tokenized fields of unknown identity",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/identities/idt_{{unknown}}/tokenized-fields",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.16",
+          "folder": "03",
+          "name": "NEG 400 IDT_FIELD_NOT_TOKENIZABLE tokenize unknown field",
+          "title": "tokenize unknown field",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/identities/{{identity_id}}/tokenize/no_such_field",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "IDT_FIELD_NOT_TOKENIZABLE"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.17",
+          "folder": "03",
+          "name": "NEG 400 GEN_VALIDATION_ERROR tokenize with no fields",
+          "title": "tokenize with no fields",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/identities/{{identity_id}}/tokenize",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"fields\": []\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.18",
+          "folder": "03",
+          "name": "NEG 404 IDT_NOT_FOUND detokenize field of unknown identity",
+          "title": "detokenize field of unknown identity",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/identities/idt_{{unknown}}/detokenize/email_address",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "03.19",
+          "folder": "03",
+          "name": "NEG 404 IDT_NOT_FOUND detokenize unknown identity",
+          "title": "detokenize unknown identity",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/identities/idt_{{unknown}}/detokenize",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"fields\": []\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "name": "Balances",
+      "fullName": "04 Balances",
+      "deps": [
+        "01",
+        "02",
+        "03"
+      ],
+      "requests": [
+        {
+          "id": "04.01",
+          "folder": "04",
+          "name": "Create balance: Alice USD",
+          "title": "Create balance: Alice USD",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"alice\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "bal_alice"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('bal_alice', pm.response.json().balance_id);\n{\n  const b = pm.response.json();\n  pm.test('bln_ id in seed ledger', () => { pm.expect(b.balance_id).to.match(/^bln_/); pm.expect(b.ledger_id).to.eql(pm.collectionVariables.get('ledger_id')); });\n  pm.test('starts at zero', () => ['balance', 'credit_balance', 'debit_balance', 'inflight_balance'].forEach(k => pm.expect(b[k]).to.eql(0)));\n  pm.test('currency and precision', () => { pm.expect(b.currency).to.eql('USD'); pm.expect(b.precision).to.eql(100); });\n}",
+          "checks": [
+            "status is 201",
+            "bln_ id in seed ledger",
+            "starts at zero",
+            "currency and precision"
+          ]
+        },
+        {
+          "id": "04.02",
+          "folder": "04",
+          "name": "Create balance: Bob USD",
+          "title": "Create balance: Bob USD",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"bob\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "bal_bob"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('bal_bob', pm.response.json().balance_id);\n{\n  pm.test('bln_ id', () => pm.expect(pm.response.json().balance_id).to.match(/^bln_/));\n}",
+          "checks": [
+            "status is 201",
+            "bln_ id"
+          ]
+        },
+        {
+          "id": "04.03",
+          "folder": "04",
+          "name": "Create balance: lineage-tracked",
+          "title": "Create balance: lineage-tracked",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"identity_id\": \"{{identity_id}}\",\n  \"track_fund_lineage\": true,\n  \"allocation_strategy\": \"FIFO\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "bal_lineage"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);\n{\n  const b = pm.response.json();\n  pm.test('lineage on, FIFO', () => { pm.expect(b.track_fund_lineage).to.eql(true); pm.expect(b.allocation_strategy).to.eql('FIFO'); });\n  pm.test('linked identity', () => pm.expect(b.identity_id).to.eql(pm.collectionVariables.get('identity_id')));\n}",
+          "checks": [
+            "status is 201",
+            "lineage on, FIFO",
+            "linked identity"
+          ]
+        },
+        {
+          "id": "04.04",
+          "folder": "04",
+          "name": "Create balance: @cash_{{run}} (general ledger)",
+          "title": "Create balance: @cash_{{run}} (general ledger)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"general_ledger_id\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"indicator\": \"@cash_{{run}}\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "bal_cash"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('bal_cash', pm.response.json().balance_id);\n{\n  pm.test('indicator echoed', () => pm.expect(pm.response.json().indicator).to.eql('@cash_' + pm.collectionVariables.get('run')));\n}",
+          "checks": [
+            "status is 201",
+            "indicator echoed"
+          ]
+        },
+        {
+          "id": "04.05",
+          "folder": "04",
+          "name": "Get balance (include ledger, with queued)",
+          "title": "Get balance (include ledger, with queued)",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{bal_alice}}?include=ledger&with_queued=true",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('embeds ledger', () => pm.expect(pm.response.json().ledger).to.be.an('object'));\n{\n  const b = pm.response.json();\n  pm.test('embedded ledger is the seed ledger', () => pm.expect(b.ledger.ledger_id).to.eql(pm.collectionVariables.get('ledger_id')));\n  pm.test('queued totals present', () => pm.expect(b).to.include.keys('queued_debit_balance', 'queued_credit_balance'));\n}",
+          "checks": [
+            "status is 200",
+            "embeds ledger",
+            "embedded ledger is the seed ledger",
+            "queued totals present"
+          ]
+        },
+        {
+          "id": "04.06",
+          "folder": "04",
+          "name": "Get balance by indicator",
+          "title": "Get balance by indicator",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@cash_{{run}}/currency/USD",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('same balance', () => pm.expect(pm.response.json().balance_id).to.eql(pm.collectionVariables.get('bal_cash')));",
+          "checks": [
+            "status is 200",
+            "same balance"
+          ]
+        },
+        {
+          "id": "04.07",
+          "folder": "04",
+          "name": "Link balance to identity",
+          "title": "Link balance to identity",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/balances/{{bal_alice}}/identity",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Balance identity updated successfully'));\n}",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "04.08",
+          "folder": "04",
+          "name": "List balances",
+          "title": "List balances",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances?ledger_id_eq={{ledger_id}}&limit=10",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row in seed ledger', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array').that.is.not.empty; a.forEach(x => pm.expect(x.ledger_id).to.eql(pm.collectionVariables.get('ledger_id'))); });\n}",
+          "checks": [
+            "status is 200",
+            "every row in seed ledger"
+          ]
+        },
+        {
+          "id": "04.09",
+          "folder": "04",
+          "name": "Filter balances",
+          "title": "Filter balances",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('3 balances in seed ledger', () => pm.expect(pm.response.json().total_count).to.eql(3));\n{\n  pm.test('sorted by created_at asc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort()); });\n}",
+          "checks": [
+            "status is 200",
+            "3 balances in seed ledger",
+            "sorted by created_at asc"
+          ]
+        },
+        {
+          "id": "04.10",
+          "folder": "04",
+          "name": "NEG 400 BAL_VALIDATION_ERROR create balance without ledger_id",
+          "title": "create balance without ledger_id",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "BAL_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.11",
+          "folder": "04",
+          "name": "NEG 400 GEN_BAD_REQUEST create balance in unknown ledger",
+          "title": "create balance in unknown ledger",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"ldg_{{unknown}}\",\n  \"currency\": \"USD\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_BAD_REQUEST"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.12",
+          "folder": "04",
+          "name": "NEG 404 BAL_NOT_FOUND get unknown balance",
+          "title": "get unknown balance",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances/bln_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.13",
+          "folder": "04",
+          "name": "NEG 404 BAL_NOT_FOUND unknown indicator",
+          "title": "unknown indicator",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances/indicator/@no_such_{{run}}/currency/USD",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.14",
+          "folder": "04",
+          "name": "NEG 404 IDT_NOT_FOUND link balance to unknown identity",
+          "title": "link balance to unknown identity",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/balances/{{bal_bob}}/identity",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.15",
+          "folder": "04",
+          "name": "NEG 404 BAL_NOT_FOUND link unknown balance to identity",
+          "title": "link unknown balance to identity",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/balances/bln_{{unknown}}/identity",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.16",
+          "folder": "04",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "title": "filter on unknown field",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balances/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "04.17",
+          "folder": "04",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter limit out of range",
+          "title": "filter limit out of range",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balances/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"limit\": 1000\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Transactions",
+      "fullName": "05 Transactions",
+      "deps": [
+        "04"
+      ],
+      "requests": [
+        {
+          "id": "05.01",
+          "folder": "05",
+          "name": "Fund Alice from @World (sync)",
+          "title": "Fund Alice from @World (sync)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"seed-fund-{{run}}\",\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"channel\": \"seed\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_fund"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('APPLIED', () => pm.expect(b.status).to.eql('APPLIED'));\npm.test('minor units', () => pm.expect(Number(b.precise_amount)).to.eql(100000));\npm.collectionVariables.set('txn_fund', b.transaction_id);\n{\n  const b = pm.response.json();\n  pm.test('txn_ id', () => pm.expect(b.transaction_id).to.match(/^txn_/));\n  pm.test('destination is Alice', () => pm.expect(b.destination).to.eql(pm.collectionVariables.get('bal_alice')));\n  pm.test('hash present', () => pm.expect(b.hash).to.match(/^[0-9a-f]{64}$/));\n}",
+          "checks": [
+            "status is 201",
+            "APPLIED",
+            "minor units",
+            "txn_ id",
+            "destination is Alice",
+            "hash present"
+          ]
+        },
+        {
+          "id": "05.02",
+          "folder": "05",
+          "name": "Replay same request (idempotent)",
+          "title": "Replay same request (idempotent)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"seed-fund-{{run}}\",\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"channel\": \"seed\"\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('Idempotent-Replayed header', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));\npm.test('same txn', () => pm.expect(pm.response.json().transaction_id).to.eql(pm.collectionVariables.get('txn_fund')));",
+          "checks": [
+            "status is 200",
+            "Idempotent-Replayed header",
+            "same txn"
+          ]
+        },
+        {
+          "id": "05.03",
+          "folder": "05",
+          "name": "Transfer Alice -> Bob (queued)",
+          "title": "Transfer Alice -> Bob (queued)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"seed-transfer-{{run}}\",\n  \"description\": \"Alice pays Bob\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_queued"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));\npm.collectionVariables.set('txn_queued', pm.response.json().transaction_id);\n{\n  pm.test('amount in minor units', () => pm.expect(pm.response.json().precise_amount).to.eql(10000));\n}",
+          "checks": [
+            "status is 201",
+            "QUEUED",
+            "amount in minor units"
+          ]
+        },
+        {
+          "id": "05.04",
+          "folder": "05",
+          "name": "Poll queued copy <ref>_q",
+          "title": "Poll queued copy <ref>_q",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/transactions/reference/seed-transfer-{{run}}_q",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200,
+              404
+            ]
+          },
+          "captures": [],
+          "prerequest": "setTimeout(() => {}, 700);",
+          "test": "pm.test('status is 200 or 404', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));\nconst n = Number(pm.collectionVariables.get('poll_count') || 0);\nif (pm.response.code === 404 && n < 15) {\n  pm.collectionVariables.set('poll_count', String(n + 1));\n  postman.setNextRequest(pm.info.requestName);\n} else {\n  pm.collectionVariables.set('poll_count', '0');\n  pm.test('worker applied the copy', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));\n  pm.test('parent link', () => pm.expect(pm.response.json().parent_transaction).to.eql(pm.collectionVariables.get('txn_queued')));\n}",
+          "checks": [
+            "status is 200 or 404",
+            "worker applied the copy",
+            "parent link"
+          ]
+        },
+        {
+          "id": "05.05",
+          "folder": "05",
+          "name": "Dry run (preview only)",
+          "title": "Dry run (preview only)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 50.0,\n  \"reference\": \"seed-dryrun-{{run}}\",\n  \"description\": \"Preview\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"dry_run\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('would apply', () => pm.expect(pm.response.json().would_apply).to.eql(true));\n{\n  pm.test('nothing persisted: dry_run flag', () => pm.expect(pm.response.json().dry_run).to.eql(true));\n  pm.test('source resulting balance = current - 5000', () => { const s = pm.response.json().balances.find(x => x.role === 'source'); pm.expect(s.resulting_balance).to.eql(s.current_balance - 5000); });\n}",
+          "checks": [
+            "status is 200",
+            "would apply",
+            "nothing persisted: dry_run flag",
+            "source resulting balance = current - 5000"
+          ]
+        },
+        {
+          "id": "05.06",
+          "folder": "05",
+          "name": "Split: Alice -> Bob 60% / @cash rest",
+          "title": "Split: Alice -> Bob 60% / @cash rest",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"seed-split-{{run}}\",\n  \"description\": \"Split payout\",\n  \"source\": \"{{bal_alice}}\",\n  \"skip_queue\": true,\n  \"destinations\": [\n    {\n      \"identifier\": \"{{bal_bob}}\",\n      \"distribution\": \"60%\"\n    },\n    {\n      \"identifier\": \"@cash_{{run}}\",\n      \"distribution\": \"left\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('two legs', () => pm.expect(pm.response.json().destinations.length).to.eql(2));\n{\n  pm.test('each leg has its own txn and echoes its distribution', () => { const d = pm.response.json().destinations; pm.expect(d.map(x => x.distribution)).to.eql(['60%', 'left']); d.forEach(x => pm.expect(x.transaction_id).to.match(/^txn_/)); });\n}",
+          "checks": [
+            "status is 201",
+            "two legs",
+            "each leg has its own txn and echoes its distribution"
+          ]
+        },
+        {
+          "id": "05.07",
+          "folder": "05",
+          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS overdraft is rejected (sync)",
+          "title": "overdraft is rejected (sync)",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 999999.0,\n  \"reference\": \"seed-overdraft-{{run}}\",\n  \"description\": \"Too much\",\n  \"source\": \"{{bal_bob}}\",\n  \"destination\": \"{{bal_alice}}\",\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_INSUFFICIENT_FUNDS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "05.08",
+          "folder": "05",
+          "name": "Scheduled transaction",
+          "title": "Scheduled transaction",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 5.0,\n  \"reference\": \"seed-scheduled-{{run}}\",\n  \"description\": \"Pay later\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"scheduled_for\": \"2030-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('SCHEDULED', () => pm.expect(pm.response.json().status).to.eql('SCHEDULED'));\n{\n  pm.test('scheduled_for echoed', () => pm.expect(pm.response.json().scheduled_for).to.match(/^2030-01-01T00:00:00/));\n}",
+          "checks": [
+            "status is 201",
+            "SCHEDULED",
+            "scheduled_for echoed"
+          ]
+        },
+        {
+          "id": "05.09",
+          "folder": "05",
+          "name": "NEG 400 TXN_INVALID_AMOUNT empty body",
+          "title": "empty body",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_INVALID_AMOUNT"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "05.10",
+          "folder": "05",
+          "name": "NEG 400 TXN_INVALID_AMOUNT negative amount",
+          "title": "negative amount",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": -5.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-negative-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_INVALID_AMOUNT"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "05.11",
+          "folder": "05",
+          "name": "NEG 400 TXN_VALIDATION_ERROR missing reference",
+          "title": "missing reference",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "05.12",
+          "folder": "05",
+          "name": "NEG 400 TXN_VALIDATION_ERROR currency mismatch with balance",
+          "title": "currency mismatch with balance",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"EUR\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-eur-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "05.13",
+          "folder": "05",
+          "name": "NEG 409 TXN_IDEMPOTENCY_MISMATCH reused reference with a different body",
+          "title": "reused reference with a different body",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 2000.0,\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"seed-fund-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              409
+            ],
+            "code": "TXN_IDEMPOTENCY_MISMATCH"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "05.14",
+          "folder": "05",
+          "name": "NEG 400 GEN_MALFORMED_REQUEST malformed JSON",
+          "title": "malformed JSON",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\"amount\": 1,",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_MALFORMED_REQUEST"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "name": "Transaction queries",
+      "fullName": "06 Transaction queries",
+      "deps": [
+        "05"
+      ],
+      "requests": [
+        {
+          "id": "06.01",
+          "folder": "06",
+          "name": "Get by id",
+          "title": "Get by id",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/transactions/{{txn_fund}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('same txn, APPLIED', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_fund')); pm.expect(b.status).to.eql('APPLIED'); });\n}",
+          "checks": [
+            "status is 200",
+            "same txn, APPLIED"
+          ]
+        },
+        {
+          "id": "06.02",
+          "folder": "06",
+          "name": "Get by reference",
+          "title": "Get by reference",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/transactions/reference/seed-fund-{{run}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('same txn', () => pm.expect(pm.response.json().transaction_id).to.eql(pm.collectionVariables.get('txn_fund')));\n}",
+          "checks": [
+            "status is 200",
+            "same txn"
+          ]
+        },
+        {
+          "id": "06.03",
+          "folder": "06",
+          "name": "List (query filters)",
+          "title": "List (query filters)",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/transactions?status_eq=APPLIED&currency_eq=USD&limit=10",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row APPLIED USD, limit 10', () => { const a = pm.response.json(); pm.expect(a.length).to.be.at.most(10); a.forEach(t => { pm.expect(t.status).to.eql('APPLIED'); pm.expect(t.currency).to.eql('USD'); }); });\n}",
+          "checks": [
+            "status is 200",
+            "every row APPLIED USD, limit 10"
+          ]
+        },
+        {
+          "id": "06.04",
+          "folder": "06",
+          "name": "Filter by balance",
+          "title": "Filter by balance",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"balance_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{bal_alice}}\"\n    },\n    {\n      \"field\": \"status\",\n      \"operator\": \"in\",\n      \"values\": [\n        \"APPLIED\",\n        \"INFLIGHT\"\n      ]\n    }\n  ],\n  \"logical_operator\": \"and\",\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"desc\",\n  \"include_count\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row touches Alice and is APPLIED/INFLIGHT', () => { const a = pm.response.json().data; const id = pm.collectionVariables.get('bal_alice'); pm.expect(a).to.not.be.empty; a.forEach(t => { pm.expect([t.source, t.destination]).to.include(id); pm.expect(['APPLIED', 'INFLIGHT']).to.include(t.status); }); });\n  pm.test('sorted by created_at desc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort().reverse()); });\n}",
+          "checks": [
+            "status is 200",
+            "every row touches Alice and is APPLIED/INFLIGHT",
+            "sorted by created_at desc"
+          ]
+        },
+        {
+          "id": "06.05",
+          "folder": "06",
+          "name": "Filter by metadata",
+          "title": "Filter by metadata",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"meta_data.channel\",\n      \"operator\": \"eq\",\n      \"value\": \"seed\"\n    }\n  ],\n  \"limit\": 5\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row has channel=seed', () => { const a = pm.response.json(); const rows = Array.isArray(a) ? a : a.data; pm.expect(rows).to.not.be.empty; rows.forEach(t => pm.expect(t.meta_data.channel).to.eql('seed')); });\n}",
+          "checks": [
+            "status is 200",
+            "every row has channel=seed"
+          ]
+        },
+        {
+          "id": "06.06",
+          "folder": "06",
+          "name": "Recover stuck queued rows",
+          "title": "Recover stuck queued rows",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/recover?threshold=5m",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('threshold echoed', () => pm.expect(pm.response.json().threshold).to.eql('5m0s'));\n{\n  pm.test('recovered count', () => pm.expect(pm.response.json().recovered).to.be.a('number'));\n}",
+          "checks": [
+            "status is 200",
+            "threshold echoed",
+            "recovered count"
+          ]
+        },
+        {
+          "id": "06.07",
+          "folder": "06",
+          "name": "NEG 404 TXN_NOT_FOUND get unknown transaction",
+          "title": "get unknown transaction",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/transactions/txn_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TXN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "06.08",
+          "folder": "06",
+          "name": "NEG 404 TXN_NOT_FOUND unknown reference",
+          "title": "unknown reference",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/transactions/reference/no-such-ref-{{run}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TXN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "06.09",
+          "folder": "06",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "title": "filter on unknown field",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "06.10",
+          "folder": "06",
+          "name": "NEG 400 GEN_VALIDATION_ERROR recover with unparseable threshold",
+          "title": "recover with unparseable threshold",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/recover?threshold=banana",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "Inflight (holds)",
+      "fullName": "07 Inflight (holds)",
+      "deps": [
+        "05"
+      ],
+      "requests": [
+        {
+          "id": "07.01",
+          "folder": "07",
+          "name": "Create hold 1 (200.00)",
+          "title": "Create hold 1 (200.00)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 200.0,\n  \"reference\": \"seed-hold1-{{run}}\",\n  \"description\": \"Hold 1\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"inflight\": true,\n  \"skip_queue\": true,\n  \"inflight_expiry_date\": \"2030-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "hold_1"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));\npm.collectionVariables.set('hold_1', pm.response.json().transaction_id);",
+          "checks": [
+            "status is 201",
+            "INFLIGHT"
+          ]
+        },
+        {
+          "id": "07.02",
+          "folder": "07",
+          "name": "Partial commit 50.00",
+          "title": "Partial commit 50.00",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/transactions/inflight/{{hold_1}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"commit\",\n  \"amount\": 50.0,\n  \"skip_queue\": true,\n  \"reference\": \"seed-hold1-commit-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('child of hold 1, APPLIED 5000', () => { const b = pm.response.json(); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('hold_1')); pm.expect(b.status).to.eql('APPLIED'); pm.expect(b.precise_amount).to.eql(5000); });\n}",
+          "checks": [
+            "status is 200",
+            "child of hold 1, APPLIED 5000"
+          ]
+        },
+        {
+          "id": "07.03",
+          "folder": "07",
+          "name": "Void the remainder",
+          "title": "Void the remainder",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/transactions/inflight/{{hold_1}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"void\",\n  \"skip_queue\": true,\n  \"reference\": \"seed-hold1-void-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('VOID', () => pm.expect(pm.response.json().status).to.eql('VOID'));\n{\n  pm.test('voids the remaining 15000', () => pm.expect(pm.response.json().precise_amount).to.eql(15000));\n}",
+          "checks": [
+            "status is 200",
+            "VOID",
+            "voids the remaining 15000"
+          ]
+        },
+        {
+          "id": "07.04",
+          "folder": "07",
+          "name": "Create hold 2 (30.00)",
+          "title": "Create hold 2 (30.00)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 30.0,\n  \"reference\": \"seed-hold2-{{run}}\",\n  \"description\": \"Hold 2\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"inflight\": true,\n  \"skip_queue\": true,\n  \"inflight_expiry_date\": \"2030-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "hold_2"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('hold_2', pm.response.json().transaction_id);\n{\n  pm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));\n}",
+          "checks": [
+            "status is 201",
+            "INFLIGHT"
+          ]
+        },
+        {
+          "id": "07.05",
+          "folder": "07",
+          "name": "Create hold 3 (20.00)",
+          "title": "Create hold 3 (20.00)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 20.0,\n  \"reference\": \"seed-hold3-{{run}}\",\n  \"description\": \"Hold 3\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"inflight\": true,\n  \"skip_queue\": true,\n  \"inflight_expiry_date\": \"2030-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "hold_3"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('hold_3', pm.response.json().transaction_id);\n{\n  pm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));\n}",
+          "checks": [
+            "status is 201",
+            "INFLIGHT"
+          ]
+        },
+        {
+          "id": "07.06",
+          "folder": "07",
+          "name": "Bulk commit",
+          "title": "Bulk commit",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/inflight/bulk/commit",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"transactions\": [\n    {\n      \"transaction_id\": \"{{hold_2}}\"\n    }\n  ],\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('1 succeeded', () => pm.expect(pm.response.json().succeeded).to.eql(1));\n{\n  pm.test('none failed', () => pm.expect(pm.response.json().failed).to.eql(0));\n}",
+          "checks": [
+            "status is 200",
+            "1 succeeded",
+            "none failed"
+          ]
+        },
+        {
+          "id": "07.07",
+          "folder": "07",
+          "name": "Bulk void",
+          "title": "Bulk void",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/inflight/bulk/void",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"transaction_ids\": [\n    \"{{hold_3}}\"\n  ],\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('1 succeeded', () => pm.expect(pm.response.json().succeeded).to.eql(1));\n{\n  pm.test('none failed', () => pm.expect(pm.response.json().failed).to.eql(0));\n}",
+          "checks": [
+            "status is 200",
+            "1 succeeded",
+            "none failed"
+          ]
+        },
+        {
+          "id": "07.08",
+          "folder": "07",
+          "name": "NEG 400 TXN_INVALID_STATUS_ACTION unsupported status action",
+          "title": "unsupported status action",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/transactions/inflight/{{hold_1}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"refund\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_INVALID_STATUS_ACTION"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "07.09",
+          "folder": "07",
+          "name": "NEG 404 TXN_NOT_FOUND commit unknown hold",
+          "title": "commit unknown hold",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/transactions/inflight/txn_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"commit\",\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TXN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "07.10",
+          "folder": "07",
+          "name": "NEG 409 TXN_ALREADY_VOIDED commit a voided hold",
+          "title": "commit a voided hold",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/transactions/inflight/{{hold_1}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"commit\",\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              409
+            ],
+            "code": "TXN_ALREADY_VOIDED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "07.11",
+          "folder": "07",
+          "name": "NEG 400 TXN_BULK_EMPTY bulk commit with no transactions",
+          "title": "bulk commit with no transactions",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/inflight/bulk/commit",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"transactions\": []\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_BULK_EMPTY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "07.12",
+          "folder": "07",
+          "name": "NEG 400 TXN_BULK_EMPTY bulk void with no ids",
+          "title": "bulk void with no ids",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/inflight/bulk/void",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"transaction_ids\": []\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_BULK_EMPTY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "07.13",
+          "folder": "07",
+          "name": "Bulk commit unknown hold reports a per-item failure",
+          "title": "Bulk commit unknown hold reports a per-item failure",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/inflight/bulk/commit",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"transactions\": [\n    {\n      \"transaction_id\": \"txn_{{unknown}}\"\n    }\n  ],\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('0 succeeded, 1 failed', () => { const b = pm.response.json(); pm.expect(b.succeeded).to.eql(0); pm.expect(b.failed).to.eql(1); pm.expect(b.results[0].status).to.eql('failed'); });",
+          "checks": [
+            "status is 200",
+            "0 succeeded, 1 failed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "name": "Bulk, refunds",
+      "fullName": "08 Bulk, refunds",
+      "deps": [
+        "04"
+      ],
+      "requests": [
+        {
+          "id": "08.01",
+          "folder": "08",
+          "name": "Bulk (atomic, sync)",
+          "title": "Bulk (atomic, sync)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 40.0,\n      \"reference\": \"seed-bulk1-{{run}}\",\n      \"description\": \"Bulk 1\",\n      \"source\": \"@World\",\n      \"destination\": \"{{bal_bob}}\",\n      \"allow_overdraft\": true\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 15.0,\n      \"reference\": \"seed-bulk2-{{run}}\",\n      \"description\": \"Bulk 2\",\n      \"source\": \"{{bal_bob}}\",\n      \"destination\": \"{{bal_alice}}\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "batch_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('2 txns', () => pm.expect(pm.response.json().transaction_count).to.eql(2));\npm.collectionVariables.set('batch_id', pm.response.json().batch_id);\n{\n  pm.test('applied, bulk_ id', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('applied'); pm.expect(b.batch_id).to.match(/^bulk_/); });\n}",
+          "checks": [
+            "status is 201",
+            "2 txns",
+            "applied, bulk_ id"
+          ]
+        },
+        {
+          "id": "08.02",
+          "folder": "08",
+          "name": "Bulk (async)",
+          "title": "Bulk (async)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"run_async\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 1.0,\n      \"reference\": \"seed-bulk-async-{{run}}\",\n      \"description\": \"Async bulk\",\n      \"source\": \"@World\",\n      \"destination\": \"{{bal_bob}}\",\n      \"allow_overdraft\": true\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              202
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 202', () => pm.response.to.have.status(202));\n{\n  pm.test('processing, bulk_ id', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('processing'); pm.expect(b.batch_id).to.match(/^bulk_/); });\n}",
+          "checks": [
+            "status is 202",
+            "processing, bulk_ id"
+          ]
+        },
+        {
+          "id": "08.03",
+          "folder": "08",
+          "name": "Refundable payment @World -> Bob",
+          "title": "Refundable payment @World -> Bob",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 25.0,\n  \"reference\": \"seed-refundable-{{run}}\",\n  \"description\": \"Card payment\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_refundable"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('txn_refundable', pm.response.json().transaction_id);\n{\n  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));\n}",
+          "checks": [
+            "status is 201",
+            "APPLIED"
+          ]
+        },
+        {
+          "id": "08.04",
+          "folder": "08",
+          "name": "Refund it",
+          "title": "Refund it",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/refund-transaction/{{txn_refundable}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"skip_queue\": true,\n  \"description\": \"Customer refund\",\n  \"meta_data\": {\n    \"reason\": \"dispute\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('reference <id>_refund', () => pm.expect(pm.response.json().reference).to.eql(pm.collectionVariables.get('txn_refundable') + '_refund'));\n{\n  pm.test('reverses the legs', () => { const b = pm.response.json(); pm.expect(b.source).to.eql(pm.collectionVariables.get('bal_bob')); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('txn_refundable')); pm.expect(b.precise_amount).to.eql(2500); });\n}",
+          "checks": [
+            "status is 201",
+            "reference <id>_refund",
+            "reverses the legs"
+          ]
+        },
+        {
+          "id": "08.05",
+          "folder": "08",
+          "name": "NEG 409 TXN_ALREADY_REFUNDED refund again is refused",
+          "title": "refund again is refused",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/refund-transaction/{{txn_refundable}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              409
+            ],
+            "code": "TXN_ALREADY_REFUNDED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "08.06",
+          "folder": "08",
+          "name": "NEG 400 TXN_BULK_EMPTY bulk with no transactions",
+          "title": "bulk with no transactions",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"transactions\": []\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_BULK_EMPTY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "08.07",
+          "folder": "08",
+          "name": "NEG 404 TXN_NOT_FOUND refund unknown transaction",
+          "title": "refund unknown transaction",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/refund-transaction/txn_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TXN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "name": "Fund lineage",
+      "fullName": "09 Fund lineage",
+      "deps": [
+        "04"
+      ],
+      "requests": [
+        {
+          "id": "09.01",
+          "folder": "09",
+          "name": "Credit lineage balance (provider stripe)",
+          "title": "Credit lineage balance (provider stripe)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"JBLINK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\n{\n  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));\n}",
+          "checks": [
+            "status is 201",
+            "APPLIED"
+          ]
+        },
+        {
+          "id": "09.02",
+          "folder": "09",
+          "name": "Debit lineage balance",
+          "title": "Debit lineage balance",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 120.0,\n  \"reference\": \"seed-lineage-out-{{run}}\",\n  \"description\": \"Spend\",\n  \"source\": \"{{bal_lineage}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_lineage_out"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('txn_lineage_out', pm.response.json().transaction_id);",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "09.03",
+          "folder": "09",
+          "name": "Balance lineage",
+          "title": "Balance lineage",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{bal_lineage}}/lineage",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('stripe provider: 30000 in, 12000 spent, 18000 left', () => { const b = pm.response.json(); const p = b.providers.find(x => x.provider === 'stripe'); pm.expect(p.amount).to.eql(30000); pm.expect(p.spent).to.eql(12000); pm.expect(p.available).to.eql(18000); pm.expect(b.total_with_lineage).to.eql(18000); });\n}",
+          "checks": [
+            "status is 200",
+            "stripe provider: 30000 in, 12000 spent, 18000 left"
+          ]
+        },
+        {
+          "id": "09.04",
+          "folder": "09",
+          "name": "Transaction lineage",
+          "title": "Transaction lineage",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/transactions/{{txn_lineage_out}}/lineage",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('allocated to stripe', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_lineage_out')); pm.expect(b.fund_allocation).to.deep.include({ amount: 12000, provider: 'stripe' }); });\n}",
+          "checks": [
+            "status is 200",
+            "allocated to stripe"
+          ]
+        },
+        {
+          "id": "09.05",
+          "folder": "09",
+          "name": "NEG 404 BAL_NOT_FOUND lineage of unknown balance",
+          "title": "lineage of unknown balance",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances/bln_{{unknown}}/lineage",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "09.06",
+          "folder": "09",
+          "name": "NEG 404 TXN_NOT_FOUND lineage of unknown transaction",
+          "title": "lineage of unknown transaction",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/transactions/txn_{{unknown}}/lineage",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TXN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "name": "Balance history & snapshots",
+      "fullName": "10 Balance history & snapshots",
+      "deps": [
+        "05"
+      ],
+      "requests": [
+        {
+          "id": "10.01",
+          "folder": "10",
+          "name": "Balance now",
+          "title": "Balance now",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{bal_alice}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('Alice has money', () => pm.expect(Number(pm.response.json().balance)).to.be.above(0));\n{\n  pm.test('balance = credit - debit', () => { const b = pm.response.json(); pm.expect(b.balance).to.eql(b.credit_balance - b.debit_balance); });\n}",
+          "checks": [
+            "status is 200",
+            "Alice has money",
+            "balance = credit - debit"
+          ]
+        },
+        {
+          "id": "10.02",
+          "folder": "10",
+          "name": "Balance at timestamp",
+          "title": "Balance at timestamp",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{bal_alice}}/at?timestamp={{now}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "pm.collectionVariables.set('now', new Date().toISOString().replace(/\\.\\d+Z$/, 'Z'));",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('historic balance for Alice', () => { const b = pm.response.json(); pm.expect(b.balance.balance_id).to.eql(pm.collectionVariables.get('bal_alice')); pm.expect(b.from_source).to.eql(false); });\n}",
+          "checks": [
+            "status is 200",
+            "historic balance for Alice"
+          ]
+        },
+        {
+          "id": "10.03",
+          "folder": "10",
+          "name": "Balance at timestamp (from source)",
+          "title": "Balance at timestamp (from source)",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{bal_alice}}/at?timestamp={{now}}&from_source=true",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('from_source', () => pm.expect(pm.response.json().from_source).to.eql(true));\n}",
+          "checks": [
+            "status is 200",
+            "from_source"
+          ]
+        },
+        {
+          "id": "10.04",
+          "folder": "10",
+          "name": "Trigger snapshots",
+          "title": "Trigger snapshots",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances-snapshots?batch_size=500",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.include('Snapshotting'));\n}",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "10.05",
+          "folder": "10",
+          "name": "NEG 400 BAL_INVALID_TIMESTAMP non-ISO timestamp",
+          "title": "non-ISO timestamp",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances/{{bal_alice}}/at?timestamp=yesterday",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "BAL_INVALID_TIMESTAMP"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "10.06",
+          "folder": "10",
+          "name": "NEG 404 BAL_NOT_FOUND history of unknown balance",
+          "title": "history of unknown balance",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances/bln_{{unknown}}/at?timestamp={{now}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "10.07",
+          "folder": "10",
+          "name": "NEG 400 GEN_VALIDATION_ERROR snapshots with negative batch_size",
+          "title": "snapshots with negative batch_size",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balances-snapshots?batch_size=-1",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "name": "Balance monitors",
+      "fullName": "11 Balance monitors",
+      "deps": [
+        "04"
+      ],
+      "requests": [
+        {
+          "id": "11.01",
+          "folder": "11",
+          "name": "Create monitor",
+          "title": "Create monitor",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balance-monitors",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"balance_id\": \"{{bal_alice}}\",\n  \"description\": \"Alice above 5000\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \">\",\n    \"value\": 5000,\n    \"precision\": 100\n  },\n  \"call_back_url\": \"https://example.com/monitor\",\n  \"trigger\": \"edge\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "monitor_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('monitor_id', pm.response.json().monitor_id);\n{\n  pm.test('mon_ id, precise value', () => { const b = pm.response.json(); pm.expect(b.monitor_id).to.match(/^mon_/); pm.expect(b.condition.precise_value).to.eql(500000); });\n}",
+          "checks": [
+            "status is 201",
+            "mon_ id, precise value"
+          ]
+        },
+        {
+          "id": "11.02",
+          "folder": "11",
+          "name": "Get monitor",
+          "title": "Get monitor",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balance-monitors/{{monitor_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('same monitor', () => pm.expect(pm.response.json().monitor_id).to.eql(pm.collectionVariables.get('monitor_id')));\n}",
+          "checks": [
+            "status is 200",
+            "same monitor"
+          ]
+        },
+        {
+          "id": "11.03",
+          "folder": "11",
+          "name": "List monitors",
+          "title": "List monitors",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balance-monitors",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('includes seed monitor', () => pm.expect(pm.response.json().map(m => m.monitor_id)).to.include(pm.collectionVariables.get('monitor_id')));\n}",
+          "checks": [
+            "status is 200",
+            "includes seed monitor"
+          ]
+        },
+        {
+          "id": "11.04",
+          "folder": "11",
+          "name": "Monitors for balance",
+          "title": "Monitors for balance",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balance-monitors/balances/{{bal_alice}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('only Alice', () => pm.response.json().forEach(m => pm.expect(m.balance_id).to.eql(pm.collectionVariables.get('bal_alice'))));\n}",
+          "checks": [
+            "status is 200",
+            "only Alice"
+          ]
+        },
+        {
+          "id": "11.05",
+          "folder": "11",
+          "name": "Update monitor",
+          "title": "Update monitor",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/balance-monitors/{{monitor_id}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"description\": \"Alice above 2500\",\n  \"condition\": {\n    \"value\": 2500,\n    \"precision\": 100\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('BalanceMonitor updated successfully'));\n}",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "11.06",
+          "folder": "11",
+          "name": "NEG 400 GEN_VALIDATION_ERROR create monitor with empty body",
+          "title": "create monitor with empty body",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balance-monitors",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "11.07",
+          "folder": "11",
+          "name": "NEG 400 GEN_VALIDATION_ERROR create monitor with unknown operator",
+          "title": "create monitor with unknown operator",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/balance-monitors",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"balance_id\": \"{{bal_alice}}\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \"~\",\n    \"value\": 1,\n    \"precision\": 100\n  }\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "11.08",
+          "folder": "11",
+          "name": "NEG 404 BAL_MONITOR_NOT_FOUND get unknown monitor",
+          "title": "get unknown monitor",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balance-monitors/mon_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_MONITOR_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "11.09",
+          "folder": "11",
+          "name": "NEG 404 BAL_MONITOR_NOT_FOUND update unknown monitor",
+          "title": "update unknown monitor",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/balance-monitors/mon_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"description\": \"ghost\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_MONITOR_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "11.10",
+          "folder": "11",
+          "name": "Monitors for unknown balance is empty",
+          "title": "Monitors for unknown balance is empty",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balance-monitors/balances/bln_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('empty array', () => pm.expect(pm.response.json()).to.eql([]));",
+          "checks": [
+            "status is 200",
+            "empty array"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "name": "Accounts",
+      "fullName": "12 Accounts",
+      "deps": [
+        "04"
+      ],
+      "requests": [
+        {
+          "id": "12.01",
+          "folder": "12",
+          "name": "Mocked account number",
+          "title": "Mocked account number",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/mocked-account",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "acct_no"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.collectionVariables.set('acct_no', pm.response.json().account_number);\n{\n  pm.test('10-digit account number', () => pm.expect(pm.response.json().account_number).to.match(/^\\d{10}$/));\n}",
+          "checks": [
+            "status is 200",
+            "10-digit account number"
+          ]
+        },
+        {
+          "id": "12.02",
+          "folder": "12",
+          "name": "Create account (new balance)",
+          "title": "Create account (new balance)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/accounts",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"{{identity_id}}\",\n  \"currency\": \"USD\",\n  \"bank_name\": \"Jblink Bank\",\n  \"number\": \"{{acct_no}}\",\n  \"meta_data\": {\n    \"purpose\": \"savings\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "account_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('account_id', pm.response.json().account_id);\n{\n  pm.test('acc_ id with a new balance', () => { const b = pm.response.json(); pm.expect(b.account_id).to.match(/^acc_/); pm.expect(b.balance_id).to.match(/^bln_/); pm.expect(b.number).to.eql(pm.collectionVariables.get('acct_no')); });\n}",
+          "checks": [
+            "status is 201",
+            "acc_ id with a new balance"
+          ]
+        },
+        {
+          "id": "12.03",
+          "folder": "12",
+          "name": "Create account (existing balance)",
+          "title": "Create account (existing balance)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/accounts",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"balance_id\": \"{{bal_bob}}\",\n  \"identity_id\": \"{{identity_org_id}}\",\n  \"name\": \"Bob operating\",\n  \"bank_name\": \"Jblink Bank\",\n  \"number\": \"9{{run}}\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\n{\n  pm.test('reuses Bob\\'s balance', () => pm.expect(pm.response.json().balance_id).to.eql(pm.collectionVariables.get('bal_bob')));\n}",
+          "checks": [
+            "status is 201",
+            "reuses Bob\\"
+          ]
+        },
+        {
+          "id": "12.04",
+          "folder": "12",
+          "name": "Get account (include all)",
+          "title": "Get account (include all)",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/accounts/{{account_id}}?include=balance,identity,ledger",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('balance embedded', () => pm.expect(pm.response.json().balance).to.be.an('object'));\n{\n  pm.test('identity and ledger embedded', () => { const b = pm.response.json(); pm.expect(b.identity).to.be.an('object'); pm.expect(b.ledger).to.be.an('object'); });\n}",
+          "checks": [
+            "status is 200",
+            "balance embedded",
+            "identity and ledger embedded"
+          ]
+        },
+        {
+          "id": "12.05",
+          "folder": "12",
+          "name": "List accounts",
+          "title": "List accounts",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/accounts?limit=10",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(10));\n}",
+          "checks": [
+            "status is 200",
+            "limit honoured"
+          ]
+        },
+        {
+          "id": "12.06",
+          "folder": "12",
+          "name": "Filter accounts",
+          "title": "Filter accounts",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/accounts/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"include_count\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row in seed ledger', () => { const b = pm.response.json(); pm.expect(b.total_count).to.be.at.least(2); b.data.forEach(a => pm.expect(a.ledger_id).to.eql(pm.collectionVariables.get('ledger_id'))); });\n}",
+          "checks": [
+            "status is 200",
+            "every row in seed ledger"
+          ]
+        },
+        {
+          "id": "12.07",
+          "folder": "12",
+          "name": "NEG 400 GEN_VALIDATION_ERROR create account with empty body",
+          "title": "create account with empty body",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/accounts",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "12.08",
+          "folder": "12",
+          "name": "NEG 404 IDT_NOT_FOUND create account for unknown identity",
+          "title": "create account for unknown identity",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/accounts",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"idt_{{unknown}}\",\n  \"currency\": \"USD\",\n  \"number\": \"1{{run}}\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "12.09",
+          "folder": "12",
+          "name": "NEG 404 ACC_NOT_FOUND get unknown account",
+          "title": "get unknown account",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/accounts/acc_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "ACC_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "12.10",
+          "folder": "12",
+          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
+          "title": "filter on unknown field",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/accounts/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "name": "Metadata",
+      "fullName": "13 Metadata",
+      "deps": [
+        "05"
+      ],
+      "requests": [
+        {
+          "id": "13.01",
+          "folder": "13",
+          "name": "Merge metadata on balance",
+          "title": "Merge metadata on balance",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/{{bal_alice}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"tier\": \"gold\",\n    \"kyc\": \"passed\"\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('merged', () => pm.expect(pm.response.json().meta_data.owner).to.eql('alice'));\n{\n  pm.test('new keys added', () => pm.expect(pm.response.json().meta_data).to.include({ tier: 'gold', kyc: 'passed' }));\n}",
+          "checks": [
+            "status is 200",
+            "merged",
+            "new keys added"
+          ]
+        },
+        {
+          "id": "13.02",
+          "folder": "13",
+          "name": "Merge metadata on transaction",
+          "title": "Merge metadata on transaction",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/{{txn_fund}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"note\": \"seeded\"\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ note: 'seeded', channel: 'seed' }));\n}",
+          "checks": [
+            "status is 200",
+            "merged"
+          ]
+        },
+        {
+          "id": "13.03",
+          "folder": "13",
+          "name": "Merge metadata on ledger",
+          "title": "Merge metadata on ledger",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/{{ledger_id}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"region\": \"us\"\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ region: 'us', env: 'local' }));\n}",
+          "checks": [
+            "status is 200",
+            "merged"
+          ]
+        },
+        {
+          "id": "13.04",
+          "folder": "13",
+          "name": "Merge metadata on identity",
+          "title": "Merge metadata on identity",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/{{identity_id}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"segment\": \"retail\"\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ segment: 'retail', customer_tier: 'gold' }));\n}",
+          "checks": [
+            "status is 200",
+            "merged"
+          ]
+        },
+        {
+          "id": "13.05",
+          "folder": "13",
+          "name": "NEG 404 META_ENTITY_NOT_FOUND metadata on unknown balance",
+          "title": "metadata on unknown balance",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/bln_{{unknown}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"a\": 1\n  }\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "META_ENTITY_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "13.06",
+          "folder": "13",
+          "name": "NEG 400 META_UNSUPPORTED_ENTITY metadata on unsupported id prefix",
+          "title": "metadata on unsupported id prefix",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/zzz_{{unknown}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"meta_data\": {\n    \"a\": 1\n  }\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "META_UNSUPPORTED_ENTITY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "13.07",
+          "folder": "13",
+          "name": "NEG 400 GEN_MALFORMED_REQUEST metadata without meta_data",
+          "title": "metadata without meta_data",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/{{bal_alice}}/metadata",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_MALFORMED_REQUEST"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "name": "API keys & scopes",
+      "fullName": "14 API keys & scopes",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "14.01",
+          "folder": "14",
+          "name": "NEG 401 AUTH_INVALID_API_KEY wrong master key",
+          "title": "wrong master key",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/ledgers?limit=1",
+          "credential": "invalid",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_INVALID_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "14.02",
+          "folder": "14",
+          "name": "NEG 401 AUTH_MISSING_API_KEY list balances without credential",
+          "title": "list balances without credential",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_MISSING_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "14.03",
+          "folder": "14",
+          "name": "NEG 401 AUTH_MISSING_API_KEY record without credential",
+          "title": "record without credential",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "none",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-noauth-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_MISSING_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "14.04",
+          "folder": "14",
+          "name": "Create read-only key",
+          "title": "Create read-only key",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/api-keys",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"seed-reader-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"ledgers:read\",\n    \"balances:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "api_key",
+            "api_key_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst k = pm.response.json();\npm.test('plaintext key returned once', () => pm.expect(k.key).to.be.a('string'));\npm.collectionVariables.set('api_key', k.key);\npm.collectionVariables.set('api_key_id', k.api_key_id);\n{\n  pm.test('scopes echoed, not revoked', () => pm.expect(pm.response.json().scopes).to.eql(['ledgers:read', 'balances:read']));\n  pm.test('api_key_ id', () => pm.expect(pm.response.json().api_key_id).to.match(/^api_key_/));\n}",
+          "checks": [
+            "status is 201",
+            "plaintext key returned once",
+            "scopes echoed, not revoked",
+            "api_key_ id"
+          ]
+        },
+        {
+          "id": "14.05",
+          "folder": "14",
+          "name": "Read with key: allowed",
+          "title": "Read with key: allowed",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/ledgers?limit=1",
+          "credential": "apikey",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));",
+          "checks": [
+            "status is 200"
+          ]
+        },
+        {
+          "id": "14.06",
+          "folder": "14",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS read-only key cannot write",
+          "title": "read-only key cannot write",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/ledgers",
+          "credential": "apikey",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"should fail\"\n}",
+          "expect": {
+            "status": [
+              403
+            ],
+            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "14.07",
+          "folder": "14",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS key without api-keys scope cannot mint keys",
+          "title": "key without api-keys scope cannot mint keys",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/api-keys",
+          "credential": "apikey",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"escalate\",\n  \"scopes\": [\n    \"*:*\"\n  ],\n  \"expires_at\": \"2029-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              403
+            ],
+            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "14.08",
+          "folder": "14",
+          "name": "List keys for owner",
+          "title": "List keys for owner",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/api-keys?owner=seed-user",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('no plaintext keys in listing', () => pm.response.json().forEach(k => pm.expect(k).to.not.have.property('key')));\n  pm.test('includes seed key', () => pm.expect(pm.response.json().map(k => k.api_key_id)).to.include(pm.collectionVariables.get('api_key_id')));\n}",
+          "checks": [
+            "status is 200",
+            "no plaintext keys in listing",
+            "includes seed key"
+          ]
+        },
+        {
+          "id": "14.09",
+          "folder": "14",
+          "name": "NEG 400 GEN_VALIDATION_ERROR create key with empty body",
+          "title": "create key with empty body",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/api-keys",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "14.10",
+          "folder": "14",
+          "name": "NEG 400 APIKEY_INVALID create key with unknown scope",
+          "title": "create key with unknown scope",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/api-keys",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"nope:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "APIKEY_INVALID"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "name": "Hooks",
+      "fullName": "15 Hooks",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "15.01",
+          "folder": "15",
+          "name": "Create hook (inactive)",
+          "title": "Create hook (inactive)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/hooks",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/pre\",\n  \"type\": \"PRE_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 10,\n  \"retry_count\": 3\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "hook_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('hook_id', pm.response.json().id);\n{\n  pm.test('hook_ id, inactive', () => { const b = pm.response.json(); pm.expect(b.id).to.match(/^hook_/); pm.expect(b.active).to.eql(false); });\n}",
+          "checks": [
+            "status is 201",
+            "hook_ id, inactive"
+          ]
+        },
+        {
+          "id": "15.02",
+          "folder": "15",
+          "name": "Get hook",
+          "title": "Get hook",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/hooks/{{hook_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('same hook', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('hook_id')));\n}",
+          "checks": [
+            "status is 200",
+            "same hook"
+          ]
+        },
+        {
+          "id": "15.03",
+          "folder": "15",
+          "name": "Update hook",
+          "title": "Update hook",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/hooks/{{hook_id}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/post\",\n  \"type\": \"POST_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 15,\n  \"retry_count\": 2\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('updated fields', () => { const b = pm.response.json(); pm.expect(b.type).to.eql('POST_TRANSACTION'); pm.expect(b.timeout).to.eql(15); pm.expect(b.retry_count).to.eql(2); });\n}",
+          "checks": [
+            "status is 200",
+            "updated fields"
+          ]
+        },
+        {
+          "id": "15.04",
+          "folder": "15",
+          "name": "List hooks by type",
+          "title": "List hooks by type",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/hooks?type=POST_TRANSACTION",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('only POST_TRANSACTION', () => pm.response.json().forEach(h => pm.expect(h.type).to.eql('POST_TRANSACTION')));\n}",
+          "checks": [
+            "status is 200",
+            "only POST_TRANSACTION"
+          ]
+        },
+        {
+          "id": "15.05",
+          "folder": "15",
+          "name": "NEG 400 HOOK_INVALID create hook without name",
+          "title": "create hook without name",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/hooks",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "HOOK_INVALID"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "15.06",
+          "folder": "15",
+          "name": "NEG 400 HOOK_INVALID create hook with relative url",
+          "title": "create hook with relative url",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/hooks",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"url\": \"not-a-url\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "HOOK_INVALID"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "15.07",
+          "folder": "15",
+          "name": "NEG 400 HOOK_INVALID create hook with unreadable body",
+          "title": "create hook with unreadable body",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/hooks",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "garbage",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "HOOK_INVALID"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "15.08",
+          "folder": "15",
+          "name": "NEG 404 HOOK_NOT_FOUND get unknown hook",
+          "title": "get unknown hook",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/hooks/hook_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "HOOK_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "15.09",
+          "folder": "15",
+          "name": "NEG 404 HOOK_NOT_FOUND update unknown hook",
+          "title": "update unknown hook",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/hooks/hook_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"ghost\",\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "HOOK_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "name": "Reconciliation",
+      "fullName": "16 Reconciliation",
+      "deps": [
+        "05"
+      ],
+      "requests": [
+        {
+          "id": "16.01",
+          "folder": "16",
+          "name": "Create matching rule",
+          "title": "Create matching rule",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/reconciliation/matching-rules",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Amount + reference {{run}}\",\n  \"description\": \"1% amount drift, exact reference\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\",\n      \"allowable_drift\": 0.01\n    },\n    {\n      \"field\": \"reference\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "rule_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('rule_id', pm.response.json().rule_id);\n{\n  pm.test('rule_ id, 2 criteria', () => { const b = pm.response.json(); pm.expect(b.rule_id).to.match(/^rule_/); pm.expect(b.criteria).to.have.length(2); });\n}",
+          "checks": [
+            "status is 201",
+            "rule_ id, 2 criteria"
+          ]
+        },
+        {
+          "id": "16.02",
+          "folder": "16",
+          "name": "Update matching rule",
+          "title": "Update matching rule",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/reconciliation/matching-rules/{{rule_id}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Amount + reference {{run}}\",\n  \"description\": \"exact amount, exact reference\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\",\n      \"allowable_drift\": 0\n    },\n    {\n      \"field\": \"reference\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('drift now 0', () => pm.expect(pm.response.json().criteria[0].allowable_drift).to.eql(0));\n}",
+          "checks": [
+            "status is 200",
+            "drift now 0"
+          ]
+        },
+        {
+          "id": "16.03",
+          "folder": "16",
+          "name": "Upload CSV statement",
+          "title": "Upload CSV statement",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/reconciliation/upload",
+          "credential": "master",
+          "headers": {},
+          "contentType": "multipart/form-data",
+          "form": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "recon-statement.csv"
+            },
+            {
+              "key": "source",
+              "type": "text",
+              "value": "bank-statement"
+            }
+          ],
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "upload_id"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('3 records', () => pm.expect(pm.response.json().record_count).to.eql(3));\npm.collectionVariables.set('upload_id', pm.response.json().upload_id);\n{\n  pm.test('upload_ id', () => pm.expect(pm.response.json().upload_id).to.match(/^upload_/));\n}",
+          "checks": [
+            "status is 200",
+            "3 records",
+            "upload_ id"
+          ]
+        },
+        {
+          "id": "16.04",
+          "folder": "16",
+          "name": "Start reconciliation (upload)",
+          "title": "Start reconciliation (upload)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/reconciliation/start",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"upload_id\": \"{{upload_id}}\",\n  \"strategy\": \"one_to_one\",\n  \"matching_rule_ids\": [\n    \"{{rule_id}}\"\n  ],\n  \"dry_run\": false\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "recon_id"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.collectionVariables.set('recon_id', pm.response.json().reconciliation_id);\n{\n  pm.test('recon_ id', () => pm.expect(pm.response.json().reconciliation_id).to.match(/^recon_/));\n}",
+          "checks": [
+            "status is 200",
+            "recon_ id"
+          ]
+        },
+        {
+          "id": "16.05",
+          "folder": "16",
+          "name": "Start instant reconciliation",
+          "title": "Start instant reconciliation",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/reconciliation/start-instant",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"strategy\": \"one_to_one\",\n  \"matching_rule_ids\": [\n    \"{{rule_id}}\"\n  ],\n  \"external_transactions\": [\n    {\n      \"id\": \"ext-fund-{{run}}\",\n      \"amount\": 1000.0,\n      \"currency\": \"USD\",\n      \"reference\": \"seed-fund-{{run}}\",\n      \"description\": \"Initial funding\",\n      \"date\": \"{{now}}\",\n      \"source\": \"bank\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "recon_instant_id"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.collectionVariables.set('recon_instant_id', pm.response.json().reconciliation_id);\n{\n  pm.test('recon_ id', () => pm.expect(pm.response.json().reconciliation_id).to.match(/^recon_/));\n}",
+          "checks": [
+            "status is 200",
+            "recon_ id"
+          ]
+        },
+        {
+          "id": "16.06",
+          "folder": "16",
+          "name": "Get reconciliation",
+          "title": "Get reconciliation",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/reconciliation/{{recon_instant_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "setTimeout(() => {}, 1500);",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('completed with 1 match', () => { const r = pm.response.json(); pm.expect(r.status).to.eql('completed'); pm.expect(r.matched_transactions).to.eql(1); });",
+          "checks": [
+            "status is 200",
+            "completed with 1 match"
+          ]
+        },
+        {
+          "id": "16.07",
+          "folder": "16",
+          "name": "Get upload reconciliation",
+          "title": "Get upload reconciliation",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/reconciliation/{{recon_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('statement rows do not match seed refs', () => { const b = pm.response.json(); pm.expect(b.upload_id).to.eql(pm.collectionVariables.get('upload_id')); pm.expect(b.matched_transactions + b.unmatched_transactions).to.eql(3); });\n}",
+          "checks": [
+            "status is 200",
+            "statement rows do not match seed refs"
+          ]
+        },
+        {
+          "id": "16.08",
+          "folder": "16",
+          "name": "NEG 400 RECON_RULE_INVALID create rule without name",
+          "title": "create rule without name",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/reconciliation/matching-rules",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"criteria\": []\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "RECON_RULE_INVALID"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.09",
+          "folder": "16",
+          "name": "NEG 404 RECON_RULE_NOT_FOUND update unknown rule",
+          "title": "update unknown rule",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/reconciliation/matching-rules/rule_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"ghost\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "RECON_RULE_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.10",
+          "folder": "16",
+          "name": "NEG 400 RECON_UPLOAD_FAILED JSON upload without url",
+          "title": "JSON upload without url",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/reconciliation/upload",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"source\": \"bank\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "RECON_UPLOAD_FAILED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.11",
+          "folder": "16",
+          "name": "NEG 400 RECON_UPLOAD_HOST_NOT_ALLOWED form upload from a private host",
+          "title": "form upload from a private host",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/reconciliation/upload",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/x-www-form-urlencoded",
+          "form": [
+            {
+              "key": "url",
+              "type": "text",
+              "value": "http://127.0.0.1:1/statement.csv"
+            },
+            {
+              "key": "source",
+              "type": "text",
+              "value": "bank"
+            }
+          ],
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "RECON_UPLOAD_HOST_NOT_ALLOWED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.12",
+          "folder": "16",
+          "name": "NEG 400 RECON_UPLOAD_FAILED upload with no file or url",
+          "title": "upload with no file or url",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/reconciliation/upload",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "RECON_UPLOAD_FAILED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.13",
+          "folder": "16",
+          "name": "NEG 400 GEN_MALFORMED_REQUEST start without upload_id",
+          "title": "start without upload_id",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/reconciliation/start",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"strategy\": \"one_to_one\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_MALFORMED_REQUEST"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.14",
+          "folder": "16",
+          "name": "NEG 400 RECON_EXTERNAL_TXNS_REQUIRED instant start without transactions",
+          "title": "instant start without transactions",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/reconciliation/start-instant",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"strategy\": \"one_to_one\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "RECON_EXTERNAL_TXNS_REQUIRED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "16.15",
+          "folder": "16",
+          "name": "NEG 404 RECON_NOT_FOUND get unknown reconciliation",
+          "title": "get unknown reconciliation",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/reconciliation/recon_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "RECON_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "name": "Search (optional: --profile search)",
+      "fullName": "17 Search (optional: --profile search)",
+      "deps": [
+        "05"
+      ],
+      "requests": [
+        {
+          "id": "17.01",
+          "folder": "17",
+          "name": "Search transactions",
+          "title": "Search transactions",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/search/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"q\": \"seed\",\n  \"query_by\": \"reference,description\",\n  \"per_page\": 5\n}",
+          "expect": {
+            "status": [
+              201,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Typesense runs only with `docker compose --profile search`; without it every call is 503.\nif (pm.response.code === 503) {\n  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));\n  return;\n}\npm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('hits array', () => pm.expect(pm.response.json().hits).to.be.an('array'));",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "status is 201",
+            "hits array"
+          ]
+        },
+        {
+          "id": "17.02",
+          "folder": "17",
+          "name": "Multi-search",
+          "title": "Multi-search",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/multi-search",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"searches\": [\n    {\n      \"collection\": \"balances\",\n      \"q\": \"*\",\n      \"query_by\": \"currency\"\n    },\n    {\n      \"collection\": \"ledgers\",\n      \"q\": \"Seed\",\n      \"query_by\": \"name\"\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              200,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Typesense runs only with `docker compose --profile search`; without it every call is 503.\nif (pm.response.code === 503) {\n  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));\n  return;\n}\npm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('one result per search', () => pm.expect(pm.response.json().results).to.have.length(2));",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "status is 200",
+            "one result per search"
+          ]
+        },
+        {
+          "id": "17.03",
+          "folder": "17",
+          "name": "Start reindex",
+          "title": "Start reindex",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/search/reindex",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"batch_size\": 500\n}",
+          "expect": {
+            "status": [
+              202,
+              409,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Typesense runs only with `docker compose --profile search`; without it every call is 503.\nif (pm.response.code === 503) {\n  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));\n  return;\n}\npm.test('202 started or 409 already running', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "202 started or 409 already running"
+          ]
+        },
+        {
+          "id": "17.04",
+          "folder": "17",
+          "name": "Reindex progress",
+          "title": "Reindex progress",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/search/reindex",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200,
+              404,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Typesense runs only with `docker compose --profile search`; without it every call is 503.\nif (pm.response.code === 503) {\n  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));\n  return;\n}\npm.test('200 progress or 404 never run', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "200 progress or 404 never run"
+          ]
+        },
+        {
+          "id": "17.05",
+          "folder": "17",
+          "name": "Search unknown collection is rejected",
+          "title": "Search unknown collection is rejected",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/search/no_such_collection",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"q\": \"x\",\n  \"query_by\": \"name\"\n}",
+          "expect": {
+            "status": [
+              400,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.\nconst code = pm.response.json().error_detail.code;\nif (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));\nelse pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "400 SRCH_QUERY_INVALID"
+          ]
+        },
+        {
+          "id": "17.06",
+          "folder": "17",
+          "name": "Search without query_by is rejected",
+          "title": "Search without query_by is rejected",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/search/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"q\": \"seed\"\n}",
+          "expect": {
+            "status": [
+              400,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.\nconst code = pm.response.json().error_detail.code;\nif (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));\nelse pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "400 SRCH_QUERY_INVALID"
+          ]
+        },
+        {
+          "id": "17.07",
+          "folder": "17",
+          "name": "Multi-search with no searches is rejected",
+          "title": "Multi-search with no searches is rejected",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/multi-search",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"searches\": []\n}",
+          "expect": {
+            "status": [
+              400,
+              503
+            ]
+          },
+          "captures": [],
+          "test": "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.\nconst code = pm.response.json().error_detail.code;\nif (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));\nelse pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });",
+          "checks": [
+            "search disabled: SRCH_FAILED",
+            "400 SRCH_QUERY_INVALID"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "18",
+      "name": "Platform admin",
+      "fullName": "18 Platform admin",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "18.01",
+          "folder": "18",
+          "name": "Create tenant",
+          "title": "Create tenant",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/tenants",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"webhook_url\": \"https://example.com/webhooks/ledger\",\n  \"webhook_secret\": \"whsec_dev_only\",\n  \"webhook_headers\": {\n    \"X-Env\": \"local\"\n  },\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "new_tenant_id"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));\npm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);\n{\n  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));\n}",
+          "checks": [
+            "status is 201",
+            "master key shown once",
+            "ACTIVE"
+          ]
+        },
+        {
+          "id": "18.02",
+          "folder": "18",
+          "name": "List tenants",
+          "title": "List tenants",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/admin/tenants?limit=20&offset=0",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('includes new tenant', () => pm.expect(pm.response.json().map(t => t.tenant_id)).to.include(pm.collectionVariables.get('new_tenant_id')));\n}",
+          "checks": [
+            "status is 200",
+            "includes new tenant"
+          ]
+        },
+        {
+          "id": "18.03",
+          "folder": "18",
+          "name": "Get tenant",
+          "title": "Get tenant",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/admin/tenants/{{new_tenant_id}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('secret stored, not shown', () => pm.expect(pm.response.json().webhook_secret_set).to.eql(true));",
+          "checks": [
+            "status is 200",
+            "secret stored, not shown"
+          ]
+        },
+        {
+          "id": "18.04",
+          "folder": "18",
+          "name": "Suspend tenant",
+          "title": "Suspend tenant",
+          "kind": "happy",
+          "method": "PATCH",
+          "path": "/admin/tenants/{{new_tenant_id}}",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('SUSPENDED', () => pm.expect(pm.response.json().status).to.eql('SUSPENDED'));",
+          "checks": [
+            "status is 200",
+            "SUSPENDED"
+          ]
+        },
+        {
+          "id": "18.05",
+          "folder": "18",
+          "name": "Rotate master key",
+          "title": "Rotate master key",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/tenants/{{new_tenant_id}}/rotate-master-key",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('new master key for tenant', () => pm.expect(pm.response.json().master_key).to.match(new RegExp('^mk_' + pm.collectionVariables.get('new_tenant_id') + '_')));\n}",
+          "checks": [
+            "status is 200",
+            "new master key for tenant"
+          ]
+        },
+        {
+          "id": "18.06",
+          "folder": "18",
+          "name": "Verify hash chain",
+          "title": "Verify hash chain",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/admin/verify-chain",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('verified flag', () => pm.expect(pm.response.json()).to.have.property('verified'));\n{\n  pm.test('every tenant verified', () => { const b = pm.response.json(); pm.expect(b.verified).to.eql(true); b.tenants.forEach(t => pm.expect(t.verified, t.tenant_id).to.eql(true)); });\n}",
+          "checks": [
+            "status is 200",
+            "verified flag",
+            "every tenant verified"
+          ]
+        },
+        {
+          "id": "18.07",
+          "folder": "18",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused",
+          "title": "tenant key on /admin is refused",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/admin/tenants",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              403
+            ],
+            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.08",
+          "folder": "18",
+          "name": "Backup to disk",
+          "title": "Backup to disk",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/backup",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));\n}",
+          "checks": [
+            "status is 200",
+            "backup successful"
+          ]
+        },
+        {
+          "id": "18.09",
+          "folder": "18",
+          "name": "Backup to S3 (MinIO)",
+          "title": "Backup to S3 (MinIO)",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/backup-s3",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));\n}",
+          "checks": [
+            "status is 200",
+            "backup successful"
+          ]
+        },
+        {
+          "id": "18.10",
+          "folder": "18",
+          "name": "NEG 401 AUTH_MISSING_API_KEY admin without credential",
+          "title": "admin without credential",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/admin/tenants",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_MISSING_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.11",
+          "folder": "18",
+          "name": "NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key",
+          "title": "admin with wrong platform key",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/admin/tenants",
+          "credential": "none",
+          "headers": {
+            "X-Platform-Key": "wrong-platform-key"
+          },
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_INVALID_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.12",
+          "folder": "18",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS verify-chain with tenant key",
+          "title": "verify-chain with tenant key",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/admin/verify-chain",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              403
+            ],
+            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.13",
+          "folder": "18",
+          "name": "NEG 400 GEN_VALIDATION_ERROR create tenant without name",
+          "title": "create tenant without name",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/tenants",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.14",
+          "folder": "18",
+          "name": "NEG 400 GEN_VALIDATION_ERROR set unknown tenant status",
+          "title": "set unknown tenant status",
+          "kind": "unhappy",
+          "method": "PATCH",
+          "path": "/admin/tenants/{{new_tenant_id}}",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"DELETED\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.15",
+          "folder": "18",
+          "name": "NEG 404 TENANT_NOT_FOUND get unknown tenant",
+          "title": "get unknown tenant",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/admin/tenants/tnt_{{unknown}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TENANT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.16",
+          "folder": "18",
+          "name": "NEG 404 TENANT_NOT_FOUND patch unknown tenant",
+          "title": "patch unknown tenant",
+          "kind": "unhappy",
+          "method": "PATCH",
+          "path": "/admin/tenants/tnt_{{unknown}}",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TENANT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.17",
+          "folder": "18",
+          "name": "NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant",
+          "title": "rotate key of unknown tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/tenants/tnt_{{unknown}}/rotate-master-key",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TENANT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "19",
+      "name": "Cleanup (deletes)",
+      "fullName": "19 Cleanup (deletes)",
+      "deps": [
+        "04",
+        "11",
+        "14",
+        "15",
+        "16"
+      ],
+      "requests": [
+        {
+          "id": "19.01",
+          "folder": "19",
+          "name": "Delete monitor",
+          "title": "Delete monitor",
+          "kind": "happy",
+          "method": "DELETE",
+          "path": "/balance-monitors/{{monitor_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('BalanceMonitor deleted successfully'));\n}",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "19.02",
+          "folder": "19",
+          "name": "NEG 404 BAL_MONITOR_NOT_FOUND delete monitor again",
+          "title": "delete monitor again",
+          "kind": "unhappy",
+          "method": "DELETE",
+          "path": "/balance-monitors/{{monitor_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_MONITOR_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "19.03",
+          "folder": "19",
+          "name": "Delete hook",
+          "title": "Delete hook",
+          "kind": "happy",
+          "method": "DELETE",
+          "path": "/hooks/{{hook_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('hook deleted successfully'));\n}",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "19.04",
+          "folder": "19",
+          "name": "NEG 404 HOOK_NOT_FOUND delete hook again",
+          "title": "delete hook again",
+          "kind": "unhappy",
+          "method": "DELETE",
+          "path": "/hooks/{{hook_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "HOOK_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "19.05",
+          "folder": "19",
+          "name": "Delete matching rule",
+          "title": "Delete matching rule",
+          "kind": "happy",
+          "method": "DELETE",
+          "path": "/reconciliation/matching-rules/{{rule_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Matching rule deleted successfully'));\n}",
+          "checks": [
+            "status is 200",
+            "message"
+          ]
+        },
+        {
+          "id": "19.06",
+          "folder": "19",
+          "name": "NEG 404 RECON_RULE_NOT_FOUND delete rule again",
+          "title": "delete rule again",
+          "kind": "unhappy",
+          "method": "DELETE",
+          "path": "/reconciliation/matching-rules/{{rule_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "RECON_RULE_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "19.07",
+          "folder": "19",
+          "name": "NEG 409 GEN_CONFLICT delete identity in use is refused",
+          "title": "delete identity in use is refused",
+          "kind": "unhappy",
+          "method": "DELETE",
+          "path": "/identities/{{identity_id}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              409
+            ],
+            "code": "GEN_CONFLICT"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "19.08",
+          "folder": "19",
+          "name": "NEG 404 IDT_NOT_FOUND delete unknown identity",
+          "title": "delete unknown identity",
+          "kind": "unhappy",
+          "method": "DELETE",
+          "path": "/identities/idt_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "IDT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "19.09",
+          "folder": "19",
+          "name": "Revoke API key",
+          "title": "Revoke API key",
+          "kind": "happy",
+          "method": "DELETE",
+          "path": "/api-keys/{{api_key_id}}?owner=seed-user",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              204
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 204', () => pm.response.to.have.status(204));",
+          "checks": [
+            "status is 204"
+          ]
+        },
+        {
+          "id": "19.10",
+          "folder": "19",
+          "name": "Revoke again is idempotent",
+          "title": "Revoke again is idempotent",
+          "kind": "happy",
+          "method": "DELETE",
+          "path": "/api-keys/{{api_key_id}}?owner=seed-user",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              204
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 204', () => pm.response.to.have.status(204));",
+          "checks": [
+            "status is 204"
+          ]
+        },
+        {
+          "id": "19.11",
+          "folder": "19",
+          "name": "NEG 404 APIKEY_NOT_FOUND revoke with another owner",
+          "title": "revoke with another owner",
+          "kind": "unhappy",
+          "method": "DELETE",
+          "path": "/api-keys/{{api_key_id}}?owner=someone-else",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "APIKEY_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "19.12",
+          "folder": "19",
+          "name": "NEG 401 AUTH_INVALID_API_KEY revoked key is rejected",
+          "title": "revoked key is rejected",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/ledgers?limit=1",
+          "credential": "apikey",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_INVALID_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

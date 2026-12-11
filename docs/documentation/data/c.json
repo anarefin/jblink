@@ -1,0 +1,5157 @@
+[
+  {
+    "group": "Reconciliation",
+    "slug": "upload-reconciliation-file",
+    "title": "Upload a statement",
+    "method": "POST",
+    "path": "/reconciliation/upload",
+    "summary": "Upload an external statement (CSV or JSON) to reconcile against the ledger.",
+    "description": "Stores the entries of a bank, processor or partner statement under a new `upload_id`, which you then pass to `POST /reconciliation/start`. Send the file as `multipart/form-data`, or send a `url` (as a form field or a JSON body) and Jblink downloads it. The whole statement is stored or nothing is: one unreadable row rejects the upload.",
+    "auth": "tenant",
+    "scope": "reconciliation:write",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "file",
+        "type": "string",
+        "required": false,
+        "description": "The statement file (binary). Required unless `url` is sent. A file wins over `url` when both are present. Format: a `.json` name means JSON, a `.csv` name means CSV; otherwise content starting with `[` or `{` is JSON and anything else CSV."
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": false,
+        "description": "Download the statement from this `http`/`https` URL instead of sending a file. Required unless `file` is sent. Accepted as a multipart field, a URL-encoded form field or a JSON body `{url, source}`. The host must be on the server's upload allow-list (an empty list refuses every URL) and must resolve to a public address; redirects (at most 5) are checked the same way, and the download must finish within the upload timeout (30 s by default)."
+      },
+      {
+        "name": "source",
+        "type": "string",
+        "required": false,
+        "default": "\"\"",
+        "description": "Free-text label for where the statement came from, such as `bank-statement`. Echoed in the response and stored with each entry."
+      }
+    ],
+    "body_type": "multipart/form-data",
+    "response": {
+      "status": 200,
+      "description": "Returns the upload id and how many statement entries were stored.",
+      "fields": [
+        {
+          "name": "upload_id",
+          "type": "string",
+          "required": true,
+          "description": "Identifier of the stored statement, prefixed `upload_`. Pass it to `POST /reconciliation/start`."
+        },
+        {
+          "name": "record_count",
+          "type": "integer",
+          "required": true,
+          "description": "Number of statement entries stored."
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "required": true,
+          "description": "The `source` you sent, or `\"\"`."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/upload",
+        "query": "",
+        "body": {
+          "file": "@statement.csv",
+          "source": "bank-statement"
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "upload_id": "upload_01a25d8e-d524-7676-be42-a7e7ec659223",
+            "record_count": 3,
+            "source": "bank-statement"
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "required column 'description' not found in CSV",
+            "error_detail": {
+              "code": "RECON_UPLOAD_FAILED",
+              "message": "required column 'description' not found in CSV",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "File upload failed",
+            "error_detail": {
+              "code": "RECON_UPLOAD_FAILED",
+              "message": "File upload failed",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "upload host not allowed",
+            "error_detail": {
+              "code": "RECON_UPLOAD_HOST_NOT_ALLOWED",
+              "message": "upload host not allowed",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "RECON_UPLOAD_FAILED",
+        "when": "Neither a file nor a `url` was sent (`File upload failed`), the file is empty, a required CSV column is missing, a row has the wrong number of fields or an unreadable `amount`/`date` (the message names the row), or an entry `id` repeats."
+      },
+      {
+        "status": 400,
+        "code": "RECON_UPLOAD_URL_INVALID",
+        "when": "The `url` is not a valid absolute URL."
+      },
+      {
+        "status": 400,
+        "code": "RECON_UPLOAD_HOST_NOT_ALLOWED",
+        "when": "The `url` host (or a redirect target) is not on the allow-list or resolves to a private, loopback or link-local address."
+      },
+      {
+        "status": 413,
+        "code": "GEN_PAYLOAD_TOO_LARGE",
+        "when": "The file or the downloaded body exceeds the upload limit (256 MB by default)."
+      },
+      {
+        "status": 500,
+        "code": "RECON_UPLOAD_PROCESSING_FAILED",
+        "when": "The URL answered a non-2xx status, redirected more than 5 times, timed out, or the statement could not be stored."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "CSV format: UTF-8, comma-separated, RFC 4180 quoting, optional BOM. The header row must contain `amount`, `currency`, `reference`, `description` and `date` (any order, any case); an optional `id` column sets each entry's id (otherwise one is generated, prefixed `ext_`). Other columns are ignored and blank lines skipped. Example header: `id,amount,currency,reference,description,date`."
+      },
+      {
+        "type": "note",
+        "text": "JSON format: one array of objects with the same keys. `amount` and `date` are required; the text keys default to `\"\"`."
+      },
+      {
+        "type": "note",
+        "text": "Values: `amount` is a decimal in major units (for example `1000.00`), at most 18 decimal places and 30 integer digits. `date` is RFC 3339 (`2026-01-15T10:00:00Z`) or a plain `yyyy-MM-dd` date, read as midnight UTC."
+      },
+      {
+        "type": "tip",
+        "text": "Entry ids must be unique within one statement: a repeated `id` fails the whole upload (`a statement id appears more than once in the file`). Ids may repeat across different uploads."
+      }
+    ],
+    "related": [
+      "start-reconciliation",
+      "create-matching-rule",
+      "start-instant-reconciliation"
+    ]
+  },
+  {
+    "group": "Reconciliation",
+    "slug": "create-matching-rule",
+    "title": "Create a matching rule",
+    "method": "POST",
+    "path": "/reconciliation/matching-rules",
+    "summary": "Define how statement entries are matched to ledger transactions.",
+    "description": "Creates a reusable rule made of one or more criteria. A statement entry matches a ledger transaction under this rule when every criterion passes. Reconciliation runs reference rules by `rule_id` and take a snapshot of them when they start, so later edits do not affect a run already started.",
+    "auth": "tenant",
+    "scope": "reconciliation:write",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Name of the rule. Must not be blank."
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false,
+        "description": "Free-text description. Returned as `\"\"` when omitted."
+      },
+      {
+        "name": "criteria",
+        "type": "array<object>",
+        "required": true,
+        "description": "At least one criterion. A rule matches only when every criterion passes; a reconciliation run that names several rules matches when any one rule matches.",
+        "children": [
+          {
+            "name": "field",
+            "type": "string",
+            "required": true,
+            "enum": [
+              "amount",
+              "date",
+              "description",
+              "reference",
+              "currency"
+            ],
+            "description": "The statement field to compare with the ledger transaction."
+          },
+          {
+            "name": "operator",
+            "type": "string",
+            "required": true,
+            "enum": [
+              "equals",
+              "greater_than",
+              "less_than",
+              "contains"
+            ],
+            "description": "How to compare. `equals` on text is case-insensitive; `contains` accepts either side containing the other, or a fuzzy (Levenshtein) match within `allowable_drift` percent; `greater_than` / `less_than` compare the statement value against the ledger value (amount and date only)."
+          },
+          {
+            "name": "value",
+            "type": "string",
+            "required": false,
+            "description": "Optional reference value. Stored and returned, but not used when matching."
+          },
+          {
+            "name": "pattern",
+            "type": "string",
+            "required": false,
+            "description": "Optional pattern. Stored and returned, but not used when matching."
+          },
+          {
+            "name": "allowable_drift",
+            "type": "number",
+            "required": false,
+            "default": "0",
+            "description": "Tolerance. `amount` + `equals`: a fraction from 0 to 1 of the statement amount (`0.01` = 1%). `date` + `equals`: seconds, 0 or more. `contains`: a similarity percentage from 0 to 100. At most 18 decimal places and below 10^15. Ignored by other combinations."
+          }
+        ]
+      }
+    ],
+    "response": {
+      "status": 201,
+      "description": "Returns the created matching rule.",
+      "fields": [
+        {
+          "name": "rule_id",
+          "type": "string",
+          "required": true,
+          "description": "Unique identifier of the rule, prefixed `rule_`."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the rule was created (RFC 3339, UTC)."
+        },
+        {
+          "name": "updated_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the rule was last replaced (RFC 3339, UTC)."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the rule."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true,
+          "description": "Description of the rule; `\"\"` when none was sent."
+        },
+        {
+          "name": "criteria",
+          "type": "array<object>",
+          "required": true,
+          "description": "The criteria, in the order sent. All of them must pass for the rule to match.",
+          "children": [
+            {
+              "name": "field",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "amount",
+                "date",
+                "description",
+                "reference",
+                "currency"
+              ],
+              "description": "Statement field compared."
+            },
+            {
+              "name": "operator",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "equals",
+                "greater_than",
+                "less_than",
+                "contains"
+              ],
+              "description": "Comparison operator."
+            },
+            {
+              "name": "value",
+              "type": "string",
+              "required": true,
+              "description": "Stored as sent; `\"\"` when omitted."
+            },
+            {
+              "name": "pattern",
+              "type": "string",
+              "required": true,
+              "description": "Stored as sent; `\"\"` when omitted."
+            },
+            {
+              "name": "allowable_drift",
+              "type": "number",
+              "required": true,
+              "description": "Tolerance as sent; `0` when omitted."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/matching-rules",
+        "query": "",
+        "body": {
+          "name": "Amount + reference (docs c)",
+          "description": "1% amount drift, exact reference",
+          "criteria": [
+            {
+              "field": "amount",
+              "operator": "equals",
+              "allowable_drift": 0.01
+            },
+            {
+              "field": "reference",
+              "operator": "equals"
+            },
+            {
+              "field": "date",
+              "operator": "equals",
+              "allowable_drift": 86400
+            }
+          ]
+        }
+      },
+      "responses": [
+        {
+          "status": 201,
+          "body": {
+            "rule_id": "rule_01a25d8e-f61a-7f4e-b8fc-71b937a87fd4",
+            "created_at": "2026-12-10T01:26:19.930195Z",
+            "updated_at": "2026-12-10T01:26:19.930195Z",
+            "name": "Amount + reference (docs c)",
+            "description": "1% amount drift, exact reference",
+            "criteria": [
+              {
+                "field": "amount",
+                "operator": "equals",
+                "value": "",
+                "pattern": "",
+                "allowable_drift": 0.01
+              },
+              {
+                "field": "reference",
+                "operator": "equals",
+                "value": "",
+                "pattern": "",
+                "allowable_drift": 0
+              },
+              {
+                "field": "date",
+                "operator": "equals",
+                "value": "",
+                "pattern": "",
+                "allowable_drift": 86400
+              }
+            ]
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "rule name is required",
+            "error_detail": {
+              "code": "RECON_RULE_INVALID",
+              "message": "rule name is required",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "drift for amount must be between 0 and 1 (fraction, e.g. 0.01 = 1%)",
+            "error_detail": {
+              "code": "RECON_RULE_INVALID",
+              "message": "drift for amount must be between 0 and 1 (fraction, e.g. 0.01 = 1%)",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "RECON_RULE_INVALID",
+        "when": "`name` is blank, `criteria` is empty, a criterion lacks `field` or `operator`, the field or operator is not supported, or `allowable_drift` is out of range."
+      },
+      {
+        "status": 400,
+        "code": "GEN_MALFORMED_REQUEST",
+        "when": "The body is not valid JSON."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Amount `equals` passes when `|statement - ledger| <= allowable_drift x |statement|`. Date `equals` passes when the two dates are at most `allowable_drift` seconds apart. Currency is compared as text."
+      },
+      {
+        "type": "tip",
+        "text": "Validation messages are specific, for example `invalid operator`, `invalid field`, `at least one matching criteria is required` or `drift for date must be non-negative (seconds)`."
+      }
+    ],
+    "related": [
+      "update-matching-rule",
+      "delete-matching-rule",
+      "start-reconciliation"
+    ]
+  },
+  {
+    "group": "Reconciliation",
+    "slug": "update-matching-rule",
+    "title": "Update a matching rule",
+    "method": "PUT",
+    "path": "/reconciliation/matching-rules/{id}",
+    "summary": "Replace a matching rule's name, description and criteria.",
+    "description": "Replaces the whole rule: send every field you want to keep, including all criteria. `updated_at` changes; `rule_id` and `created_at` do not. Runs already started keep the snapshot taken when they started.",
+    "auth": "tenant",
+    "scope": "reconciliation:write",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `rule_id` of the rule to replace."
+      }
+    ],
+    "query_params": [],
+    "body": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Name of the rule. Must not be blank."
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false,
+        "description": "Free-text description. Returned as `\"\"` when omitted."
+      },
+      {
+        "name": "criteria",
+        "type": "array<object>",
+        "required": true,
+        "description": "At least one criterion. A rule matches only when every criterion passes; a reconciliation run that names several rules matches when any one rule matches.",
+        "children": [
+          {
+            "name": "field",
+            "type": "string",
+            "required": true,
+            "enum": [
+              "amount",
+              "date",
+              "description",
+              "reference",
+              "currency"
+            ],
+            "description": "The statement field to compare with the ledger transaction."
+          },
+          {
+            "name": "operator",
+            "type": "string",
+            "required": true,
+            "enum": [
+              "equals",
+              "greater_than",
+              "less_than",
+              "contains"
+            ],
+            "description": "How to compare. `equals` on text is case-insensitive; `contains` accepts either side containing the other, or a fuzzy (Levenshtein) match within `allowable_drift` percent; `greater_than` / `less_than` compare the statement value against the ledger value (amount and date only)."
+          },
+          {
+            "name": "value",
+            "type": "string",
+            "required": false,
+            "description": "Optional reference value. Stored and returned, but not used when matching."
+          },
+          {
+            "name": "pattern",
+            "type": "string",
+            "required": false,
+            "description": "Optional pattern. Stored and returned, but not used when matching."
+          },
+          {
+            "name": "allowable_drift",
+            "type": "number",
+            "required": false,
+            "default": "0",
+            "description": "Tolerance. `amount` + `equals`: a fraction from 0 to 1 of the statement amount (`0.01` = 1%). `date` + `equals`: seconds, 0 or more. `contains`: a similarity percentage from 0 to 100. At most 18 decimal places and below 10^15. Ignored by other combinations."
+          }
+        ]
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the updated matching rule.",
+      "fields": [
+        {
+          "name": "rule_id",
+          "type": "string",
+          "required": true,
+          "description": "Unique identifier of the rule, prefixed `rule_`."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the rule was created (RFC 3339, UTC)."
+        },
+        {
+          "name": "updated_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the rule was last replaced (RFC 3339, UTC)."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the rule."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true,
+          "description": "Description of the rule; `\"\"` when none was sent."
+        },
+        {
+          "name": "criteria",
+          "type": "array<object>",
+          "required": true,
+          "description": "The criteria, in the order sent. All of them must pass for the rule to match.",
+          "children": [
+            {
+              "name": "field",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "amount",
+                "date",
+                "description",
+                "reference",
+                "currency"
+              ],
+              "description": "Statement field compared."
+            },
+            {
+              "name": "operator",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "equals",
+                "greater_than",
+                "less_than",
+                "contains"
+              ],
+              "description": "Comparison operator."
+            },
+            {
+              "name": "value",
+              "type": "string",
+              "required": true,
+              "description": "Stored as sent; `\"\"` when omitted."
+            },
+            {
+              "name": "pattern",
+              "type": "string",
+              "required": true,
+              "description": "Stored as sent; `\"\"` when omitted."
+            },
+            {
+              "name": "allowable_drift",
+              "type": "number",
+              "required": true,
+              "description": "Tolerance as sent; `0` when omitted."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/matching-rules/rule_01a25d8e-f61a-7f4e-b8fc-71b937a87fd4",
+        "query": "",
+        "body": {
+          "name": "Amount + reference (docs c)",
+          "description": "exact amount, fuzzy description",
+          "criteria": [
+            {
+              "field": "amount",
+              "operator": "equals",
+              "allowable_drift": 0
+            },
+            {
+              "field": "description",
+              "operator": "contains",
+              "allowable_drift": 80
+            }
+          ]
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "rule_id": "rule_01a25d8e-f61a-7f4e-b8fc-71b937a87fd4",
+            "created_at": "2026-12-10T01:26:19.930195Z",
+            "updated_at": "2026-12-10T01:26:20.025888Z",
+            "name": "Amount + reference (docs c)",
+            "description": "exact amount, fuzzy description",
+            "criteria": [
+              {
+                "field": "amount",
+                "operator": "equals",
+                "value": "",
+                "pattern": "",
+                "allowable_drift": 0
+              },
+              {
+                "field": "description",
+                "operator": "contains",
+                "value": "",
+                "pattern": "",
+                "allowable_drift": 80
+              }
+            ]
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "matching rule not found",
+            "error_detail": {
+              "code": "RECON_RULE_NOT_FOUND",
+              "message": "matching rule not found",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "invalid operator",
+            "error_detail": {
+              "code": "RECON_RULE_INVALID",
+              "message": "invalid operator",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "RECON_RULE_INVALID",
+        "when": "`name` is blank, `criteria` is empty, a criterion lacks `field` or `operator`, the field or operator is not supported, or `allowable_drift` is out of range."
+      },
+      {
+        "status": 400,
+        "code": "GEN_MALFORMED_REQUEST",
+        "when": "The body is not valid JSON."
+      },
+      {
+        "status": 404,
+        "code": "RECON_RULE_NOT_FOUND",
+        "when": "No matching rule with this id exists in your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "This is a full replacement, not a patch: a criterion you leave out is removed, and an omitted `description` becomes `\"\"`."
+      }
+    ],
+    "related": [
+      "create-matching-rule",
+      "delete-matching-rule"
+    ]
+  },
+  {
+    "group": "Reconciliation",
+    "slug": "delete-matching-rule",
+    "title": "Delete a matching rule",
+    "method": "DELETE",
+    "path": "/reconciliation/matching-rules/{id}",
+    "summary": "Permanently delete a matching rule.",
+    "description": "Removes the rule so it can no longer be named in new runs. Runs that already started keep matching with their snapshot of it.",
+    "auth": "tenant",
+    "scope": "reconciliation:delete",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `rule_id` of the rule to delete."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns a confirmation message.",
+      "fields": [
+        {
+          "name": "message",
+          "type": "string",
+          "required": true,
+          "description": "Always `Matching rule deleted successfully`."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/matching-rules/rule_01a25d8e-f61a-7f4e-b8fc-71b937a87fd4",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "message": "Matching rule deleted successfully"
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "matching rule not found",
+            "error_detail": {
+              "code": "RECON_RULE_NOT_FOUND",
+              "message": "matching rule not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "RECON_RULE_NOT_FOUND",
+        "when": "No matching rule with this id exists in your tenant (or it was already deleted)."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:delete` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [],
+    "related": [
+      "create-matching-rule",
+      "update-matching-rule"
+    ]
+  },
+  {
+    "group": "Reconciliation",
+    "slug": "start-reconciliation",
+    "title": "Start a reconciliation",
+    "method": "POST",
+    "path": "/reconciliation/start",
+    "summary": "Start an asynchronous reconciliation run over an uploaded statement.",
+    "description": "Creates a run with status `started` and returns its id at once; a background worker then matches the statement entries against your applied ledger transactions. Poll `GET /reconciliation/{id}` until `status` is `completed` or `failed`. Unless `dry_run` is true, each matched ledger transaction gets the `meta_data` keys `reconciled`, `reconciliation_id`, `reconciled_at`, `external_txn_id` and `reconciliation_amount`.",
+    "auth": "tenant",
+    "scope": "reconciliation:write",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "upload_id",
+        "type": "string",
+        "required": true,
+        "description": "The `upload_id` returned by `POST /reconciliation/upload`."
+      },
+      {
+        "name": "strategy",
+        "type": "string",
+        "required": true,
+        "enum": [
+          "one_to_one",
+          "one_to_many",
+          "many_to_one"
+        ],
+        "description": "`one_to_one`: each statement entry matches at most one ledger transaction, and each ledger transaction is used once. `one_to_many`: one statement entry matches a group of ledger transactions (summed amount, earliest date). `many_to_one`: a group of statement entries matches one ledger transaction."
+      },
+      {
+        "name": "matching_rule_ids",
+        "type": "array<string>",
+        "required": true,
+        "description": "One or more `rule_id`s. A statement entry matches when any one of the rules matches. Each rule must exist."
+      },
+      {
+        "name": "grouping_criteria",
+        "type": "string",
+        "required": false,
+        "description": "How to form groups. Required for `one_to_many` and `many_to_one`; ignored for `one_to_one`. For `one_to_many` (ledger transactions grouped): `transaction_id`, `parent_transaction`, `source`, `destination`, `reference`, `currency`, `description`, `status`, `created_at`, `effective_date`, or `meta_data.<key>` (key of letters, digits, `_` or `-`, up to 64 characters). For `many_to_one` (statement entries grouped): `id`, `amount`, `reference`, `currency`, `description`, `date` or `source`."
+      },
+      {
+        "name": "dry_run",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": "When true, matches and misses are recorded and counted, but matched ledger transactions are not stamped with reconciliation metadata."
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the id of the new run.",
+      "fields": [
+        {
+          "name": "reconciliation_id",
+          "type": "string",
+          "required": true,
+          "description": "Identifier of the run, prefixed `recon_`."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/start",
+        "query": "",
+        "body": {
+          "upload_id": "upload_01a25d8e-d524-7676-be42-a7e7ec659223",
+          "strategy": "one_to_one",
+          "matching_rule_ids": [
+            "rule_01a25d8e-f61a-7f4e-b8fc-71b937a87fd4"
+          ],
+          "dry_run": true
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "reconciliation_id": "recon_01a25d8f-1d3e-7575-9261-6e2167f171c2"
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "matching_rule_ids is required",
+            "error_detail": {
+              "code": "RECON_MATCHING_RULES_REQUIRED",
+              "message": "matching_rule_ids is required",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "grouping_criteria is required for one_to_many",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "grouping_criteria is required for one_to_many",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "matching rule not found",
+            "error_detail": {
+              "code": "RECON_RULE_NOT_FOUND",
+              "message": "matching rule not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_MALFORMED_REQUEST",
+        "when": "`upload_id` or `strategy` is missing (`upload_id is required`, `strategy is required`), or the body is not valid JSON."
+      },
+      {
+        "status": 400,
+        "code": "RECON_MATCHING_RULES_REQUIRED",
+        "when": "`matching_rule_ids` is missing or empty."
+      },
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "Unsupported `strategy`, or `grouping_criteria` is missing or not supported for the chosen strategy (`Invalid group criteria: ...`)."
+      },
+      {
+        "status": 404,
+        "code": "RECON_RULE_NOT_FOUND",
+        "when": "One of `matching_rule_ids` does not exist."
+      },
+      {
+        "status": 500,
+        "code": "RECON_START_FAILED",
+        "when": "The run could not be recorded."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "`upload_id` is not checked for existence. An unknown upload id starts a run that completes with zero matched and zero unmatched entries."
+      },
+      {
+        "type": "note",
+        "text": "Only ledger transactions with status `APPLIED` are candidates for matching."
+      }
+    ],
+    "related": [
+      "get-reconciliation",
+      "upload-reconciliation-file",
+      "create-matching-rule",
+      "start-instant-reconciliation"
+    ]
+  },
+  {
+    "group": "Reconciliation",
+    "slug": "start-instant-reconciliation",
+    "title": "Start an instant reconciliation",
+    "method": "POST",
+    "path": "/reconciliation/start-instant",
+    "summary": "Reconcile statement entries sent inline, without a separate upload.",
+    "description": "Stores the `external_transactions` you send under a generated upload id and starts a run on them, exactly like an upload followed by `POST /reconciliation/start`. Returns the run id at once; poll `GET /reconciliation/{id}` for the result. Use it for small batches (up to 10,000 entries) such as a webhook from a payment processor.",
+    "auth": "tenant",
+    "scope": "reconciliation:write",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "external_transactions",
+        "type": "array<object>",
+        "required": true,
+        "description": "The statement entries, 1 to 10,000.",
+        "children": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": false,
+            "description": "Your id for the entry. Generated (prefixed `ext_`) when omitted. Must be unique within the request."
+          },
+          {
+            "name": "amount",
+            "type": "number",
+            "required": true,
+            "description": "Amount in major units, for example `1000.00`. At most 18 decimal places and 30 integer digits."
+          },
+          {
+            "name": "currency",
+            "type": "string",
+            "required": false,
+            "default": "\"\"",
+            "description": "Currency code, for example `USD`."
+          },
+          {
+            "name": "reference",
+            "type": "string",
+            "required": false,
+            "default": "\"\"",
+            "description": "Reference to match against the ledger transaction's `reference`."
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false,
+            "default": "\"\"",
+            "description": "Description to match against the ledger transaction's `description`."
+          },
+          {
+            "name": "date",
+            "type": "string (date-time)",
+            "required": true,
+            "description": "When the entry happened (RFC 3339)."
+          },
+          {
+            "name": "source",
+            "type": "string",
+            "required": false,
+            "default": "\"\"",
+            "description": "Label for where the entry came from."
+          }
+        ]
+      },
+      {
+        "name": "strategy",
+        "type": "string",
+        "required": false,
+        "default": "one_to_one",
+        "enum": [
+          "one_to_one",
+          "one_to_many",
+          "many_to_one"
+        ],
+        "description": "Matching strategy; see `POST /reconciliation/start`. Defaults to the server's default strategy (`one_to_one` unless configured otherwise)."
+      },
+      {
+        "name": "matching_rule_ids",
+        "type": "array<string>",
+        "required": true,
+        "description": "One or more `rule_id`s. A statement entry matches when any one of the rules matches. Each rule must exist."
+      },
+      {
+        "name": "grouping_criteria",
+        "type": "string",
+        "required": false,
+        "description": "How to form groups. Required for `one_to_many` and `many_to_one`; ignored for `one_to_one`. For `one_to_many` (ledger transactions grouped): `transaction_id`, `parent_transaction`, `source`, `destination`, `reference`, `currency`, `description`, `status`, `created_at`, `effective_date`, or `meta_data.<key>` (key of letters, digits, `_` or `-`, up to 64 characters). For `many_to_one` (statement entries grouped): `id`, `amount`, `reference`, `currency`, `description`, `date` or `source`."
+      },
+      {
+        "name": "dry_run",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": "When true, matches and misses are recorded and counted, but matched ledger transactions are not stamped with reconciliation metadata."
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the id of the new run.",
+      "fields": [
+        {
+          "name": "reconciliation_id",
+          "type": "string",
+          "required": true,
+          "description": "Identifier of the run, prefixed `recon_`."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/start-instant",
+        "query": "",
+        "body": {
+          "strategy": "one_to_one",
+          "matching_rule_ids": [
+            "rule_01a25d8e-f61a-7f4e-b8fc-71b937a87fd4"
+          ],
+          "dry_run": true,
+          "external_transactions": [
+            {
+              "id": "ext-inv-2026-0042",
+              "amount": 1000.0,
+              "currency": "USD",
+              "reference": "inv-2026-0042",
+              "description": "Initial funding",
+              "date": "2026-01-15T10:00:00Z",
+              "source": "bank"
+            }
+          ]
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "reconciliation_id": "recon_01a25d8f-3ddc-74dc-98db-0fabeb54a345"
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "external_transactions is required",
+            "error_detail": {
+              "code": "RECON_EXTERNAL_TXNS_REQUIRED",
+              "message": "external_transactions is required",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "external_transactions[0]: date is required",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "external_transactions[0]: date is required",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "RECON_EXTERNAL_TXNS_REQUIRED",
+        "when": "`external_transactions` is missing or empty."
+      },
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "More than 10,000 entries, an entry without a valid `amount` or without `date` (the message names the index, e.g. `external_transactions[0]: invalid amount`), a repeated `id`, an unsupported `strategy`, or missing/unsupported `grouping_criteria`."
+      },
+      {
+        "status": 400,
+        "code": "RECON_MATCHING_RULES_REQUIRED",
+        "when": "`matching_rule_ids` is missing or empty."
+      },
+      {
+        "status": 404,
+        "code": "RECON_RULE_NOT_FOUND",
+        "when": "One of `matching_rule_ids` does not exist."
+      },
+      {
+        "status": 500,
+        "code": "RECON_START_FAILED",
+        "when": "The run could not be recorded."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "tip",
+        "text": "The request is validated in full before anything is stored, so a 400 never leaves a partial upload behind."
+      }
+    ],
+    "related": [
+      "get-reconciliation",
+      "start-reconciliation",
+      "create-matching-rule"
+    ]
+  },
+  {
+    "group": "Reconciliation",
+    "slug": "get-reconciliation",
+    "title": "Get a reconciliation",
+    "method": "GET",
+    "path": "/reconciliation/{id}",
+    "summary": "Retrieve the status and counts of a reconciliation run.",
+    "description": "Returns the run's current state. Poll it after starting a run: `status` moves from `started` to `in_progress` to `completed` or `failed`, and `completed_at` is set when the run finishes.",
+    "auth": "tenant",
+    "scope": "reconciliation:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `reconciliation_id` returned when the run was started."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the Reconciliation object.",
+      "fields": [
+        {
+          "name": "reconciliation_id",
+          "type": "string",
+          "required": true,
+          "description": "Identifier of the run, prefixed `recon_`."
+        },
+        {
+          "name": "upload_id",
+          "type": "string",
+          "required": true,
+          "description": "The statement upload the run reads. Instant runs get a generated one."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "started",
+            "in_progress",
+            "completed",
+            "failed"
+          ],
+          "description": "Lifecycle state of the run."
+        },
+        {
+          "name": "matched_transactions",
+          "type": "integer",
+          "required": true,
+          "description": "Number of match records written (in grouped strategies, one per matched group member)."
+        },
+        {
+          "name": "unmatched_transactions",
+          "type": "integer",
+          "required": true,
+          "description": "Number of statement entries (or groups) that found no match."
+        },
+        {
+          "name": "is_dry_run",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the run was a dry run (matches are recorded, ledger transactions are not stamped)."
+        },
+        {
+          "name": "started_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the run was created."
+        },
+        {
+          "name": "completed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the run finished; `null` until it completes."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/reconciliation/recon_01a25d8f-1d3e-7575-9261-6e2167f171c2",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "reconciliation_id": "recon_01a25d8f-1d3e-7575-9261-6e2167f171c2",
+            "upload_id": "upload_01a25d8e-d524-7676-be42-a7e7ec659223",
+            "status": "completed",
+            "matched_transactions": 3,
+            "unmatched_transactions": 0,
+            "is_dry_run": true,
+            "started_at": "2026-12-10T01:26:29.949850Z",
+            "completed_at": "2026-12-10T01:26:29.968517Z"
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "Reconciliation not found",
+            "error_detail": {
+              "code": "RECON_NOT_FOUND",
+              "message": "Reconciliation not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "RECON_NOT_FOUND",
+        "when": "No run with this id exists in your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `reconciliation:read` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Runs are also indexed in the `reconciliations` search collection when search is enabled."
+      }
+    ],
+    "related": [
+      "start-reconciliation",
+      "start-instant-reconciliation",
+      "search-collection"
+    ]
+  },
+  {
+    "group": "Search",
+    "slug": "search-collection",
+    "title": "Search a collection",
+    "method": "POST",
+    "path": "/search/{collection}",
+    "summary": "Full-text search over one collection of your ledger data.",
+    "description": "Runs a Typesense search over one collection and returns the search engine's response unchanged. Results are always restricted to your tenant: Jblink combines your `filter_by` with a tenant filter that cannot be overridden. Available only when the server has search enabled; otherwise it answers 503.",
+    "auth": "tenant",
+    "scope": "search:read",
+    "path_params": [
+      {
+        "name": "collection",
+        "type": "string",
+        "required": true,
+        "enum": [
+          "ledgers",
+          "balances",
+          "identities",
+          "transactions",
+          "reconciliations"
+        ],
+        "description": "The collection to search."
+      }
+    ],
+    "query_params": [],
+    "body": [
+      {
+        "name": "q",
+        "type": "string",
+        "required": false,
+        "description": "Text to search for; `*` matches everything."
+      },
+      {
+        "name": "query_by",
+        "type": "string",
+        "required": false,
+        "description": "Comma-separated fields to search in, such as `reference,description`. Typesense requires it for text queries."
+      },
+      {
+        "name": "filter_by",
+        "type": "string",
+        "required": false,
+        "description": "Typesense filter expression, for example `status:=APPLIED && currency:=USD`. Joins (`$collection(...)`) are refused."
+      },
+      {
+        "name": "sort_by",
+        "type": "string",
+        "required": false,
+        "description": "Sort expression, for example `created_at:desc`."
+      },
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false,
+        "default": "1",
+        "description": "Page number, from 1."
+      },
+      {
+        "name": "per_page",
+        "type": "integer",
+        "required": false,
+        "default": "10",
+        "description": "Results per page."
+      },
+      {
+        "name": "facet_by",
+        "type": "string",
+        "required": false,
+        "description": "Fields to return facet counts for."
+      },
+      {
+        "name": "include_fields",
+        "type": "string",
+        "required": false,
+        "description": "Fields to return in each document."
+      },
+      {
+        "name": "exclude_fields",
+        "type": "string",
+        "required": false,
+        "description": "Fields to leave out of each document."
+      }
+    ],
+    "response": {
+      "status": 201,
+      "description": "Returns the Typesense search result, passed through unchanged. Note the status is 201, kept for compatibility.",
+      "fields": [
+        {
+          "name": "found",
+          "type": "integer",
+          "required": true,
+          "description": "Number of documents matching the query."
+        },
+        {
+          "name": "out_of",
+          "type": "integer",
+          "required": true,
+          "description": "Number of documents searched."
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": true,
+          "description": "Page returned."
+        },
+        {
+          "name": "search_time_ms",
+          "type": "integer",
+          "required": true,
+          "description": "Time the search took."
+        },
+        {
+          "name": "search_cutoff",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the search stopped early at `search_cutoff_ms`."
+        },
+        {
+          "name": "facet_counts",
+          "type": "array<object>",
+          "required": true,
+          "description": "Facet counts for `facet_by` fields."
+        },
+        {
+          "name": "hits",
+          "type": "array<object>",
+          "required": true,
+          "description": "Matching documents.",
+          "children": [
+            {
+              "name": "document",
+              "type": "object",
+              "required": true,
+              "description": "The indexed entity, including `tenant_id`. Timestamps are Unix seconds; large integer amounts are strings."
+            },
+            {
+              "name": "highlights",
+              "type": "array<object>",
+              "required": true,
+              "description": "Highlighted snippets per matched field."
+            },
+            {
+              "name": "text_match",
+              "type": "integer",
+              "required": true,
+              "description": "Relevance score."
+            }
+          ]
+        },
+        {
+          "name": "request_params",
+          "type": "object",
+          "required": true,
+          "description": "Echo of the main request parameters."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/search/transactions",
+        "query": "",
+        "body": {
+          "q": "inv",
+          "query_by": "reference,description",
+          "filter_by": "currency:=USD",
+          "per_page": 5
+        }
+      },
+      "responses": [
+        {
+          "status": 201,
+          "body": {
+            "facet_counts": [],
+            "found": 1,
+            "hits": [
+              {
+                "document": {
+                  "id": "txn_01a25d90-ce1f-749a-9fd0-936db1372d30",
+                  "transaction_id": "txn_01a25d90-ce1f-749a-9fd0-936db1372d30",
+                  "precise_amount": "400",
+                  "amount": 4,
+                  "precision": 100,
+                  "currency": "USD",
+                  "reference": "inv-2026-0042",
+                  "description": "Invoice 42 payment",
+                  "status": "APPLIED",
+                  "source": "bln_01a25d8e-341c-774f-bf8e-d839d3f13425",
+                  "destination": "bln_01a25d8e-3581-77e5-b7b1-ac64c6675360",
+                  "created_at": 1796865500,
+                  "tenant_id": "tnt_01a22570-409e-7747-8500-3421aefc3d7c"
+                },
+                "highlights": [
+                  {
+                    "field": "reference",
+                    "matched_tokens": [
+                      "inv"
+                    ],
+                    "snippet": "<mark>inv</mark>-2026-0042"
+                  }
+                ],
+                "text_match": 578730123365187705
+              }
+            ],
+            "out_of": 128,
+            "page": 1,
+            "request_params": {
+              "collection_name": "transactions",
+              "per_page": 5,
+              "q": "inv"
+            },
+            "search_cutoff": false,
+            "search_time_ms": 1
+          }
+        },
+        {
+          "status": 503,
+          "body": {
+            "error": "search is not enabled",
+            "error_detail": {
+              "code": "SRCH_FAILED",
+              "message": "search is not enabled",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "search parameter not allowed: preset",
+            "error_detail": {
+              "code": "SRCH_QUERY_INVALID",
+              "message": "search parameter not allowed: preset",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "Insufficient permissions for search:read",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "Insufficient permissions for search:read",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "SRCH_QUERY_INVALID",
+        "when": "The body is missing or not a JSON object, the collection is unknown, a parameter is not on the allowed list, a value is not a string/number/boolean, a value contains `$`, or Typesense rejected the query (for example a field that does not exist)."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key lacks `search:read`, or lacks read access to the collection's own resource (`ledgers`, `balances`, `identities`, `transactions` or `reconciliation`)."
+      },
+      {
+        "status": 500,
+        "code": "SRCH_FAILED",
+        "when": "The search engine failed or the collection does not exist yet."
+      },
+      {
+        "status": 503,
+        "code": "SRCH_FAILED",
+        "when": "Search is not enabled on this server (`search is not enabled`)."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Allowed parameters: `q`, `query_by`, `query_by_weights`, `text_match_type`, `prefix`, `infix`, `filter_by`, `sort_by`, `facet_by`, `facet_query`, `max_facet_values`, `facet_strategy`, `facet_return_parent`, `facet_sample_percent`, `facet_sample_threshold`, `page`, `per_page`, `offset`, `limit`, `group_by`, `group_limit`, `group_missing_values`, `include_fields`, `exclude_fields`, `highlight_fields`, `highlight_full_fields`, `highlight_affix_num_tokens`, `highlight_start_tag`, `highlight_end_tag`, `enable_highlight_v1`, `snippet_threshold`, `num_typos`, `min_len_1typo`, `min_len_2typo`, `split_join_tokens`, `typo_tokens_threshold`, `drop_tokens_threshold`, `drop_tokens_mode`, `enable_typos_for_numerical_tokens`, `enable_typos_for_alpha_numerical_tokens`, `prioritize_exact_match`, `prioritize_token_position`, `prioritize_num_matching_fields`, `exhaustive_search`, `search_cutoff_ms`, `max_candidates`, `use_cache`, `cache_ttl`. Any other parameter (including `preset`) is rejected."
+      },
+      {
+        "type": "note",
+        "text": "An API key needs `search:read` (or `search:write`) and also read (or write) access to the searched data, for example `identities:read` to search `identities`."
+      },
+      {
+        "type": "tip",
+        "text": "Searchable fields mirror the API objects. For `transactions`: `transaction_id`, `reference`, `description`, `currency`, `status`, `source`, `destination`, `precise_amount`, `amount`, `created_at` (Unix seconds) and `meta_data`."
+      }
+    ],
+    "related": [
+      "multi-search",
+      "start-reindex",
+      "get-transaction"
+    ]
+  },
+  {
+    "group": "Search",
+    "slug": "multi-search",
+    "title": "Multi-search",
+    "method": "POST",
+    "path": "/multi-search",
+    "summary": "Run several searches, across collections, in one request.",
+    "description": "Sends a batch of searches to Typesense and returns its multi-search response unchanged. Each search names its own `collection` and takes the same parameters as `POST /search/{collection}`; every search is restricted to your tenant.",
+    "auth": "tenant",
+    "scope": "search:read",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "searches",
+        "type": "array<object>",
+        "required": true,
+        "description": "One or more searches.",
+        "children": [
+          {
+            "name": "collection",
+            "type": "string",
+            "required": true,
+            "enum": [
+              "ledgers",
+              "balances",
+              "identities",
+              "transactions",
+              "reconciliations"
+            ],
+            "description": "Collection to search."
+          },
+          {
+            "name": "q",
+            "type": "string",
+            "required": false,
+            "description": "Text to search for; `*` matches everything."
+          },
+          {
+            "name": "query_by",
+            "type": "string",
+            "required": false,
+            "description": "Comma-separated fields to search in."
+          },
+          {
+            "name": "filter_by",
+            "type": "string",
+            "required": false,
+            "description": "Typesense filter expression (a string; joins are refused)."
+          },
+          {
+            "name": "sort_by",
+            "type": "string",
+            "required": false,
+            "description": "Sort expression."
+          },
+          {
+            "name": "per_page",
+            "type": "integer",
+            "required": false,
+            "description": "Results per page."
+          }
+        ]
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the Typesense multi-search result: one search result per entry of `searches`, in order.",
+      "fields": [
+        {
+          "name": "results",
+          "type": "array<object>",
+          "required": true,
+          "description": "One result per search, with the same shape as the `POST /search/{collection}` response (or an `error` and `code` for a search Typesense rejected)."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/multi-search",
+        "query": "",
+        "body": {
+          "searches": [
+            {
+              "collection": "transactions",
+              "q": "inv",
+              "query_by": "reference"
+            },
+            {
+              "collection": "ledgers",
+              "q": "Seed",
+              "query_by": "name"
+            }
+          ]
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "results": [
+              {
+                "facet_counts": [],
+                "found": 1,
+                "hits": [
+                  {
+                    "document": {
+                      "id": "txn_01a25d90-ce1f-749a-9fd0-936db1372d30",
+                      "transaction_id": "txn_01a25d90-ce1f-749a-9fd0-936db1372d30",
+                      "precise_amount": "400",
+                      "amount": 4,
+                      "precision": 100,
+                      "currency": "USD",
+                      "reference": "inv-2026-0042",
+                      "description": "Invoice 42 payment",
+                      "status": "APPLIED",
+                      "source": "bln_01a25d8e-341c-774f-bf8e-d839d3f13425",
+                      "destination": "bln_01a25d8e-3581-77e5-b7b1-ac64c6675360",
+                      "created_at": 1796865500,
+                      "tenant_id": "tnt_01a22570-409e-7747-8500-3421aefc3d7c"
+                    },
+                    "highlights": [
+                      {
+                        "field": "reference",
+                        "matched_tokens": [
+                          "inv"
+                        ],
+                        "snippet": "<mark>inv</mark>-2026-0042"
+                      }
+                    ],
+                    "text_match": 578730123365187705
+                  }
+                ],
+                "out_of": 128,
+                "page": 1,
+                "request_params": {
+                  "collection_name": "transactions",
+                  "per_page": 5,
+                  "q": "inv"
+                },
+                "search_cutoff": false,
+                "search_time_ms": 1
+              },
+              {
+                "facet_counts": [],
+                "found": 1,
+                "hits": [
+                  {
+                    "document": {
+                      "id": "ldg_01a25d8e-2f9c-7d41-9c55-1b7c9a3e6a10",
+                      "ledger_id": "ldg_01a25d8e-2f9c-7d41-9c55-1b7c9a3e6a10",
+                      "name": "Seed Ledger",
+                      "created_at": 1796865400,
+                      "tenant_id": "tnt_01a22570-409e-7747-8500-3421aefc3d7c"
+                    },
+                    "highlights": [
+                      {
+                        "field": "name",
+                        "matched_tokens": [
+                          "Seed"
+                        ],
+                        "snippet": "<mark>Seed</mark> Ledger"
+                      }
+                    ],
+                    "text_match": 578730123365187705
+                  }
+                ],
+                "out_of": 12,
+                "page": 1,
+                "request_params": {
+                  "collection_name": "ledgers",
+                  "per_page": 10,
+                  "q": "Seed"
+                },
+                "search_cutoff": false,
+                "search_time_ms": 0
+              }
+            ]
+          }
+        },
+        {
+          "status": 503,
+          "body": {
+            "error": "search is not enabled",
+            "error_detail": {
+              "code": "SRCH_FAILED",
+              "message": "search is not enabled",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "searches must be a non-empty list",
+            "error_detail": {
+              "code": "SRCH_QUERY_INVALID",
+              "message": "searches must be a non-empty list",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "SRCH_QUERY_INVALID",
+        "when": "The body is not a JSON object, `searches` is missing or empty, a search is not an object or names no or an unknown `collection`, `filter_by` is not a string, or a parameter is not allowed."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key lacks `search:read`, or lacks read access to one of the searched collections."
+      },
+      {
+        "status": 500,
+        "code": "SRCH_FAILED",
+        "when": "The search engine failed."
+      },
+      {
+        "status": 503,
+        "code": "SRCH_FAILED",
+        "when": "Search is not enabled on this server."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Unlike `POST /search/{collection}`, this endpoint answers 200."
+      }
+    ],
+    "related": [
+      "search-collection",
+      "start-reindex"
+    ]
+  },
+  {
+    "group": "Search",
+    "slug": "start-reindex",
+    "title": "Start a search reindex",
+    "method": "POST",
+    "path": "/search/reindex",
+    "summary": "Rebuild your search documents from the ledger in the background.",
+    "description": "Starts a background job that re-reads your ledgers, balances, identities, transactions and reconciliations and upserts them into the search index. Use it after enabling search on existing data or if the index drifted. Only one reindex runs per tenant at a time; follow it with `GET /search/reindex`.",
+    "auth": "tenant",
+    "scope": "search:write",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "batch_size",
+        "type": "integer",
+        "required": false,
+        "default": "1000",
+        "description": "Records read and upserted together, from 1 to 1000. A missing, invalid or out-of-range value (or no body at all) falls back to 1000 rather than failing."
+      }
+    ],
+    "response": {
+      "status": 202,
+      "description": "The job started. Returns a message and its initial progress.",
+      "fields": [
+        {
+          "name": "message",
+          "type": "string",
+          "required": true,
+          "description": "Always `Reindex operation started`."
+        },
+        {
+          "name": "progress",
+          "type": "object",
+          "required": true,
+          "description": "The job's progress.",
+          "children": [
+            {
+              "name": "status",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "in_progress",
+                "completed",
+                "failed"
+              ],
+              "description": "State of the job."
+            },
+            {
+              "name": "phase",
+              "type": "string",
+              "required": true,
+              "description": "Step running or last run: `starting`, `create_collections`, `indexing_<collection>` or `done`."
+            },
+            {
+              "name": "total_records",
+              "type": "integer",
+              "required": true,
+              "description": "Records found so far in the collections walked."
+            },
+            {
+              "name": "processed_records",
+              "type": "integer",
+              "required": true,
+              "description": "Records read and sent to the search index."
+            },
+            {
+              "name": "errors",
+              "type": "array<string>",
+              "required": false,
+              "description": "Documents the index refused and why the job failed (ids only). Omitted when empty."
+            },
+            {
+              "name": "started_at",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the job started."
+            },
+            {
+              "name": "completed_at",
+              "type": "string (date-time)",
+              "required": false,
+              "description": "When the job finished. Omitted while running."
+            },
+            {
+              "name": "paused",
+              "type": "boolean",
+              "required": true,
+              "description": "Whether the job is waiting for search-index memory pressure to clear."
+            },
+            {
+              "name": "pause_reason",
+              "type": "string",
+              "required": false,
+              "description": "Why the job is paused. Omitted when not paused."
+            },
+            {
+              "name": "paused_at",
+              "type": "string (date-time)",
+              "required": false,
+              "description": "When the job paused. Omitted when not paused."
+            },
+            {
+              "name": "batch_size",
+              "type": "integer",
+              "required": true,
+              "description": "Records read and upserted together."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/search/reindex",
+        "query": "",
+        "body": {
+          "batch_size": 500
+        }
+      },
+      "responses": [
+        {
+          "status": 202,
+          "body": {
+            "message": "Reindex operation started",
+            "progress": {
+              "status": "in_progress",
+              "phase": "starting",
+              "total_records": 0,
+              "processed_records": 0,
+              "started_at": "2026-12-10T01:30:00.112408Z",
+              "paused": false,
+              "batch_size": 500
+            }
+          }
+        },
+        {
+          "status": 409,
+          "body": {
+            "error": "A reindex operation is already in progress",
+            "error_detail": {
+              "code": "SRCH_REINDEX_IN_PROGRESS",
+              "message": "A reindex operation is already in progress",
+              "details": {
+                "status": "in_progress",
+                "phase": "indexing_transactions",
+                "total_records": 1840,
+                "processed_records": 1000,
+                "started_at": "2026-12-10T01:30:00.112408Z",
+                "paused": false,
+                "batch_size": 500
+              }
+            },
+            "progress": {
+              "status": "in_progress",
+              "phase": "indexing_transactions",
+              "total_records": 1840,
+              "processed_records": 1000,
+              "started_at": "2026-12-10T01:30:00.112408Z",
+              "paused": false,
+              "batch_size": 500
+            }
+          }
+        },
+        {
+          "status": 503,
+          "body": {
+            "error": "search is not enabled",
+            "error_detail": {
+              "code": "SRCH_FAILED",
+              "message": "search is not enabled",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 409,
+        "code": "SRCH_REINDEX_IN_PROGRESS",
+        "when": "A reindex of your tenant is already running. The body carries its `progress`, both at the top level and in `error_detail.details`."
+      },
+      {
+        "status": 503,
+        "code": "SRCH_FAILED",
+        "when": "Search is not enabled on this server."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `search:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "A reindex never deletes documents; it creates any missing collection and upserts. A job still running after 30 minutes (server default) stops as `failed`."
+      },
+      {
+        "type": "note",
+        "text": "The platform administrator can also call this endpoint with `X-Platform-Key`; that starts a reindex of every tenant, tracked separately from each tenant's own."
+      }
+    ],
+    "related": [
+      "get-reindex-progress",
+      "search-collection"
+    ]
+  },
+  {
+    "group": "Search",
+    "slug": "get-reindex-progress",
+    "title": "Get reindex progress",
+    "method": "GET",
+    "path": "/search/reindex",
+    "summary": "Check the progress of your latest search reindex.",
+    "description": "Returns the progress of the most recent reindex of your tenant, whether it is still running, completed or failed.",
+    "auth": "tenant",
+    "scope": "search:read",
+    "path_params": [],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the reindex progress object.",
+      "fields": [
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "in_progress",
+            "completed",
+            "failed"
+          ],
+          "description": "State of the job."
+        },
+        {
+          "name": "phase",
+          "type": "string",
+          "required": true,
+          "description": "Step running or last run: `starting`, `create_collections`, `indexing_<collection>` or `done`."
+        },
+        {
+          "name": "total_records",
+          "type": "integer",
+          "required": true,
+          "description": "Records found so far in the collections walked."
+        },
+        {
+          "name": "processed_records",
+          "type": "integer",
+          "required": true,
+          "description": "Records read and sent to the search index."
+        },
+        {
+          "name": "errors",
+          "type": "array<string>",
+          "required": false,
+          "description": "Documents the index refused and why the job failed (ids only). Omitted when empty."
+        },
+        {
+          "name": "started_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the job started."
+        },
+        {
+          "name": "completed_at",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When the job finished. Omitted while running."
+        },
+        {
+          "name": "paused",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the job is waiting for search-index memory pressure to clear."
+        },
+        {
+          "name": "pause_reason",
+          "type": "string",
+          "required": false,
+          "description": "Why the job is paused. Omitted when not paused."
+        },
+        {
+          "name": "paused_at",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When the job paused. Omitted when not paused."
+        },
+        {
+          "name": "batch_size",
+          "type": "integer",
+          "required": true,
+          "description": "Records read and upserted together."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/search/reindex",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "status": "completed",
+            "phase": "done",
+            "total_records": 1840,
+            "processed_records": 1840,
+            "started_at": "2026-12-10T01:30:00.112408Z",
+            "completed_at": "2026-12-10T01:30:07.902117Z",
+            "paused": false,
+            "batch_size": 500
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "No reindex operation has been started",
+            "error_detail": {
+              "code": "SRCH_REINDEX_NOT_STARTED",
+              "message": "No reindex operation has been started",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 503,
+          "body": {
+            "error": "search is not enabled",
+            "error_detail": {
+              "code": "SRCH_FAILED",
+              "message": "search is not enabled",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "SRCH_REINDEX_NOT_STARTED",
+        "when": "No reindex has been started for your tenant."
+      },
+      {
+        "status": 503,
+        "code": "SRCH_FAILED",
+        "when": "Search is not enabled on this server."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `search:read` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Called with `X-Platform-Key`, it reports the all-tenants reindex instead."
+      }
+    ],
+    "related": [
+      "start-reindex"
+    ]
+  },
+  {
+    "group": "Hooks",
+    "slug": "create-hook",
+    "title": "Create a hook",
+    "method": "POST",
+    "path": "/hooks",
+    "summary": "Register an HTTP callback that Jblink calls before or after each transaction.",
+    "description": "A hook is a callback Jblink POSTs to for every transaction your tenant records: `PRE_TRANSACTION` hooks are called as a transaction starts executing, `POST_TRANSACTION` hooks after it has executed (applied, inflight, void or rejected). Calls are queued and never block or change the transaction. Hooks are not webhooks: webhooks are your tenant's event feed, configured on the tenant.",
+    "auth": "tenant",
+    "scope": "hooks:*",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "A name for the hook."
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "description": "Absolute `http` or `https` URL of a publicly reachable host. Private, loopback and link-local addresses are refused."
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "required": true,
+        "enum": [
+          "PRE_TRANSACTION",
+          "POST_TRANSACTION"
+        ],
+        "description": "When the hook fires."
+      },
+      {
+        "name": "active",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": "Whether Jblink calls the hook."
+      },
+      {
+        "name": "timeout",
+        "type": "integer",
+        "required": false,
+        "default": "30",
+        "description": "Seconds to wait for each call, at most 60. Zero, negative or omitted means 30."
+      },
+      {
+        "name": "retry_count",
+        "type": "integer",
+        "required": false,
+        "default": "3",
+        "description": "Retries after a failed call, from 0 to 10."
+      }
+    ],
+    "response": {
+      "status": 201,
+      "description": "Returns the created Hook object.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "Hook identifier, prefixed `hook_`."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the hook."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "Endpoint Jblink calls."
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "PRE_TRANSACTION",
+            "POST_TRANSACTION"
+          ],
+          "description": "When the hook runs."
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the hook is called."
+        },
+        {
+          "name": "timeout",
+          "type": "integer",
+          "required": true,
+          "description": "Seconds Jblink waits for each call."
+        },
+        {
+          "name": "retry_count",
+          "type": "integer",
+          "required": true,
+          "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the hook was created."
+        },
+        {
+          "name": "last_run",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the hook was last called; `null` until the first call."
+        },
+        {
+          "name": "last_success",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When a call last succeeded; `null` until one does."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/hooks",
+        "query": "",
+        "body": {
+          "name": "fraud-screen (docs c)",
+          "url": "https://example.com/hooks/fraud-screen",
+          "type": "PRE_TRANSACTION",
+          "active": false,
+          "timeout": 10,
+          "retry_count": 2
+        }
+      },
+      "responses": [
+        {
+          "status": 201,
+          "body": {
+            "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+            "name": "fraud-screen (docs c)",
+            "url": "https://example.com/hooks/fraud-screen",
+            "type": "PRE_TRANSACTION",
+            "active": false,
+            "timeout": 10,
+            "retry_count": 2,
+            "created_at": "2026-12-10T01:27:08.738371Z",
+            "last_run": null,
+            "last_success": null
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "code": "HOOK_INVALID",
+            "message": "url must be an http or https URL of a public host",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_INVALID",
+              "message": "url must be an http or https URL of a public host",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "code": "HOOK_INVALID",
+            "message": "name is required",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_INVALID",
+              "message": "name is required",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "this endpoint requires the master key or the hooks:* scope",
+            "error_detail": {
+              "code": "AUTH_MASTER_KEY_REQUIRED",
+              "message": "this endpoint requires the master key or the hooks:* scope",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "HOOK_INVALID",
+        "when": "`name`, `url` or `type` is missing; `url` is not an absolute http(s) URL or not a public host; `type` is not `PRE_TRANSACTION` or `POST_TRANSACTION`; `retry_count` is outside 0-10; `timeout` is above 60; or the body is not valid JSON (`invalid hook data`)."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_MASTER_KEY_REQUIRED",
+        "when": "An API key without the `hooks:*` scope called the endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "What your endpoint receives: `POST` with `Content-Type: application/json`, `X-Hook-ID: <hook id>`, `X-Hook-Type: PRE_TRANSACTION|POST_TRANSACTION`, and, when your tenant has a webhook secret, `X-Jblink-Timestamp: <unix seconds>` and `X-Jblink-Signature: hex(HMAC-SHA256(webhook_secret, timestamp + \".\" + body))`. Body: `{\"transaction_id\": \"txn_...\", \"hook_type\": \"PRE_TRANSACTION\", \"timestamp\": \"2026-12-10T01:28:20.767561Z\", \"data\": { <the Transaction object> }}`."
+      },
+      {
+        "type": "note",
+        "text": "Respond within `timeout` seconds with a 2xx status and a JSON body such as `{\"success\": true, \"message\": \"ok\", \"data\": {}}`. Anything else (non-2xx, no body, `success` not `true`, a timeout) is a failure and is retried up to `retry_count` times with exponential backoff (1 s doubling, up to 1 min). The answer only updates `last_run` / `last_success`; it never approves, rejects or alters the transaction."
+      },
+      {
+        "type": "note",
+        "text": "Hooks require the tenant master key, a `tenant_admin` JWT, or an API key holding `hooks:*` (or `*:*`). Other API keys get 403 `AUTH_MASTER_KEY_REQUIRED`, whatever `hooks:` scope they have."
+      },
+      {
+        "type": "warning",
+        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
+      }
+    ],
+    "related": [
+      "list-hooks",
+      "update-hook",
+      "webhooks",
+      "record-transaction"
+    ]
+  },
+  {
+    "group": "Hooks",
+    "slug": "get-hook",
+    "title": "Get a hook",
+    "method": "GET",
+    "path": "/hooks/{id}",
+    "summary": "Retrieve a hook by id.",
+    "description": "Returns the hook's configuration and when it was last called and last succeeded.",
+    "auth": "tenant",
+    "scope": "hooks:*",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The hook `id`."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the Hook object.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "Hook identifier, prefixed `hook_`."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the hook."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "Endpoint Jblink calls."
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "PRE_TRANSACTION",
+            "POST_TRANSACTION"
+          ],
+          "description": "When the hook runs."
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the hook is called."
+        },
+        {
+          "name": "timeout",
+          "type": "integer",
+          "required": true,
+          "description": "Seconds Jblink waits for each call."
+        },
+        {
+          "name": "retry_count",
+          "type": "integer",
+          "required": true,
+          "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the hook was created."
+        },
+        {
+          "name": "last_run",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the hook was last called; `null` until the first call."
+        },
+        {
+          "name": "last_success",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When a call last succeeded; `null` until one does."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/hooks/hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+            "name": "fraud-screen (docs c)",
+            "url": "https://example.com/hooks/fraud-screen",
+            "type": "PRE_TRANSACTION",
+            "active": false,
+            "timeout": 10,
+            "retry_count": 2,
+            "created_at": "2026-12-10T01:27:08.738371Z",
+            "last_run": null,
+            "last_success": null
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "code": "HOOK_NOT_FOUND",
+            "message": "hook not found",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_NOT_FOUND",
+              "message": "hook not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "HOOK_NOT_FOUND",
+        "when": "No hook with this id exists in your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_MASTER_KEY_REQUIRED",
+        "when": "An API key without the `hooks:*` scope called the endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
+      }
+    ],
+    "related": [
+      "list-hooks",
+      "update-hook",
+      "delete-hook"
+    ]
+  },
+  {
+    "group": "Hooks",
+    "slug": "list-hooks",
+    "title": "List hooks",
+    "method": "GET",
+    "path": "/hooks",
+    "summary": "List your tenant's hooks, optionally filtered by type.",
+    "description": "Returns every hook of your tenant, oldest first, as a plain JSON array. The list is not paginated.",
+    "auth": "tenant",
+    "scope": "hooks:*",
+    "path_params": [],
+    "query_params": [
+      {
+        "name": "type",
+        "type": "string",
+        "required": false,
+        "enum": [
+          "PRE_TRANSACTION",
+          "POST_TRANSACTION"
+        ],
+        "description": "Return only hooks of this type. Omitted or empty returns all."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of Hook objects (empty when there are none).",
+      "fields": [
+        {
+          "name": "[]",
+          "type": "array<object>",
+          "required": true,
+          "description": "Hook objects.",
+          "children": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true,
+              "description": "Hook identifier, prefixed `hook_`."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true,
+              "description": "Name of the hook."
+            },
+            {
+              "name": "url",
+              "type": "string",
+              "required": true,
+              "description": "Endpoint Jblink calls."
+            },
+            {
+              "name": "type",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "PRE_TRANSACTION",
+                "POST_TRANSACTION"
+              ],
+              "description": "When the hook runs."
+            },
+            {
+              "name": "active",
+              "type": "boolean",
+              "required": true,
+              "description": "Whether the hook is called."
+            },
+            {
+              "name": "timeout",
+              "type": "integer",
+              "required": true,
+              "description": "Seconds Jblink waits for each call."
+            },
+            {
+              "name": "retry_count",
+              "type": "integer",
+              "required": true,
+              "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
+            },
+            {
+              "name": "created_at",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the hook was created."
+            },
+            {
+              "name": "last_run",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the hook was last called; `null` until the first call."
+            },
+            {
+              "name": "last_success",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When a call last succeeded; `null` until one does."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/hooks",
+        "query": "?type=PRE_TRANSACTION",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": "hook_01a225a9-0893-7dfb-893b-55da80594c2d",
+              "name": "probe-x",
+              "url": "https://example.com/h",
+              "type": "PRE_TRANSACTION",
+              "active": false,
+              "timeout": 30,
+              "retry_count": 3,
+              "created_at": "2026-11-29T04:56:04.445110Z",
+              "last_run": null,
+              "last_success": null
+            },
+            {
+              "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+              "name": "fraud-screen (docs c)",
+              "url": "https://example.com/hooks/fraud-screen",
+              "type": "PRE_TRANSACTION",
+              "active": false,
+              "timeout": 10,
+              "retry_count": 2,
+              "created_at": "2026-12-10T01:27:08.738371Z",
+              "last_run": null,
+              "last_success": null
+            }
+          ]
+        },
+        {
+          "status": 400,
+          "body": {
+            "code": "HOOK_INVALID",
+            "message": "type must be PRE_TRANSACTION or POST_TRANSACTION",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_INVALID",
+              "message": "type must be PRE_TRANSACTION or POST_TRANSACTION",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "HOOK_INVALID",
+        "when": "`type` is not `PRE_TRANSACTION` or `POST_TRANSACTION`."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_MASTER_KEY_REQUIRED",
+        "when": "An API key without the `hooks:*` scope called the endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
+      }
+    ],
+    "related": [
+      "create-hook",
+      "get-hook"
+    ]
+  },
+  {
+    "group": "Hooks",
+    "slug": "update-hook",
+    "title": "Update a hook",
+    "method": "PUT",
+    "path": "/hooks/{id}",
+    "summary": "Replace a hook's configuration.",
+    "description": "Replaces every field of the hook with the request, applying the same rules and defaults as creation. `id`, `created_at`, `last_run` and `last_success` are kept.",
+    "auth": "tenant",
+    "scope": "hooks:*",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The hook `id`."
+      }
+    ],
+    "query_params": [],
+    "body": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "A name for the hook."
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "description": "Absolute `http` or `https` URL of a publicly reachable host. Private, loopback and link-local addresses are refused."
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "required": true,
+        "enum": [
+          "PRE_TRANSACTION",
+          "POST_TRANSACTION"
+        ],
+        "description": "When the hook fires."
+      },
+      {
+        "name": "active",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": "Whether Jblink calls the hook."
+      },
+      {
+        "name": "timeout",
+        "type": "integer",
+        "required": false,
+        "default": "30",
+        "description": "Seconds to wait for each call, at most 60. Zero, negative or omitted means 30."
+      },
+      {
+        "name": "retry_count",
+        "type": "integer",
+        "required": false,
+        "default": "3",
+        "description": "Retries after a failed call, from 0 to 10."
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the updated Hook object.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "Hook identifier, prefixed `hook_`."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the hook."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "Endpoint Jblink calls."
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "PRE_TRANSACTION",
+            "POST_TRANSACTION"
+          ],
+          "description": "When the hook runs."
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the hook is called."
+        },
+        {
+          "name": "timeout",
+          "type": "integer",
+          "required": true,
+          "description": "Seconds Jblink waits for each call."
+        },
+        {
+          "name": "retry_count",
+          "type": "integer",
+          "required": true,
+          "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the hook was created."
+        },
+        {
+          "name": "last_run",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the hook was last called; `null` until the first call."
+        },
+        {
+          "name": "last_success",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When a call last succeeded; `null` until one does."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/hooks/hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+        "query": "",
+        "body": {
+          "name": "fraud-screen (docs c)",
+          "url": "https://example.com/hooks/fraud-screen-v2",
+          "type": "PRE_TRANSACTION",
+          "active": false,
+          "timeout": 15,
+          "retry_count": 3
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+            "name": "fraud-screen (docs c)",
+            "url": "https://example.com/hooks/fraud-screen-v2",
+            "type": "PRE_TRANSACTION",
+            "active": false,
+            "timeout": 15,
+            "retry_count": 3,
+            "created_at": "2026-12-10T01:27:08.738371Z",
+            "last_run": null,
+            "last_success": null
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "code": "HOOK_NOT_FOUND",
+            "message": "hook not found",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_NOT_FOUND",
+              "message": "hook not found",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "code": "HOOK_INVALID",
+            "message": "timeout must be at most 60 seconds",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_INVALID",
+              "message": "timeout must be at most 60 seconds",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "HOOK_INVALID",
+        "when": "A field breaks the creation rules, or the body is not valid JSON (`invalid hook data`)."
+      },
+      {
+        "status": 404,
+        "code": "HOOK_NOT_FOUND",
+        "when": "No hook with this id exists in your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_MASTER_KEY_REQUIRED",
+        "when": "An API key without the `hooks:*` scope called the endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "This is a full replacement. Omitted optional fields revert to their defaults: leaving out `active` turns the hook back on, and leaving out `timeout` or `retry_count` resets them to 30 and 3."
+      },
+      {
+        "type": "warning",
+        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
+      }
+    ],
+    "related": [
+      "get-hook",
+      "create-hook"
+    ]
+  },
+  {
+    "group": "Hooks",
+    "slug": "delete-hook",
+    "title": "Delete a hook",
+    "method": "DELETE",
+    "path": "/hooks/{id}",
+    "summary": "Permanently delete a hook.",
+    "description": "Deletes the hook. Calls already queued for it are dropped instead of being sent.",
+    "auth": "tenant",
+    "scope": "hooks:*",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The hook `id`."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns a confirmation message.",
+      "fields": [
+        {
+          "name": "message",
+          "type": "string",
+          "required": true,
+          "description": "Always `hook deleted successfully`."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/hooks/hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "message": "hook deleted successfully"
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "code": "HOOK_NOT_FOUND",
+            "message": "hook not found",
+            "details": null,
+            "error_detail": {
+              "code": "HOOK_NOT_FOUND",
+              "message": "hook not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "HOOK_NOT_FOUND",
+        "when": "No hook with this id exists in your tenant (or it was already deleted)."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_MASTER_KEY_REQUIRED",
+        "when": "An API key without the `hooks:*` scope called the endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "tip",
+        "text": "To pause a hook without losing its configuration, update it with `active: false` instead."
+      },
+      {
+        "type": "warning",
+        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
+      }
+    ],
+    "related": [
+      "create-hook",
+      "update-hook"
+    ]
+  },
+  {
+    "group": "API keys",
+    "slug": "create-api-key",
+    "title": "Create an API key",
+    "method": "POST",
+    "path": "/api-keys",
+    "summary": "Create a scoped, expiring API key for an owner.",
+    "description": "Creates an API key limited to the scopes you list and valid until `expires_at`. The plaintext `key` is returned only in this response; store it securely and send it as `X-Jblink-Key`. Keys belong to an owner (for example a user or service id in your system), which governs who may list and revoke them.",
+    "auth": "tenant",
+    "scope": "api-keys:write",
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "A label for the key, up to 255 characters."
+      },
+      {
+        "name": "scopes",
+        "type": "array<string>",
+        "required": true,
+        "description": "One or more non-blank scopes. Scopes are `resource:action`. Resources: `ledgers`, `balances`, `accounts`, `identities`, `transactions`, `balance-monitors`, `hooks`, `api-keys`, `search`, `reconciliation`, `metadata`, `backup`, or `*` for all. Actions: `read` (GET), `write` (POST, PUT, PATCH), `delete` (DELETE), or `*`. Examples: `transactions:write`, `ledgers:*`, `*:read`, `*:*`."
+      },
+      {
+        "name": "owner",
+        "type": "string",
+        "required": false,
+        "description": "Owner id, up to 255 characters. Required with the master key. With an API key it defaults to, and must equal, the calling key's own owner."
+      },
+      {
+        "name": "expires_at",
+        "type": "string (date-time)",
+        "required": true,
+        "description": "When the key stops working (RFC 3339). Must be in the future; a key created by another API key cannot outlive it."
+      }
+    ],
+    "response": {
+      "status": 201,
+      "description": "Returns the API key, including its plaintext `key`.",
+      "fields": [
+        {
+          "name": "api_key_id",
+          "type": "string",
+          "required": true,
+          "description": "Key identifier, prefixed `api_key_`."
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "required": true,
+          "description": "The secret to send as `X-Jblink-Key`. Returned only here."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the key."
+        },
+        {
+          "name": "owner_id",
+          "type": "string",
+          "required": true,
+          "description": "Owner the key belongs to."
+        },
+        {
+          "name": "scopes",
+          "type": "array<string>",
+          "required": true,
+          "description": "Granted scopes, `resource:action`."
+        },
+        {
+          "name": "expires_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the key stops working."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the key was created."
+        },
+        {
+          "name": "last_used_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the key last authenticated a request; `null` if never. Updated at most about once a minute."
+        },
+        {
+          "name": "is_revoked",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the key has been revoked."
+        },
+        {
+          "name": "revoked_at",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When the key was revoked. Present only on revoked keys."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/api-keys",
+        "query": "",
+        "body": {
+          "name": "reporting-service (docs c)",
+          "owner": "docs-c-user",
+          "scopes": [
+            "ledgers:read",
+            "balances:read",
+            "api-keys:*",
+            "reconciliation:read"
+          ],
+          "expires_at": "2030-01-01T00:00:00Z"
+        }
+      },
+      "responses": [
+        {
+          "status": 201,
+          "body": {
+            "api_key_id": "api_key_01a25d8f-ed67-7211-9524-7c3f0a7a924b",
+            "key": "<secret>",
+            "name": "reporting-service (docs c)",
+            "owner_id": "docs-c-user",
+            "scopes": [
+              "ledgers:read",
+              "balances:read",
+              "api-keys:*",
+              "reconciliation:read"
+            ],
+            "expires_at": "2030-01-01T00:00:00Z",
+            "created_at": "2026-12-10T01:27:23.239311Z",
+            "last_used_at": null,
+            "is_revoked": false
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "expires_at: must not be null; name: must not be blank; scopes: must not be empty.",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "expires_at: must not be null; name: must not be blank; scopes: must not be empty.",
+              "details": {
+                "expires_at": "must not be null",
+                "name": "must not be blank",
+                "scopes": "must not be empty"
+              }
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "owner is required",
+            "error_detail": {
+              "code": "APIKEY_OWNER_REQUIRED",
+              "message": "owner is required",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "cannot grant scopes broader than caller",
+            "error_detail": {
+              "code": "AUTH_SCOPE_ESCALATION",
+              "message": "cannot grant scopes broader than caller",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`name`, `scopes` or `expires_at` is missing or blank, `name`/`owner` exceeds 255 characters (`details` maps each field to its problem); `expires_at` is not in the future; or it is later than the calling key's own expiry."
+      },
+      {
+        "status": 400,
+        "code": "APIKEY_OWNER_REQUIRED",
+        "when": "The master key was used without `owner`."
+      },
+      {
+        "status": 400,
+        "code": "APIKEY_INVALID",
+        "when": "A scope is not a known `resource:action` (`invalid scope: nope:read`)."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_SCOPE_ESCALATION",
+        "when": "An API key tried to grant a scope it does not itself hold."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_CROSS_OWNER_ACCESS",
+        "when": "An API key named an `owner` other than its own."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `api-keys:write` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "The plaintext `key` cannot be retrieved again. If it is lost, revoke the key and create a new one."
+      },
+      {
+        "type": "note",
+        "text": "Escalation guard: a key can create keys only with scopes its own scopes cover (for example `ledgers:*` can grant `ledgers:read`, but `ledgers:read` cannot grant `ledgers:write`), and only for its own owner, expiring no later than itself. The master key may grant anything."
+      },
+      {
+        "type": "note",
+        "text": "Hooks need `hooks:*` exactly (or `*:*`); a narrower `hooks:` scope is accepted but does not open the hooks endpoints."
+      }
+    ],
+    "related": [
+      "list-api-keys",
+      "revoke-api-key",
+      "authentication"
+    ]
+  },
+  {
+    "group": "API keys",
+    "slug": "list-api-keys",
+    "title": "List API keys",
+    "method": "GET",
+    "path": "/api-keys",
+    "summary": "List the API keys of one owner.",
+    "description": "Returns every key of the owner, newest first, including revoked and expired ones. The plaintext key is never included. Not paginated.",
+    "auth": "tenant",
+    "scope": "api-keys:read",
+    "path_params": [],
+    "query_params": [
+      {
+        "name": "owner",
+        "type": "string",
+        "required": false,
+        "description": "Owner whose keys to list. Required with the master key; with an API key it defaults to, and must equal, the key's own owner."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of API key objects, without `key`.",
+      "fields": [
+        {
+          "name": "[]",
+          "type": "array<object>",
+          "required": true,
+          "description": "API key objects.",
+          "children": [
+            {
+              "name": "api_key_id",
+              "type": "string",
+              "required": true,
+              "description": "Key identifier, prefixed `api_key_`. Use it to revoke the key."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true,
+              "description": "Name of the key."
+            },
+            {
+              "name": "owner_id",
+              "type": "string",
+              "required": true,
+              "description": "Owner the key belongs to."
+            },
+            {
+              "name": "scopes",
+              "type": "array<string>",
+              "required": true,
+              "description": "Granted scopes, `resource:action`."
+            },
+            {
+              "name": "expires_at",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the key stops working."
+            },
+            {
+              "name": "created_at",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the key was created."
+            },
+            {
+              "name": "last_used_at",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the key last authenticated a request; `null` if never. Updated at most about once a minute."
+            },
+            {
+              "name": "is_revoked",
+              "type": "boolean",
+              "required": true,
+              "description": "Whether the key has been revoked."
+            },
+            {
+              "name": "revoked_at",
+              "type": "string (date-time)",
+              "required": false,
+              "description": "When the key was revoked. Present only on revoked keys."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/api-keys",
+        "query": "?owner=docs-c-user",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "api_key_id": "api_key_01a25d8f-ed67-7211-9524-7c3f0a7a924b",
+              "name": "reporting-service (docs c)",
+              "owner_id": "docs-c-user",
+              "scopes": [
+                "ledgers:read",
+                "balances:read",
+                "api-keys:*",
+                "reconciliation:read"
+              ],
+              "expires_at": "2030-01-01T00:00:00Z",
+              "created_at": "2026-12-10T01:27:23.239311Z",
+              "last_used_at": "2026-12-10T01:27:23.696344Z",
+              "is_revoked": false
+            }
+          ]
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "owner is required",
+            "error_detail": {
+              "code": "APIKEY_OWNER_REQUIRED",
+              "message": "owner is required",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "cannot manage API keys for another owner",
+            "error_detail": {
+              "code": "AUTH_CROSS_OWNER_ACCESS",
+              "message": "cannot manage API keys for another owner",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "APIKEY_OWNER_REQUIRED",
+        "when": "The master key was used without `owner`."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_CROSS_OWNER_ACCESS",
+        "when": "An API key asked for another owner's keys."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `api-keys:read` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [],
+    "related": [
+      "create-api-key",
+      "revoke-api-key"
+    ]
+  },
+  {
+    "group": "API keys",
+    "slug": "revoke-api-key",
+    "title": "Revoke an API key",
+    "method": "DELETE",
+    "path": "/api-keys/{id}",
+    "summary": "Revoke an API key so it can no longer authenticate.",
+    "description": "Marks the key revoked; requests using it are refused with 401 `AUTH_INVALID_API_KEY`. The key stays in `GET /api-keys` with `is_revoked: true` and `revoked_at`. Revoking an already revoked key also answers 204.",
+    "auth": "tenant",
+    "scope": "api-keys:delete",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `api_key_id` to revoke."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "owner",
+        "type": "string",
+        "required": false,
+        "description": "Owner of the key. Required with the master key; with an API key it defaults to, and must equal, the key's own owner."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 204,
+      "description": "The key was revoked. No body.",
+      "fields": []
+    },
+    "examples": {
+      "request": {
+        "path": "/api-keys/api_key_01a25d8f-ed67-7211-9524-7c3f0a7a924b",
+        "query": "?owner=docs-c-user",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 204,
+          "body": null
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "API key not found",
+            "error_detail": {
+              "code": "APIKEY_NOT_FOUND",
+              "message": "API key not found",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "owner is required",
+            "error_detail": {
+              "code": "APIKEY_OWNER_REQUIRED",
+              "message": "owner is required",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "APIKEY_OWNER_REQUIRED",
+        "when": "The master key was used without `owner`."
+      },
+      {
+        "status": 404,
+        "code": "APIKEY_NOT_FOUND",
+        "when": "No key with this id exists, or (with the master key) it belongs to a different owner than `owner`."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_CROSS_OWNER_ACCESS",
+        "when": "An API key tried to revoke another owner's key."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key without the `api-keys:delete` scope (or a covering wildcard) called this endpoint."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Revocation takes effect immediately across all server instances."
+      }
+    ],
+    "related": [
+      "list-api-keys",
+      "create-api-key"
+    ]
+  },
+  {
+    "group": "System",
+    "slug": "server-status",
+    "title": "Server status",
+    "method": "GET",
+    "path": "/",
+    "summary": "Check that the Jblink server is running.",
+    "description": "A lightweight liveness check that needs no credentials and touches no dependencies. It answers the JSON string `\"server running...\"`.",
+    "auth": "public",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the JSON string `\"server running...\"` (a string, not an object).",
+      "fields": []
+    },
+    "examples": {
+      "request": {
+        "path": "/",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": "server running..."
+        }
+      ]
+    },
+    "errors": [],
+    "callouts": [
+      {
+        "type": "tip",
+        "text": "Use `GET /health` when you also want to know whether the database is reachable."
+      }
+    ],
+    "related": [
+      "health-check"
+    ]
+  },
+  {
+    "group": "System",
+    "slug": "health-check",
+    "title": "Health check",
+    "method": "GET",
+    "path": "/health",
+    "summary": "Check whether the server can reach its database.",
+    "description": "Public health probe. Answers 200 `{\"status\": \"UP\"}` when the database is reachable and 503 `{\"status\": \"DOWN\"}` when it is not.",
+    "auth": "public",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "The server and its database are up.",
+      "fields": [
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "UP",
+            "DOWN"
+          ],
+          "description": "Database health."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/health",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "status": "UP"
+          }
+        },
+        {
+          "status": 503,
+          "body": {
+            "status": "DOWN"
+          }
+        }
+      ]
+    },
+    "errors": [],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "A 503 here carries `{\"status\": \"DOWN\"}`, not an error envelope."
+      }
+    ],
+    "related": [
+      "server-status"
+    ]
+  },
+  {
+    "group": "System",
+    "slug": "openapi-spec",
+    "title": "OpenAPI specification",
+    "method": "GET",
+    "path": "/v3/api-docs",
+    "summary": "Download the machine-readable OpenAPI 3.1 description of the API.",
+    "description": "Returns the OpenAPI 3.1 document generated from the running server, listing every operation, its request and response schemas and credentials. Use it to generate clients or import the API into tools such as Postman. Public, but switched off on production deployments, where it answers 404.",
+    "auth": "public",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the OpenAPI 3.1 document (JSON).",
+      "fields": [
+        {
+          "name": "openapi",
+          "type": "string",
+          "required": true,
+          "description": "OpenAPI version, `3.1.0`."
+        },
+        {
+          "name": "info",
+          "type": "object",
+          "required": true,
+          "description": "Title, description and version of the API."
+        },
+        {
+          "name": "servers",
+          "type": "array<object>",
+          "required": true,
+          "description": "Base URLs."
+        },
+        {
+          "name": "security",
+          "type": "array<object>",
+          "required": true,
+          "description": "Default credentials: `X-Jblink-Key` or `BearerJWT`."
+        },
+        {
+          "name": "tags",
+          "type": "array<object>",
+          "required": true,
+          "description": "Operation tags; `extension` marks operations that are not part of the Jblink-compatible core."
+        },
+        {
+          "name": "paths",
+          "type": "object",
+          "required": true,
+          "description": "Every operation by path and method."
+        },
+        {
+          "name": "components",
+          "type": "object",
+          "required": true,
+          "description": "Shared `schemas` and `securitySchemes` (`X-Jblink-Key`, `BearerJWT`, `X-Platform-Key`)."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/v3/api-docs",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Jblink ledger API",
+              "description": "Jblink-compatible ledger API (unversioned paths, snake_case JSON, integer amounts as JSON numbers, RFC 3339 UTC timestamps). Operations tagged 'extension' are not part of Jblink's API.",
+              "version": "1"
+            },
+            "servers": [
+              {
+                "url": "http://localhost:5001",
+                "description": "Generated server url"
+              }
+            ],
+            "security": [
+              {
+                "X-Jblink-Key": []
+              },
+              {
+                "BearerJWT": []
+              }
+            ],
+            "tags": [
+              {
+                "name": "extension",
+                "description": "Not part of the Jblink-compatible API"
+              }
+            ],
+            "paths": {
+              "/hooks/{id}": {
+                "get": {
+                  "tags": [
+                    "hooks-controller"
+                  ],
+                  "operationId": "get_2",
+                  "parameters": [
+                    {
+                      "name": "id",
+                      "in": "path",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "$ref": "#/components/schemas/HookResponse"
+                          }
+                        }
+                      }
+                    },
+                    "default": {
+                      "description": "Error (06 §1)",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "$ref": "#/components/schemas/BareErrorResponse"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "components": {
+              "securitySchemes": {
+                "X-Jblink-Key": {
+                  "type": "apiKey",
+                  "description": "API key, or tenant master key mk_<tenant_id>_<secret>",
+                  "name": "X-Jblink-Key",
+                  "in": "header"
+                },
+                "BearerJWT": {
+                  "type": "http",
+                  "description": "JWT; the tenant comes from a claim",
+                  "scheme": "bearer",
+                  "bearerFormat": "JWT"
+                },
+                "X-Platform-Key": {
+                  "type": "apiKey",
+                  "description": "Platform-admin key (07 §1), for /admin/** only",
+                  "name": "X-Platform-Key",
+                  "in": "header"
+                }
+              }
+            }
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "resource not found",
+            "error_detail": {
+              "code": "GEN_NOT_FOUND",
+              "message": "resource not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "GEN_NOT_FOUND",
+        "when": "The document is disabled on this deployment (production)."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "The example response is shortened: the real document lists every path and schema."
+      }
+    ],
+    "related": [
+      "introduction",
+      "authentication"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "create-tenant",
+    "title": "Create a tenant",
+    "method": "POST",
+    "path": "/admin/tenants",
+    "summary": "Create an isolated tenant and receive its master key.",
+    "description": "Creates a tenant with status `ACTIVE`, its general ledger and its hash-chain state, and returns the tenant's master key. The plaintext master key is returned only here (and by key rotation); the tenant sends it as `X-Jblink-Key` and can use it to create scoped API keys.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Display name, up to 255 characters. Leading and trailing spaces are trimmed."
+      },
+      {
+        "name": "master_key",
+        "type": "string",
+        "required": false,
+        "description": "The secret part of the master key to use, 16 to 72 printable ASCII characters without spaces. Generated when omitted (recommended). The full key is always `mk_<tenant_id>_<secret>`."
+      },
+      {
+        "name": "webhook_url",
+        "type": "string",
+        "required": false,
+        "description": "Where the tenant's webhooks are delivered. Must be an `http`/`https` URL of a public host."
+      },
+      {
+        "name": "webhook_secret",
+        "type": "string",
+        "required": false,
+        "description": "Secret used to sign webhooks and hook calls (`X-Jblink-Signature`). Stored encrypted and never returned."
+      },
+      {
+        "name": "webhook_headers",
+        "type": "object",
+        "required": false,
+        "default": "{}",
+        "description": "Extra headers (string to string) sent with every webhook delivery."
+      },
+      {
+        "name": "settings",
+        "type": "object",
+        "required": false,
+        "default": "{}",
+        "description": "Per-tenant settings that override server defaults.",
+        "children": [
+          {
+            "name": "rate_limit",
+            "type": "object",
+            "required": false,
+            "description": "Request rate limit for this tenant, overriding the server default. If only `burst` is set, `rps` = burst / 2; if only `rps` is set, `burst` = 2 x rps.",
+            "children": [
+              {
+                "name": "rps",
+                "type": "number",
+                "required": false,
+                "description": "Tokens refilled per second."
+              },
+              {
+                "name": "burst",
+                "type": "integer",
+                "required": false,
+                "description": "Bucket size: the most requests allowed at once."
+              }
+            ]
+          },
+          {
+            "name": "enable_queued_checks",
+            "type": "boolean",
+            "required": false,
+            "description": "When true, the funds check of a queued transaction also subtracts the source balance's other pending queued debits. Overrides the server default."
+          },
+          {
+            "name": "insufficient_fund_retries",
+            "type": "boolean",
+            "required": false,
+            "description": "When true, queued transactions that fail for insufficient funds are retried instead of rejected at once. Overrides the server default."
+          }
+        ]
+      }
+    ],
+    "response": {
+      "status": 201,
+      "description": "Returns the tenant with its plaintext master key.",
+      "fields": [
+        {
+          "name": "tenant_id",
+          "type": "string",
+          "required": true,
+          "description": "Tenant identifier, prefixed `tnt_`."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Display name."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ACTIVE",
+            "SUSPENDED"
+          ],
+          "description": "Always `ACTIVE` for a new tenant."
+        },
+        {
+          "name": "master_key",
+          "type": "string",
+          "required": true,
+          "description": "The tenant master key, `mk_<tenant_id>_<secret>`. Returned only here."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the tenant was created."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/tenants",
+        "query": "",
+        "body": {
+          "name": "Docs tenant c",
+          "webhook_url": "https://example.com/webhooks/ledger",
+          "webhook_secret": "whsec_<secret>",
+          "webhook_headers": {
+            "X-Env": "docs"
+          },
+          "settings": {
+            "rate_limit": {
+              "rps": 50,
+              "burst": 100
+            }
+          }
+        }
+      },
+      "responses": [
+        {
+          "status": 201,
+          "body": {
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "name": "Docs tenant c",
+            "status": "ACTIVE",
+            "master_key": "mk_tnt_01a25d90-2b50-7912-8626-b64f083d813e_<secret>",
+            "created_at": "2026-12-10T01:27:39.170654Z"
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "name: must not be blank.",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "name: must not be blank.",
+              "details": {
+                "name": "must not be blank"
+              }
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "webhook_url must be an http or https URL of a public host",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "webhook_url must be an http or https URL of a public host",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`name` is blank or longer than 255 characters; `master_key` is not 16-72 printable ASCII characters; `webhook_url` is not a public http(s) URL; or a `webhook_secret` was sent but the server has no encryption key configured."
+      },
+      {
+        "status": 400,
+        "code": "GEN_MALFORMED_REQUEST",
+        "when": "The body is not valid JSON."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "Store the `master_key` securely: it grants full access to the tenant and cannot be shown again. If it is lost, rotate it."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "get-tenant",
+      "rotate-master-key",
+      "create-api-key",
+      "webhooks",
+      "rate-limits"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "list-tenants",
+    "title": "List tenants",
+    "method": "GET",
+    "path": "/admin/tenants",
+    "summary": "List tenants, newest first.",
+    "description": "Returns a page of tenants as a plain JSON array, newest first. Master keys and webhook secrets are never included.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Number of tenants to return, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Number of tenants to skip, 0 or more."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of Tenant objects.",
+      "fields": [
+        {
+          "name": "[]",
+          "type": "array<object>",
+          "required": true,
+          "description": "Tenant objects.",
+          "children": [
+            {
+              "name": "tenant_id",
+              "type": "string",
+              "required": true,
+              "description": "Tenant identifier, prefixed `tnt_`."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true,
+              "description": "Display name."
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "required": true,
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ],
+              "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
+            },
+            {
+              "name": "webhook_url",
+              "type": "string",
+              "required": true,
+              "description": "Where tenant webhooks are delivered; `null` when unset."
+            },
+            {
+              "name": "webhook_secret_set",
+              "type": "boolean",
+              "required": true,
+              "description": "Whether a webhook signing secret is stored. The secret itself is never returned."
+            },
+            {
+              "name": "webhook_headers",
+              "type": "object",
+              "required": true,
+              "description": "Extra headers sent with every webhook (string to string)."
+            },
+            {
+              "name": "settings",
+              "type": "object",
+              "required": true,
+              "description": "Per-tenant settings, as stored."
+            },
+            {
+              "name": "created_at",
+              "type": "string (date-time)",
+              "required": true,
+              "description": "When the tenant was created."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/tenants",
+        "query": "?limit=2&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+              "name": "Docs tenant c",
+              "status": "ACTIVE",
+              "webhook_url": "https://example.com/webhooks/ledger",
+              "webhook_secret_set": true,
+              "webhook_headers": {
+                "X-Env": "docs"
+              },
+              "settings": {
+                "rate_limit": {
+                  "rps": 50,
+                  "burst": 100
+                }
+              },
+              "created_at": "2026-12-10T01:27:39.170654Z"
+            },
+            {
+              "tenant_id": "tnt_01a25903-64d2-77bb-b809-c38f5096e9b5",
+              "name": "Acme 1796789707903",
+              "status": "ACTIVE",
+              "webhook_url": "https://example.com/webhooks/ledger",
+              "webhook_secret_set": true,
+              "webhook_headers": {
+                "X-Env": "local"
+              },
+              "settings": {
+                "rate_limit": {
+                  "rps": 50,
+                  "burst": 100
+                }
+              },
+              "created_at": "2026-12-09T04:15:24.428614Z"
+            }
+          ]
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "limit: must be less than or equal to 100.",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "limit: must be less than or equal to 100.",
+              "details": {
+                "limit": "must be less than or equal to 100"
+              }
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "insufficient permissions",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "insufficient permissions",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is outside 1-100 or `offset` is negative."
+      },
+      {
+        "status": 400,
+        "code": "GEN_BAD_REQUEST",
+        "when": "`limit` or `offset` is not an integer."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "get-tenant",
+      "create-tenant",
+      "pagination"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "get-tenant",
+    "title": "Get a tenant",
+    "method": "GET",
+    "path": "/admin/tenants/{id}",
+    "summary": "Retrieve one tenant's configuration.",
+    "description": "Returns the tenant's status, webhook configuration and settings. The webhook secret is reported only as `webhook_secret_set`.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `tenant_id`."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the Tenant object.",
+      "fields": [
+        {
+          "name": "tenant_id",
+          "type": "string",
+          "required": true,
+          "description": "Tenant identifier, prefixed `tnt_`."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Display name."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ACTIVE",
+            "SUSPENDED"
+          ],
+          "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
+        },
+        {
+          "name": "webhook_url",
+          "type": "string",
+          "required": true,
+          "description": "Where tenant webhooks are delivered; `null` when unset."
+        },
+        {
+          "name": "webhook_secret_set",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether a webhook signing secret is stored. The secret itself is never returned."
+        },
+        {
+          "name": "webhook_headers",
+          "type": "object",
+          "required": true,
+          "description": "Extra headers sent with every webhook (string to string)."
+        },
+        {
+          "name": "settings",
+          "type": "object",
+          "required": true,
+          "description": "Per-tenant settings, as stored."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the tenant was created."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/tenants/tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "name": "Docs tenant c",
+            "status": "ACTIVE",
+            "webhook_url": "https://example.com/webhooks/ledger",
+            "webhook_secret_set": true,
+            "webhook_headers": {
+              "X-Env": "docs"
+            },
+            "settings": {
+              "rate_limit": {
+                "rps": 50,
+                "burst": 100
+              }
+            },
+            "created_at": "2026-12-10T01:27:39.170654Z"
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "tenant not found",
+            "error_detail": {
+              "code": "TENANT_NOT_FOUND",
+              "message": "tenant not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "TENANT_NOT_FOUND",
+        "when": "No tenant has this id."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "update-tenant",
+      "list-tenants"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "update-tenant",
+    "title": "Update a tenant",
+    "method": "PATCH",
+    "path": "/admin/tenants/{id}",
+    "summary": "Suspend or reactivate a tenant, or change its webhook and settings.",
+    "description": "Changes only the fields you send; absent fields stay as they are. Suspending a tenant makes every request with its credentials fail with 403 `TENANT_SUSPENDED` until it is set back to `ACTIVE`.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `tenant_id`."
+      }
+    ],
+    "query_params": [],
+    "body": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "enum": [
+          "ACTIVE",
+          "SUSPENDED"
+        ],
+        "description": "New status."
+      },
+      {
+        "name": "webhook_url",
+        "type": "string",
+        "required": false,
+        "description": "New webhook URL (public http/https host). `\"\"` clears it."
+      },
+      {
+        "name": "webhook_secret",
+        "type": "string",
+        "required": false,
+        "description": "New webhook signing secret. `\"\"` clears it (deliveries are then unsigned)."
+      },
+      {
+        "name": "webhook_headers",
+        "type": "object",
+        "required": false,
+        "description": "Replaces the whole header map (string to string)."
+      },
+      {
+        "name": "settings",
+        "type": "object",
+        "required": false,
+        "description": "Replaces the whole settings object; it is not merged with the current one.",
+        "children": [
+          {
+            "name": "rate_limit",
+            "type": "object",
+            "required": false,
+            "description": "Request rate limit for this tenant, overriding the server default. If only `burst` is set, `rps` = burst / 2; if only `rps` is set, `burst` = 2 x rps.",
+            "children": [
+              {
+                "name": "rps",
+                "type": "number",
+                "required": false,
+                "description": "Tokens refilled per second."
+              },
+              {
+                "name": "burst",
+                "type": "integer",
+                "required": false,
+                "description": "Bucket size: the most requests allowed at once."
+              }
+            ]
+          },
+          {
+            "name": "enable_queued_checks",
+            "type": "boolean",
+            "required": false,
+            "description": "When true, the funds check of a queued transaction also subtracts the source balance's other pending queued debits. Overrides the server default."
+          },
+          {
+            "name": "insufficient_fund_retries",
+            "type": "boolean",
+            "required": false,
+            "description": "When true, queued transactions that fail for insufficient funds are retried instead of rejected at once. Overrides the server default."
+          }
+        ]
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the updated Tenant object.",
+      "fields": [
+        {
+          "name": "tenant_id",
+          "type": "string",
+          "required": true,
+          "description": "Tenant identifier, prefixed `tnt_`."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Display name."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ACTIVE",
+            "SUSPENDED"
+          ],
+          "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
+        },
+        {
+          "name": "webhook_url",
+          "type": "string",
+          "required": true,
+          "description": "Where tenant webhooks are delivered; `null` when unset."
+        },
+        {
+          "name": "webhook_secret_set",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether a webhook signing secret is stored. The secret itself is never returned."
+        },
+        {
+          "name": "webhook_headers",
+          "type": "object",
+          "required": true,
+          "description": "Extra headers sent with every webhook (string to string)."
+        },
+        {
+          "name": "settings",
+          "type": "object",
+          "required": true,
+          "description": "Per-tenant settings, as stored."
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the tenant was created."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/tenants/tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+        "query": "",
+        "body": {
+          "status": "SUSPENDED",
+          "webhook_secret": "",
+          "settings": {
+            "rate_limit": {
+              "rps": 20,
+              "burst": 40
+            },
+            "enable_queued_checks": true
+          }
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "name": "Docs tenant c",
+            "status": "SUSPENDED",
+            "webhook_url": "https://example.com/webhooks/ledger",
+            "webhook_secret_set": false,
+            "webhook_headers": {
+              "X-Env": "docs"
+            },
+            "settings": {
+              "rate_limit": {
+                "rps": 20,
+                "burst": 40
+              },
+              "enable_queued_checks": true
+            },
+            "created_at": "2026-12-10T01:27:39.170654Z"
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "status: must be ACTIVE or SUSPENDED.",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "status: must be ACTIVE or SUSPENDED.",
+              "details": {
+                "status": "must be ACTIVE or SUSPENDED"
+              }
+            }
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "tenant not found",
+            "error_detail": {
+              "code": "TENANT_NOT_FOUND",
+              "message": "tenant not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`status` is not `ACTIVE` or `SUSPENDED`, `webhook_url` is not a public http(s) URL, or a secret was sent but the server has no encryption key configured."
+      },
+      {
+        "status": 404,
+        "code": "TENANT_NOT_FOUND",
+        "when": "No tenant has this id."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "`settings` and `webhook_headers` are replaced as a whole. To change one setting, send the full object with your change."
+      },
+      {
+        "type": "note",
+        "text": "The tenant's name cannot be changed, and its master key is changed only through `POST /admin/tenants/{id}/rotate-master-key`."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "get-tenant",
+      "rotate-master-key",
+      "rate-limits"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "rotate-master-key",
+    "title": "Rotate a tenant master key",
+    "method": "POST",
+    "path": "/admin/tenants/{id}/rotate-master-key",
+    "summary": "Issue a new master key; the old one stops working immediately.",
+    "description": "Generates a new master key for the tenant and returns it. The previous master key is refused (401 `AUTH_INVALID_API_KEY`) from this moment on. API keys created by the tenant are not affected.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The `tenant_id`."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the new master key.",
+      "fields": [
+        {
+          "name": "master_key",
+          "type": "string",
+          "required": true,
+          "description": "The new key, `mk_<tenant_id>_<secret>`. Returned only here."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/tenants/tnt_01a25d90-2b50-7912-8626-b64f083d813e/rotate-master-key",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "master_key": "mk_tnt_01a25d90-2b50-7912-8626-b64f083d813e_<secret>"
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "tenant not found",
+            "error_detail": {
+              "code": "TENANT_NOT_FOUND",
+              "message": "tenant not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "TENANT_NOT_FOUND",
+        "when": "No tenant has this id."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "Rotation is immediate: update every system that uses the old master key before or right after rotating, or its requests will fail."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "create-tenant",
+      "authentication"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "verify-chain",
+    "title": "Verify the transaction hash chain",
+    "method": "GET",
+    "path": "/admin/verify-chain",
+    "summary": "Replay tenants' tamper-evident transaction hash chains and report any break.",
+    "description": "Recomputes each tenant's SHA-256 hash chain over its sealed transactions from the start and reports whether it is intact, and where it first diverges if not. Read-only. Answers 200 whether or not a chain is broken; check `verified`.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [
+      {
+        "name": "tenant",
+        "type": "string",
+        "required": false,
+        "description": "Verify only this tenant. Omitted or blank verifies every tenant."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the verification report.",
+      "fields": [
+        {
+          "name": "verified",
+          "type": "boolean",
+          "required": true,
+          "description": "True when every reported chain is intact."
+        },
+        {
+          "name": "tenants",
+          "type": "array<object>",
+          "required": true,
+          "description": "One entry per tenant verified.",
+          "children": [
+            {
+              "name": "tenant_id",
+              "type": "string",
+              "required": true,
+              "description": "The tenant."
+            },
+            {
+              "name": "verified",
+              "type": "boolean",
+              "required": true,
+              "description": "Whether this tenant's chain is intact."
+            },
+            {
+              "name": "last_seq",
+              "type": "integer",
+              "required": true,
+              "description": "Sequence number of the last sealed transaction (`0` when none is sealed)."
+            },
+            {
+              "name": "head_hash",
+              "type": "string",
+              "required": true,
+              "description": "Hex hash at the head of the chain (64 zeros when empty)."
+            },
+            {
+              "name": "broken_seq",
+              "type": "integer",
+              "required": true,
+              "description": "Sequence number of the first divergence; `null` when intact."
+            },
+            {
+              "name": "broken_transaction_id",
+              "type": "string",
+              "required": true,
+              "description": "Transaction at the first divergence; `null` when intact."
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "required": true,
+              "description": "Why the chain broke there; `null` when intact."
+            }
+          ]
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/verify-chain",
+        "query": "?tenant=tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "verified": true,
+            "tenants": [
+              {
+                "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+                "verified": true,
+                "last_seq": 0,
+                "head_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "broken_seq": null,
+                "broken_transaction_id": null,
+                "reason": null
+              }
+            ]
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "tenant not found",
+            "error_detail": {
+              "code": "TENANT_NOT_FOUND",
+              "message": "tenant not found",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "insufficient permissions",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "insufficient permissions",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "TENANT_NOT_FOUND",
+        "when": "`tenant` names an unknown tenant."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Transactions are sealed into the chain only when hash chaining is enabled on the server, and shortly after they are written. With it disabled every chain is empty: `last_seq` is 0 and `verified` is true."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "core-concepts",
+      "get-transaction"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "backup",
+    "title": "Back up to disk",
+    "method": "GET",
+    "path": "/backup",
+    "summary": "Dump the whole ledger database to the server's backup directory.",
+    "description": "Runs a full logical (plain SQL) dump of the database and writes it under the server's backup directory as `<yyyy-MM-dd>/<database>-<HHmmss>.sql` (UTC). The request waits until the dump has finished. Every attempt is audited. Intended for parity and small deployments; production should rely on managed database point-in-time recovery.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the JSON string `\"backup successful\"`.",
+      "fields": []
+    },
+    "examples": {
+      "request": {
+        "path": "/backup",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": "backup successful"
+        },
+        {
+          "status": 500,
+          "body": {
+            "error": {
+              "code": "ADMIN_BACKUP_FAILED",
+              "message": "error creating backup",
+              "details": null
+            },
+            "error_detail": {
+              "code": "ADMIN_BACKUP_FAILED",
+              "message": "error creating backup",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "insufficient permissions",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "insufficient permissions",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 500,
+        "code": "ADMIN_BACKUP_FAILED",
+        "when": "The dump failed, the directory is not writable, or the dump timed out (1 hour by default)."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "Backup failures use a nested envelope: `error` is an object `{code, message, details}`, not a string. Authentication and permission errors still use the standard envelope."
+      },
+      {
+        "type": "note",
+        "text": "The dump file is written on the server host (owner-only permissions); it is not returned in the response."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "backup-s3",
+      "errors"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "backup-s3",
+    "title": "Back up to S3",
+    "method": "GET",
+    "path": "/backup-s3",
+    "summary": "Stream a full database dump to the configured S3 bucket.",
+    "description": "Runs a full logical (plain SQL) dump of the database and streams it to the configured S3-compatible bucket as a multipart upload, under the key `<prefix><yyyy-MM-dd>/<database>-<HHmmss>.sql` (UTC). The request waits until the upload has finished; any failure aborts the upload. Every attempt is audited.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the JSON string `\"backup successful\"`.",
+      "fields": []
+    },
+    "examples": {
+      "request": {
+        "path": "/backup-s3",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": "backup successful"
+        },
+        {
+          "status": 500,
+          "body": {
+            "error": {
+              "code": "ADMIN_BACKUP_FAILED",
+              "message": "error creating backup",
+              "details": null
+            },
+            "error_detail": {
+              "code": "ADMIN_BACKUP_FAILED",
+              "message": "error creating backup",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 500,
+        "code": "ADMIN_BACKUP_FAILED",
+        "when": "No bucket is configured (S3 backup is off), the dump failed, or the upload failed."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "warning",
+        "text": "Backup failures use a nested envelope: `error` is an object `{code, message, details}`, not a string."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "backup",
+      "errors"
+    ]
+  }
+]

@@ -1,0 +1,5589 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Jblink ledger API",
+  "description": "Jblink-compatible ledger API (unversioned paths, snake_case JSON, integer amounts as JSON numbers, RFC 3339 UTC timestamps). Operations tagged 'extension' are not part of Jblink's API.",
+  "version": "1"
+ },
+ "servers": [
+  {
+   "url": "http://localhost:5001",
+   "description": "Generated server url"
+  }
+ ],
+ "security": [
+  {
+   "X-Jblink-Key": []
+  },
+  {
+   "BearerJWT": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "extension",
+   "description": "Not part of the Jblink-compatible API"
+  }
+ ],
+ "paths": {
+  "/transactions/inflight/{txID}": {
+   "put": {
+    "tags": [
+     "inflight-transaction-controller"
+    ],
+    "operationId": "update",
+    "parameters": [
+     {
+      "name": "txID",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InflightUpdateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "The child transaction; queued:true when queued; or a dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/TransactionResponse"
+          },
+          {
+           "$ref": "#/components/schemas/QueuedInflightResponse"
+          },
+          {
+           "$ref": "#/components/schemas/TransactionPreviewResponse"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reconciliation/matching-rules/{id}": {
+   "put": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "updateRule",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MatchingRuleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MatchingRuleResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "deleteRule",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ledgers/{id}": {
+   "get": {
+    "tags": [
+     "ledger-controller"
+    ],
+    "operationId": "get",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LedgerResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "ledger-controller"
+    ],
+    "operationId": "rename",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateLedgerRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LedgerResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/{id}": {
+   "get": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "get_1",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "update_1",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "delete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/hooks/{id}": {
+   "get": {
+    "tags": [
+     "hooks-controller"
+    ],
+    "operationId": "get_2",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HookResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BareErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "hooks-controller"
+    ],
+    "operationId": "update_2",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HookRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HookResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BareErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "hooks-controller"
+    ],
+    "operationId": "delete_1",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BareErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/{id}/identity": {
+   "put": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "updateIdentity",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateBalanceIdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balance-monitors/{id}": {
+   "get": {
+    "tags": [
+     "balance-monitor-controller"
+    ],
+    "operationId": "get_3",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceMonitorResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "balance-monitor-controller"
+    ],
+    "operationId": "update_3",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {}
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "balance-monitor-controller"
+    ],
+    "operationId": "delete_2",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {}
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/{entityId}/metadata": {
+   "post": {
+    "tags": [
+     "metadata-controller"
+    ],
+    "operationId": "update_4",
+    "parameters": [
+     {
+      "name": "entityId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateMetadataRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {}
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions": {
+   "get": {
+    "tags": [
+     "transaction-query-controller"
+    ],
+    "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "operationId": "list",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TransactionResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "transaction-controller"
+    ],
+    "operationId": "record",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordTransactionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "dry_run preview, or an idempotent replay (Idempotent-Replayed: true)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/TransactionPreviewResponse"
+          },
+          {
+           "$ref": "#/components/schemas/TransactionResponse"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/recover": {
+   "post": {
+    "tags": [
+     "transaction-recovery-controller"
+    ],
+    "operationId": "recover",
+    "parameters": [
+     {
+      "name": "threshold",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecoverResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/inflight/bulk/void": {
+   "post": {
+    "tags": [
+     "bulk-inflight-controller"
+    ],
+    "operationId": "voidAll",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkInflightVoidRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Per-item results, or a dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/BulkInflightResponse"
+          },
+          {
+           "$ref": "#/components/schemas/BulkPreviewResponse"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/inflight/bulk/commit": {
+   "post": {
+    "tags": [
+     "bulk-inflight-controller"
+    ],
+    "operationId": "commit",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkInflightCommitRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Per-item results, or a dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/BulkInflightResponse"
+          },
+          {
+           "$ref": "#/components/schemas/BulkPreviewResponse"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/filter": {
+   "post": {
+    "tags": [
+     "transaction-query-controller"
+    ],
+    "operationId": "filter",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FilterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/bulk": {
+   "post": {
+    "tags": [
+     "bulk-transaction-controller"
+    ],
+    "operationId": "submit",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkTransactionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkPreviewResponse"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Batch recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkTransactionResponse"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "run_async: processing",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkAcceptedResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/search/{collection}": {
+   "post": {
+    "tags": [
+     "search-controller"
+    ],
+    "operationId": "search",
+    "parameters": [
+     {
+      "name": "collection",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Typesense search result (Jblink answers 201)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/search/reindex": {
+   "get": {
+    "tags": [
+     "search-reindex-controller"
+    ],
+    "operationId": "progress",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "search-reindex-controller"
+    ],
+    "operationId": "start",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Reindex started, with its progress",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/refund-transaction/{id}": {
+   "post": {
+    "tags": [
+     "refund-controller"
+    ],
+    "operationId": "refund",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefundTransactionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionPreviewResponse"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "The refund",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reconciliation/upload": {
+   "post": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "uploadNothing",
+    "parameters": [
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "url",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         }
+        }
+       }
+      },
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "url": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UploadUrlRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UploadResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reconciliation/start": {
+   "post": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "start_1",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StartReconciliationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reconciliation/start-instant": {
+   "post": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "startInstant",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InstantReconciliationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reconciliation/matching-rules": {
+   "post": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "createRule",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MatchingRuleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MatchingRuleResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/multi-search": {
+   "post": {
+    "tags": [
+     "search-controller"
+    ],
+    "operationId": "multiSearch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ledgers": {
+   "get": {
+    "tags": [
+     "ledger-controller"
+    ],
+    "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "operationId": "list_1",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LedgerResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "ledger-controller"
+    ],
+    "operationId": "create",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateLedgerRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LedgerResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ledgers/filter": {
+   "post": {
+    "tags": [
+     "ledger-controller"
+    ],
+    "operationId": "filter_1",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FilterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities": {
+   "get": {
+    "tags": [
+     "identity-controller"
+    ],
+    "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "operationId": "list_2",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IdentityResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "create_1",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdentityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/{id}/tokenize": {
+   "post": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "tokenize",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdentityFieldsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/{id}/tokenize/{field}": {
+   "post": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "tokenizeField",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "field",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/{id}/detokenize": {
+   "post": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "detokenize",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdentityFieldsRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/filter": {
+   "post": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "filter_2",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FilterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/hooks": {
+   "get": {
+    "tags": [
+     "hooks-controller"
+    ],
+    "operationId": "list_3",
+    "parameters": [
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/HookResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BareErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "hooks-controller"
+    ],
+    "operationId": "create_2",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HookRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HookResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BareErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances": {
+   "get": {
+    "tags": [
+     "balance-controller"
+    ],
+    "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "operationId": "list_4",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BalanceResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "create_3",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateBalanceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/filter": {
+   "post": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "filter_3",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FilterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances-snapshots": {
+   "post": {
+    "tags": [
+     "balance-history-controller"
+    ],
+    "operationId": "snapshot",
+    "parameters": [
+     {
+      "name": "batch_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balance-monitors": {
+   "get": {
+    "tags": [
+     "balance-monitor-controller"
+    ],
+    "operationId": "list_5",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BalanceMonitorResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "balance-monitor-controller"
+    ],
+    "operationId": "create_4",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateBalanceMonitorRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceMonitorResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api-keys": {
+   "get": {
+    "tags": [
+     "api-key-controller"
+    ],
+    "operationId": "list_6",
+    "parameters": [
+     {
+      "name": "owner",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ApiKeyResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "api-key-controller"
+    ],
+    "operationId": "create_5",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateApiKeyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiKeyResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/tenants": {
+   "get": {
+    "tags": [
+     "admin-tenant-controller",
+     "extension"
+    ],
+    "operationId": "list_7",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "format": "int32",
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "format": "int32",
+       "default": 0,
+       "minimum": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TenantResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "admin-tenant-controller",
+     "extension"
+    ],
+    "operationId": "create_6",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateTenantRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreatedTenantResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/admin/tenants/{id}/rotate-master-key": {
+   "post": {
+    "tags": [
+     "admin-tenant-controller",
+     "extension"
+    ],
+    "operationId": "rotateMasterKey",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MasterKeyResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/accounts": {
+   "get": {
+    "tags": [
+     "account-controller"
+    ],
+    "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
+    "operationId": "list_8",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AccountResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "account-controller"
+    ],
+    "operationId": "create_7",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateAccountRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/accounts/filter": {
+   "post": {
+    "tags": [
+     "account-controller"
+    ],
+    "operationId": "filter_4",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FilterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/tenants/{id}": {
+   "get": {
+    "tags": [
+     "admin-tenant-controller",
+     "extension"
+    ],
+    "operationId": "get_4",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "admin-tenant-controller",
+     "extension"
+    ],
+    "operationId": "update_5",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateTenantRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TenantResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/transactions/{id}": {
+   "get": {
+    "tags": [
+     "transaction-query-controller"
+    ],
+    "operationId": "get_5",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/{id}/lineage": {
+   "get": {
+    "tags": [
+     "lineage-controller"
+    ],
+    "operationId": "transaction",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionLineageResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/reference/{reference}": {
+   "get": {
+    "tags": [
+     "transaction-query-controller"
+    ],
+    "operationId": "getByReference",
+    "parameters": [
+     {
+      "name": "reference",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reconciliation/{id}": {
+   "get": {
+    "tags": [
+     "reconciliation-controller"
+    ],
+    "operationId": "get_6",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReconciliationResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/mocked-account": {
+   "get": {
+    "tags": [
+     "mocked-account-controller"
+    ],
+    "operationId": "mockedAccount",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/{id}/tokenized-fields": {
+   "get": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "tokenizedFields",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/identities/{id}/detokenize/{field}": {
+   "get": {
+    "tags": [
+     "identity-controller"
+    ],
+    "operationId": "detokenizeField",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "field",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "tags": [
+     "root-controller"
+    ],
+    "operationId": "health",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/balances/{id}": {
+   "get": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "get_7",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "name": "include[]",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "name": "with_queued",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/{id}/lineage": {
+   "get": {
+    "tags": [
+     "lineage-controller"
+    ],
+    "operationId": "balance",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceLineageResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/{id}/at": {
+   "get": {
+    "tags": [
+     "balance-history-controller"
+    ],
+    "operationId": "at",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "timestamp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from_source",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceAtTimeResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/indicator/{indicator}/currency/{currency}": {
+   "get": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "getByIndicator",
+    "parameters": [
+     {
+      "name": "indicator",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "currency",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balance-monitors/balances/{balanceId}": {
+   "get": {
+    "tags": [
+     "balance-monitor-controller"
+    ],
+    "operationId": "listByBalance",
+    "parameters": [
+     {
+      "name": "balanceId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BalanceMonitorResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/backup": {
+   "get": {
+    "tags": [
+     "backup-controller"
+    ],
+    "operationId": "backup",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/backup-s3": {
+   "get": {
+    "tags": [
+     "backup-controller"
+    ],
+    "operationId": "backupS3",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/verify-chain": {
+   "get": {
+    "tags": [
+     "admin-chain-controller",
+     "extension"
+    ],
+    "operationId": "verify",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChainVerificationResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/accounts/{id}": {
+   "get": {
+    "tags": [
+     "account-controller"
+    ],
+    "operationId": "get_8",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     {
+      "name": "include[]",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/": {
+   "get": {
+    "tags": [
+     "root-controller"
+    ],
+    "operationId": "root",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api-keys/{id}": {
+   "delete": {
+    "tags": [
+     "api-key-controller"
+    ],
+    "operationId": "revoke",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "owner",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Revoked"
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "InflightUpdateRequest": {
+    "properties": {
+     "status": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "number"
+     },
+     "precise_amount": {
+      "type": "number"
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "DistributionResponse": {
+    "properties": {
+     "identifier": {
+      "type": "string"
+     },
+     "distribution": {
+      "type": "string"
+     },
+     "precise_distribution": {
+      "type": "string"
+     },
+     "transaction_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "distribution",
+     "identifier",
+     "transaction_id"
+    ]
+   },
+   "TransactionResponse": {
+    "properties": {
+     "precise_amount": {
+      "type": "integer"
+     },
+     "amount": {
+      "type": "number"
+     },
+     "amount_string": {
+      "type": "string"
+     },
+     "precision": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "overdraft_limit": {
+      "type": "number"
+     },
+     "transaction_id": {
+      "type": "string"
+     },
+     "parent_transaction": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "destination": {
+      "type": "string"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "hash": {
+      "type": "string"
+     },
+     "allow_overdraft": {
+      "type": "boolean"
+     },
+     "inflight": {
+      "type": "boolean"
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "atomic": {
+      "type": "boolean"
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DistributionResponse"
+      }
+     },
+     "destinations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DistributionResponse"
+      }
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "effective_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "scheduled_for": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "inflight_expiry_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "inflight_commit_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "allow_overdraft",
+     "amount",
+     "atomic",
+     "created_at",
+     "currency",
+     "hash",
+     "inflight",
+     "overdraft_limit",
+     "parent_transaction",
+     "precision",
+     "reference",
+     "skip_queue",
+     "status",
+     "transaction_id"
+    ]
+   },
+   "QueuedInflightResponse": {
+    "properties": {
+     "precise_amount": {
+      "type": "integer"
+     },
+     "amount": {
+      "type": "number"
+     },
+     "amount_string": {
+      "type": "string"
+     },
+     "precision": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "overdraft_limit": {
+      "type": "number"
+     },
+     "transaction_id": {
+      "type": "string"
+     },
+     "parent_transaction": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "destination": {
+      "type": "string"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "hash": {
+      "type": "string"
+     },
+     "allow_overdraft": {
+      "type": "boolean"
+     },
+     "inflight": {
+      "type": "boolean"
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "atomic": {
+      "type": "boolean"
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DistributionResponse"
+      }
+     },
+     "destinations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DistributionResponse"
+      }
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "effective_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "scheduled_for": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "inflight_expiry_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "inflight_commit_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "queued": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "queued"
+    ]
+   },
+   "Balance": {
+    "properties": {
+     "balance_id": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "virtual": {
+      "type": "boolean"
+     },
+     "current_balance": {
+      "type": "integer"
+     },
+     "current_available": {
+      "type": "integer"
+     },
+     "current_credit_balance": {
+      "type": "integer"
+     },
+     "current_debit_balance": {
+      "type": "integer"
+     },
+     "current_inflight_debit_balance": {
+      "type": "integer"
+     },
+     "current_inflight_credit_balance": {
+      "type": "integer"
+     },
+     "resulting_balance": {
+      "type": "integer"
+     },
+     "resulting_available": {
+      "type": "integer"
+     },
+     "resulting_credit_balance": {
+      "type": "integer"
+     },
+     "resulting_debit_balance": {
+      "type": "integer"
+     },
+     "resulting_inflight_debit_balance": {
+      "type": "integer"
+     },
+     "resulting_inflight_credit_balance": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "balance_id",
+     "currency",
+     "current_available",
+     "current_balance",
+     "current_credit_balance",
+     "current_debit_balance",
+     "current_inflight_credit_balance",
+     "current_inflight_debit_balance",
+     "resulting_available",
+     "resulting_balance",
+     "resulting_credit_balance",
+     "resulting_debit_balance",
+     "resulting_inflight_credit_balance",
+     "resulting_inflight_debit_balance",
+     "role",
+     "virtual"
+    ]
+   },
+   "Leg": {
+    "properties": {
+     "identifier": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "precise_amount": {
+      "type": "integer"
+     },
+     "amount": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "amount",
+     "identifier",
+     "precise_amount",
+     "reference",
+     "role"
+    ]
+   },
+   "Rejection": {
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "message",
+     "reason"
+    ]
+   },
+   "TransactionPreviewResponse": {
+    "properties": {
+     "dry_run": {
+      "type": "boolean"
+     },
+     "would_apply": {
+      "type": "boolean"
+     },
+     "rejection": {
+      "$ref": "#/components/schemas/Rejection"
+     },
+     "operation": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "number"
+     },
+     "precise_amount": {
+      "type": "integer"
+     },
+     "precision": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "balances": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Balance"
+      }
+     },
+     "legs": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Leg"
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "amount",
+     "balances",
+     "currency",
+     "dry_run",
+     "legs",
+     "notes",
+     "operation",
+     "precise_amount",
+     "precision",
+     "reference",
+     "rejection",
+     "status",
+     "would_apply"
+    ]
+   },
+   "Criterion": {
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "operator": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     },
+     "pattern": {
+      "type": "string"
+     },
+     "allowable_drift": {
+      "type": "number"
+     }
+    }
+   },
+   "MatchingRuleRequest": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "criteria": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Criterion"
+      }
+     }
+    }
+   },
+   "MatchingRuleResponse": {
+    "properties": {
+     "rule_id": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "criteria": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Criterion"
+      }
+     }
+    },
+    "required": [
+     "created_at",
+     "criteria",
+     "description",
+     "name",
+     "rule_id",
+     "updated_at"
+    ]
+   },
+   "UpdateLedgerRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "LedgerResponse": {
+    "properties": {
+     "ledger_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "created_at",
+     "ledger_id",
+     "meta_data",
+     "name"
+    ]
+   },
+   "IdentityRequest": {
+    "properties": {
+     "identity_type": {
+      "type": "string"
+     },
+     "first_name": {
+      "type": "string"
+     },
+     "last_name": {
+      "type": "string"
+     },
+     "other_names": {
+      "type": "string"
+     },
+     "gender": {
+      "type": "string"
+     },
+     "email_address": {
+      "type": "string"
+     },
+     "phone_number": {
+      "type": "string"
+     },
+     "nationality": {
+      "type": "string"
+     },
+     "organization_name": {
+      "type": "string"
+     },
+     "category": {
+      "type": "string"
+     },
+     "street": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "post_code": {
+      "type": "string"
+     },
+     "city": {
+      "type": "string"
+     },
+     "dob": {
+      "type": "string"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    }
+   },
+   "HookRequest": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "timeout": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "retry_count": {
+      "type": "integer",
+      "format": "int32"
+     }
+    }
+   },
+   "HookResponse": {
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "timeout": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "retry_count": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_run": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_success": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "active",
+     "created_at",
+     "id",
+     "last_run",
+     "last_success",
+     "name",
+     "retry_count",
+     "timeout",
+     "type",
+     "url"
+    ]
+   },
+   "UpdateBalanceIdentityRequest": {
+    "properties": {
+     "identity_id": {
+      "type": "string"
+     }
+    }
+   },
+   "UpdateMetadataRequest": {
+    "properties": {
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "meta_data"
+    ]
+   },
+   "DistributionRequest": {
+    "properties": {
+     "identifier": {
+      "type": "string"
+     },
+     "distribution": {
+      "type": "string"
+     },
+     "precise_distribution": {
+      "type": "string"
+     }
+    }
+   },
+   "RecordTransactionRequest": {
+    "properties": {
+     "amount": {
+      "type": "number"
+     },
+     "precise_amount": {
+      "type": "number"
+     },
+     "precision": {
+      "type": "number"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "destination": {
+      "type": "string"
+     },
+     "allow_overdraft": {
+      "type": "boolean"
+     },
+     "overdraft_limit": {
+      "type": "number"
+     },
+     "inflight": {
+      "type": "boolean"
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "atomic": {
+      "type": "boolean"
+     },
+     "effective_date": {
+      "type": "string"
+     },
+     "scheduled_for": {
+      "type": "string"
+     },
+     "inflight_expiry_date": {
+      "type": "string"
+     },
+     "inflight_commit_date": {
+      "type": "string"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DistributionRequest"
+      },
+      "maxItems": 100,
+      "minItems": 0
+     },
+     "destinations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DistributionRequest"
+      },
+      "maxItems": 100,
+      "minItems": 0
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "RecoverResponse": {
+    "properties": {
+     "recovered": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "threshold": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "recovered",
+     "threshold"
+    ]
+   },
+   "BulkInflightVoidRequest": {
+    "properties": {
+     "transaction_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "BulkInflightResponse": {
+    "properties": {
+     "succeeded": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "failed": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "results": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Result"
+      }
+     }
+    },
+    "required": [
+     "failed",
+     "results",
+     "succeeded"
+    ]
+   },
+   "Result": {
+    "properties": {
+     "transaction_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "transaction_id"
+    ]
+   },
+   "BulkPreviewResponse": {
+    "properties": {
+     "dry_run": {
+      "type": "boolean"
+     },
+     "would_apply": {
+      "type": "boolean"
+     },
+     "cumulative": {
+      "type": "boolean"
+     },
+     "atomic": {
+      "type": "boolean"
+     },
+     "results": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TransactionPreviewResponse"
+      }
+     },
+     "balances": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Balance"
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "atomic",
+     "balances",
+     "cumulative",
+     "dry_run",
+     "notes",
+     "results",
+     "would_apply"
+    ]
+   },
+   "BulkInflightCommitRequest": {
+    "properties": {
+     "transactions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Item"
+      }
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Item": {
+    "properties": {
+     "transaction_id": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "number"
+     },
+     "precise_amount": {
+      "type": "number"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Filter": {
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "operator": {
+      "type": "string"
+     },
+     "value": {
+      "type": "object"
+     },
+     "values": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     }
+    }
+   },
+   "FilterRequest": {
+    "properties": {
+     "filters": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Filter"
+      }
+     },
+     "logical_operator": {
+      "type": "string"
+     },
+     "limit": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "offset": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "sort_by": {
+      "type": "string"
+     },
+     "sort_order": {
+      "type": "string"
+     },
+     "include_count": {
+      "type": "boolean"
+     }
+    }
+   },
+   "BulkTransactionRequest": {
+    "properties": {
+     "transactions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RecordTransactionRequest"
+      }
+     },
+     "inflight": {
+      "type": "boolean"
+     },
+     "atomic": {
+      "type": "boolean"
+     },
+     "run_async": {
+      "type": "boolean"
+     },
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "BulkTransactionResponse": {
+    "properties": {
+     "batch_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "transaction_count": {
+      "type": "integer",
+      "format": "int32"
+     }
+    },
+    "required": [
+     "batch_id",
+     "status",
+     "transaction_count"
+    ]
+   },
+   "BulkAcceptedResponse": {
+    "properties": {
+     "message": {
+      "type": "string"
+     },
+     "batch_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "batch_id",
+     "message",
+     "status"
+    ]
+   },
+   "RefundTransactionRequest": {
+    "properties": {
+     "skip_queue": {
+      "type": "boolean"
+     },
+     "description": {
+      "type": "string"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "UploadResponse": {
+    "properties": {
+     "upload_id": {
+      "type": "string"
+     },
+     "record_count": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "source": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "record_count",
+     "source",
+     "upload_id"
+    ]
+   },
+   "UploadUrlRequest": {
+    "properties": {
+     "url": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   "StartReconciliationRequest": {
+    "properties": {
+     "upload_id": {
+      "type": "string"
+     },
+     "strategy": {
+      "type": "string"
+     },
+     "matching_rule_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "grouping_criteria": {
+      "type": "string"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "ExternalTransaction": {
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "number"
+     },
+     "reference": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   "InstantReconciliationRequest": {
+    "properties": {
+     "external_transactions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ExternalTransaction"
+      }
+     },
+     "strategy": {
+      "type": "string"
+     },
+     "matching_rule_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "grouping_criteria": {
+      "type": "string"
+     },
+     "dry_run": {
+      "type": "boolean"
+     }
+    }
+   },
+   "CreateLedgerRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "IdentityResponse": {
+    "properties": {
+     "identity_id": {
+      "type": "string"
+     },
+     "identity_type": {
+      "type": "string"
+     },
+     "organization_name": {
+      "type": "string"
+     },
+     "category": {
+      "type": "string"
+     },
+     "first_name": {
+      "type": "string"
+     },
+     "last_name": {
+      "type": "string"
+     },
+     "other_names": {
+      "type": "string"
+     },
+     "gender": {
+      "type": "string"
+     },
+     "email_address": {
+      "type": "string"
+     },
+     "phone_number": {
+      "type": "string"
+     },
+     "nationality": {
+      "type": "string"
+     },
+     "street": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "post_code": {
+      "type": "string"
+     },
+     "city": {
+      "type": "string"
+     },
+     "dob": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "category",
+     "city",
+     "country",
+     "created_at",
+     "dob",
+     "email_address",
+     "first_name",
+     "gender",
+     "identity_id",
+     "identity_type",
+     "last_name",
+     "meta_data",
+     "nationality",
+     "organization_name",
+     "other_names",
+     "phone_number",
+     "post_code",
+     "state",
+     "street"
+    ]
+   },
+   "IdentityFieldsRequest": {
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "CreateBalanceRequest": {
+    "properties": {
+     "ledger_id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "currency": {
+      "type": "string",
+      "minLength": 1
+     },
+     "identity_id": {
+      "type": "string"
+     },
+     "precision": {
+      "type": "number"
+     },
+     "indicator": {
+      "type": "string"
+     },
+     "track_fund_lineage": {
+      "type": "boolean"
+     },
+     "allocation_strategy": {
+      "type": "string"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "currency",
+     "ledger_id"
+    ]
+   },
+   "BalanceResponse": {
+    "properties": {
+     "balance": {
+      "type": "integer"
+     },
+     "version": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "inflight_balance": {
+      "type": "integer"
+     },
+     "credit_balance": {
+      "type": "integer"
+     },
+     "inflight_credit_balance": {
+      "type": "integer"
+     },
+     "debit_balance": {
+      "type": "integer"
+     },
+     "inflight_debit_balance": {
+      "type": "integer"
+     },
+     "queued_debit_balance": {
+      "type": "integer"
+     },
+     "queued_credit_balance": {
+      "type": "integer"
+     },
+     "ledger_id": {
+      "type": "string"
+     },
+     "identity_id": {
+      "type": "string"
+     },
+     "balance_id": {
+      "type": "string"
+     },
+     "indicator": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "precision": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "ledger": {
+      "$ref": "#/components/schemas/LedgerResponse"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "inflight_expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "track_fund_lineage": {
+      "type": "boolean"
+     },
+     "allocation_strategy": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "balance",
+     "balance_id",
+     "created_at",
+     "credit_balance",
+     "currency",
+     "debit_balance",
+     "identity_id",
+     "inflight_balance",
+     "inflight_credit_balance",
+     "inflight_debit_balance",
+     "inflight_expires_at",
+     "ledger_id",
+     "meta_data",
+     "track_fund_lineage",
+     "version"
+    ]
+   },
+   "Condition": {
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "operator": {
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     },
+     "precision": {
+      "type": "number"
+     }
+    }
+   },
+   "CreateBalanceMonitorRequest": {
+    "properties": {
+     "balance_id": {
+      "type": "string"
+     },
+     "condition": {
+      "$ref": "#/components/schemas/Condition"
+     },
+     "call_back_url": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "trigger": {
+      "type": "string"
+     }
+    }
+   },
+   "BalanceMonitorResponse": {
+    "properties": {
+     "monitor_id": {
+      "type": "string"
+     },
+     "balance_id": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "condition": {
+      "$ref": "#/components/schemas/Condition"
+     },
+     "trigger": {
+      "type": "string"
+     },
+     "condition_state": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "balance_id",
+     "condition",
+     "created_at",
+     "monitor_id",
+     "trigger"
+    ]
+   },
+   "CreateApiKeyRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 0
+     },
+     "scopes": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     },
+     "owner": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 0
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "expires_at",
+     "name",
+     "scopes"
+    ]
+   },
+   "ApiKeyResponse": {
+    "properties": {
+     "api_key_id": {
+      "type": "string"
+     },
+     "key": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "owner_id": {
+      "type": "string"
+     },
+     "scopes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_used_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "is_revoked": {
+      "type": "boolean"
+     },
+     "revoked_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "api_key_id",
+     "created_at",
+     "expires_at",
+     "is_revoked",
+     "last_used_at",
+     "name",
+     "owner_id",
+     "scopes"
+    ]
+   },
+   "CreateTenantRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 0
+     },
+     "master_key": {
+      "type": "string"
+     },
+     "webhook_url": {
+      "type": "string"
+     },
+     "webhook_secret": {
+      "type": "string"
+     },
+     "webhook_headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "settings": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "CreatedTenantResponse": {
+    "properties": {
+     "tenant_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "master_key": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "created_at",
+     "master_key",
+     "name",
+     "status",
+     "tenant_id"
+    ]
+   },
+   "MasterKeyResponse": {
+    "properties": {
+     "master_key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "master_key"
+    ]
+   },
+   "CreateAccountRequest": {
+    "properties": {
+     "bank_name": {
+      "type": "string"
+     },
+     "number": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "identity_id": {
+      "type": "string"
+     },
+     "ledger_id": {
+      "type": "string"
+     },
+     "balance_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    }
+   },
+   "AccountResponse": {
+    "properties": {
+     "account_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "number": {
+      "type": "string"
+     },
+     "bank_name": {
+      "type": "string"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "balance_id": {
+      "type": "string"
+     },
+     "identity_id": {
+      "type": "string"
+     },
+     "ledger_id": {
+      "type": "string"
+     },
+     "ledger": {
+      "$ref": "#/components/schemas/LedgerResponse"
+     },
+     "balance": {
+      "$ref": "#/components/schemas/BalanceResponse"
+     },
+     "identity": {
+      "$ref": "#/components/schemas/IdentityResponse"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "meta_data": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "account_id",
+     "balance",
+     "balance_id",
+     "bank_name",
+     "created_at",
+     "currency",
+     "identity",
+     "identity_id",
+     "ledger",
+     "ledger_id",
+     "meta_data",
+     "name",
+     "number"
+    ]
+   },
+   "UpdateTenantRequest": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "pattern": "ACTIVE|SUSPENDED"
+     },
+     "webhook_url": {
+      "type": "string"
+     },
+     "webhook_secret": {
+      "type": "string"
+     },
+     "webhook_headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "settings": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    }
+   },
+   "TenantResponse": {
+    "properties": {
+     "tenant_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "webhook_url": {
+      "type": "string"
+     },
+     "webhook_secret_set": {
+      "type": "boolean"
+     },
+     "webhook_headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "settings": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "settings",
+     "status",
+     "tenant_id",
+     "webhook_headers",
+     "webhook_secret_set",
+     "webhook_url"
+    ]
+   },
+   "TransactionLineageResponse": {
+    "properties": {
+     "transaction_id": {
+      "type": "string"
+     },
+     "fund_allocation": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": {}
+      }
+     },
+     "shadow_transactions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TransactionResponse"
+      }
+     }
+    },
+    "required": [
+     "shadow_transactions",
+     "transaction_id"
+    ]
+   },
+   "ReconciliationResponse": {
+    "properties": {
+     "reconciliation_id": {
+      "type": "string"
+     },
+     "upload_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "matched_transactions": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "unmatched_transactions": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "is_dry_run": {
+      "type": "boolean"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "completed_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "completed_at",
+     "is_dry_run",
+     "matched_transactions",
+     "reconciliation_id",
+     "started_at",
+     "status",
+     "unmatched_transactions",
+     "upload_id"
+    ]
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ]
+   },
+   "BalanceLineageResponse": {
+    "properties": {
+     "balance_id": {
+      "type": "string"
+     },
+     "total_with_lineage": {
+      "type": "integer"
+     },
+     "aggregate_balance_id": {
+      "type": "string"
+     },
+     "providers": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Provider"
+      }
+     }
+    },
+    "required": [
+     "aggregate_balance_id",
+     "balance_id",
+     "providers",
+     "total_with_lineage"
+    ]
+   },
+   "Provider": {
+    "properties": {
+     "provider": {
+      "type": "string"
+     },
+     "amount": {
+      "type": "integer"
+     },
+     "available": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     },
+     "shadow_balance_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "amount",
+     "available",
+     "provider",
+     "shadow_balance_id",
+     "spent"
+    ]
+   },
+   "Amounts": {
+    "properties": {
+     "balance": {
+      "type": "integer"
+     },
+     "debit_balance": {
+      "type": "integer"
+     },
+     "credit_balance": {
+      "type": "integer"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "balance_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "balance",
+     "balance_id",
+     "credit_balance",
+     "currency",
+     "debit_balance"
+    ]
+   },
+   "BalanceAtTimeResponse": {
+    "properties": {
+     "balance": {
+      "$ref": "#/components/schemas/Amounts"
+     },
+     "timestamp": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "from_source": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "balance",
+     "from_source",
+     "timestamp"
+    ]
+   },
+   "ChainVerificationResponse": {
+    "properties": {
+     "verified": {
+      "type": "boolean"
+     },
+     "tenants": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TenantChain"
+      }
+     }
+    },
+    "required": [
+     "tenants",
+     "verified"
+    ]
+   },
+   "TenantChain": {
+    "properties": {
+     "tenant_id": {
+      "type": "string"
+     },
+     "verified": {
+      "type": "boolean"
+     },
+     "last_seq": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "head_hash": {
+      "type": "string"
+     },
+     "broken_seq": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "broken_transaction_id": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "broken_seq",
+     "broken_transaction_id",
+     "head_hash",
+     "last_seq",
+     "reason",
+     "tenant_id",
+     "verified"
+    ]
+   },
+   "ErrorDetail": {
+    "type": "object",
+    "description": "Machine-readable error (06 §3 code, human message, optional details)",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "details": {
+      "description": "null, or code-specific details"
+     }
+    },
+    "required": [
+     "code",
+     "details",
+     "message"
+    ]
+   },
+   "ErrorResponse": {
+    "type": "object",
+    "description": "06 §1 error envelope: 'error' (or the legacy 'errors') plus 'error_detail'",
+    "properties": {
+     "error": {
+      "type": "string",
+      "description": "Human-readable message"
+     },
+     "errors": {
+      "description": "Legacy validation key (transaction, ledger, balance and account requests): the list or map of validation messages, sent instead of 'error'",
+      "oneOf": [
+       {
+        "type": "array",
+        "items": {}
+       },
+       {
+        "type": "object"
+       }
+      ]
+     },
+     "error_detail": {
+      "$ref": "#/components/schemas/ErrorDetail"
+     }
+    },
+    "required": [
+     "error_detail"
+    ]
+   },
+   "BareErrorResponse": {
+    "type": "object",
+    "description": "06 §1 bare error form of the hook endpoints",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "details": {},
+     "error_detail": {
+      "$ref": "#/components/schemas/ErrorDetail"
+     }
+    },
+    "required": [
+     "code",
+     "details",
+     "error_detail",
+     "message"
+    ]
+   }
+  },
+  "securitySchemes": {
+   "X-Jblink-Key": {
+    "type": "apiKey",
+    "description": "API key, or tenant master key mk_<tenant_id>_<secret>",
+    "name": "X-Jblink-Key",
+    "in": "header"
+   },
+   "BearerJWT": {
+    "type": "http",
+    "description": "JWT; the tenant comes from a claim",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   },
+   "X-Platform-Key": {
+    "type": "apiKey",
+    "description": "Platform-admin key (07 §1), for /admin/** only",
+    "name": "X-Platform-Key",
+    "in": "header"
+   }
+  }
+ }
+}

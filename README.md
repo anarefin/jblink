@@ -33,6 +33,7 @@ What starts (`docker-compose.yaml`):
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
 | `minio` | S3-compatible object store. `GET /backup-s3` (platform admin) streams `pg_dump` output to bucket `ledger-backups`, created on first use; `GET /backup` writes to the `ledger-backups` volume. Console on :9001 |
 | `typesense` | Search, only under the `search` profile |
+| `frontend` | Test console UI on :3001, only under the `ui` profile (see below) |
 | `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. With `LEDGER_MIGRATE_ON_STARTUP=true` it applies the Flyway migrations as `ledger_owner` at start-up, then serves as `ledger_app` |
 
 Check it:
@@ -41,6 +42,35 @@ Check it:
 curl localhost:5001/          # "server running..."
 curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the database is unreachable
 ```
+
+### Test console UI (frontend/)
+
+A Next.js 16 web console for exploring and testing every endpoint without prior ledger knowledge:
+guided "Getting started" checklist, step-by-step tutorials, one page per feature with friendly forms,
+a one-click **Seed demo data**, and all 213 happy/unhappy scenarios from the Postman collection
+runnable in the browser with pass/fail and plain-English error explanations.
+
+```sh
+docker compose --profile ui up -d --build   # backend + console → http://localhost:3001
+docker compose up -d                        # backend only (unchanged)
+```
+
+Local development against a running backend (Node 20.9+):
+
+```sh
+cd frontend
+cp .env.example .env.local   # docker-compose defaults; adjust if you changed the keys
+npm install
+npm run dev -- -p 3001       # http://localhost:3001
+npm run gen                  # regenerate scenarios from docs/postman + endpoints from openapi/
+npm run gen:openapi          # refresh the OpenAPI snapshot from a running backend
+npm run e2e                  # Playwright smoke test: seed + run every scenario (stack must be up)
+```
+
+The browser never talks to the backend directly (CORS is off there): it calls the console's
+`/api/jblink/**` proxy, which attaches the real `X-Jblink-Key` / `X-Platform-Key` from server-side
+environment variables (`JBLINK_API_URL`, `JBLINK_PLATFORM_KEY`, `JBLINK_DEFAULT_SECRET`,
+`JBLINK_METRICS_TOKEN`). Port 3000 is left to Grafana.
 
 ### Observability (09 §2, §5)
 

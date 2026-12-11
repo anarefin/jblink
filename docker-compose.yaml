@@ -3,6 +3,9 @@
 # migrations itself at start-up (LEDGER_MIGRATE_ON_STARTUP). Typesense is available with
 # `--profile search`.
 #
+# Test console UI (frontend/, Next.js): `docker compose --profile ui up -d --build`, then open
+# http://localhost:3001. Plain `docker compose up` stays backend-only.
+#
 # Observability (09 §2, §5):
 #   --profile tracing     Jaeger (OTLP on :4318, UI on http://localhost:16686). Set
 #                         JBLINK_ENABLE_OBSERVABILITY=true so the app exports its spans to it.
@@ -124,6 +127,24 @@ services:
       redis:
         condition: service_healthy
       minio:
+        condition: service_started
+
+  # --- test console UI (opt-in): docker compose --profile ui up -d --build ---
+  frontend:
+    build: ./frontend
+    image: jblink/console:local
+    profiles: ["ui"]
+    environment:
+      JBLINK_API_URL: http://ledger:5001
+      JBLINK_PUBLIC_API_URL: ${JBLINK_PUBLIC_API_URL:-http://localhost:5001}
+      # Must match the ledger service values above (same laptop-only defaults).
+      JBLINK_PLATFORM_KEY: ${LEDGER_SECURITY_PLATFORM_ADMIN_KEY:-ledger_platform_dev_key}
+      JBLINK_DEFAULT_SECRET: ${JBLINK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
+      JBLINK_METRICS_TOKEN: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+    ports:
+      - "127.0.0.1:3001:3001"   # loopback only: the console holds admin keys
+    depends_on:
+      ledger:
         condition: service_started
 
   # --- observability (09 §5) ---
