@@ -60,6 +60,10 @@ class JblinkEnvironmentSizingMappingTest {
         + " ledger.transaction.hashchain.verify-interval, 1800000ms",
     "JBLINK_TRANSACTION_HASHCHAIN_VERIFY_INTERVAL, 0, ledger.transaction.hashchain.verify-interval,"
         + " 0ms",
+    // Jledger 12 (D-112.1): the self-reconciliation schedule, e.g. every minute for demos.
+    "JBLINK_SELF_RECON_CRON, ' 0 * * * * * ', ledger.self-recon.cron, '0 * * * * *'",
+    "JBLINK_SELF_RECON_ENABLED, false, ledger.self-recon.enabled, false",
+    "JBLINK_SELF_RECON_TICK, 5s, ledger.self-recon.tick, 5000ms",
   })
   void mapsEachVariableOntoItsSpringProperty(
       String variable, String value, String property, String expected) {

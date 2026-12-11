@@ -3264,6 +3264,204 @@
   },
   {
     "group": "Platform administration",
+    "slug": "run-self-recon",
+    "title": "Run the self-reconciliation now",
+    "method": "POST",
+    "path": "/admin/self-recon/run",
+    "summary": "Recompute every balance of a tenant from its transactions and report any drift from the stored amounts.",
+    "description": "The ledger runs this check by itself every day (by default at 00:30 in each tenant's timezone, cron `ledger.self-recon.cron`, env `JBLINK_SELF_RECON_CRON`). This endpoint runs it now. For each balance (a hot balance counts as its row plus its shards) it recomputes `credit_balance` and `debit_balance` from APPLIED transactions and the inflight amounts from INFLIGHT holds minus their commits and voids, then compares them, and `balance` and `inflight_balance`, with what is stored. A clean run writes a `ledger.self_recon.completed` event to `GET /events`; a run with drift writes `ledger.self_recon.drift` listing the drifting balances and raises the metric `ledger.self_recon.drift`. Answers 200 either way; check `clean`.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [
+      {
+        "name": "tenant",
+        "type": "string",
+        "required": false,
+        "description": "The tenant to check. Required with the platform key. With a tenant master key it may be omitted (the key's own tenant is used) and must otherwise name that tenant."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the run's result.",
+      "fields": [
+        {
+          "name": "run_id",
+          "type": "string",
+          "required": true,
+          "description": "Id of this run (`sr_…`); the matching event carries it too."
+        },
+        {
+          "name": "tenant_id",
+          "type": "string",
+          "required": true,
+          "description": "The tenant checked."
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "required": true,
+          "description": "`manual` here; `scheduled` for the daily job's runs (seen in events)."
+        },
+        {
+          "name": "scheduled_for",
+          "type": "string",
+          "required": true,
+          "description": "The schedule fire a scheduled run answers; `null` for a manual run."
+        },
+        {
+          "name": "started_at",
+          "type": "string",
+          "required": true,
+          "description": "When the run started (RFC 3339, UTC)."
+        },
+        {
+          "name": "finished_at",
+          "type": "string",
+          "required": true,
+          "description": "When the run finished (RFC 3339, UTC)."
+        },
+        {
+          "name": "clean",
+          "type": "boolean",
+          "required": true,
+          "description": "`true` when every balance matches its transactions."
+        },
+        {
+          "name": "balances_checked",
+          "type": "integer",
+          "required": true,
+          "description": "How many balances were compared."
+        },
+        {
+          "name": "drifting_balances",
+          "type": "integer",
+          "required": true,
+          "description": "How many balances drifted."
+        },
+        {
+          "name": "drifts",
+          "type": "array",
+          "required": true,
+          "description": "One entry per drifting balance: `balance_id` and `fields`, a map from each drifting column (`balance`, `credit_balance`, `debit_balance`, `inflight_balance`, `inflight_credit_balance`, `inflight_debit_balance`) to `{stored, recomputed}`, minor units as decimal strings."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/self-recon/run",
+        "query": "?tenant=tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "run_id": "sr_6b0f7c1e-3f55-4b8e-9d0e-2f4d1c9a7e21",
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "trigger": "manual",
+            "scheduled_for": null,
+            "started_at": "2026-12-11T06:00:00.120Z",
+            "finished_at": "2026-12-11T06:00:00.184Z",
+            "clean": true,
+            "balances_checked": 42,
+            "drifting_balances": 0,
+            "drifts": []
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "run_id": "sr_0c3d9a4b-8a71-4c3e-a1f2-5e6b7c8d9e10",
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "trigger": "manual",
+            "scheduled_for": null,
+            "started_at": "2026-12-11T06:05:00.120Z",
+            "finished_at": "2026-12-11T06:05:00.190Z",
+            "clean": false,
+            "balances_checked": 42,
+            "drifting_balances": 1,
+            "drifts": [
+              {
+                "balance_id": "bln_0f6a3c1d-7e2b-4c59-9a18-3d4e5f607182",
+                "fields": {
+                  "balance": {
+                    "stored": "1255",
+                    "recomputed": "1250"
+                  },
+                  "credit_balance": {
+                    "stored": "1255",
+                    "recomputed": "1250"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "tenant is required for the platform admin",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "tenant is required for the platform admin",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "insufficient permissions",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "insufficient permissions",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "The platform key was sent without `tenant`."
+      },
+      {
+        "status": 404,
+        "code": "TENANT_NOT_FOUND",
+        "when": "`tenant` names an unknown tenant (platform key)."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No credential was sent."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "An API key was sent (whatever its scopes), or a master key named another tenant in `tenant`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Unlike the other platform-administration endpoints, this one also accepts a tenant's master key (or a JWT with the `tenant_admin` role), which checks its own tenant. API keys get 403."
+      },
+      {
+        "type": "note",
+        "text": "For demos, set `JBLINK_SELF_RECON_CRON=\"0 * * * * *\"` (every minute) on the workers and watch `GET /events?type=ledger.self_recon.completed`."
+      }
+    ],
+    "related": [
+      "verify-chain",
+      "list-events"
+    ]
+  },
+  {
+    "group": "Platform administration",
     "slug": "start-export",
     "title": "Export transactions and snapshots to CSV",
     "method": "POST",

@@ -24,6 +24,12 @@ public final class LedgerEventNames {
   /** Jledger 17: an EOD run whose integrity check failed. */
   public static final String EOD_INTEGRITY_FAILED = "ledger.eod.integrity_failed";
 
+  /** Jledger 12 (D-112.1): a self-reconciliation run found balances that drifted. */
+  public static final String SELF_RECON_DRIFT = "ledger.self_recon.drift";
+
+  /** Jledger 12 (D-112.1): a self-reconciliation run found every balance matching. */
+  public static final String SELF_RECON_COMPLETED = "ledger.self_recon.completed";
+
   private LedgerEventNames() {}
 
   /** {@code transaction.<status>}, or {@code transaction.unknown} without a status. */

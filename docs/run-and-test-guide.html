@@ -128,12 +128,10 @@
 <a href="#api-06">Transaction queries</a>
 <a href="#api-07">Inflight (holds)</a>
 <a href="#api-08">Bulk, refunds</a>
-<a href="#api-09">Fund lineage</a>
 <a href="#api-10">Balance history &amp; snapshots</a>
 <a href="#api-11">Balance monitors</a>
 <a href="#api-13">Metadata</a>
 <a href="#api-14">API keys &amp; scopes</a>
-<a href="#api-15">Hooks</a>
 <a href="#api-16">Reconciliation</a>
 <a href="#api-18">Platform admin</a>
 <a href="#api-19">Cleanup (deletes)</a>
@@ -149,8 +147,8 @@
   <p>A step-by-step guide to starting the Java/Spring Boot ledger on your laptop (fully in Docker, or with a local JDK), seeding it
   with realistic data from the bundled Postman collection, and calling each endpoint by hand.</p>
   <div class="stats">
-    <div class="stat"><b>245</b>requests in the collection (100 negative)</div>
-    <div class="stat"><b>20</b>API areas</div>
+    <div class="stat"><b>208</b>requests in the collection (89 negative)</div>
+    <div class="stat"><b>17</b>API areas</div>
     <div class="stat"><b>port 5001</b></div>
     <div class="stat">Verified with Newman against a fresh <code>docker compose up</code></div>
   </div>
@@ -165,7 +163,7 @@ Paths have no version prefix, for example <code>/ledgers</code>.</p>
   <tr><td><code>ledger</code></td><td>5001 (all interfaces)</td><td>API plus workers (<code>SPRING_PROFILES_ACTIVE=api,worker</code>); applies the Flyway migrations at start-up</td></tr>
   <tr><td><code>postgres</code></td><td>127.0.0.1:5432</td><td>PostgreSQL 18.7, database <code>ledger</code></td></tr>
   <tr><td><code>redis</code></td><td>127.0.0.1:6379</td><td>Redis 8.12 with AOF, for queues and rate limits</td></tr>
-  <tr><td><code>minio</code></td><td>127.0.0.1:9000 / 9001</td><td>S3-compatible store for <code>GET /backup-s3</code> (console on 9001)</td></tr>
+  <tr><td><code>minio</code></td><td>127.0.0.1:9000 / 9001</td><td>S3-compatible store kept for the planned bulk export; the backup API is removed (D-102.1). Console on 9001</td></tr>
   <tr><td>Jaeger / Prometheus / Grafana</td><td>16686 / 9090 / 3000</td><td>Profiles <code>tracing</code> and <code>monitoring</code></td></tr>
 </table></div>
 <p>Source layout: <code>ledger-app</code> (boot, config), <code>ledger-web</code> (controllers, DTOs), <code>ledger-service</code> (domain),
@@ -204,6 +202,12 @@ docker compose --profile monitoring up -d
 
 # metrics scrape
 curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics</code></pre></li>
+  <li><strong>Events on Kafka (optional, <code>cdc</code> profile)</strong>: Debezium streams every event-log row to the Kafka topic <code>jblink.events</code> (key = tenant ID, header <code>id</code> = <code>event_id</code>). The topic holds every tenant's events, so consumers filter on <code>tenant_id</code> and dedupe on <code>event_id</code>. Details in <code>docs/cdc.md</code>.
+<pre><code>docker compose --profile cdc up -d --build
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 --topic jblink.events --from-beginning \
+  --property print.key=true --property print.headers=true
+docker compose --profile cdc down -v   # stop and delete its data</code></pre></li>
   <li><strong>Stop or reset</strong>:
 <pre><code>docker compose down       # keep data
 docker compose down -v    # delete volumes (fresh DB, new default tenant id)</code></pre></li>
@@ -236,11 +240,6 @@ export LEDGER_SECURITY_PLATFORM_ADMIN_KEY=ledger_platform_dev_key
 export JBLINK_SERVER_SECRET_KEY=ledger_default_tenant_dev_key
 export JBLINK_METRICS_BEARER_TOKEN=ledger_metrics_dev_token
 
-# optional extras
-export JBLINK_BACKUP_DIR=$PWD/build/backups                 # GET /backup (needs pg_dump 18 on PATH)
-export JBLINK_S3_ENDPOINT=http://localhost:9000 JBLINK_S3_BUCKET_NAME=ledger-backups JBLINK_S3_REGION=us-east-1 \
-       JBLINK_AWS_ACCESS_KEY_ID=ledger JBLINK_AWS_SECRET_ACCESS_KEY=ledger_minio_dev LEDGER_BACKUP_S3_CREATE_BUCKET=true
-
 java -jar ledger-app/build/libs/ledger.jar
 # or, with the same environment:
 ./gradlew :ledger-app:bootRun</code></pre></li>
@@ -252,7 +251,7 @@ java -jar ledger-app/build/libs/ledger.jar
 <h2 id="creds"><span class="step">5</span>Credentials and the default tenant</h2>
 <div class="tablewrap"><table>
   <tr><th>Header</th><th>Who</th><th>Value (compose default)</th><th>Used for</th></tr>
-  <tr><td><code>X-Platform-Key</code></td><td>Platform admin</td><td><code>ledger_platform_dev_key</code></td><td><code>/admin/**</code>, <code>/backup</code>, <code>/backup-s3</code></td></tr>
+  <tr><td><code>X-Platform-Key</code></td><td>Platform admin</td><td><code>ledger_platform_dev_key</code></td><td><code>/admin/**</code></td></tr>
   <tr><td><code>X-Jblink-Key</code></td><td>Tenant master key</td><td><code>mk_&lt;tenant_id&gt;_ledger_default_tenant_dev_key</code></td><td>Every tenant API, all scopes</td></tr>
   <tr><td><code>X-Jblink-Key</code></td><td>Scoped API key</td><td>returned once by <code>POST /api-keys</code></td><td>Only its <code>resource:action</code> scopes</td></tr>
   <tr><td><code>Authorization: Bearer</code></td><td>Metrics / JWT</td><td><code>ledger_metrics_dev_token</code></td><td><code>/metrics</code>; JWT is off unless an issuer is configured</td></tr>
@@ -310,7 +309,7 @@ data set, chains every id into collection variables, and asserts each response. 
 references and names, so you can run it again and again against the same database.</p>
 <div class="tablewrap"><table>
   <tr><th>File</th><th>What</th></tr>
-  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 21 folders, 245 requests, 100 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
+  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 17 folders, 208 requests, 89 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
   <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code>, <code>platform_key</code>, <code>default_secret</code>, <code>metrics_token</code></td></tr>
   <tr><td><a href="postman/recon-statement.csv">docs/postman/recon-statement.csv</a></td><td>Bank statement used by the reconciliation upload</td></tr>
 </table></div>
@@ -335,11 +334,11 @@ references and names, so you can run it again and again against the same databas
 <div class="tabpanel card" id="tab-newman" hidden>
 <pre><code>./gradlew apiTestStack apiTest              # start docker compose, run every folder
 ./gradlew apiTest -PapiFolder=05            # one area, plus the folders it depends on
-./gradlew apiTest -PapiFolder=07,15         # several areas
+./gradlew apiTest -PapiFolder=07,16         # several areas
 
 # without Gradle
 cd api-tests &amp;&amp; npm ci &amp;&amp; node run.mjs --folder 05</code></pre>
-<p>Expected summary on a default stack: <strong>231 requests, 0 failed assertions</strong> in about 20 s. Reports land in
+<p>Expected summary on a default stack: <strong>217 requests (the 208 in the collection plus 9 parallel <code>pm.sendRequest</code> calls in folder 21), 1053 assertions, 0 failed</strong> in about 20 s. Reports land in
 <code>build/reports/newman/</code> (HTML and JUnit). Requests named <code>NEG &lt;status&gt; [CODE] …</code> are negative cases; the
 collection-level script asserts their status, error envelope and code. Details, the 401 rate-limit budget and how to add cases:
 <a href="../api-tests/README.md">api-tests/README.md</a>.</p>
@@ -350,16 +349,14 @@ collection-level script asserts their status, error envelope and code. Details, 
   <tr><th>Object</th><th>Variable</th><th>Details</th></tr>
   <tr><td>Ledger "Seed Ledger &lt;run&gt; (renamed)"</td><td><code>ledger_id</code></td><td><code>meta_data: {env: local, seed: true, region: us}</code></td></tr>
   <tr><td>Balance Alice, USD, precision 100</td><td><code>bal_alice</code></td><td>Funded 1000.00 from <code>@World</code>. Ends around <strong>735.00</strong> after transfers, a split, holds and bulk.</td></tr>
-  <tr><td>Balance Bob, USD, precision 100</td><td><code>bal_bob</code></td><td>Receives the transfers, bulk, refund leg and lineage spend</td></tr>
-  <tr><td>Lineage balance (FIFO, tracks providers)</td><td><code>bal_lineage</code></td><td>300.00 in from provider <code>stripe</code>, 120.00 spent, 180.00 available</td></tr>
+  <tr><td>Balance Bob, USD, precision 100</td><td><code>bal_bob</code></td><td>Receives the transfers, bulk and refund leg</td></tr>
   <tr><td>General-ledger balance <code>@cash_&lt;run&gt;</code></td><td><code>bal_cash</code></td><td>The "left" leg of the split. <code>@World</code> is auto-created.</td></tr>
-  <tr><td>Transactions</td><td><code>txn_fund</code>, <code>txn_queued</code>, <code>hold_1..3</code>, <code>batch_id</code>…</td><td>Covers sync, queued, replay, dry-run, split, scheduled (2030), inflight commit/void, bulk commit/void, atomic and async bulk, refund, lineage</td></tr>
+  <tr><td>Transactions</td><td><code>txn_fund</code>, <code>txn_queued</code>, <code>hold_1..3</code>, <code>batch_id</code>…</td><td>Covers sync, queued, replay, dry-run, split, scheduled (2030), inflight commit/void, bulk commit/void, atomic and async bulk, refund</td></tr>
   <tr><td>Balance monitor</td><td><code>monitor_id</code></td><td>Alice <code>balance &gt; 2500</code>, edge trigger. Deleted in cleanup.</td></tr>
   <tr><td>API key "seed-reader"</td><td><code>api_key</code></td><td>Scopes <code>ledgers:read</code> and <code>balances:read</code>, owner <code>seed-user</code>. Revoked in cleanup.</td></tr>
-  <tr><td>Hook (inactive), matching rule</td><td><code>hook_id</code>, <code>rule_id</code></td><td>Deleted in cleanup</td></tr>
+  <tr><td>Matching rule</td><td><code>rule_id</code></td><td>Deleted in cleanup</td></tr>
   <tr><td>Reconciliations</td><td><code>recon_id</code>, <code>recon_instant_id</code></td><td>CSV run: 3 unmatched. Instant run: 1 matched (the funding).</td></tr>
-  <tr><td>Tenant "Acme &lt;run&gt;"</td><td><code>new_tenant_id</code></td><td>Webhook settings and rate-limit settings. Suspended, key rotated.</td></tr>
-  <tr><td>Backups</td><td>–</td><td>The <code>ledger-backups</code> volume, and the MinIO bucket <code>ledger-backups</code></td></tr>
+  <tr><td>Tenant "Acme &lt;run&gt;"</td><td><code>new_tenant_id</code></td><td>Rate-limit settings. Suspended, key rotated.</td></tr>
 </table></div>
 
 <h2 id="shell"><span class="step">9</span>Test each API with curl</h2>
@@ -384,14 +381,14 @@ curl command.</p>
 <ul>
   <li><strong>JSON naming:</strong> snake_case everywhere. Timestamps are RFC 3339 UTC; an unset time is left out of the response.</li>
   <li><strong>Ids:</strong> <code>ldg_</code>, <code>bln_</code>, <code>txn_</code>, <code>bulk_</code>, <code>mon_</code>,
-    <code>hook_</code>, <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, <code>api_key_</code>, <code>tnt_</code>, each followed by a UUIDv7.</li>
+    <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, <code>api_key_</code>, <code>tnt_</code>, each followed by a UUIDv7.</li>
   <li><strong>Money:</strong> balances and <code>precise_amount</code> are integers in minor units. <code>amount</code> is major units × <code>precision</code>.</li>
   <li><strong>Transaction statuses:</strong> <code>QUEUED</code>, <code>SCHEDULED</code>, <code>APPLIED</code>, <code>INFLIGHT</code>, <code>VOID</code>, <code>REJECTED</code>.</li>
   <li><strong>Scopes:</strong> the resource is the first path segment and the action comes from the method (GET read, POST/PUT/PATCH write,
     DELETE delete). <code>…/filter</code> needs read. Only API keys are restricted; the master key passes everything.</li>
   <li><strong>Lists:</strong> GET lists return a bare array. Filter endpoints return <code>{data, total_count}</code> with <code>include_count</code>.</li>
-  <li><strong>Outbound URLs</strong> (tenant webhook, hooks, monitor callbacks) must resolve to public addresses. Use a public
-    receiver such as webhook.site, or a tunnel, to watch deliveries.</li>
+  <li><strong>No outbound calls:</strong> Jblink pushes nothing to tenant URLs (webhooks and hooks were removed, D-103.1 and
+    D-103.2). Poll the resource you care about instead.</li>
 </ul>
 </div>
 
@@ -579,25 +576,6 @@ JSON
 )
 echo &quot;$RESP&quot; | jq .
 export BAL_BOB=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/balances</code>
-            <span class="n">Create balance: lineage-tracked</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
-{
-  &quot;ledger_id&quot;: &quot;${LEDGER_ID}&quot;,
-  &quot;currency&quot;: &quot;USD&quot;,
-  &quot;precision&quot;: 100,
-  &quot;track_fund_lineage&quot;: true,
-  &quot;allocation_strategy&quot;: &quot;FIFO&quot;
-}
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export BAL_LINEAGE=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balances</code>
@@ -1183,71 +1161,6 @@ JSON</code></pre></div>
         </details>
     </section>
 
-    <section id="api-09" class="area">
-      <h3><span class="num">09</span> Fund lineage</h3>
-      <p>To track where funds came from, credit a <code>track_fund_lineage</code> balance with
-      <code>meta_data.JBLINK_LINEAGE_PROVIDER</code>. Debits are allocated per provider (FIFO/LIFO/PROPORTIONAL) and recorded in
-      <code>meta_data.JBLINK_FUND_ALLOCATION</code>.</p>
-      
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Credit lineage balance (provider stripe)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;precision&quot;: 100,
-  &quot;currency&quot;: &quot;USD&quot;,
-  &quot;amount&quot;: 300.0,
-  &quot;reference&quot;: &quot;seed-lineage-in-${RUN}&quot;,
-  &quot;description&quot;: &quot;Stripe payout&quot;,
-  &quot;source&quot;: &quot;@World&quot;,
-  &quot;destination&quot;: &quot;${BAL_LINEAGE}&quot;,
-  &quot;allow_overdraft&quot;: true,
-  &quot;skip_queue&quot;: true,
-  &quot;meta_data&quot;: {
-    &quot;JBLINK_LINEAGE_PROVIDER&quot;: &quot;stripe&quot;
-  }
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Debit lineage balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
-{
-  &quot;precision&quot;: 100,
-  &quot;currency&quot;: &quot;USD&quot;,
-  &quot;amount&quot;: 120.0,
-  &quot;reference&quot;: &quot;seed-lineage-out-${RUN}&quot;,
-  &quot;description&quot;: &quot;Spend&quot;,
-  &quot;source&quot;: &quot;${BAL_LINEAGE}&quot;,
-  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
-  &quot;skip_queue&quot;: true
-}
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export TXN_LINEAGE_OUT=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/balances/{{bal_lineage}}/lineage</code>
-            <span class="n">Balance lineage</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_LINEAGE}/lineage&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/transactions/{{txn_lineage_out}}/lineage</code>
-            <span class="n">Transaction lineage</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions/${TXN_LINEAGE_OUT}/lineage&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-    </section>
-
     <section id="api-10" class="area">
       <h3><span class="num">10</span> Balance history &amp; snapshots</h3>
       <p><code>/balances/&lt;id&gt;/at?timestamp=</code> needs an RFC 3339 timestamp; <code>from_source=true</code> replays the
@@ -1283,7 +1196,7 @@ export TXN_LINEAGE_OUT=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code><
       <h3><span class="num">11</span> Balance monitors</h3>
       <p>A monitor watches one balance field (<code>balance</code>, <code>credit_balance</code>, <code>inflight_balance</code>…)
       with <code>&gt; &lt; &gt;= &lt;= = !=</code>; <code>precision</code> is required. <code>trigger</code> is <code>edge</code> (fires on
-      crossing) or <code>level</code>. Events go to the tenant webhook.</p>
+      crossing) or <code>level</code>. Nothing is pushed when a monitor fires: webhooks were removed (D-103.1).</p>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balance-monitors</code>
@@ -1349,8 +1262,8 @@ JSON</code></pre></div>
       <h3><span class="num">13</span> Metadata</h3>
       <p><code>POST /&lt;entity_id&gt;/metadata</code> <strong>merges</strong> into the existing metadata of a
       <code>txn_</code>, <code>ldg_</code> or <code>bln_</code> entity (<code>idt_</code> went with identities, D-105.1). No PII in
-      <code>meta_data</code> (Q8): products own personal data. Server-owned keys (overdraft and inflight flags,
-      lineage keys) are stripped.</p>
+      <code>meta_data</code> (Q8): products own personal data. Server-owned keys (overdraft and inflight
+      flags) are stripped.</p>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/{{bal_alice}}/metadata</code>
@@ -1463,63 +1376,6 @@ JSON</code></pre></div>
           <summary><span class="m get">GET</span><code class="p">/api-keys?owner=seed-user</code>
             <span class="n">List keys for owner</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/api-keys?owner=seed-user&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-    </section>
-
-    <section id="api-15" class="area">
-      <h3><span class="num">15</span> Hooks</h3>
-      <p>Hooks are called on <code>PRE_TRANSACTION</code> or <code>POST_TRANSACTION</code> (they do not block the
-      transaction). They need the master key or a <code>hooks:*</code> scope. The URL must resolve to a <strong>public</strong>
-      address, so localhost and private IPs are refused. The seed hooks are inactive.</p>
-      
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/hooks</code>
-            <span class="n">Create hook (inactive)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/hooks&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
-{
-  &quot;name&quot;: &quot;fraud-check-${RUN}&quot;,
-  &quot;url&quot;: &quot;https://example.com/hooks/pre&quot;,
-  &quot;type&quot;: &quot;PRE_TRANSACTION&quot;,
-  &quot;active&quot;: false,
-  &quot;timeout&quot;: 10,
-  &quot;retry_count&quot;: 3
-}
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export HOOK_ID=$(echo &quot;$RESP&quot; | jq -r .id)</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/hooks/{{hook_id}}</code>
-            <span class="n">Get hook</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/hooks/${HOOK_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m put">PUT</span><code class="p">/hooks/{{hook_id}}</code>
-            <span class="n">Update hook</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/hooks/${HOOK_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;name&quot;: &quot;fraud-check-${RUN}&quot;,
-  &quot;url&quot;: &quot;https://example.com/hooks/post&quot;,
-  &quot;type&quot;: &quot;POST_TRANSACTION&quot;,
-  &quot;active&quot;: false,
-  &quot;timeout&quot;: 15,
-  &quot;retry_count&quot;: 2
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/hooks?type=POST_TRANSACTION</code>
-            <span class="n">List hooks by type</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/hooks?type=POST_TRANSACTION&quot; \
   -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
         </details>
     </section>
@@ -1659,9 +1515,9 @@ export RECON_INSTANT_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</co
 
     <section id="api-18" class="area">
       <h3><span class="num">18</span> Platform admin</h3>
-      <p>The platform admin key (<code>X-Platform-Key</code>) manages tenants and runs backups and the hash-chain
-      check. A tenant key on <code>/admin/**</code> gets 403. A tenant <code>webhook_url</code> must be public; the
-      <code>webhook_secret</code> is encrypted at rest. Chain rows exist only with
+      <p>The platform admin key (<code>X-Platform-Key</code>) manages tenants and runs the hash-chain
+      check. A tenant key on <code>/admin/**</code> gets 403. Tenants have no webhook settings any more (D-103.1).
+      Chain rows exist only with
       <code>JBLINK_TRANSACTION_HASHCHAIN_ENABLED=true</code>.</p>
       
         <details class="ep">
@@ -1673,11 +1529,6 @@ export RECON_INSTANT_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</co
   -d @- &lt;&lt;JSON
 {
   &quot;name&quot;: &quot;Acme ${RUN}&quot;,
-  &quot;webhook_url&quot;: &quot;https://example.com/webhooks/ledger&quot;,
-  &quot;webhook_secret&quot;: &quot;whsec_dev_only&quot;,
-  &quot;webhook_headers&quot;: {
-    &quot;X-Env&quot;: &quot;local&quot;
-  },
   &quot;settings&quot;: {
     &quot;rate_limit&quot;: {
       &quot;rps&quot;: 50,
@@ -1732,18 +1583,6 @@ JSON</code></pre></div>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants&quot; \
   -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
         </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/backup</code>
-            <span class="n">Backup to disk</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/backup&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/backup-s3</code>
-            <span class="n">Backup to S3 (MinIO)</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/backup-s3&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
-        </details>
     </section>
 
     <section id="api-19" class="area">
@@ -1755,12 +1594,6 @@ JSON</code></pre></div>
           <summary><span class="m del">DELETE</span><code class="p">/balance-monitors/{{monitor_id}}</code>
             <span class="n">Delete monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m del">DELETE</span><code class="p">/hooks/{{hook_id}}</code>
-            <span class="n">Delete hook</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/hooks/${HOOK_ID}&quot; \
   -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
@@ -1812,9 +1645,7 @@ which adds a field map:</p>
   <tr><td>Every request returns 429</td><td>The auth-failure guard tripped (20 × 401 per minute). Fix the key or secret and wait about 60 s.</td></tr>
   <tr><td>401 with the right-looking key</td><td><code>default_secret</code> must equal the <code>JBLINK_SERVER_SECRET_KEY</code> used on the <em>first</em> start. The key format is <code>mk_tnt_…_&lt;secret&gt;</code>.</td></tr>
   <tr><td>Queued transaction stays <code>QUEUED</code></td><td>No worker is running: the app needs profile <code>worker</code>. Use <code>POST /transactions/recover</code> for stale rows.</td></tr>
-  <tr><td>400 when saving a webhook or hook URL</td><td>The URL is localhost or a private address. Use a public receiver.</td></tr>
   <tr><td>Reconciliation upload "File upload failed"</td><td>The file field is empty in Postman (see step 7.3), or a URL upload was sent while the allow-list is empty.</td></tr>
-  <tr><td><code>/backup</code> returns 500 locally (Path B)</td><td><code>pg_dump</code> 18 is not on PATH, or <code>JBLINK_BACKUP_DIR</code> is not writable.</td></tr>
   <tr><td>Port 5001 already in use</td><td>Both paths are running. Run <code>docker compose stop ledger</code>.</td></tr>
 </table></div>
 <p style="color:var(--muted);font-size:13px;margin-top:40px">Generated from <code>docs/postman/jblink.postman_collection.json</code>. The API reference

@@ -25,7 +25,6 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -102,7 +101,6 @@ public class QueuedBatchWriter {
 
   private final TransactionRepository transactions;
   private final CoalescingRepository coalescing;
-  private final LedgerEventSink sink;
   private final QueuedDebits queuedDebits;
   private final CoalescingProperties properties;
   private final IdGenerator ids;
@@ -114,7 +112,6 @@ public class QueuedBatchWriter {
   QueuedBatchWriter(
       TransactionRepository transactions,
       CoalescingRepository coalescing,
-      LedgerEventSink sink,
       QueuedDebits queuedDebits,
       CoalescingProperties properties,
       IdGenerator ids,
@@ -127,7 +124,6 @@ public class QueuedBatchWriter {
     this.processedMessages = processedMessages;
     this.transactions = transactions;
     this.coalescing = coalescing;
-    this.sink = sink;
     this.queuedDebits = queuedDebits;
     this.properties = properties;
     this.ids = ids;
@@ -275,7 +271,7 @@ public class QueuedBatchWriter {
                         u.inflightDebitBalance())))
             .toList());
 
-    rejectedCopies.forEach(this::rejectionEvent);
+    rejectedCopies.forEach(ledgerEvents::transactionRejected);
 
     Transaction leaderRow = TransactionRows.toModel(saved.get(0), false);
     List<Transaction> applied = new ArrayList<>();
@@ -381,20 +377,6 @@ public class QueuedBatchWriter {
       }
     }
     return existing;
-  }
-
-  /** {@code transaction.rejected}, to the {@link LedgerEventSink} (jledger ticket 03). */
-  private void rejectionEvent(PreparedTransaction copy) {
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("event", QueuedRejectionWriter.EVENT);
-    payload.put("transaction_id", copy.transactionId());
-    payload.put("parent_transaction_id", copy.parentTransaction());
-    sink.emit(
-        QueuedRejectionWriter.EVENT,
-        QueuedRejectionWriter.AGGREGATE_TYPE,
-        copy.transactionId(),
-        QueuedRejectionWriter.EVENT + ":" + copy.transactionId(),
-        payload);
   }
 
   /** The batch's balances in memory, as {@link TransactionWriter} checks and moves them. */

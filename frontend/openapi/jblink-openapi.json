@@ -2536,6 +2536,55 @@
     }
    }
   },
+  "/admin/self-recon/run": {
+   "post": {
+    "tags": [
+     "admin-self-recon-controller",
+     "extension"
+    ],
+    "operationId": "run",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SelfReconResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
   "/admin/exports/{id}": {
    "get": {
     "tags": [
@@ -4343,6 +4392,91 @@
     "required": [
      "events",
      "next_cursor"
+    ]
+   },
+   "SelfReconAmounts": {
+    "properties": {
+     "stored": {
+      "type": "string"
+     },
+     "recomputed": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "recomputed",
+     "stored"
+    ]
+   },
+   "SelfReconDrift": {
+    "properties": {
+     "balance_id": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SelfReconAmounts"
+      }
+     }
+    },
+    "required": [
+     "balance_id",
+     "fields"
+    ]
+   },
+   "SelfReconResponse": {
+    "properties": {
+     "run_id": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "trigger": {
+      "type": "string"
+     },
+     "scheduled_for": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "clean": {
+      "type": "boolean"
+     },
+     "balances_checked": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "drifting_balances": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "drifts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SelfReconDrift"
+      }
+     }
+    },
+    "required": [
+     "balances_checked",
+     "clean",
+     "drifting_balances",
+     "drifts",
+     "finished_at",
+     "run_id",
+     "scheduled_for",
+     "started_at",
+     "tenant_id",
+     "trigger"
     ]
    },
    "ExportResponse": {

@@ -267,6 +267,16 @@
         "202": "#ExportResponse"
       }
     },
+    "POST /admin/self-recon/run": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "#SelfReconResponse"
+      }
+    },
     "POST /admin/tenants": {
       "success": [
         "201"
@@ -1264,6 +1274,52 @@
       "required": [
         "status",
         "transaction_id"
+      ]
+    },
+    "SelfReconAmounts": {
+      "properties": {
+        "recomputed": "string",
+        "stored": "string"
+      },
+      "required": [
+        "recomputed",
+        "stored"
+      ]
+    },
+    "SelfReconDrift": {
+      "properties": {
+        "balance_id": "string",
+        "fields": "map<#SelfReconAmounts>"
+      },
+      "required": [
+        "balance_id",
+        "fields"
+      ]
+    },
+    "SelfReconResponse": {
+      "properties": {
+        "balances_checked": "integer:int32",
+        "clean": "boolean",
+        "drifting_balances": "integer:int32",
+        "drifts": "array<#SelfReconDrift>",
+        "finished_at": "string:date-time",
+        "run_id": "string",
+        "scheduled_for": "string:date-time",
+        "started_at": "string:date-time",
+        "tenant_id": "string",
+        "trigger": "string"
+      },
+      "required": [
+        "balances_checked",
+        "clean",
+        "drifting_balances",
+        "drifts",
+        "finished_at",
+        "run_id",
+        "scheduled_for",
+        "started_at",
+        "tenant_id",
+        "trigger"
       ]
     },
     "StartReconciliationRequest": {

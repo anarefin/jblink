@@ -49,6 +49,11 @@
       "evt_balance": "",
       "evt_txn": "",
       "evt_cursor": "0",
+      "evt_hold": "",
+      "evt_rejected_parent": "",
+      "evt_monitor": "",
+      "sr_cursor": "0",
+      "sr_run_id": "",
       "export_id": "",
       "export_from": "",
       "export_to": ""
@@ -879,10 +884,10 @@
             ]
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('3 balances in seed ledger', () => pm.expect(pm.response.json().total_count).to.eql(3));\n{\n  pm.test('sorted by created_at asc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort()); });\n}",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('2 balances in seed ledger (Alice and Bob)', () => pm.expect(pm.response.json().total_count).to.eql(2));\n{\n  pm.test('sorted by created_at asc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort()); });\n}",
           "checks": [
             "status is 200",
-            "3 balances in seed ledger",
+            "2 balances in seed ledger (Alice and Bob)",
             "sorted by created_at asc"
           ]
         },
@@ -4526,7 +4531,7 @@
           "credential": "master",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\"\n}",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
           "expect": {
             "status": [
               200
@@ -4844,18 +4849,18 @@
           "credential": "master",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"amount\": 2.5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "raw": "{\n  \"amount\": 5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
           "expect": {
             "status": [
               201
             ]
           },
           "captures": [],
-          "prerequest": "// 19 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 20 x 2.50.\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 19; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 2.5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('all 19 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(19));",
+          "prerequest": "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.\n// Kept under the per-address auth-failure guard (20 in-flight tokens, less the 401s a full run spends).\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 9; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('all 9 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(9));",
           "checks": [
             "status is 201",
-            "all 19 parallel credits were applied"
+            "all 9 parallel credits were applied"
           ]
         },
         {
@@ -4874,10 +4879,10 @@
             ]
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('balance is the sum of the 20 credits', () => pm.expect(b.balance).to.eql(5000));\npm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));\npm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('balance is the sum of the 10 credits', () => pm.expect(b.balance).to.eql(5000));\npm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));\npm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));",
           "checks": [
             "status is 200",
-            "balance is the sum of the 20 credits",
+            "balance is the sum of the 10 credits",
             "credit_balance matches",
             "shard_count is shown"
           ]
@@ -5354,6 +5359,202 @@
         {
           "id": "22.07",
           "folder": "22",
+          "name": "Inflight: hold 5.00",
+          "title": "Inflight: hold 5.00",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 5,\n  \"reference\": \"events-hold-{{run}}\",\n  \"description\": \"Feed demo hold\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"inflight\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "evt_hold"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));\npm.collectionVariables.set('evt_hold', pm.response.json().transaction_id);",
+          "checks": [
+            "status is 201",
+            "INFLIGHT"
+          ]
+        },
+        {
+          "id": "22.08",
+          "folder": "22",
+          "name": "Inflight: void the hold",
+          "title": "Inflight: void the hold",
+          "kind": "happy",
+          "method": "PUT",
+          "path": "/transactions/inflight/{{evt_hold}}",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"status\": \"void\",\n  \"skip_queue\": true,\n  \"reference\": \"events-void-{{run}}\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('VOID', () => pm.expect(pm.response.json().status).to.eql('VOID'));",
+          "checks": [
+            "status is 200",
+            "VOID"
+          ]
+        },
+        {
+          "id": "22.09",
+          "folder": "22",
+          "name": "Poll transaction.void",
+          "title": "Poll transaction.void",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&type=transaction.void&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "setTimeout(() => {}, 500);",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.payload.data && x.payload.data.parent_transaction === pm.collectionVariables.get('evt_hold'));\nconst n = Number(pm.collectionVariables.get('poll_count') || 0);\nif (!e && n < 20) {\n  pm.collectionVariables.set('poll_count', String(n + 1));\n  postman.setNextRequest(pm.info.requestName);\n} else {\n  pm.collectionVariables.set('poll_count', '0');\n  pm.test('transaction.void event found', () => pm.expect(e, 'event').to.be.an('object'));\n  pm.test('payload.data is the snapshot at commit', () => {\n    pm.expect(e.type).to.eql('transaction.void');\n    pm.expect(e.payload.event).to.eql('transaction.void');\n    pm.expect(e.aggregate_id).to.eql(pm.collectionVariables.get('evt_hold'));\n    pm.expect(e.payload.data.status).to.eql('VOID');\n    pm.expect(Number(e.payload.data.precise_amount)).to.eql(500);\n    pm.expect(e.payload.data.inflight).to.eql(false);\n  });\n}",
+          "checks": [
+            "status is 200",
+            "transaction.void event found",
+            "payload.data is the snapshot at commit"
+          ]
+        },
+        {
+          "id": "22.10",
+          "folder": "22",
+          "name": "Rejection: queue a transfer the balance cannot fund",
+          "title": "Rejection: queue a transfer the balance cannot fund",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000000,\n  \"reference\": \"events-reject-{{run}}\",\n  \"description\": \"Feed demo rejection\",\n  \"source\": \"{{evt_balance}}\",\n  \"destination\": \"@World\",\n  \"skip_queue\": false\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "evt_rejected_parent"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));\npm.collectionVariables.set('evt_rejected_parent', pm.response.json().transaction_id);",
+          "checks": [
+            "status is 201",
+            "QUEUED"
+          ]
+        },
+        {
+          "id": "22.11",
+          "folder": "22",
+          "name": "Poll transaction.rejected",
+          "title": "Poll transaction.rejected",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&type=transaction.rejected&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "setTimeout(() => {}, 500);",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.payload.parent_transaction_id === pm.collectionVariables.get('evt_rejected_parent'));\nconst n = Number(pm.collectionVariables.get('poll_count') || 0);\nif (!e && n < 20) {\n  pm.collectionVariables.set('poll_count', String(n + 1));\n  postman.setNextRequest(pm.info.requestName);\n} else {\n  pm.collectionVariables.set('poll_count', '0');\n  pm.test('transaction.rejected event found', () => pm.expect(e, 'event').to.be.an('object'));\n  pm.test('payload.data is the snapshot at commit', () => {\n    pm.expect(e.type).to.eql('transaction.rejected');\n    pm.expect(e.payload.event).to.eql('transaction.rejected');\n    pm.expect(e.payload.data.status).to.eql('REJECTED');\n    pm.expect(e.payload.data.reference).to.eql('events-reject-' + pm.variables.get('run') + '_q');\n    pm.expect(e.payload.data.parent_transaction).to.eql(pm.collectionVariables.get('evt_rejected_parent'));\n    pm.expect(e.payload.data.meta_data.jblink_rejection_reason).to.be.a('string');\n  });\n}",
+          "checks": [
+            "status is 200",
+            "transaction.rejected event found",
+            "payload.data is the snapshot at commit"
+          ]
+        },
+        {
+          "id": "22.12",
+          "folder": "22",
+          "name": "Monitor: watch the balance above 1.00",
+          "title": "Monitor: watch the balance above 1.00",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balance-monitors",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"balance_id\": \"{{evt_balance}}\",\n  \"description\": \"Events demo\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \">\",\n    \"value\": 1,\n    \"precision\": 100\n  },\n  \"trigger\": \"edge\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "evt_monitor"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('evt_monitor', pm.response.json().monitor_id);",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "22.13",
+          "folder": "22",
+          "name": "Monitor: credit the balance (sync)",
+          "title": "Monitor: credit the balance (sync)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1,\n  \"reference\": \"events-monitor-{{run}}\",\n  \"description\": \"Feed demo monitor\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "22.14",
+          "folder": "22",
+          "name": "Poll balance.monitor",
+          "title": "Poll balance.monitor",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&type=balance.monitor&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "setTimeout(() => {}, 500);",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.aggregate_id === pm.collectionVariables.get('evt_monitor'));\nconst n = Number(pm.collectionVariables.get('poll_count') || 0);\nif (!e && n < 20) {\n  pm.collectionVariables.set('poll_count', String(n + 1));\n  postman.setNextRequest(pm.info.requestName);\n} else {\n  pm.collectionVariables.set('poll_count', '0');\n  pm.test('balance.monitor event found', () => pm.expect(e, 'event').to.be.an('object'));\n  pm.test('payload.data is the snapshot at commit', () => {\n    pm.expect(e.type).to.eql('balance.monitor');\n    pm.expect(e.payload.event).to.eql('balance.monitor');\n    pm.expect(e.aggregate_type).to.eql('balance_monitor');\n    pm.expect(e.payload.data.monitor_id).to.eql(pm.collectionVariables.get('evt_monitor'));\n    pm.expect(e.payload.data.balance.balance_id).to.eql(pm.collectionVariables.get('evt_balance'));\n    pm.expect(e.payload.data).to.not.have.property('call_back_url');\n  });\n}",
+          "checks": [
+            "status is 200",
+            "balance.monitor event found",
+            "payload.data is the snapshot at commit"
+          ]
+        },
+        {
+          "id": "22.15",
+          "folder": "22",
           "name": "NEG 400 GEN_VALIDATION_ERROR events limit over 100",
           "title": "events limit over 100",
           "kind": "unhappy",
@@ -5371,7 +5572,7 @@
           "checks": []
         },
         {
-          "id": "22.08",
+          "id": "22.16",
           "folder": "22",
           "name": "NEG 400 GEN_VALIDATION_ERROR events negative cursor",
           "title": "events negative cursor",
@@ -5385,6 +5586,185 @@
               400
             ],
             "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "25",
+      "name": "Self-reconciliation",
+      "fullName": "25 Self-reconciliation",
+      "deps": [],
+      "requests": [
+        {
+          "id": "25.01",
+          "folder": "25",
+          "name": "Self-recon: find the feed's end",
+          "title": "Self-recon: find the feed's end",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{sr_cursor}}&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "sr_cursor"
+          ],
+          "test": "// Remember where the event feed ends, so the run's event can be found after it.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.collectionVariables.set('sr_cursor', String(b.next_cursor));\nif (b.events.length === 100) postman.setNextRequest(pm.info.requestName);",
+          "checks": [
+            "status is 200"
+          ]
+        },
+        {
+          "id": "25.02",
+          "folder": "25",
+          "name": "Self-recon: run now with the master key",
+          "title": "Self-recon: run now with the master key",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/self-recon/run",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "sr_run_id"
+          ],
+          "test": "// Recomputes every balance of the default tenant from its transactions and compares.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('own tenant, manual run', () => {\n  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));\n  pm.expect(b.trigger).to.eql('manual');\n  pm.expect(b.run_id).to.match(/^sr_/);\n  pm.expect(b.scheduled_for).to.eql(null);\n});\npm.test('counts and drift list', () => {\n  pm.expect(b.balances_checked).to.be.a('number');\n  pm.expect(b.drifts).to.be.an('array');\n  pm.expect(b.drifting_balances).to.eql(b.drifts.length);\n});\npm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));\npm.collectionVariables.set('sr_run_id', b.run_id);",
+          "checks": [
+            "status is 200",
+            "own tenant, manual run",
+            "counts and drift list",
+            "every balance matches its transactions"
+          ]
+        },
+        {
+          "id": "25.03",
+          "folder": "25",
+          "name": "Self-recon: the completed event is in the feed",
+          "title": "Self-recon: the completed event is in the feed",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{sr_cursor}}&type=ledger.self_recon.completed&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.payload.run_id === pm.collectionVariables.get('sr_run_id'));\npm.test('ledger.self_recon.completed for the run', () => pm.expect(e, 'event').to.be.an('object'));\npm.test('payload has the counts', () => {\n  pm.expect(e.type).to.eql('ledger.self_recon.completed');\n  pm.expect(e.aggregate_type).to.eql('self_recon');\n  pm.expect(e.payload.trigger).to.eql('manual');\n  pm.expect(e.payload.balances_checked).to.be.a('number');\n  pm.expect(e.payload.drifting_balances).to.eql(0);\n});",
+          "checks": [
+            "status is 200",
+            "ledger.self_recon.completed for the run",
+            "payload has the counts"
+          ]
+        },
+        {
+          "id": "25.04",
+          "folder": "25",
+          "name": "Self-recon: run now as the platform admin",
+          "title": "Self-recon: run now as the platform admin",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/self-recon/run?tenant={{tenant_id}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('the named tenant', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));\npm.test('clean is a boolean', () => pm.expect(b.clean).to.be.a('boolean'));",
+          "checks": [
+            "status is 200",
+            "the named tenant",
+            "clean is a boolean"
+          ]
+        },
+        {
+          "id": "25.05",
+          "folder": "25",
+          "name": "NEG 400 GEN_VALIDATION_ERROR platform admin without tenant",
+          "title": "platform admin without tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "25.06",
+          "folder": "25",
+          "name": "NEG 404 TENANT_NOT_FOUND platform admin with unknown tenant",
+          "title": "platform admin with unknown tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run?tenant=tnt_{{unknown}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TENANT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "25.07",
+          "folder": "25",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS master key naming another tenant",
+          "title": "master key naming another tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run?tenant=tnt_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              403
+            ],
+            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "25.08",
+          "folder": "25",
+          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
+          "title": "no credential",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_MISSING_API_KEY"
           },
           "captures": [],
           "checks": []

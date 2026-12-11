@@ -43,6 +43,7 @@ What starts (`docker-compose.yaml`):
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
 | `minio` | S3-compatible object store, kept for the planned bulk export (the backup API is removed). Console on :9001 |
 | `frontend` | Test console UI on :3001, only under the `ui` profile (see below) |
+| `kafka`, `debezium` | Kafka (KRaft) on localhost:29092 and Debezium Server, only under the `cdc` profile (see below) |
 | `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. With `LEDGER_MIGRATE_ON_STARTUP=true` it applies the Flyway migrations as `ledger_owner` at start-up, then serves as `ledger_app` |
 
 Check it:
@@ -56,7 +57,7 @@ curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the
 
 A Next.js 16 web console for exploring and testing every endpoint without prior ledger knowledge:
 guided "Getting started" checklist, step-by-step tutorials, one page per feature with friendly forms,
-a one-click **Seed demo data**, and all 245 happy/unhappy scenarios from the Postman collection
+a one-click **Seed demo data**, and all 208 happy/unhappy scenarios from the Postman collection
 runnable in the browser with pass/fail and plain-English error explanations.
 
 ```sh
@@ -127,11 +128,25 @@ docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :300
 - Outside profile `local`, logs are ECS JSON with the MDC keys `request_id`, `tenant_id`,
   `principal`, `trace_id` and `span_id`. Never log credentials or PII. Jblink stores no people (D-105.1): products own PII and keep it out of `meta_data`.
 
+### Events on Kafka (jledger 13, D-113.1)
+
+```sh
+docker compose --profile cdc up -d --build   # adds Kafka (KRaft) and Debezium Server
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+  --topic jblink.events --from-beginning --property print.key=true --property print.headers=true
+docker compose --profile cdc down -v         # stop it and delete its data
+```
+
+Debezium's Outbox Event Router sends every `ledger_events` row to topic `jblink.events`: key
+`tenant_id`, value the event payload, header `id` the `event_id`. Debezium's role `jblink_cdc`
+bypasses RLS, so the topic holds all tenants: consumers must filter on `tenant_id` and dedupe on
+`event_id` (delivery is at least once). See [docs/cdc.md](docs/cdc.md).
+
 The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
 The Postgres, Redis and MinIO ports are bound to loopback (`127.0.0.1`) only, and only
 the app port 5001 is published on all interfaces. Override the defaults through environment
 variables or a git-ignored `.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
-`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`.
+`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `JBLINK_CDC_PASSWORD`.
 `docker compose down -v` deletes the volumes. Do this after changing `LEDGER_OWNER_PASSWORD`,
 because the init script only runs on an empty data directory, and if start-up fails with a Flyway
 checksum mismatch on a database migrated by an older build.
@@ -183,6 +198,9 @@ a bare number is seconds); a malformed value fails start-up naming the variable:
 | `JBLINK_OUTBOX_BATCH_SIZE` | `ledger.outbox.batch-size` | 100 |
 | `JBLINK_RECONCILIATION_WORKERS` | `ledger.reconciliation.workers` | 4 |
 | `JBLINK_TRANSACTION_HASHCHAIN_VERIFY_INTERVAL` | `ledger.transaction.hashchain.verify-interval` (0 = every tick) | 1h |
+| `JBLINK_SELF_RECON_CRON` | `ledger.self-recon.cron`: daily self-reconciliation, six-field Spring cron read in each tenant's timezone. Demos: `"0 * * * * *"` (every minute) | `0 30 0 * * *` |
+| `JBLINK_SELF_RECON_ENABLED` | `ledger.self-recon.enabled` (worker instances only; `POST /admin/self-recon/run` works either way) | true |
+| `JBLINK_SELF_RECON_TICK` | `ledger.self-recon.tick`: how often a worker checks whether the cron fired | 15s |
 
 Dropped (D-109.2): `JBLINK_SLACK_WEBHOOK_URL`, `JBLINK_CLOUD_DSN`, `JBLINK_SERVER_SSL`,
 `JBLINK_SERVER_SSL_DOMAIN`, `JBLINK_SERVER_SSL_EMAIL`, `JBLINK_CERT_STORAGE_PATH`,
@@ -223,8 +241,17 @@ uses those two to set the passwords of the roles it creates.
   streams a tenant's transactions and balance snapshots as CSV to MinIO (`JBLINK_EXPORT_*`;
   compose bucket `jblink-exports`, console http://localhost:9001); `GET /admin/exports/{id}` polls
   it. Retention: [docs/retention-policy.md](docs/retention-policy.md).
+- **Daily self-reconciliation** (D-112.1): worker instances recompute every balance (a hot balance
+  is its row plus its shards) from its transactions at `ledger.self-recon.cron` (default
+  `0 30 0 * * *`, 00:30) in each tenant's own timezone, once per tenant across workers. A clean run
+  writes `ledger.self_recon.completed` to `GET /events`; drift writes `ledger.self_recon.drift`
+  with the balance ids and amounts and raises counter `ledger.self_recon.drift`. For a demo run it
+  every minute: `JBLINK_SELF_RECON_CRON="0 * * * * *"`. `POST /admin/self-recon/run` runs it now:
+  the master key for its own tenant, the platform key with `?tenant=<id>` (D-112.2; API keys 403).
+  Postman folder 25.
 - `ledger.security.secure=false` (`JBLINK_SERVER_SECURE`) opens the tenant API only under profile
-  `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
+  `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform
+  admin, except `POST /admin/self-recon/run`, which the tenant admin may call too.
 - Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
   never with keys or secrets.
 - **Bearer JWT** (07 §4.2): set `spring.security.oauth2.resourceserver.jwt.issuer-uri` (and

@@ -45,6 +45,8 @@ don't publish reports from a shared environment.
   client, then answers 429. A full run spends 8, all in leaf folders (00, 14, 18, 19), so
   dependency folders never spend any. Don't add 401 cases to folders 01–05. More than about two
   full runs within a minute will start failing with 429.
+  The guard also holds one token per request in flight from the same address, so keep parallel
+  `pm.sendRequest` bursts small (folder 21 sends 9) or they get 429 too.
 
 ## Adding an endpoint
 
