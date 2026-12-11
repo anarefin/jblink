@@ -3,6 +3,8 @@ package com.jblink.ledger.queue.invariants;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.QueueTestApplication;
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.service.model.NewTransaction;
@@ -14,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -49,6 +52,17 @@ class LedgerInvariantProperties {
   static final int ACCOUNTS = 4;
   static final long FUNDING = 500; // minor units per account
   static final int THREADS = 4;
+
+  /**
+   * The business refusals a random sequence is expected to hit: overspending a floor-0 account and
+   * a balance lock held by a concurrent post (availability, not correctness). Anything else is a
+   * bug and fails the property.
+   */
+  static final Set<ErrorCode> EXPECTED_REFUSALS =
+      Set.of(ErrorCode.TXN_INSUFFICIENT_FUNDS, ErrorCode.GEN_RESOURCE_LOCKED);
+
+  /** At most this share of operations may be refused, so a run can never pass vacuously. */
+  static final double MAX_REFUSED_RATIO = 0.8;
 
   static ConfigurableApplicationContext ctx;
 
@@ -193,9 +207,12 @@ class LedgerInvariantProperties {
               for (Op op : lane) {
                 try {
                   op.run(s);
-                } catch (RuntimeException refusedOrUnavailable) {
-                  // Refusals (insufficient funds, same source and destination, lock timeouts) cost
-                  // availability only; correctness is what the invariants check.
+                } catch (LedgerException e) {
+                  // Expected refusals cost availability only; correctness is what the invariants
+                  // check. Any other error is rethrown and fails the property.
+                  if (!EXPECTED_REFUSALS.contains(e.code())) {
+                    throw new AssertionError(op + " failed unexpectedly: " + e.code(), e);
+                  }
                   refused.incrementAndGet();
                 }
               }
@@ -207,6 +224,9 @@ class LedgerInvariantProperties {
     }
     s.awaitQueuesDrained(Duration.ofSeconds(60));
 
+    assertThat((double) refused.get() / ops.size())
+        .as("refused %d of %d operations", refused.get(), ops.size())
+        .isLessThanOrEqualTo(MAX_REFUSED_RATIO);
     s.checker().assertHolds();
   }
 
@@ -266,7 +286,8 @@ class LedgerInvariantProperties {
           }
         };
 
-    attempt(once);
+    // The first delivery must be accepted, or the replays below would compare nothing.
+    once.run();
     List<String> afterOnce = s.state();
     for (int i = 1; i < times; i++) {
       attempt(once);
@@ -276,12 +297,17 @@ class LedgerInvariantProperties {
     s.checker().assertHolds();
   }
 
-  /** A replay may be answered with the original or refused as a duplicate; both are fine. */
+  /**
+   * A replay may be answered with the original or refused as a duplicate (a 409 such as {@code
+   * TXN_ALREADY_REVERSED} or {@code TXN_DUPLICATE_REFERENCE}); any other error fails the property.
+   */
   private static void attempt(Runnable message) {
     try {
       message.run();
-    } catch (RuntimeException duplicate) {
-      // e.g. TXN_ALREADY_REVERSED, TXN_DUPLICATE_REFERENCE
+    } catch (LedgerException duplicate) {
+      if (duplicate.code().status() != 409) {
+        throw duplicate;
+      }
     }
   }
 }
