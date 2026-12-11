@@ -23,54 +23,6 @@
   },
   {
     "method": "GET",
-    "path": "/accounts",
-    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
-    "tag": "account-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/accounts",
-    "summary": "",
-    "tag": "account-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
-    "path": "/accounts/{id}",
-    "summary": "",
-    "tag": "account-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      },
-      {
-        "name": "include",
-        "in": "query",
-        "required": false
-      },
-      {
-        "name": "include[]",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/accounts/filter",
-    "summary": "",
-    "tag": "account-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
     "path": "/admin/tenants",
     "summary": "",
     "tag": "admin-tenant-controller",
@@ -701,22 +653,6 @@
   },
   {
     "method": "GET",
-    "path": "/mocked-account",
-    "summary": "",
-    "tag": "mocked-account-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/multi-search",
-    "summary": "",
-    "tag": "search-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
     "path": "/reconciliation/{id}",
     "summary": "",
     "tag": "reconciliation-controller",
@@ -812,36 +748,6 @@
         "required": true
       }
     ],
-    "hasBody": true
-  },
-  {
-    "method": "POST",
-    "path": "/search/{collection}",
-    "summary": "",
-    "tag": "search-controller",
-    "params": [
-      {
-        "name": "collection",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
-    "path": "/search/reindex",
-    "summary": "",
-    "tag": "search-reindex-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/search/reindex",
-    "summary": "",
-    "tag": "search-reindex-controller",
-    "params": [],
     "hasBody": true
   },
   {

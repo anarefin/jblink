@@ -54,7 +54,7 @@ test('every endpoint form sends its example', async ({ page }) => {
       const r = await resp;
       const line = `${f.slug}/${e.id}: ${e.method} ${new URL(r.url()).pathname} → ${r.status()}${blocked ? ' (needed Send anyway)' : ''}`;
       report.push(line);
-      if (r.status() >= 500 && !(f.slug === 'search' && r.status() === 503)) bad.push(line + ' ' + (await r.text()).slice(0, 160));
+      if (r.status() >= 500) bad.push(line + ' ' + (await r.text()).slice(0, 160));
       if (r.status() === 403 && (await r.text()).includes('UI_PROXY')) bad.push(line + ' proxy refused');
     }
   }

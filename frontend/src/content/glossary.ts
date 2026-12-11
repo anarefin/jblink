@@ -60,8 +60,8 @@ export const GLOSSARY: Term[] = [
   {
     id: 'identity',
     term: 'Identity',
-    short: 'A person or organisation that balances and accounts can belong to.',
-    long: 'Identities hold contact and KYC-style fields (`first_name`, `email_address`, `dob`, `organization_name`, …) with `identity_type` `individual` or `organization`. Ids start with `idt_`. An identity that a balance or account still uses cannot be deleted (409 `GEN_CONFLICT`).',
+    short: 'A person or organisation that balances can belong to.',
+    long: 'Identities hold contact and KYC-style fields (`first_name`, `email_address`, `dob`, `organization_name`, …) with `identity_type` `individual` or `organization`. Ids start with `idt_`. An identity that a balance still uses cannot be deleted (409 `GEN_CONFLICT`).',
     example: '{ "identity_type": "individual", "first_name": "Jane", "last_name": "Doe", "email_address": "jane@example.com", "dob": "1990-05-01" }',
   },
   {
@@ -69,13 +69,6 @@ export const GLOSSARY: Term[] = [
     term: 'Tokenization',
     short: 'Replacing a personal field (like email_address) with an encrypted token, which can be turned back into plain text later.',
     long: 'Call `POST /identities/{id}/tokenize/{field}` (mode `standard` or `format_preserving`) to tokenize, and `/detokenize` to read the plain text again. Detokenizing returns PII, so an API key needs `identities:write` even for the GET. It needs a key configured on the server. Without one, every tokenize call answers 403 `IDT_TOKENIZATION_DISABLED`, which is normal on a default local stack.',
-  },
-  {
-    id: 'account',
-    term: 'Account',
-    short: 'An external bank-account record (bank name and number) linked to one balance.',
-    long: 'An account is not another word for a balance: it describes where the money sits in the real world. Creating one either makes a new balance (`ledger_id` + `currency`) or reuses an existing `balance_id`. Ids start with `acc_`, and `GET /mocked-account` gives a random test account number.',
-    example: '{ "ledger_id": "ldg_…", "identity_id": "idt_…", "currency": "USD", "bank_name": "Jblink Bank", "number": "0123456789" }',
   },
 
   // ── Money ──────────────────────────────────────────────────────────────────────────────
@@ -298,13 +291,6 @@ export const GLOSSARY: Term[] = [
     long: 'Each criterion has a `field` (amount, date, description, reference, currency) and an `operator` (equals, greater_than, less_than, contains). An optional `allowable_drift` sets the tolerance: a fraction 0–1 for amount (0.01 = 1%), seconds for date, and a similarity percentage 0–100 for contains. Ids start with `rule_`.',
     example: '{ "name": "Amount + reference", "criteria": [ { "field": "amount", "operator": "equals", "allowable_drift": 0.01 }, { "field": "reference", "operator": "equals" } ] }',
   },
-  {
-    id: 'search',
-    term: 'Search',
-    short: 'Full-text search over ledgers, balances, transactions and more, powered by Typesense.',
-    long: '`POST /search/{collection}` takes `q` and `query_by` (required). `POST /multi-search` runs several searches at once. Search is optional: it runs only with `docker compose --profile search`, and without it the endpoints answer 503 `SRCH_FAILED`. `POST /search/reindex` rebuilds the index from the database.',
-    example: '{ "q": "seed", "query_by": "reference,description", "per_page": 5 }',
-  },
 
   // ── Data & querying ────────────────────────────────────────────────────────────────────
   {
@@ -348,7 +334,7 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, accounts, identities, transactions, balance-monitors, hooks, api-keys, search, reconciliation, metadata, backup. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter and multi-search only need read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
+    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata, backup. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {
@@ -384,7 +370,7 @@ export const GLOSSARY: Term[] = [
     id: 'error-envelope',
     term: 'Error envelope',
     short: 'The JSON shape of every error; always branch on `error_detail.code`, never on the message.',
-    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are four shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances, accounts); bare `{code, message, details, error_detail}` (hooks); and nested `{"error": {code, message, details}, error_detail}` (backups). A 500 `GEN_INTERNAL` always says just "internal server error".',
+    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are four shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances); bare `{code, message, details, error_detail}` (hooks); and nested `{"error": {code, message, details}, error_detail}` (backups). A 500 `GEN_INTERNAL` always says just "internal server error".',
     example: '{ "error": "transaction not found", "error_detail": { "code": "TXN_NOT_FOUND", "message": "transaction not found", "details": null } }',
   },
   {

@@ -47,7 +47,9 @@ RETURNING condition_state_before   -- via CTE capturing old value
   Fire only when the update succeeded and the old state was false and the new state is true. Because webhooks are outboxed, the CAS and the webhook outbox row go in **one DB transaction**. This removes Jblink's "release the state if the enqueue fails" path.
 - **Payload:** the monitor (without `call_back_url`), plus the balance snapshot that triggered it.
 
-## 4. Search (Typesense)
+## 4. Search (Typesense) (removed)
+> **Removed by jledger ticket 04 (D-28 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
+
 Port of `internal/search/`, `index_task.go`, `cmd/server.go:110-269`.
 - **Collections:** `ledgers`, `balances`, `transactions`, `identities`, `reconciliations`.
   - Each collection's schema mirrors the entity, plus a `tenant_id` string field (facet).
@@ -118,9 +120,11 @@ Port of `lineage*.go`.
 
 ## 7. Identities
 - CRUD and filtering as in 05 §7. Creation emits `identity.created`.
-- Delete is a hard delete. It is blocked with `GEN_CONFLICT` if balances or accounts reference the identity. Jblink would fail on the foreign key.
+- Delete is a hard delete. It is blocked with `GEN_CONFLICT` if balances reference the identity. Jblink would fail on the foreign key.
 
-## 8. Accounts and the account-number generator
+## 8. Accounts and the account-number generator (removed)
+> **Removed by jledger ticket 04 (D-29 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+
 Port of `account.go:39-160`, with D-7.
 - **With `balance_id`:** load the balance and copy `ledger_id`, `identity_id` and `currency` from it, overriding the request.
 - **Without it:** require `ledger_id`, `identity_id` and `currency`, and create a new balance first.

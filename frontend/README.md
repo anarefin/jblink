@@ -7,7 +7,7 @@ A Next.js 16 app for exploring and testing every Jblink ledger API, built so tha
 | Piece | Where |
 |---|---|
 | Same-origin proxy to the backend. It attaches the credential named in the `x-ui-cred` header. | `src/app/api/jblink/[[...path]]/route.ts`, `src/lib/server/backend.ts` |
-| Backend and tenant discovery (health, readiness, default tenant, search on/off) | `src/app/api/ui/bootstrap/route.ts` |
+| Backend and tenant discovery (health, readiness, default tenant) | `src/app/api/ui/bootstrap/route.ts` |
 | Test scenarios: the backend's Postman collection, converted to JSON | `scripts/import-postman.mjs` → `src/scenarios/catalog.generated.json` |
 | A small in-browser Newman that runs the collection's own pre-request and test scripts | `src/lib/pm-runtime.ts`, `src/lib/runner.ts` |
 | Feature pages, each generated from a declarative spec | `src/features/*.ts` (exemplar: `ledgers.ts`) → `src/components/feature/FeaturePage.tsx` |

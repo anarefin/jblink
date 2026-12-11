@@ -135,11 +135,13 @@ As built (ticket 29):
 - Deliberate deviations from Jblink (security over parity, user ruling of 2026-11-28; 07 §5, §8): both detokenize routes need `identities:write`, and the format-preserving mask covers every Unicode letter and digit with an HKDF-derived HMAC key, so visible parts differ from Jblink's.
 - Every field is optional (organisation identities need no name). `dob` is a date or an RFC 3339 timestamp; the response carries Jblink's field order, `""` for unset text, and an unset `dob` is omitted (D-23). A bad `dob` is 400 `IDT_VALIDATION_ERROR`. `GET /identities` pages by 20.
 - `PUT` sets each non-empty field and merges `meta_data`; a body with nothing in it is 400 `GEN_BAD_REQUEST` `"No fields provided for update"`. A new value for a tokenized field is tokenized again. `meta_data.tokenized_fields` is server-owned: create, `PUT` and `POST /{idt_…}/metadata` drop it from the client's patch.
-- `DELETE` while a balance (or, from ticket 30, an account) names the identity is 409 `GEN_CONFLICT`. `POST /balances` with an `identity_id` the tenant does not have is 400 `GEN_BAD_REQUEST` `"Invalid identity ID"`.
+- `DELETE` while a balance names the identity is 409 `GEN_CONFLICT`. `POST /balances` with an `identity_id` the tenant does not have is 400 `GEN_BAD_REQUEST` `"Invalid identity ID"`.
 - Field names are snake_case (`first_name`); Jblink's camelCase (`firstName`) is accepted. `tokenized_fields` is stored as `{"first_name": true}` and listed in snake_case. Tokenize defaults to the format-preserving form (as Jblink); `?mode=standard` stores the bare AES-GCM token. A batch tokenize is all or nothing.
 - Errors: a non-tokenizable field 400 `IDT_FIELD_NOT_TOKENIZABLE`; already tokenized 409 `IDT_FIELD_ALREADY_TOKENIZED`; detokenizing a field that is not tokenized 400 `IDT_FIELD_NOT_TOKENIZED`; no key 403 `IDT_TOKENIZATION_DISABLED`; an empty `fields` on batch tokenize 400 `GEN_VALIDATION_ERROR`.
 
-## 8. Accounts
+## 8. Accounts (removed)
+> **Removed by jledger ticket 04 (D-29 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+
 | Method & path | Request | Success |
 |---|---|---|
 | `POST /accounts` | `{bank_name, number, currency, identity_id, ledger_id, balance_id, meta_data}`. Send either `balance_id`, or `ledger_id`+`identity_id`+`currency` | 201 Account |
@@ -159,15 +161,17 @@ As built (ticket 30):
 `POST /{entity-id}/metadata`, with body `{meta_data*: {…}}` → 200 `{meta_data: <merged>}`.
 - The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
 - Shallow merge; new keys win. Server-owned transaction flags are ignored (03 §15).
-- Webhook `<entity>.metadata.updated`, plus an index refresh.
+- Webhook `<entity>.metadata.updated`.
 - Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
 
 As built (ticket 11):
 - IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (ticket 29), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
 - The merge is one `UPDATE … SET meta_data = meta_data || :patch … RETURNING meta_data`, so concurrent updates keep each other's keys; the reply is the merged map that statement stored. A transaction patch drops `inflight`, `atomic`, `allow_overdraft` and `overdraft_limit` (in Java and again in SQL) and also reaches the rows whose `parent_transaction` is the ID (queue copy, legs, commits); when only such rows exist, the reply is the applied patch, as in Jblink.
-- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: the hook for the webhook (ticket 26) and index refresh (ticket 33).
+- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: the hook for the webhook (ticket 26).
 
-## 10. Search (Typesense)
+## 10. Search (Typesense) (removed)
+> **Removed by jledger ticket 04 (D-28 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
+
 | Method & path | Request | Success |
 |---|---|---|
 | `POST /search/{collection}` | Typesense `SearchCollectionParams` (`q`, `query_by`, `filter_by`, `sort_by`, `page`, `per_page`, …) | **201**, passed through from Typesense. Jblink returns 201; keep it |
@@ -257,6 +261,5 @@ Port of `api/filter_helper.go` and `internal/filter/`.
 | balances | balance_id, ledger_id, identity_id, indicator, currency, balance, credit_balance, debit_balance, inflight_balance, inflight_credit_balance, inflight_debit_balance, created_at, meta_data |
 | ledgers | ledger_id, name, created_at, meta_data |
 | identities | identity_id, first_name, last_name, other_names, gender, dob, email_address, phone_number, nationality, street, country, state, organization_name, category, identity_type, post_code, city, created_at, meta_data |
-| accounts | account_id, name, number, bank_name, currency, ledger_id, identity_id, balance_id, created_at, meta_data |
 
 **Implementation** (ruling A-8: no jOOQ): parameterised native SQL. `persistence.specification.FilterCompiler` compiles a `FilterQuery` against a per-entity `FilterSchema` whitelist (registered in `FilterSchemas`). Column names come only from the schema and are **never** taken from the request. Every value is a bound parameter, including the `meta_data` key, which is read with `jsonb_extract_path_text(meta_data, :key)`. `meta_data.<key> eq` compiles to `meta_data @> :doc::jsonb`. Numeric comparisons cast only values that look numeric, so other documents never fail the query. Equality on a timestamp field matches the whole unit of the given precision (Jblink `computeTimestampRange`). An unknown field, key, operator or sort field is refused with 400, never dropped. Errors from both GET and POST filters use the legacy shape: `errors` and `error_detail.details` each hold a list of `{param, message}`.

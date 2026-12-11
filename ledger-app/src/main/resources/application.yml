@@ -185,36 +185,6 @@ ledger:
     max-deferral: 1h
     # 09 §2 readiness: DOWN once an event took longer than this from commit to delivery.
     lag-threshold: 5m
-  search:
-    # 08 §4 Typesense (JBLINK_TYPESENSE_DNS, JBLINK_TYPESENSE_KEY). An empty url turns search off:
-    # INDEX outbox events then complete without indexing and /search, /multi-search answer 503.
-    # Otherwise the leader (ledger:lock:job:search-schema) creates or patches the collections at
-    # start-up (schema-attempts tries, backoff doubling from schema-retry-backoff), and worker
-    # instances consume ledger:q:index, re-reading each document from Postgres under its tenant
-    # and importing index-batch-size tasks at a time with action=upsert. A Typesense 503 or
-    # OUT_OF_MEMORY is retried every backpressure-retry-interval without counting an attempt
-    # (JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL); other failures are retried up to
-    # index-max-attempts. Metadata refreshes are deduplicated per tenant, collection and id
-    # (ledger:{tenant}:index:refresh:*, refresh-dedup-ttl).
-    typesense:
-      url: ""
-      api-key: ""
-    backpressure-retry-interval: 5s
-    request-timeout: 5s
-    index-batch-size: 100
-    index-max-attempts: 5
-    index-consumers: 1
-    visibility-timeout: 30s
-    schema-attempts: 5
-    schema-retry-backoff: 2s
-    refresh-dedup-ttl: 1h
-    reindex:
-      # 08 §4 reindex (ticket 34): POST /search/reindex and --ledger.command=reindex rebuild the
-      # documents from Postgres; a job still running after timeout stops as failed. With
-      # auto-on-startup the leader that migrated the schema fills an empty Typesense once when
-      # Postgres has data. Progress: ledger:{tenant}:reindex:progress.
-      timeout: 30m
-      auto-on-startup: true
   recovery:
     # 04 §6 stuck-transaction recovery, leader-elected on worker instances (ledger:lock:job:recovery):
     # every interval, per tenant, up to batch-size QUEUED rows older than stuck-threshold with no
@@ -276,19 +246,6 @@ ledger:
     # local-secret:
     # aws-kms:
     #   key-id: alias/ledger-tokenization
-  account-number-generation:
-    # 08 §8, 09 §1 (ticket 30; Jblink account_number_generation, JSON only, no JBLINK_* variable).
-    # When true, POST /accounts without a number or bank_name first GETs http-service.url with
-    # http-service.headers (for example Authorization) and uses its {account_number, bank_name};
-    # a failure, non-2xx answer or timeout is 500 ACC_GENERATION_FAILED and creates nothing.
-    # The URL is operator configuration (it may be an internal address), so the 07 §10 SSRF guard
-    # does not apply; redirects are not followed. When false, number and bank_name are required.
-    enable-auto-generation: false
-    http-service:
-      # url: http://account-generator.internal/generateAccount
-      timeout: 10s
-      # headers:
-      #   Authorization: Bearer <token>
   backup:
     # 08 §9 (ticket 39): GET /backup and /backup-s3, platform admin only. pg_dump 18 runs as
     # ledger_admin (ledger.datasource.admin.*); the password reaches it in PGPASSWORD only.
@@ -390,8 +347,8 @@ management:
         liveness:
           include: livenessState
         readiness:
-          # typesense joins when ledger.search.typesense.url is set. outboxLag is DOWN while the
-          # ledger.outbox.lag timer's recent maximum exceeds ledger.outbox.lag-threshold.
+          # outboxLag is DOWN while the ledger.outbox.lag timer's recent maximum exceeds
+          # ledger.outbox.lag-threshold.
           include: readinessState,db,redis,outboxLag
           # Probes are anonymous: they see only the aggregate status, never component names.
           show-components: never

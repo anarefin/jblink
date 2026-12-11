@@ -5,7 +5,7 @@
  * backend answers the way it does. Scenarios without an entry fall back to the error-code hint.
  *
  * Note: names are not unique across folders ("NEG 400 GEN_VALIDATION_ERROR filter on unknown
- * field" is used by ledgers, identities, balances, transactions and accounts), so that entry is
+ * field" is used by ledgers, identities, balances and transactions), so that entry is
  * written to fit all of them.
  */
 export const SCENARIO_WHY: Record<string, string> = {
@@ -31,6 +31,12 @@ export const SCENARIO_WHY: Record<string, string> = {
     'A first tenant call with the master key. A 200 with an array proves the key is accepted and the tenant is bound.',
   'NEG 404 GEN_NOT_FOUND unknown route':
     'No controller handles /no-such-route, so the backend answers 404 GEN_NOT_FOUND in the standard error envelope instead of an HTML error page.',
+  'NEG 404 GEN_NOT_FOUND removed accounts route':
+    'Accounts were removed from Jblink (D-29), so /accounts is now an unknown route and answers 404 GEN_NOT_FOUND like any other.',
+  'NEG 404 GEN_NOT_FOUND removed mocked-account route':
+    'The mock account-number generator went with accounts (D-29), so /mocked-account answers 404 GEN_NOT_FOUND.',
+  'NEG 404 GEN_NOT_FOUND removed search route':
+    'Typesense search was removed (D-28), so /search/... answers 404 GEN_NOT_FOUND. Use POST /transactions/filter (and the other /filter endpoints) instead.',
   'NEG 400 GEN_VALIDATION_ERROR non-numeric limit':
     'limit must be a whole number between 1 and 100. "abc" cannot be parsed, so the list is refused with 400 GEN_VALIDATION_ERROR "Invalid limit value".',
 
@@ -63,7 +69,7 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Create identity':
     'Creates an individual (Jane Doe) with contact details and meta_data. The 201 has an idt_ id, and dob comes back as an RFC 3339 timestamp.',
   'Create identity (organization)':
-    'Identities can also be organisations: identity_type "organization" with organization_name and category. A later scenario uses it as the owner of an account.',
+    'Identities can also be organisations: identity_type "organization" with organization_name and category.',
   'Get identity': 'Reads Jane back by id to prove the fields were stored.',
   'Update identity':
     'PUT changes just the phone number. Fields you leave out keep their values, and the response is a short message.',
@@ -253,23 +259,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Monitors for unknown balance is empty':
     'Listing monitors by balance is a search, not a lookup. An unknown balance simply has no monitors, so the answer is 200 with an empty array rather than a 404.',
 
-  // ── 12 Accounts ──────────────────────────────────────────────────────────────────────────
-  'Mocked account number':
-    'Generates a random 10-digit bank account number for testing. Nothing is stored.',
-  'Create account (new balance)':
-    'Creates a bank-account record for Jane in the seed ledger. Because no balance_id is given, Jblink creates a new USD balance for it.',
-  'Create account (existing balance)':
-    'Creates an account owned by the organisation identity but reuses Bob\'s existing balance (balance_id) instead of making a new one.',
-  'Get account (include all)':
-    'include=balance,identity,ledger embeds the related records in one response, so you do not need three extra calls.',
-  'List accounts': 'Lists accounts with a limit of 10.',
-  'Filter accounts': 'Filters accounts by ledger_id. Every row belongs to the seed ledger.',
-  'NEG 400 GEN_VALIDATION_ERROR create account with empty body':
-    'An account needs either an existing balance_id or a ledger_id plus currency to create one. An empty body has neither, so it is refused with 400 GEN_VALIDATION_ERROR.',
-  'NEG 404 IDT_NOT_FOUND create account for unknown identity':
-    'The account would belong to an identity that does not exist, so creation is refused with 404 IDT_NOT_FOUND.',
-  'NEG 404 ACC_NOT_FOUND get unknown account': 'The acc_ id was never created, so the answer is 404 ACC_NOT_FOUND.',
-
   // ── 13 Metadata ──────────────────────────────────────────────────────────────────────────
   'Merge metadata on balance':
     'POST /{id}/metadata merges keys into the existing meta_data. tier and kyc are added, and earlier keys such as owner are kept.',
@@ -351,22 +340,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'An instant run reconciles the external_transactions in the body. None were sent, so the answer is 400 RECON_EXTERNAL_TXNS_REQUIRED.',
   'NEG 404 RECON_NOT_FOUND get unknown reconciliation': 'The recon_ id was never created, so the answer is 404 RECON_NOT_FOUND.',
 
-  // ── 17 Search ────────────────────────────────────────────────────────────────────────────
-  'Search transactions':
-    'Full-text search for "seed" in reference and description. It needs Typesense (docker compose --profile search). Without it, 503 SRCH_FAILED "search is not enabled" is the expected answer.',
-  'Multi-search':
-    'Runs two searches (balances and ledgers) in one request and returns one result per search, or 503 SRCH_FAILED when search is off.',
-  'Start reindex':
-    'Rebuilds the search index from the database in the background: 202 started, 409 SRCH_REINDEX_IN_PROGRESS if one is already running, or 503 when search is off.',
-  'Reindex progress':
-    'Shows progress of the last reindex: 200 with progress, 404 SRCH_REINDEX_NOT_STARTED if none was ever run, or 503 when search is off.',
-  'Search unknown collection is rejected':
-    'You can only search the collections Jblink indexes, so no_such_collection is 400 SRCH_QUERY_INVALID (or 503 when search is off).',
-  'Search without query_by is rejected':
-    'query_by tells search which fields to look in and is required. Without it the answer is 400 SRCH_QUERY_INVALID (or 503 when search is off).',
-  'Multi-search with no searches is rejected':
-    'An empty searches list has nothing to run: 400 SRCH_QUERY_INVALID (or 503 when search is off).',
-
   // ── 18 Platform admin ────────────────────────────────────────────────────────────────────
   'Create tenant':
     'The platform admin creates a new isolated tenant with webhook settings and a custom rate limit (50 rps, burst 100). Its master key is shown once in this response, and the tenant starts ACTIVE.',
@@ -407,7 +380,7 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Delete matching rule': 'Deletes the reconciliation matching rule created earlier.',
   'NEG 404 RECON_RULE_NOT_FOUND delete rule again': 'The rule was already deleted, so a second delete is 404 RECON_RULE_NOT_FOUND.',
   'NEG 409 GEN_CONFLICT delete identity in use is refused':
-    'Jane is still linked to balances and an account. Deleting her would leave them pointing at nothing, so the delete is refused with 409 GEN_CONFLICT.',
+    'Jane is still linked to balances. Deleting her would leave them pointing at nothing, so the delete is refused with 409 GEN_CONFLICT.',
   'NEG 404 IDT_NOT_FOUND delete unknown identity': 'There is no identity with this id to delete: 404 IDT_NOT_FOUND.',
   'Revoke API key':
     'Revokes the read-only key for owner seed-user. The answer is 204 with no body, and the key stops working right away.',

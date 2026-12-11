@@ -42,10 +42,4 @@ public interface ReconciliationService {
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code RECON_NOT_FOUND}
    */
   Reconciliation get(String reconciliationId);
-
-  /**
-   * A page of the bound tenant's runs, oldest first, for the search reindex (08 §4, item 18);
-   * {@code withCount} also returns the total.
-   */
-  FilteredPage<Reconciliation> list(int limit, int offset, boolean withCount);
 }

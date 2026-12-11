@@ -57,7 +57,7 @@ General ledger (general_ledger_id)
     'filter',
   ],
   folders: ['04', '10', '09'],
-  related: ['ledgers', 'identities', 'transactions', 'accounts', 'monitors', 'metadata'],
+  related: ['ledgers', 'identities', 'transactions', 'monitors', 'metadata'],
   endpoints: [
     {
       id: 'create',

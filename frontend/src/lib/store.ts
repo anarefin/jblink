@@ -10,7 +10,6 @@ export interface Bootstrap {
   ready: boolean;
   tenantId?: string;
   tenantName?: string;
-  searchEnabled?: boolean;
   error?: string;
   apiUrl: string;
   checkedAt: string;
@@ -156,8 +155,6 @@ export const VAR_LABELS: Record<string, string> = {
   txn_refundable: 'Refundable payment',
   txn_lineage_out: 'Lineage debit',
   monitor_id: 'Balance monitor',
-  acct_no: 'Mocked account number',
-  account_id: 'Account',
   api_key: 'API key (plaintext)',
   api_key_id: 'API key id',
   hook_id: 'Hook',

@@ -256,10 +256,8 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><code>balance-monitors</code></td><td><code>/balance-monitors</code></td></tr>
 <tr><td><code>transactions</code></td><td><code>/transactions</code>, <code>/refund-transaction</code></td></tr>
 <tr><td><code>identities</code></td><td><code>/identities</code></td></tr>
-<tr><td><code>accounts</code></td><td><code>/accounts</code>, <code>/mocked-account</code></td></tr>
 <tr><td><code>metadata</code></td><td><code>/{id}/metadata</code></td></tr>
 <tr><td><code>reconciliation</code></td><td><code>/reconciliation</code></td></tr>
-<tr><td><code>search</code></td><td><code>/search</code>, <code>/multi-search</code></td></tr>
 <tr><td><code>hooks</code></td><td><code>/hooks</code></td></tr>
 <tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
 <tr><td><code>backup</code></td><td>Reserved for operator backups</td></tr>
@@ -270,11 +268,10 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tbody><tr><td><code>GET</code>, <code>HEAD</code></td><td><code>read</code></td></tr><tr><td><code>POST</code>, <code>PUT</code>, <code>PATCH</code></td><td><code>write</code></td></tr><tr><td><code>DELETE</code></td><td><code>delete</code></td></tr></tbody></table></div>
 <h3>Special cases</h3>
 <ul>
-<li><code>POST /{ledgers,balances,accounts,identities,transactions}/filter</code>, <code>POST /search/{collection}</code> and <code>POST /multi-search</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
-<li>Search needs <code>search:read</code> <b>and</b> read access to each collection searched, for example <code>identities:read</code> to search identities.</li>
+<li><code>POST /{ledgers,balances,identities,transactions}/filter</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
 <li>Detokenizing identity fields needs <code>identities:write</code>, even on <code>GET</code>, because it reveals personal data.</li>
 <li><code>/hooks</code> needs the master key, a <code>tenant_admin</code> JWT or a <code>hooks:*</code> scope.</li>
-<li>Some endpoints touch more than one resource. For example creating an account without a <code>balance_id</code> also needs <code>balances:write</code>. Each endpoint page lists these extra scopes.</li>
+<li>Some endpoints touch more than one resource. Each endpoint page lists these extra scopes.</li>
 <li>An API key cannot create a key with broader scopes than its own, or one that outlives it.</li>
 </ul>
 <h2 id="public">Public endpoints</h2>
@@ -305,10 +302,9 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <thead><tr><th>Object</th><th>ID prefix</th><th>What it is</th></tr></thead>
 <tbody>
 <tr><td><a href="#create-ledger">Ledger</a></td><td><code>ldg_</code></td><td>A named group of balances, such as "Customer wallets". Every tenant also has a system ledger, <code>general_ledger_id</code>, that holds indicator balances.</td></tr>
-<tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger, optionally owned by an identity. It is never called an account.</td></tr>
+<tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger, optionally owned by an identity.</td></tr>
 <tr><td><a href="#record-transaction">Transaction</a></td><td><code>txn_</code></td><td>An immutable movement of an amount from a source balance to a destination balance.</td></tr>
 <tr><td><a href="#create-identity">Identity</a></td><td><code>idt_</code></td><td>A person or organisation that owns balances. Personal fields can be tokenized.</td></tr>
-<tr><td><a href="#create-account">Account</a></td><td><code>acc_</code></td><td>A record of an external bank account number linked to one balance.</td></tr>
 <tr><td><a href="#create-monitor">Balance monitor</a></td><td><code>mon_</code></td><td>A condition on a balance that sends a webhook when it becomes true.</td></tr>
 <tr><td><a href="#bulk-transactions">Bulk batch</a></td><td><code>bulk_</code></td><td>A group of transactions submitted together.</td></tr>
 <tr><td><a href="#create-hook">Hook</a></td><td><code>hook_</code></td><td>Your URL called before or after each transaction. Not the same as a webhook.</td></tr>
@@ -416,7 +412,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <template id="g-pagination" data-title="Pagination & filtering" data-sum="List filters, the filter endpoint and paging.">
 <p class="eyebrow">Get started</p>
 <h1>Pagination &amp; filtering</h1>
-<p class="lead">Ledgers, balances, transactions, identities and accounts can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
+<p class="lead">Ledgers, balances, transactions and identities can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
 <h2 id="query">Query-string filters</h2>
 <p>On <code>GET</code> list endpoints, write each filter as <code>&lt;field&gt;_&lt;operator&gt;=&lt;value&gt;</code>:</p>
 <pre class="blk" data-lang="bash">curl "$JBLINK_URL/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;created_at_gte=2026-12-01T00:00:00Z&amp;limit=50&amp;offset=0" \
@@ -461,7 +457,6 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td>Balances</td><td><code>balance_id</code> <code>ledger_id</code> <code>identity_id</code> <code>indicator</code> <code>currency</code> <code>balance</code> <code>credit_balance</code> <code>debit_balance</code> <code>inflight_balance</code> <code>inflight_credit_balance</code> <code>inflight_debit_balance</code> <code>created_at</code> <code>meta_data</code></td></tr>
 <tr><td>Transactions</td><td><code>transaction_id</code> <code>parent_transaction</code> <code>amount</code> <code>currency</code> <code>source</code> <code>destination</code> <code>balance_id</code> (source or destination) <code>indicator</code> <code>reference</code> <code>status</code> <code>created_at</code> <code>effective_date</code> <code>description</code> <code>precision</code> <code>meta_data</code></td></tr>
 <tr><td>Identities</td><td><code>identity_id</code> <code>first_name</code> <code>last_name</code> <code>other_names</code> <code>gender</code> <code>dob</code> <code>email_address</code> <code>phone_number</code> <code>nationality</code> <code>street</code> <code>country</code> <code>state</code> <code>organization_name</code> <code>category</code> <code>identity_type</code> <code>post_code</code> <code>city</code> <code>created_at</code> <code>meta_data</code></td></tr>
-<tr><td>Accounts</td><td><code>account_id</code> <code>name</code> <code>number</code> <code>bank_name</code> <code>currency</code> <code>ledger_id</code> <code>identity_id</code> <code>balance_id</code> <code>created_at</code> <code>meta_data</code></td></tr>
 </tbody></table></div>
 <p>An unknown field or operator returns <code>400</code> with the validation envelope.</p>
 </template>
@@ -720,7 +715,7 @@ static boolean verify(String secret, String timestamp, byte[] rawBody, String si
 const ENDPOINTS = JSON.parse(document.getElementById('ep-data').textContent);
 const ERRORS = __ERRORS__;
 const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','webhooks','recipes'];
-const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Identities','Accounts','Metadata','Reconciliation','Search','Hooks','API keys','System','Platform administration'];
+const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Identities','Metadata','Reconciliation','Hooks','API keys','System','Platform administration'];
 const LANGS = [['curl','cURL'],['node','Node.js'],['python','Python'],['java','Java']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');

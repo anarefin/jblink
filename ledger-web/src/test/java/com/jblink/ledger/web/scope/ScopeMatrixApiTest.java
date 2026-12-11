@@ -57,12 +57,10 @@ class ScopeMatrixApiTest {
       List.of(
           "ledgers",
           "balances",
-          "accounts",
           "identities",
           "transactions",
           "balance-monitors",
           "api-keys",
-          "search",
           "reconciliation",
           "metadata",
           "backup");
@@ -149,15 +147,11 @@ class ScopeMatrixApiTest {
   @CsvSource({
     "/ledgers/filter, ledgers:read, 200",
     "/balances/filter, balances:read, 200",
-    "/accounts/filter, accounts:read, 200",
     "/identities/filter, identities:read, 200",
     "/transactions/filter, transactions:read, 200",
-    "/search/transactions, search:read, 200",
-    "/multi-search, search:read, 200",
     "/transactions/filter, transactions:write, 200",
     "/transactions, transactions:read, 403",
     "/refund-transaction/filter, transactions:read, 403",
-    "/search/reindex, search:read, 403",
   })
   void readOnlyPostQueriesNeedOnlyRead(String path, String scope, int status) {
     assertThat(call("POST", path, "key:" + scope)).hasStatus(status);
@@ -166,9 +160,7 @@ class ScopeMatrixApiTest {
   @ParameterizedTest(name = "{0} {1} needs {2}")
   @CsvSource({
     "POST, /refund-transaction/txn_1, transactions:write, transactions:read",
-    "GET, /mocked-account, accounts:read, ledgers:read",
-    "GET, /balances-snapshots, balances:read, accounts:read",
-    "POST, /multi-search, search:read, ledgers:read",
+    "GET, /balances-snapshots, balances:read, ledgers:read",
     "POST, /ldg_123/metadata, metadata:write, ledgers:write",
     "POST, /:id/metadata, metadata:write, ledgers:read",
   })
@@ -182,8 +174,8 @@ class ScopeMatrixApiTest {
   // The decision must be taken on the decoded path the dispatcher routes on, not the raw URI.
   @ParameterizedTest(name = "{0} {1} with {2} -> {3}")
   @CsvSource({
-    "POST, /search/re%69ndex, search:read, AUTH_INSUFFICIENT_PERMISSIONS",
-    "POST, /search/%72eindex, search:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "POST, /refund-transaction/f%69lter, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "POST, /transactions/%66ilter/x, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
     "POST, /ledgers/metad%61ta, ledgers:write, AUTH_INSUFFICIENT_PERMISSIONS",
     "POST, /l%65dgers, ledgers:read, AUTH_INSUFFICIENT_PERMISSIONS",
     "DELETE, /tr%61nsactions/txn_1, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
@@ -198,30 +190,30 @@ class ScopeMatrixApiTest {
   @Test
   void aPercentEncodedPathGrantsWhatItsDecodedRouteGrants() {
     assertThat(callRaw("POST", "/l%65dgers", "key:ledgers:write")).hasStatusOk();
-    assertThat(callRaw("POST", "/search/tr%61nsactions", "key:search:read")).hasStatusOk();
+    assertThat(callRaw("POST", "/ledgers/f%69lter", "key:ledgers:read")).hasStatusOk();
   }
 
   // Path parameters, empty and dot segments never reach the handler, whatever the scope.
   @ParameterizedTest(name = "{0} {1} is refused")
   @CsvSource({
     "POST, /ledgers;x=1",
-    "POST, /search/reindex;v=1",
-    "POST, /search/reindex%3Bv=1",
+    "POST, /ledgers/filter;v=1",
+    "POST, /ledgers/filter%3Bv=1",
     "GET, /ledgers/x;/../../hooks",
     "GET, //hooks",
-    "POST, /search//reindex",
+    "POST, /ledgers//filter",
     "GET, /ledgers/./x",
     "GET, /ledgers/../hooks",
     "GET, /ledgers/%2E%2E/hooks",
     "GET, /ledgers/%2e/x",
     "GET, /ledgers%2F..%2Fhooks",
-    "POST, /search/reindex%2F",
-    "POST, /search/re%2569ndex",
+    "POST, /ledgers/filter%2F",
+    "POST, /ledgers/f%2569lter",
     "GET, /ledgers%5C..%5Chooks",
     "GET, /ledgers/%00",
   })
   void unnormalizedPathsNeverReachTheHandler(String method, String rawPath) {
-    MvcTestResult result = callRaw(method, rawPath, "key:*:read,search:read,ledgers:*");
+    MvcTestResult result = callRaw(method, rawPath, "key:*:read,ledgers:*");
     assertThat(result.getResponse().getStatus()).isBetween(400, 499);
     assertThat(result.getResponse().getHeader("X-Probe-Tenant")).isNull();
   }

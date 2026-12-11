@@ -114,7 +114,6 @@ class OpenApiPublishingIT {
     // 05 API-1, §10, §12: Jblink's success codes, independent of the baseline file.
     @Test
     void keepsJblinksStatusCodeQuirks() {
-      assertThat(responses("post", "/search/{collection}")).containsExactly("201", "default");
       assertThat(responses("delete", "/api-keys/{id}")).containsExactly("204", "default");
       assertThat(responses("post", "/ledgers")).containsExactly("201", "default");
       assertThat(responses("post", "/transactions")).contains("201", "200");

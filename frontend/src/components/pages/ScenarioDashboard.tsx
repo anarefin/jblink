@@ -14,7 +14,6 @@ import { Badge } from '@/components/ui/badge';
 export function ScenarioDashboard() {
   const runs = useConsole((s) => s.scenarioRuns);
   const clear = useConsole((s) => s.clearScenarioRuns);
-  const searchEnabled = useConsole((s) => s.bootstrap?.searchEnabled);
   const [busy, setBusy] = React.useState(false);
   const [p, setP] = React.useState({ done: 0, total: 0, label: '' });
   const [openFolder, setOpenFolder] = React.useState<string | null>(null);
@@ -80,8 +79,8 @@ export function ScenarioDashboard() {
         )}
         <p className="flex gap-1.5 text-xs text-muted-foreground">
           <Info className="size-3.5 shrink-0" />
-          Runs folders in order so earlier folders create the data later ones need. Search scenarios accept 503 when Typesense is off
-          {searchEnabled === false ? ' (it is off now)' : ''}; tokenization ones accept 403 when no tokenization key is configured.
+          Runs folders in order so earlier folders create the data later ones need. Tokenization scenarios accept 403 when no
+          tokenization key is configured.
         </p>
       </div>
 

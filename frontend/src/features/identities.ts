@@ -110,15 +110,14 @@ export const identities: FeatureSpec = {
   tagline: 'People and businesses that own balances.',
   intro: `An **identity** is a record of *who* owns money: a person (Jane Doe) or a business (Acme Corp). It holds contact and address details such as name, email, phone and date of birth. An identity holds no money itself.
 
-You link an identity to a balance, either when you create the balance (\`identity_id\`) or later with **Balances → Link balance to identity**. Accounts need an identity too, and fund-lineage balances cannot be created without one.
+You link an identity to a balance, either when you create the balance (\`identity_id\`) or later with **Balances → Link balance to identity**. Fund-lineage balances cannot be created without one.
 
 Identities often hold personal data (PII). Jblink can **tokenize** a field: it replaces the stored value with an encrypted token, and only **detokenize** returns the real value. Tokenizing needs an encryption key on the server, so it is off in the default local setup.`,
   diagram: `Identity "Jane Doe"   (idt_…)
- ├─ Balance  USD wallet   (bln_…, identity_id = idt_…)
- └─ Account  Jblink Bank 1234567890  (acc_…)`,
-  concepts: ['identity', 'balance', 'account', 'tokenization', 'meta-data', 'filter', 'pagination'],
+ └─ Balance  USD wallet   (bln_…, identity_id = idt_…)`,
+  concepts: ['identity', 'balance', 'tokenization', 'meta-data', 'filter', 'pagination'],
   folders: ['03'],
-  related: ['balances', 'accounts', 'metadata'],
+  related: ['balances', 'metadata'],
   requires: {
     kind: 'tokenization',
     message:
@@ -178,7 +177,7 @@ Identities often hold personal data (PII). Jblink can **tokenize** a field: it r
       successStatus: 200,
       destructive: true,
       tips: [
-        'An identity still linked to a balance or account is refused with 409 GEN_CONFLICT. Create a throwaway identity to try this.',
+        'An identity still linked to a balance is refused with 409 GEN_CONFLICT. Create a throwaway identity to try this.',
       ],
       fields: [{ ...identityField, example: undefined, help: 'The identity to delete. Pick one you created yourself, not a seeded one.' }],
     },

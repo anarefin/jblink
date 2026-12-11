@@ -395,7 +395,7 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
   /**
    * 09 §1.1: the metrics token, OTLP export ({@code JBLINK_ENABLE_OBSERVABILITY}; the spec's {@code
    * management.tracing.enabled} is gone in Boot 4 and is honoured here under its old name) to the
-   * OTLP/HTTP base URL {@code JBLINK_MONITORING_DSN}, and the Typesense address.
+   * OTLP/HTTP base URL {@code JBLINK_MONITORING_DSN}.
    */
   private static void mapObservability(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
@@ -419,26 +419,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
       }
       mapped.put("management.opentelemetry.tracing.export.otlp.endpoint", base + "/v1/traces");
       mapped.put("management.otlp.metrics.export.url", base + "/v1/metrics");
-    }
-    String typesense = environment.getProperty("JBLINK_TYPESENSE_DNS");
-    if (typesense != null && !typesense.isBlank()) {
-      mapped.put("ledger.search.typesense.url", typesense.trim());
-    }
-    mapSearch(environment, mapped);
-  }
-
-  /** 09 §1.1: the Typesense key and backpressure interval (ticket 33). */
-  private static void mapSearch(ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String key = environment.getProperty("JBLINK_TYPESENSE_KEY");
-    if (key != null && !key.isBlank()) {
-      mapped.put("ledger.search.typesense.api-key", key.trim());
-    }
-    String interval = environment.getProperty("JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL");
-    if (interval != null && !interval.isBlank()) {
-      mapped.put(
-          "ledger.search.backpressure-retry-interval",
-          goDuration("JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL", interval.trim()).toMillis()
-              + "ms");
     }
   }
 
