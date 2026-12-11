@@ -170,7 +170,16 @@ public class QueuedBatchWriter {
       balanceIds.add(Objects.requireNonNull(s.getSource()));
       balanceIds.add(Objects.requireNonNull(s.getDestination()));
     }
-    Balances balances = new Balances(coalescing.balances(balanceIds), queuedDebits);
+    List<BalanceEntity> loadedBalances = coalescing.balances(balanceIds);
+    // Jledger 14 (D-114): a hot balance is never coalesced. A batch writes one combined change per
+    // balance under its most permissive floor, which on shards (no row version to re-check) would
+    // let a stale in-memory funds check slip past a concurrent writer. Each transaction is applied
+    // alone instead, with its own floor, under the shard lock scheme; sharding already removes
+    // the row bottleneck that coalescing exists for.
+    if (loadedBalances.stream().anyMatch(HotBalanceWriter::isHot)) {
+      throw new NothingToCoalesce();
+    }
+    Balances balances = new Balances(loadedBalances, queuedDebits);
 
     List<PreparedTransaction> appliedCopies = new ArrayList<>();
     List<PreparedTransaction> rejectedCopies = new ArrayList<>();

@@ -1513,7 +1513,7 @@
         "name": "scopes",
         "type": "array<string>",
         "required": true,
-        "description": "One or more non-blank scopes. Scopes are `resource:action`. Resources: `ledgers`, `balances`, `identities`, `transactions`, `balance-monitors`, `api-keys`, `reconciliation`, `metadata`, or `*` for all. Actions: `read` (GET), `write` (POST, PUT, PATCH), `delete` (DELETE), or `*`. Examples: `transactions:write`, `ledgers:*`, `*:read`, `*:*`."
+        "description": "One or more non-blank scopes. Scopes are `resource:action`. Resources: `ledgers`, `balances`, `transactions`, `balance-monitors`, `api-keys`, `reconciliation`, `metadata`, or `*` for all. Actions: `read` (GET), `write` (POST, PUT, PATCH), `delete` (DELETE), or `*`. Examples: `transactions:write`, `ledgers:*`, `*:read`, `*:*`."
       },
       {
         "name": "owner",

@@ -5,9 +5,9 @@
 | Rule | Detail |
 |---|---|
 | ID-1 | Public IDs have the form `<prefix>_<uuid>`. Jblink uses UUIDv4 (`model/model.go:54`). This service **SHOULD** use **UUIDv7**, which sorts by time and indexes better. Clients MUST treat IDs as opaque strings, so the format stays compatible |
-| ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity), `acc` (account), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `api_key` (API key), `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
+| ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity; removed, D-105.1), `acc` (account; removed, D-104.2), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `api_key` (API key), `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
 | ID-3 | The system ledger has the fixed ID `general_ledger_id`. It is seeded per tenant (see 02 §3) |
-| ID-4 | The metadata endpoint finds the entity type from the ID prefix: `txn_`/`bulk_` → transactions, `ldg_` → ledgers, `bln_` → balances, `idt_` → identities (`metadata.go:71`) |
+| ID-4 | The metadata endpoint finds the entity type from the ID prefix: `txn_`/`bulk_` → transactions, `ldg_` → ledgers, `bln_` → balances, `idt_` → identities (`metadata.go:71`). Identities were removed by jledger ticket 05 (D-105.1), so `idt_` is `META_UNSUPPORTED_ENTITY` |
 | ID-5 | Each table also has an internal surrogate key `id BIGINT GENERATED ALWAYS AS IDENTITY`. It is never exposed, but it defines **apply order** for balance replay and the hash chain |
 
 Java: `final class Ids { static String newId(IdPrefix p) }`, with `enum IdPrefix { TXN("txn"), BLN("bln"), ... }`.
@@ -48,7 +48,6 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 |---|---|---|
 | `balance_id` | string | `bln_…` |
 | `ledger_id` | string | Required. Foreign key to ledger |
-| `identity_id` | string | Optional. Foreign key to identity |
 | `indicator` | string | Optional. Allowed only when `ledger_id = general_ledger_id`. Must match `^@\S+$` (`api/model/model.go:262-269`) |
 | `currency` | string | Required. Cannot change after creation |
 | `balance` | integer | `= credit_balance − debit_balance` |
@@ -59,7 +58,8 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 | `version` | long | Optimistic-lock counter, starts at 1 |
 | `inflight_expires_at` | timestamp | Informational |
 | `created_at`, `meta_data` | | |
-| `identity`, `ledger` | object | Embedded when `include[]=identity\|ledger` is sent |
+| `ledger` | object | Embedded when `include[]=ledger` is sent. Blnk's `identity_id` and `identity` are gone with identities (D-105.1); sending `identity_id` is 400 `BAL_VALIDATION_ERROR` |
+| `meta_data` | object | No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities. |
 
 **Invariants**
 - **BAL-1:** `balance == credit_balance − debit_balance` after every write (`model/model.go:147`).
@@ -119,7 +119,9 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 | `call_back_url` | Stored, **never serialized** in responses |
 | `description`, `created_at` | |
 
-### 3.6 Identity (`model/identity.go:23`)
+### 3.6 Identity (`model/identity.go:23`) (removed)
+> **Removed by jledger ticket 05 (D-105.1 identities).** The routes answer 404 `GEN_NOT_FOUND`; `V105.1__drop_identity_and_tokenization.sql` drops the table. This section is kept as history. No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
+
 Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `other_names`, `gender`, `dob` (date), `email_address`, `phone_number`, `nationality`, `organization_name`, `category`, `street`, `country`, `state`, `post_code`, `city`, `created_at`, `meta_data`.
 - Tokenizable fields: `first_name`, `last_name`, `other_names`, `email_address`, `phone_number`, `street`, `post_code`. The list of tokenized fields is kept in `meta_data.tokenized_fields`.
 

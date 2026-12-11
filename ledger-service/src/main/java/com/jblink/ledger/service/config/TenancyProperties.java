@@ -12,15 +12,12 @@ import org.springframework.validation.annotation.Validated;
  * {@code ledger.tenancy.*} (09 §1.1).
  *
  * @param bootstrap the default tenant created at first start-up
- * @param atRestEncryptionKey base64 32-byte AES key; unused since jledger ticket 03 removed tenant
- *     webhook secrets (ticket 05 deletes it)
  * @param masterKeyBcryptCost bcrypt cost for master-key hashes (07 §4.3: 10-12)
  */
 @Validated
 @ConfigurationProperties("ledger.tenancy")
 public record TenancyProperties(
     @Valid @DefaultValue Bootstrap bootstrap,
-    @Nullable String atRestEncryptionKey,
     @DefaultValue("10") @Min(4) @Max(14) int masterKeyBcryptCost) {
 
   /**

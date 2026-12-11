@@ -22,7 +22,6 @@ class ScopeMatrixTest {
     "/ledgers, ledgers",
     "/transactions, transactions",
     "/refund-transaction/txn_1, transactions",
-    "/identities/xyz, identities",
     "/balances, balances",
     "/balances-snapshots, balances",
     "/balance-monitors, balance-monitors",
@@ -76,7 +75,6 @@ class ScopeMatrixTest {
   @CsvSource({
     "/ledgers/filter, ledgers:read, true",
     "/balances/filter, balances:read, true",
-    "/identities/filter, identities:read, true",
     "/transactions/filter, transactions:read, true",
     "/ledgers/filter, ledgers:write, true",
     "/transactions/filter, transactions:write, true",
@@ -129,37 +127,24 @@ class ScopeMatrixTest {
     assertThat(d.code()).isEqualTo(ErrorCode.AUTH_UNKNOWN_RESOURCE);
   }
 
+  // D-105.1: identities (and with them the detokenize write rule) are removed.
+  @ParameterizedTest(name = "{0} {1} is an unknown resource")
+  @CsvSource({
+    "GET, /identities",
+    "GET, /identities/idt_1/detokenize/first_name",
+    "POST, /identities/idt_1/detokenize",
+  })
+  void identitiesAreAnUnknownResource(String method, String path) {
+    ScopeMatrix.Decision d = ScopeMatrix.decide(key("*:*"), method, path);
+    assertThat(d.granted()).isFalse();
+    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_UNKNOWN_RESOURCE);
+  }
+
   private static Caller key(String... scopes) {
     return new Caller.ApiKey("api_key_test", "owner_test", List.of(scopes), java.time.Instant.MAX);
   }
 
   // Fail closed: a path that is not in canonical decoded form is never granted, to any caller.
-  // Ticket 29 (07 §8): detokenizing returns plaintext PII, so both routes need identities:write
-  // (or the master key); a read-only key gets 403 on either.
-  @ParameterizedTest(name = "{0} {1} needs identities:write")
-  @CsvSource({
-    "GET, /identities/idt_1/detokenize/first_name",
-    "POST, /identities/idt_1/detokenize",
-  })
-  void detokenizingNeedsWriteScope(String method, String path) {
-    ScopeMatrix.Decision readOnly = ScopeMatrix.decide(key("identities:read"), method, path);
-    assertThat(readOnly.granted()).isFalse();
-    assertThat(readOnly.code()).isEqualTo(ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS);
-    assertThat(ScopeMatrix.decide(key("identities:write"), method, path).granted()).isTrue();
-    assertThat(ScopeMatrix.decide(new Caller.MasterKey(), method, path).granted()).isTrue();
-    assertThat(ScopeMatrix.actionFor(method, path)).contains("write");
-  }
-
-  @Test
-  void otherIdentityReadsStayReads() {
-    assertThat(
-            ScopeMatrix.decide(key("identities:read"), "GET", "/identities/idt_1/tokenized-fields")
-                .granted())
-        .isTrue();
-    assertThat(ScopeMatrix.decide(key("identities:read"), "GET", "/identities/idt_1").granted())
-        .isTrue();
-  }
-
   @ParameterizedTest(name = "{0} is refused")
   @CsvSource({
     "/ledgers/../hooks",

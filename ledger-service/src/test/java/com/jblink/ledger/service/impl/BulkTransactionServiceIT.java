@@ -738,7 +738,7 @@ class BulkTransactionServiceIT {
   }
 
   private String balance(String currency) {
-    return as(() -> balances.create(new NewBalance(ledger, currency, null, null, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, currency, null, null, Map.of())))
         .balanceId();
   }
 

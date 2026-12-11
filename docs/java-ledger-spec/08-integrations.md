@@ -13,8 +13,9 @@ Webhooks were removed by jledger ticket 03 (D-103.1). Since jledger ticket 10 (D
 | `balance.created` | Balance created, including indicator auto-create | `balance.go:263` |
 | `balance.monitor` | Monitor fired | `balance.go:138` |
 | `ledger.created` | | `ledger.go:41` |
-| `identity.created` | | `identity.go:42` |
-| `ledger.metadata.updated`, `balance.metadata.updated`, `identity.metadata.updated`, `transaction.metadata.updated` | Metadata endpoint | `metadata.go:89-101` |
+| `ledger.metadata.updated`, `balance.metadata.updated`, `transaction.metadata.updated` | Metadata endpoint | `metadata.go:89-101` |
+
+`identity.created` and `identity.metadata.updated` went with identities (jledger ticket 05, D-105.1).
 
 ## 2. Hooks (pre and post transaction)
 Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink has no hooks and no pre-transaction hook step.
@@ -92,8 +93,7 @@ Port of `reconciliation.go`, `api/reconciliation_api.go`.
 Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. The routes `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` answer 404 `GEN_NOT_FOUND`, and `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, D-16).
 
 ## 7. Identities
-- CRUD and filtering as in 05 §7. Creation emits `identity.created`.
-- Delete is a hard delete. It is blocked with `GEN_CONFLICT` if balances reference the identity. Jblink would fail on the foreign key.
+Removed by jledger ticket 05 (Q8, Q14/15, D-105.1): identities, PII tokenization and the KMS key provider are no longer part of Jblink. Every `/identities` route and `PUT /balances/{id}/identity` answer 404 `GEN_NOT_FOUND`; V105.1 drops `ledger.identity`. Products own PII. No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
 
 ## 8. Accounts and the account-number generator (removed)
 > **Removed by jledger ticket 04 (D-104.2 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.

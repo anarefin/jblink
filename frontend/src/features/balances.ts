@@ -3,8 +3,7 @@ import type { FeatureSpec, FieldSpec } from './types';
 /**
  * Balances: where money actually sits.
  * Source of truth: ledger-web/.../controller/BalanceController.java, BalanceHistoryController.java,
- * dto/request/CreateBalanceRequest.java,
- * UpdateBalanceIdentityRequest.java, validation/CreateBalanceValidator.java; filterable fields from
+ * dto/request/CreateBalanceRequest.java, validation/CreateBalanceValidator.java; filterable fields from
  * FilterSchemas.BALANCES.
  */
 
@@ -48,14 +47,14 @@ General ledger (general_ledger_id)
     'world',
     'inflight',
     'queue',
-    'identity',
     'balance-history',
     'snapshot',
+    'hot-balance',
     'meta-data',
     'filter',
   ],
   folders: ['04', '10'],
-  related: ['ledgers', 'identities', 'transactions', 'monitors', 'metadata'],
+  related: ['ledgers', 'transactions', 'monitors', 'metadata'],
   endpoints: [
     {
       id: 'create',
@@ -70,7 +69,9 @@ General ledger (general_ledger_id)
         'Currency is upper-cased for you, so "usd" becomes "USD".',
         'Indicator is only allowed when the ledger is general_ledger_id, and must start with @ (e.g. @cash).',
         'Fund lineage is removed: sending track_fund_lineage or allocation_strategy answers 400 BAL_VALIDATION_ERROR.',
+        'Identities are removed: sending identity_id answers 400 BAL_VALIDATION_ERROR. Keep customer details in your own product.',
         'An unknown ledger id answers 400 GEN_BAD_REQUEST.',
+        'Hot with a shard_count other than 8, 16, 32 or 64 answers 400 BAL_VALIDATION_ERROR; a hot balance shows shard_count in the answer.',
       ],
       fields: [
         {
@@ -105,16 +106,16 @@ General ledger (general_ledger_id)
           label: 'Metadata',
           in: 'body',
           kind: 'json',
-          help: 'Any extra JSON to keep with the balance, such as the owner’s name. The console uses meta_data.owner to label balances in dropdowns.',
+          help: 'Any extra JSON to keep with the balance, such as your own customer id. The console uses meta_data.owner to label balances in dropdowns. Do not put personal data (PII) here: your product owns PII.',
           example: { owner: 'alice {{run}}' },
         },
         {
-          name: 'identity_id',
-          label: 'Identity',
+          name: 'hot',
+          label: 'Hot (sharded)',
           in: 'body',
-          kind: 'ref',
-          ref: 'identity',
-          help: 'The person or business who owns this balance. Optional.',
+          kind: 'json',
+          help: 'Only for balances that many transactions hit at the same moment, such as a fee pool or a merchant. Send {"shard_count": 32} (8, 16, 32 or 64; {} also means 32) and the amounts are spread over that many hidden shards, so postings do not wait for each other. You still see one total; overdraft is checked on that total. Leave empty for a normal balance. The count cannot change later.',
+          placeholder: '{"shard_count": 32}',
           advanced: true,
         },
         {
@@ -231,7 +232,6 @@ General ledger (general_ledger_id)
           filterFields: [
             'balance_id',
             'ledger_id',
-            'identity_id',
             'indicator',
             'currency',
             'balance',
@@ -275,32 +275,6 @@ General ledger (general_ledger_id)
           advanced: true,
         },
         { name: 'include_count', label: 'Include total count', in: 'body', kind: 'boolean', help: 'Also return how many rows match in total (slower on big tables).', example: true },
-      ],
-    },
-    {
-      id: 'link-identity',
-      title: 'Link balance to identity',
-      method: 'PUT',
-      path: '/balances/{id}/identity',
-      summary: 'Sets which person or business owns an existing balance.',
-      details: 'Use this when the balance was created before you knew the owner. It replaces any identity already linked. Money in the balance is not affected.',
-      successStatus: 200,
-      tips: [
-        'An unknown identity answers 404 IDT_NOT_FOUND; an unknown balance answers 404 BAL_NOT_FOUND.',
-        'A blank identity_id is rejected with 400 GEN_VALIDATION_ERROR.',
-      ],
-      fields: [
-        balanceField,
-        {
-          name: 'identity_id',
-          label: 'Identity',
-          in: 'body',
-          kind: 'ref',
-          ref: 'identity',
-          required: true,
-          help: 'The identity (idt_…) that should own this balance.',
-          example: '{{identity_id}}',
-        },
       ],
     },
     {

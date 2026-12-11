@@ -333,8 +333,7 @@ class TransactionServiceIT {
   }
 
   private String balance(String currency, @Nullable Long precision) {
-    return as(() ->
-            balances.create(new NewBalance(ledger, currency, null, precision, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, currency, precision, null, Map.of())))
         .balanceId();
   }
 

@@ -191,7 +191,7 @@ class HotLaneRecoveryIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
         .balanceId();
   }
 

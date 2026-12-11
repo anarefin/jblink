@@ -11,7 +11,6 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.InflightActionQueue;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.config.TransactionProperties;
-import com.jblink.ledger.service.domain.BalanceLockKeys;
 import com.jblink.ledger.service.domain.InflightKeys;
 import com.jblink.ledger.service.domain.InflightSettlement;
 import com.jblink.ledger.service.lock.BalanceLocker;
@@ -68,6 +67,7 @@ public class InflightServiceImpl implements InflightService {
   private final IdGenerator ids;
   private final Clock clock;
   private final MeterRegistry meters;
+  private final HotBalanceLocks hotLocks;
 
   public InflightServiceImpl(
       InflightLegs legs,
@@ -77,7 +77,9 @@ public class InflightServiceImpl implements InflightService {
       TransactionProperties properties,
       IdGenerator ids,
       Clock clock,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      HotBalanceLocks hotLocks) {
+    this.hotLocks = hotLocks;
     this.legs = legs;
     this.writer = writer;
     this.locker = locker;
@@ -442,7 +444,10 @@ public class InflightServiceImpl implements InflightService {
     try (BalanceLocker.Held actionLock =
             acquire(List.of(InflightKeys.lock(tenant, leg.transactionId())));
         BalanceLocker.Held balanceLocks =
-            acquire(BalanceLockKeys.of(tenant, List.of(leg.source(), leg.destination())))) {
+            // Jledger 14 (D-114): a hot balance is locked on the shard the writer starts on.
+            acquire(
+                hotLocks.keys(
+                    tenant, leg.transactionId(), List.of(leg.source(), leg.destination())))) {
       InflightActionWriter.Settled settled;
       try {
         settled = writer.settle(leg, action, requested, childReference, skipQueue);

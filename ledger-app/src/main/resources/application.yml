@@ -215,16 +215,6 @@ ledger:
     workers: 4
     poll-interval: 2s
     max-instant-transactions: 10000
-  tokenization:
-    # 07 §8 PII tokenization. Each tenant gets its own 32-byte data key on first use, wrapped by
-    # the provider's master key into tenants.tokenization_key_ref. provider: local (local-secret,
-    # 32 bytes or base64 of 32 bytes; JBLINK_TOKENIZATION_SECRET) or aws-kms (aws-kms.key-id, with
-    # optional region and endpoint; credentials from the AWS default chain). With no key every
-    # tokenize call is 403 IDT_TOKENIZATION_DISABLED.
-    provider: local
-    # local-secret:
-    # aws-kms:
-    #   key-id: alias/ledger-tokenization
 
 server:
   port: 5001

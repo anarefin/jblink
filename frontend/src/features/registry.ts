@@ -1,7 +1,6 @@
 import type { FeatureSpec } from './types';
 import { ledgers } from './ledgers';
 import { system } from './system';
-import { identities } from './identities';
 import { balances } from './balances';
 import { transactions } from './transactions';
 import { holds } from './holds';
@@ -14,7 +13,7 @@ import { admin } from './admin';
 import { events } from './events';
 
 /** Every feature page, in sidebar order within its group. */
-export const FEATURES: FeatureSpec[] = [system, ledgers, identities, balances, transactions, holds, bulkRefunds, monitors, metadata, events, reconciliation, apiKeys, admin];
+export const FEATURES: FeatureSpec[] = [system, ledgers, balances, transactions, holds, bulkRefunds, monitors, metadata, events, reconciliation, apiKeys, admin];
 
 export const GROUP_ORDER: FeatureSpec['group'][] = ['Start here', 'Core ledger', 'Money movement', 'Operations', 'Platform'];
 

@@ -217,7 +217,7 @@ class OutboxRedisOutageIT {
   }
 
   private String balance(String ledger) {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
         .balanceId();
   }
 

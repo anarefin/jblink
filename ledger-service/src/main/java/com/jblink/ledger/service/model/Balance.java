@@ -17,7 +17,6 @@ import org.jspecify.annotations.Nullable;
 public record Balance(
     String balanceId,
     String ledgerId,
-    @Nullable String identityId,
     @Nullable String indicator,
     String currency,
     @Nullable Long precision,
@@ -31,7 +30,8 @@ public record Balance(
     @Nullable Instant inflightExpiresAt,
     Instant createdAt,
     Map<String, Object> metaData,
-    @Nullable Ledger ledger) {
+    @Nullable Ledger ledger,
+    @Nullable Integer shardCount) {
 
   public Balance {
     metaData = Collections.unmodifiableMap(new LinkedHashMap<>(metaData));
@@ -42,7 +42,6 @@ public record Balance(
     return new Balance(
         balanceId,
         ledgerId,
-        identityId,
         indicator,
         currency,
         precision,
@@ -56,6 +55,45 @@ public record Balance(
         inflightExpiresAt,
         createdAt,
         metaData,
-        embedded);
+        embedded,
+        shardCount);
+  }
+
+  /** An ordinary (not hot) balance; {@code shardCount} is set only for hot ones (D-114). */
+  public Balance(
+      String balanceId,
+      String ledgerId,
+      @Nullable String indicator,
+      String currency,
+      @Nullable Long precision,
+      BigInteger balance,
+      BigInteger creditBalance,
+      BigInteger debitBalance,
+      BigInteger inflightBalance,
+      BigInteger inflightCreditBalance,
+      BigInteger inflightDebitBalance,
+      long version,
+      @Nullable Instant inflightExpiresAt,
+      Instant createdAt,
+      Map<String, Object> metaData,
+      @Nullable Ledger ledger) {
+    this(
+        balanceId,
+        ledgerId,
+        indicator,
+        currency,
+        precision,
+        balance,
+        creditBalance,
+        debitBalance,
+        inflightBalance,
+        inflightCreditBalance,
+        inflightDebitBalance,
+        version,
+        inflightExpiresAt,
+        createdAt,
+        metaData,
+        ledger,
+        null);
   }
 }

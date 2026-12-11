@@ -11,8 +11,6 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceQueryRepository;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
-import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
-import com.jblink.ledger.persistence.repository.IdentityRepository;
 import com.jblink.ledger.persistence.repository.LedgerRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
@@ -40,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class BalanceServiceImpl implements BalanceService {
 
   static final String NOT_FOUND = "Balance not found";
-  static final String IDENTITY_NOT_FOUND = "Identity not found";
   static final String CREATED_METRIC = "ledger.balance.created.total";
   static final String UQ_INDICATOR_CURRENCY = "uq_indicator_currency";
   private static final String LEDGER_ID = "ledger_id";
@@ -48,29 +45,23 @@ public class BalanceServiceImpl implements BalanceService {
   private final BalanceRepository balances;
   private final BalanceQueryRepository queries;
   private final LedgerRepository ledgerRows;
-  private final IdentityRepository identityRows;
   private final LedgerService ledgers;
   private final IdGenerator ids;
   private final MeterRegistry meters;
   private final LedgerEvents ledgerEvents;
-  private final BalanceWriteRepository balanceWrites;
 
   public BalanceServiceImpl(
       BalanceRepository balances,
       BalanceQueryRepository queries,
       LedgerRepository ledgerRows,
-      IdentityRepository identityRows,
       LedgerService ledgers,
       IdGenerator ids,
       ObjectProvider<MeterRegistry> meters,
-      LedgerEvents ledgerEvents,
-      BalanceWriteRepository balanceWrites) {
+      LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
-    this.balanceWrites = balanceWrites;
     this.balances = balances;
     this.queries = queries;
     this.ledgerRows = ledgerRows;
-    this.identityRows = identityRows;
     this.ledgers = ledgers;
     this.ids = ids;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
@@ -90,16 +81,13 @@ public class BalanceServiceImpl implements BalanceService {
     if (ledgerRows.findByLedgerId(storedLedger).isEmpty()) {
       throw new ValidationException(ErrorCode.GEN_BAD_REQUEST, "Invalid ledger ID");
     }
-    // Same for the identity (ticket 29): its foreign key would accept another tenant's identity.
-    if (balance.identityId() != null && !identityRows.existsByIdentityId(balance.identityId())) {
-      throw new ValidationException(ErrorCode.GEN_BAD_REQUEST, "Invalid identity ID");
-    }
 
     BalanceEntity entity = new BalanceEntity(ids.next("bln"), storedLedger, balance.currency());
-    entity.setIdentityId(balance.identityId());
     entity.setIndicator(balance.indicator());
     entity.setPrecision(balance.precision());
     entity.setMetaData(balance.metaData());
+    // Jledger 14 (D-114): the V114.1 trigger creates the shard rows with the balance.
+    entity.setShardCount(balance.shardCount());
     BalanceEntity saved;
     try {
       saved = balances.saveAndFlush(entity);
@@ -155,22 +143,6 @@ public class BalanceServiceImpl implements BalanceService {
     return new FilteredPage<>(page, query.includeCount() ? queries.count(stored) : null);
   }
 
-  @Override
-  public void updateIdentity(String balanceId, String identityId) {
-    if (!identityRows.existsByIdentityId(identityId)) {
-      throw new NotFoundException(ErrorCode.IDT_NOT_FOUND, IDENTITY_NOT_FOUND);
-    }
-    if (balanceWrites.updateIdentity(balanceId, identityId) == 0) {
-      throw new NotFoundException(
-          ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId));
-    }
-    // The balance document carries identity_id (ticket 33).
-    AuditLog.event("balance_identity_updated")
-        .with("balance_id", balanceId)
-        .with("identity_id", identityId)
-        .info();
-  }
-
   private static boolean violates(Throwable e, String constraint) {
     for (Throwable t = e; t != null; t = t.getCause()) {
       if (t instanceof org.hibernate.exception.ConstraintViolationException c
@@ -185,7 +157,6 @@ public class BalanceServiceImpl implements BalanceService {
     return new Balance(
         e.getBalanceId(),
         GeneralLedgerIds.toPublic(e.getLedgerId()),
-        e.getIdentityId(),
         e.getIndicator(),
         e.getCurrency(),
         e.getPrecision(),
@@ -199,6 +170,7 @@ public class BalanceServiceImpl implements BalanceService {
         e.getInflightExpiresAt(),
         Objects.requireNonNull(e.getCreatedAt(), "created_at"),
         e.getMetaData(),
-        null);
+        null,
+        e.getShardCount());
   }
 }

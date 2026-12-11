@@ -1,6 +1,7 @@
 package com.jblink.ledger.web.validation;
 
 import com.jblink.ledger.common.util.Money;
+import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -21,6 +22,12 @@ public class CreateBalanceValidator
 
   /** The message for a removed balance field (D-16, D-102.2). */
   static final String UNKNOWN_PARAMETER = "unknown parameter: fund lineage was removed";
+
+  /** The message for {@code identity_id} (D-16, D-105.1). */
+  static final String UNKNOWN_IDENTITY_PARAMETER = "unknown parameter: identities were removed";
+
+  /** The documented 400 for a bad {@code hot.shard_count} (D-114). */
+  public static final String SHARD_COUNT_MESSAGE = "hot.shard_count must be one of 8, 16, 32, 64";
 
   private static final Pattern INDICATOR = Pattern.compile("^@\\S+$");
   private static final BigDecimal MAX_PRECISION = BigDecimal.valueOf(Long.MAX_VALUE);
@@ -64,7 +71,33 @@ public class CreateBalanceValidator
     if (request.allocationStrategy() != null) {
       valid = reject(context, "allocationStrategy", UNKNOWN_PARAMETER);
     }
+    // D-105.1: identities are removed, so identity_id is an unknown parameter too.
+    if (request.identityId() != null) {
+      valid = reject(context, "identityId", UNKNOWN_IDENTITY_PARAMETER);
+    }
+
+    CreateBalanceRequest.Hot hot = request.hot();
+    if (hot != null && hot.shardCount() != null && shardCount(hot.shardCount()) == null) {
+      valid = reject(context, "hot", SHARD_COUNT_MESSAGE);
+    }
     return valid;
+  }
+
+  /**
+   * {@code shardCount} as one of {@link NewBalance#SHARD_COUNTS}, or {@code null} when it is not
+   * one of them (judged after the {@link Money#isBounded} magnitude guard).
+   */
+  public static @Nullable Integer shardCount(BigDecimal shardCount) {
+    if (!Money.isBounded(shardCount) || shardCount.stripTrailingZeros().scale() > 0) {
+      return null;
+    }
+    BigDecimal whole = shardCount.stripTrailingZeros();
+    for (int allowed : NewBalance.SHARD_COUNTS) {
+      if (whole.compareTo(BigDecimal.valueOf(allowed)) == 0) {
+        return allowed;
+      }
+    }
+    return null;
   }
 
   public static @Nullable String trimToNull(@Nullable String value) {

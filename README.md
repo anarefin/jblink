@@ -11,6 +11,9 @@ Usage patterns built on existing endpoints, each with a runnable Postman scenari
 - [FX paired legs](docs/fx-paired-legs.md): a currency conversion as an atomic bulk of two
   single-currency legs through `@fx-<CCY>` position balances. The engine does no conversion.
 
+[Hot balances](docs/hot-balances.md): `POST /balances` with `hot: {shard_count}` for fee pools and
+merchants that take many postings at once (Postman folder 21).
+
 ## Run it on a laptop
 
 Step-by-step guide with a seeding Postman collection for every endpoint:
@@ -121,7 +124,7 @@ docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :300
   (`management.tracing.export.otlp.enabled`) exports them over OTLP/HTTP to `JBLINK_MONITORING_DSN`
   (a base URL; `/v1/traces` is appended).
 - Outside profile `local`, logs are ECS JSON with the MDC keys `request_id`, `tenant_id`,
-  `principal`, `trace_id` and `span_id`. Never log credentials, PII or identity request bodies.
+  `principal`, `trace_id` and `span_id`. Never log credentials or PII. Jblink stores no people (D-105.1): products own PII and keep it out of `meta_data`.
 
 The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
 The Postgres, Redis and MinIO ports are bound to loopback (`127.0.0.1`) only, and only

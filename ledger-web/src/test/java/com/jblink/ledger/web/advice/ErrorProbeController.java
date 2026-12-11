@@ -37,8 +37,8 @@ public class ErrorProbeController {
   @ValidationEnvelope(code = ErrorCode.TXN_VALIDATION_ERROR, legacyErrorsKey = true)
   record TransactionProbe(@NotNull @Positive BigInteger preciseAmount, @NotBlank String currency) {}
 
-  @ValidationEnvelope(code = ErrorCode.IDT_VALIDATION_ERROR)
-  record IdentityProbe(@NotBlank String firstName) {}
+  @ValidationEnvelope(code = ErrorCode.BAL_VALIDATION_ERROR)
+  record EntityProbe(@NotBlank String label) {}
 
   record PlainProbe(@NotBlank String name) {}
 
@@ -108,9 +108,9 @@ public class ErrorProbeController {
     return body.currency();
   }
 
-  @PostMapping("/probe/identities")
-  String identity(@Valid @RequestBody IdentityProbe body) {
-    return body.firstName();
+  @PostMapping("/probe/entities")
+  String entity(@Valid @RequestBody EntityProbe body) {
+    return body.label();
   }
 
   @PostMapping("/probe/plain")

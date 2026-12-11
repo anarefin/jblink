@@ -57,19 +57,6 @@ export const GLOSSARY: Term[] = [
     short: 'Every movement debits one balance and credits another by the same amount, so money is never created or lost.',
     long: 'A transaction always has a `source` (debited) and a `destination` (credited). Adding up all balances in a currency therefore always gives zero, with `@World` holding the negative side of money that came in from outside.',
   },
-  {
-    id: 'identity',
-    term: 'Identity',
-    short: 'A person or organisation that balances can belong to.',
-    long: 'Identities hold contact and KYC-style fields (`first_name`, `email_address`, `dob`, `organization_name`, …) with `identity_type` `individual` or `organization`. Ids start with `idt_`. An identity that a balance still uses cannot be deleted (409 `GEN_CONFLICT`).',
-    example: '{ "identity_type": "individual", "first_name": "Jane", "last_name": "Doe", "email_address": "jane@example.com", "dob": "1990-05-01" }',
-  },
-  {
-    id: 'tokenization',
-    term: 'Tokenization',
-    short: 'Replacing a personal field (like email_address) with an encrypted token, which can be turned back into plain text later.',
-    long: 'Call `POST /identities/{id}/tokenize/{field}` (mode `standard` or `format_preserving`) to tokenize, and `/detokenize` to read the plain text again. Detokenizing returns PII, so an API key needs `identities:write` even for the GET. It needs a key configured on the server. Without one, every tokenize call answers 403 `IDT_TOKENIZATION_DISABLED`, which is normal on a default local stack.',
-  },
 
   // ── Money ──────────────────────────────────────────────────────────────────────────────
   {
@@ -234,6 +221,13 @@ export const GLOSSARY: Term[] = [
     example: '"source": "bln_employer", "destination": "@clearing-2026-12", "amount": 300  →  bulk: "@clearing-2026-12" → each employee',
   },
   {
+    id: 'hot-balance',
+    term: 'Hot balance (sharded)',
+    short: 'A balance that takes thousands of postings at once, such as a fee pool or a merchant, because its amounts are split over 8, 16, 32 or 64 hidden shards.',
+    long: 'Create it with `POST /balances` and `"hot": {"shard_count": 32}` (or `"hot": {}` for 32). A credit goes to shard `hash(transaction id) % shard_count`; a debit tries that shard, then the next one, and if neither holds enough it locks every shard in order and takes the money from all of them. So two postings to different shards never wait for each other. You never see the shards: every read (get, list, filter, history, snapshots) shows one total, and insufficient funds or an overdraft limit is checked against that total. `shard_count` is fixed once set; any other value is refused with 400 `BAL_VALIDATION_ERROR`. See `docs/hot-balances.md` and Postman folder 21.',
+    example: '{ "ledger_id": "ldg_…", "currency": "USD", "hot": { "shard_count": 32 } }',
+  },
+  {
     id: 'fx-paired-legs',
     term: 'FX paired legs',
     short: 'A usage pattern for currency conversion: two single-currency legs in one atomic bulk, through the position balances `@fx-USD` and `@fx-BDT`.',
@@ -301,8 +295,8 @@ export const GLOSSARY: Term[] = [
   {
     id: 'meta-data',
     term: 'meta_data',
-    short: 'A free-form JSON object you can attach to ledgers, balances, transactions and identities.',
-    long: 'Use it for your own labels (`order_id`, `channel`, …). It is returned as stored, can be filtered on (`meta_data.channel`), and can be merged later with `POST /{id}/metadata`, where new keys are added and existing keys are overwritten.',
+    short: 'A free-form JSON object you can attach to ledgers, balances and transactions.',
+    long: 'Use it for your own labels (`order_id`, `channel`, …). Never put personal data (PII: names, emails, phone numbers) in it: Jblink stores no personal data, and your product owns PII. It is returned as stored, can be filtered on (`meta_data.channel`), and can be merged later with `POST /{id}/metadata`, where new keys are added and existing keys are overwritten.',
     example: '"meta_data": { "channel": "web", "order_id": "42" }',
   },
   {
@@ -339,7 +333,7 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata, events. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`.',
+    long: 'Resources: ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {

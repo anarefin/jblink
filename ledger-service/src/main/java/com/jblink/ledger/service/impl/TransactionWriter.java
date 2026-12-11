@@ -52,6 +52,7 @@ public class TransactionWriter {
   private final InflightTimerRecorder inflightTimers;
   private final LedgerEvents ledgerEvents;
   private final ProcessedMessageRepository processedMessages;
+  private final HotBalanceWriter hotBalances;
 
   public TransactionWriter(
       TransactionRepository transactions,
@@ -60,7 +61,9 @@ public class TransactionWriter {
       QueuedDebits queuedDebits,
       InflightTimerRecorder inflightTimers,
       LedgerEvents ledgerEvents,
-      ProcessedMessageRepository processedMessages) {
+      ProcessedMessageRepository processedMessages,
+      HotBalanceWriter hotBalances) {
+    this.hotBalances = hotBalances;
     this.ledgerEvents = ledgerEvents;
     this.processedMessages = processedMessages;
     this.transactions = transactions;
@@ -124,7 +127,7 @@ public class TransactionWriter {
     try {
       List.of(new Write(source, debited), new Write(destination, credited)).stream()
           .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
-          .forEach(w -> update(w, t.precision()));
+          .forEach(w -> update(w, t.precision(), t.transactionId()));
     } catch (DataIntegrityViolationException e) {
       if (Constraints.violates(e, BAL_AVAILABLE_FLOOR)) {
         throw FundsCheck.floorViolated(floor);
@@ -160,8 +163,14 @@ public class TransactionWriter {
 
   private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
 
-  private void update(Write w, long precision) {
+  private void update(Write w, long precision, String transactionId) {
     BalanceEntity b = w.balance();
+    if (HotBalanceWriter.isHot(b)) {
+      // Jledger 14 (D-114): a hot balance is written to its shards, not its row.
+      hotBalances.write(
+          b, amounts(b), w.amounts(), transactionId, b.getPrecision() == null ? precision : null);
+      return;
+    }
     int rows =
         balanceWrites.updateAmounts(
             b.getBalanceId(),

@@ -7,7 +7,7 @@
 | API-2 | JSON uses **snake_case**: `spring.jackson.property-naming-strategy=SNAKE_CASE` |
 | API-3 | Timestamps are RFC 3339 (`2006-01-02T15:04:05Z07:00`), serialized in UTC with `Z`. Inputs accept any offset. An unset date is left out of every response, never sent as `null` or Go's zero time (D-23) |
 | API-4 | Integer amounts (`precise_amount`, `balance`, …) are serialized as **JSON numbers**, never strings. `BigInteger` stays exact through Jackson |
-| API-5 | Jblink's `omitempty` behaviour: omit fields that Jblink tags `omitempty` when they are empty, using `@JsonInclude(NON_EMPTY)` per field. Never omit non-omitempty fields; for example `transaction.amount` and `balance.identity_id` (sent as `""`) are always present |
+| API-5 | Jblink's `omitempty` behaviour: omit fields that Jblink tags `omitempty` when they are empty, using `@JsonInclude(NON_EMPTY)` per field. Never omit non-omitempty fields; for example `transaction.amount` is always present (`balance.identity_id` was removed with identities, D-105.1) |
 | API-6 | **Auth headers:** `X-Jblink-Key: <api key or tenant master key>` **or** `Authorization: Bearer <JWT>`. For JWT, the tenant comes from a claim; for API keys, from the key's record. See 07 |
 | API-7 | **Unauthenticated:** `GET /` → `"server running..."`, `GET /health`. `GET /metrics` is served by the Actuator/Prometheus endpoint and protected with a bearer token |
 | API-8 | Request body limit: `max-request-body-size` (5 MB). Multipart upload limit: `max-upload-size` (256 MB). Exceeding either → 413 `GEN_PAYLOAD_TOO_LARGE` |
@@ -35,18 +35,18 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 ## 3. Balances
 | Method & path | Request | Success | Notes |
 |---|---|---|---|
-| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, meta_data}` | 201 Balance | Ledger event `balance.created`. See 01 §3.2 for the rules |
+| `POST /balances` | `{ledger_id*, currency*, precision, indicator, meta_data}` | 201 Balance | Ledger event `balance.created`. See 01 §3.2 for the rules. `identity_id` is an unknown parameter (400 `BAL_VALIDATION_ERROR`, D-105.1). No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities. |
 | `GET /balances` | `limit` (10), `offset`, filters | 200 Balance[] | |
 | `POST /balances/filter` | FilterRequest | 200 | |
-| `GET /balances/{id}` | `include[]=identity\|ledger`, `with_queued=true` | 200 Balance | Adds the `queued_*` fields when `with_queued=true` |
+| `GET /balances/{id}` | `include[]=ledger`, `with_queued=true` | 200 Balance | Adds the `queued_*` fields when `with_queued=true` |
 | `GET /balances/indicator/{indicator}/currency/{currency}` | — | 200 Balance | `indicator` includes the `@` |
 | `GET /balances/{id}/at` | `timestamp*` (RFC 3339), `from_source=true\|1` | 200 `{balance:{balance,debit_balance,credit_balance,currency,balance_id}, timestamp, from_source}` | 03 §12 |
 | `POST /balances-snapshots` | `batch_size` (1000) | 200 `{message}` | Runs asynchronously |
-| `PUT /balances/{id}/identity` | `{identity_id*}` | 200 `{message:"Balance identity updated successfully"}` | Built in the 26–40 final fix pass. Missing or blank `identity_id` 400 `GEN_VALIDATION_ERROR`; unknown identity 404 `IDT_NOT_FOUND`, then unknown balance 404 `BAL_NOT_FOUND`. An API key also needs `identities:read` (07 §5) |
+| ~~`PUT /balances/{id}/identity`~~ | — | **Removed (D-105.1):** 404 `GEN_NOT_FOUND` | Was: `{identity_id*}` → 200 `{message:"Balance identity updated successfully"}`, built in the 26–40 final fix pass. Missing or blank `identity_id` 400 `GEN_VALIDATION_ERROR`; unknown identity 404 `IDT_NOT_FOUND`, then unknown balance 404 `BAL_NOT_FOUND`. An API key also needs `identities:read` (07 §5) |
 
 `POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, or a removed lineage field `track_fund_lineage` / `allocation_strategy`, which is an unknown parameter (D-16, D-102.2)) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Jblink's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
 
-Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger` and `identity` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
+Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator` and `ledger` are omitempty; Blnk's `identity_id` and `identity` are not returned (D-105.1); an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
 
 ## 4. Balance monitors
 | Method & path | Request | Success |
@@ -114,7 +114,9 @@ As built (ticket 08):
 - Response: Jblink's `model.Transaction` order. `parent_transaction` and `hash` are `""` when unset; `overdraft_limit` is always present (0 by default); `amount` is the exact `precise_amount / precision`, a non-terminating quotient rounded to 34 significant digits. `hash` uses the request's `amount` (`0` when only `precise_amount` was sent) and the source and destination as sent, exactly as Jblink hashes before resolving them.
 
 
-## 7. Identities
+## 7. Identities (removed)
+> **Removed by jledger ticket 05 (D-105.1 identities).** The routes answer 404 `GEN_NOT_FOUND`; `V105.1__drop_identity_and_tokenization.sql` drops the table. This section is kept as history. The tokenize, detokenize and tokenized-fields routes and `PUT /balances/{id}/identity` are gone too, as are the `identities` scope and the `IDT_*` codes. No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
+
 | Method & path | Request | Success |
 |---|---|---|
 | `POST /identities` | Identity fields (01 §3.6) | 201 Identity. Ledger event `identity.created` |
@@ -157,13 +159,14 @@ As built (ticket 30):
 
 ## 9. Metadata
 `POST /{entity-id}/metadata`, with body `{meta_data*: {…}}` → 200 `{meta_data: <merged>}`.
+- No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities. This holds for every `meta_data` field (ledgers, balances, transactions, balance monitors, reconciliation) and for this endpoint.
 - The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
 - Shallow merge; new keys win. Server-owned transaction flags are ignored (03 §15).
 - Ledger event `<entity>.metadata.updated`, appended to `ledger_events` (jledger ticket 10, D-110.1).
 - Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
 
 As built (ticket 11):
-- IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (ticket 29), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
+- IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (identities removed, D-105.1), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
 - The merge is one `UPDATE … SET meta_data = meta_data || :patch … RETURNING meta_data`, so concurrent updates keep each other's keys; the reply is the merged map that statement stored. A transaction patch drops `inflight`, `atomic`, `allow_overdraft` and `overdraft_limit` (in Java and again in SQL) and also reaches the rows whose `parent_transaction` is the ID (queue copy, legs, commits); when only such rows exist, the reply is the applied patch, as in Jblink.
 - Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: it feeds the ledger event.
 
@@ -256,8 +259,7 @@ Port of `api/filter_helper.go` and `internal/filter/`.
 | Entity | Fields |
 |---|---|
 | transactions | transaction_id, parent_transaction, amount, currency, source, destination, balance_id, reference, status, created_at, effective_date, indicator, description, precision, meta_data |
-| balances | balance_id, ledger_id, identity_id, indicator, currency, balance, credit_balance, debit_balance, inflight_balance, inflight_credit_balance, inflight_debit_balance, created_at, meta_data |
+| balances | balance_id, ledger_id, indicator, currency, balance, credit_balance, debit_balance, inflight_balance, inflight_credit_balance, inflight_debit_balance, created_at, meta_data |
 | ledgers | ledger_id, name, created_at, meta_data |
-| identities | identity_id, first_name, last_name, other_names, gender, dob, email_address, phone_number, nationality, street, country, state, organization_name, category, identity_type, post_code, city, created_at, meta_data |
 
 **Implementation** (ruling A-8: no jOOQ): parameterised native SQL. `persistence.specification.FilterCompiler` compiles a `FilterQuery` against a per-entity `FilterSchema` whitelist (registered in `FilterSchemas`). Column names come only from the schema and are **never** taken from the request. Every value is a bound parameter, including the `meta_data` key, which is read with `jsonb_extract_path_text(meta_data, :key)`. `meta_data.<key> eq` compiles to `meta_data @> :doc::jsonb`. Numeric comparisons cast only values that look numeric, so other documents never fail the query. Equality on a timestamp field matches the whole unit of the given precision (Jblink `computeTimestampRange`). An unknown field, key, operator or sort field is refused with 400, never dropped. Errors from both GET and POST filters use the legacy shape: `errors` and `error_detail.details` each hold a list of `{param, message}`.

@@ -163,7 +163,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `CreateBalance` foreign_key_violation ("Invalid ledger ID") | `BalancesIT.anUnknownLedgerIsRejectedAsJblinkDoes`, `BalanceSchemaIT.aBalanceMustReferenceAnExistingLedger` | Ported; another tenant's ledger is unknown too |
 | `TestCreateBalance_WithIndicator` (all cases), `TestCreateBalance_DuplicateIndicatorCurrency` | `BalancesIT.indicatorsLiveOnlyInTheGeneralLedgerUniquePerTenantAndCurrency`, `surroundingWhitespaceIsTrimmedFromTheIndicator`, `BalanceSchemaIT.indicatorAndCurrencyAreUniquePerTenant` | Ported; uniqueness is per tenant (D-10) |
 | `TestCreateBalance_UniqueViolation` (balance_id) | Not applicable: ids are server-generated UUIDv7 | — |
-| `TestGetBalance`, `TestGetBalanceWithIncludes` (ledger), `TestGetBalanceByID`, `TestGetBalanceByID_Success`, `TestGetBalanceByID_NotFound` | `BalancesIT.getReturnsTheBalanceEmbeddingTheLedgerOnRequestOr404` | Ported; `include[]=identity` is ticket 29 |
+| `TestGetBalance`, `TestGetBalanceWithIncludes` (ledger), `TestGetBalanceByID`, `TestGetBalanceByID_Success`, `TestGetBalanceByID_NotFound` | `BalancesIT.getReturnsTheBalanceEmbeddingTheLedgerOnRequestOr404` | Ported; `include[]=identity` is not built (identities removed, D-105.1) |
 | `TestGetBalanceByIndicator` (api and balance_test), `TestGetBalanceByIndicator_Success`, `_NotFound` | `BalancesIT.getByIndicatorAndCurrencyFindsTheGeneralLedgerBalance` | Ported |
 | `TestGetBalances`, `TestGetAllBalances`, `TestGetAllBalances_Success`, `TestGetAllBalances_Empty` | `BalancesIT.listPagesByTenWithQueryFilters`, `aFreshTenantListsNoBalances` | Ported |
 | `TestFilterBalances` (all cases) | `BalancesIT.filterAppliesTheBalanceWhitelistWithNumericAmountComparisons`, `generalLedgerFiltersUseThePublicId` | Ported |
@@ -176,12 +176,13 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (new) D-14 sync-path guard, worker `enable-queued-checks` (TE-4, TE-5) | `QueuedDebitGuardIT`, `QueuedDebitRuleTest`, `SyncVersusQueuedConcurrencyIT.queuedDebitsAcceptedFirstAreNeverStarvedByConcurrentSyncDebits` | New (10 §4 concurrency row) |
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
-| api `TestUpdateBalanceIdentity` (valid update, missing `identity_id`, invalid JSON, unknown identity, unknown balance) | `BalancesIT.putIdentityLinksTheBalanceToAnIdentity`, `putIdentityIsTenantScopedAndNeedsIdentitiesRead` | Ported (26–40 final fix pass). Deviations: a missing or blank `identity_id` is 400 `GEN_VALIDATION_ERROR` (Jblink's Gin binding answers `GEN_MALFORMED_REQUEST`); an API key also needs `identities:read` (security over parity, as item 15) |
+| api `TestUpdateBalanceIdentity` (valid update, missing `identity_id`, invalid JSON, unknown identity, unknown balance) | n/a (`BalancesIT.putIdentityLinksTheBalanceToAnIdentity` and `putIdentityIsTenantScopedAndNeedsIdentitiesRead` were deleted) | Removed (jledger ticket 05, D-105.1): the route is 404 `GEN_NOT_FOUND` (`RemovedRoutesIT`); `identity_id` on create is 400 (`BalancesIT.identityIdIsAnUnknownParameter`) |
 | Snapshot and at-time tests | Ticket 31 (below); lineage (tickets 37, 38) is removed, D-102.2 | See their sections; `include[]=identity` is not built |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyJblinksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
 | (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
 | (jledger 02) the removed lineage fields are unknown parameters; lineage and backup routes are 404 | `LineageBackupRemovedIT`, `LineageBackupDropIT` (V102.1) | New (D-102.1, D-102.2) |
+| (jledger 05, Phase 1 gate) every route removed by tickets 02 to 05 is 404 `GEN_NOT_FOUND` JSON; `identity_id` is an unknown balance parameter and is never returned | `RemovedRoutesIT`, `BalancesIT.identityIdIsAnUnknownParameter`, `IdentityDropIT` (V105.1) | New (D-105.1) |
 | (new) BAL-1..3 CHECK constraints | `BalanceSchemaIT.theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations` | New |
 | (new) immutable currency, created metric | `BalanceSchemaIT.currencyNeverChangesAfterCreation`, `BalancesIT.currencyIsNotAnUpdatableField`, `everyCreatedBalanceIsCounted` | New (01 §3.2, 09 §2) |
 | Tenant isolation (RLS) | `BalanceSchemaIT.tenantsCannotSeeOrChangeEachOthersBalances` | New (10 §6) |
@@ -292,14 +293,14 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 
 | Go scenario | Java test | Status |
 |---|---|---|
-| `TestGetEntityTypeFromID` | `MetadataEntitiesTest.theEntityComesFromThePrefix`, `anUnknownOrUnwiredPrefixIsUnsupported`, `aMalformedIdIsInvalid` | Ported; `idt_`/`bulk_` are `META_UNSUPPORTED_ENTITY` until tickets 29 and 23; an unknown prefix is `META_UNSUPPORTED_ENTITY` (05 §9), not Jblink's message-classified `META_INVALID_ENTITY_ID` |
+| `TestGetEntityTypeFromID` | `MetadataEntitiesTest.theEntityComesFromThePrefix`, `anUnknownOrUnwiredPrefixIsUnsupported`, `aMalformedIdIsInvalid` | Ported; `idt_` (identities removed, D-105.1) and `bulk_` (until ticket 23) are `META_UNSUPPORTED_ENTITY`; an unknown prefix is `META_UNSUPPORTED_ENTITY` (05 §9), not Jblink's message-classified `META_INVALID_ENTITY_ID` |
 | `TestMergeMetadata`, `TestMergeMetadataDoesNotMutateInputs` | `MetadataServiceIT.aLedgerPatchIsMergedOverTheStoredKeys`, `aBalancePatchIsMergedShallowly`, `thePatchIsNotModified`, `MetadataEntitiesTest.transactionPatchesLoseTheServerOwnedFlagsWithoutMutatingTheInput` | Ported (the merge runs in SQL) |
 | `TestUpdateMetadata_TransactionIgnoresOverdraftLimit`, `TestUpdateTransactionMetadata_ExecutionFlagsStay_RealDB` | `MetadataServiceIT.aTransactionPatchCannotChangeTheServerOwnedFlags`, `TransactionQueriesIT.metadataIsMergedOverTheStoredKeys` | Ported |
 | `TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit`, `TestUpdateLedgerMetadata_ConcurrentKeys_RealDB`, `TestUpdateMetadata_SequentialUpdatesPreserveEachCommit` | `MetadataServiceIT.concurrentUpdatesOfOneEntityKeepEveryKey` | Ported (ledger, balance, transaction) |
 | `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
 | Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `NoOutboundEventsIT.aMetadataUpdateWritesNoTenantEvent` | Webhook Removed (jledger ticket 03, D-103.1/D-103.2); index pending (ticket 33) |
-| Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `IdentityServiceIT.theMetadataEndpointResolvesIdentitiesAndPublishesTheUpdate`, `MetadataEntitiesTest.theEntityComesFromThePrefix` | Ported (ticket 29) |
+| Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `MetadataEntitiesTest.anUnknownOrUnwiredPrefixIsUnsupported` (`idt_123`) | Removed (jledger ticket 05, D-105.1): `idt_` is `META_UNSUPPORTED_ENTITY` |
 
 ## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
 
@@ -643,6 +644,8 @@ Webhook delivery and signing: Removed (jledger ticket 03, D-103.1/D-103.2). `Web
 | (new) a balance the tenant does not have is 404 `BAL_NOT_FOUND`; unknown monitor 404 `BAL_MONITOR_NOT_FOUND` | `BalanceMonitorServiceIT.aMonitorOnABalanceTheTenantDoesNotHaveIs404BalNotFound`, `anUnknownMonitorIs404BalMonitorNotFound`, `BalanceMonitorApiIT.*404*` | New (06 §3) |
 
 ## `identity_test.go`, `api/identity_test.go`, `api/identity_tokenization_api_test.go`, `internal/tokenization/tokenization_test.go` (ticket 29)
+
+> **Removed by jledger ticket 05 (D-105.1).** Identities, tokenization and KMS are gone and these tests were deleted: `IdentitiesIT`, `IdentityServiceIT`, `IdentityTokenizationDisabledIT`, `IdentitySchemaIT`, `PiiTokenizerTest`, `AtRestCipherTest`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest`, and the `BalancesIT` put-identity tests. `RemovedRoutesIT` (the Phase 1 gate) checks that every route removed by tickets 02 to 05 answers 404 `GEN_NOT_FOUND` and that a balance neither accepts nor returns `identity_id`; `IdentityDropIT` checks V105.1. The table below is kept as history.
 
 | Go scenario | Java test | Status |
 |---|---|---|

@@ -23,16 +23,15 @@ class MetadataEntitiesTest {
     "txn_123, TRANSACTION",
     "ldg_123, LEDGER",
     "bln_123, BALANCE",
-    "idt_123, IDENTITY",
     "txn_0190a6f2-1b2c-7d3e-8f40-123456789abc, TRANSACTION"
   })
   void theEntityComesFromThePrefix(String id, MetadataEntities.Type type) {
     assertThat(MetadataEntities.typeOf(id)).isEqualTo(type);
   }
 
-  // TestGetEntityTypeFromID "Invalid ID"; bulk_ (ticket 23) is not wired.
+  // TestGetEntityTypeFromID "Invalid ID"; bulk_ (ticket 23) is not wired; idt_ (D-105.1) is gone.
   @ParameterizedTest
-  @ValueSource(strings = {"invalid_123", "bulk_123", "acc_1", "api_key_1"})
+  @ValueSource(strings = {"invalid_123", "bulk_123", "acc_1", "api_key_1", "idt_123"})
   void anUnknownOrUnwiredPrefixIsUnsupported(String id) {
     assertCode(id, ErrorCode.META_UNSUPPORTED_ENTITY);
   }

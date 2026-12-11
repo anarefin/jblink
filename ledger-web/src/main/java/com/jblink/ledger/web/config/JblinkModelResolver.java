@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Response DTOs ({@code ..web.dto.response..}) list as {@code required} every property that is
  * always serialized: those without an omitting {@code @JsonInclude} (Jblink's non-{@code omitempty}
- * fields, such as {@code transaction.amount} or {@code balance.identity_id}). Request DTOs keep
- * what Bean Validation says.
+ * fields, such as {@code transaction.amount} or {@code balance.ledger_id}). Request DTOs keep what
+ * Bean Validation says.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 final class JblinkModelResolver extends ModelResolver {

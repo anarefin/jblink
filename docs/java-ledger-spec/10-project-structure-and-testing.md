@@ -18,7 +18,7 @@ ledger-common/        enums/, exception/ (sealed LedgerException + ErrorCode), u
 ledger-persistence/   entity/ (JPA @Entity), repository/ (Spring Data + native SQL), specification/ (filter DSL),
                       config/, resources/db/migration (Flyway)
 ledger-service/       service/ (interfaces), service/impl/, domain/ (pure logic, no Spring/JPA), model/
-ledger-security/      config/, filter/, service/, tokenization/, context/
+ledger-security/      config/, filter/, service/, context/
 ledger-queue/         config/, producer/, consumer/, lease/, outbox/, scheduler/, model/
 ledger-integration/   monitor/, reconciliation/
 ledger-web/           controller/, dto/request, dto/response, mapper/, validation/, advice/, filter/
@@ -70,7 +70,7 @@ Each phase ends with its acceptance criteria green in CI.
 | **2. Async engine** | Outbox, partitioned queues with leases, workers, retry and reject policy, rejection rows, scheduled transactions, recovery, sweeper, backpressure, coalescing, hot lane | Resilience tests pass. The sync-versus-queued ordering test (D-14) passes. Queued→APPLIED p99 ≤ 1 s, and ≤ 2 s under mixed load |
 | **3. Inflight, refunds, bulk, dry-run** | 03 §7, §8, §10 and §11, including bulk inflight, auto-commit and auto-expiry, atomic rollback | Lifecycle E2E tests pass |
 | **4. Events** | Balance monitors (edge and level); webhooks and hooks removed by jledger ticket 03 (D-103.1/D-103.2) | Edge-trigger CAS test passes |
-| **5. Parties** | Identities (with tokenization and KeyProvider), API key management endpoints (accounts removed by jledger ticket 04) | Tokenization round-trip passes. PII-in-logs scan is clean |
+| **5. Parties** | API key management endpoints (accounts removed by jledger ticket 04; identities, tokenization and KeyProvider by ticket 05, D-105.1) | PII-in-logs scan is clean |
 | **6. History** | Balance-at-time, snapshots job, hash chain plus `verify-chain` | Backdating replay tests pass. Chain verification passes after 1M rows |
 | **7. Search** | Removed by jledger ticket 04 (D-104.1) | — |
 | **8. Reconciliation** | Upload (file and URL with the SSRF guard), rules, three strategies, instant reconciliation, progress resume | Ported Jblink reconciliation scenarios pass |

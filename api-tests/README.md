@@ -41,8 +41,6 @@ don't publish reports from a shared environment.
   the error envelope (`error_detail {code, message, details}`, plus `error`/`errors`), and the
   code. A new negative case usually needs no test script of its own.
 - Unknown ids use `{{unknown}}`, a well-formed UUIDv7 behind the right prefix (`ldg_{{unknown}}`).
-- Results that depend on the environment are asserted strictly on both branches: tokenization is
-  either 403 `IDT_TOKENIZATION_DISABLED` (compose has no tokenization key) or 200.
 - **401 budget.** `ledger.rate-limit.auth-failures` allows 20 refused credentials per minute per
   client, then answers 429. A full run spends 8, all in leaf folders (00, 14, 18, 19), so
   dependency folders never spend any. Don't add 401 cases to folders 01–05. More than about two

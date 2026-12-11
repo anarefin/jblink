@@ -8,7 +8,7 @@
 |---|---|
 | `index.html` | Built output. Do not edit by hand. |
 | `template.html` | Page layout, styles, guide pages and the renderer. |
-| `data/a.json` | Ledgers, Balances, Balance monitors, Identities, Metadata |
+| `data/a.json` | Ledgers, Balances, Balance monitors, Metadata |
 | `data/b.json` | Transactions, Inflight |
 | `data/c.json` | Reconciliation, API keys, System, Platform administration |
 | `SCHEMA.md` | The shape of an endpoint entry in `data/*.json`. |
