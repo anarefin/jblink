@@ -375,7 +375,6 @@ class FilterCompilerTest {
         .containsExactlyInAnyOrder(
             "balance_id",
             "ledger_id",
-            "identity_id",
             "indicator",
             "currency",
             "balance",

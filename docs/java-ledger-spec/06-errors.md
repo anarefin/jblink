@@ -92,13 +92,6 @@ Port of `internal/apierror/codes.go:140-240`.
 | BAL_HAS_INFLIGHT | 409 | **New (D-115.1).** `POST /balances/{id}/shard` while the balance holds inflight funds |
 | LGR_NOT_FOUND | 404 | |
 | LGR_DUPLICATE | 409 | |
-| IDT_NOT_FOUND | 404 | |
-| IDT_VALIDATION_ERROR | 400 | |
-| IDT_FIELD_NOT_TOKENIZABLE | 400 | |
-| IDT_FIELD_NOT_TOKENIZED | 400 | |
-| IDT_FIELD_NOT_FOUND | 400 | |
-| IDT_FIELD_ALREADY_TOKENIZED | 409 | |
-| IDT_TOKENIZATION_DISABLED | 403 | No tokenization key is configured for the tenant |
 | RECON_NOT_FOUND | 404 | |
 | RECON_RULE_NOT_FOUND | 404 | |
 | RECON_UPLOAD_FAILED | 400 | |

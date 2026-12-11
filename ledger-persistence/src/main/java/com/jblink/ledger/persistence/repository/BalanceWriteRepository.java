@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Version-check audit (jledger 07): {@link #updateAmounts} and {@link
  * CoalescingRepository#updateBalances} both carry {@code WHERE version = ?}, and every caller
  * (TransactionWriter, InflightActionWriter, QueuedBatchWriter) turns a short row count into a
- * retryable {@code GEN_CONFLICT}. {@link #updateIdentity} touches no amount and is not versioned.
+ * retryable {@code GEN_CONFLICT}.
  */
 @Repository
 public class BalanceWriteRepository {
@@ -40,9 +40,6 @@ public class BalanceWriteRepository {
         version = version + 1
       WHERE balance_id = :balanceId AND version = :version
       """;
-
-  static final String UPDATE_IDENTITY =
-      "UPDATE ledger.balances SET identity_id = :identityId WHERE balance_id = :balanceId";
 
   /** The transaction-local setting read by the {@code balances_guard_floor} trigger. */
   public static final String FLOORS_SETTING = "jblink.balance_floors";
@@ -96,20 +93,6 @@ public class BalanceWriteRepository {
         .setParameter("precision", precision)
         .setParameter("balanceId", balanceId)
         .setParameter("version", expectedVersion)
-        .executeUpdate();
-  }
-
-  /**
-   * Links the balance to {@code identityId} (Jblink {@code UpdateBalanceIdentity}); amounts and
-   * version are untouched. The foreign key to {@code ledger.identity} and RLS still apply.
-   *
-   * @return 1, or 0 when the tenant has no such balance
-   */
-  public int updateIdentity(String balanceId, String identityId) {
-    return entityManager
-        .createNativeQuery(UPDATE_IDENTITY)
-        .setParameter("identityId", identityId)
-        .setParameter("balanceId", balanceId)
         .executeUpdate();
   }
 }

@@ -176,7 +176,7 @@
         "name": "meta_data",
         "type": "object",
         "required": false,
-        "description": "Free-form key-value metadata. The keys `inflight`, `atomic`, `allow_overdraft`, `overdraft_limit` and `QUEUED_PARENT_TRANSACTION` are set by the server and overwritten."
+        "description": "Free-form key-value metadata. The keys `inflight`, `atomic`, `allow_overdraft`, `overdraft_limit` and `QUEUED_PARENT_TRANSACTION` are set by the server and overwritten. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       },
       {
         "name": "dry_run",
@@ -404,7 +404,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -765,7 +765,7 @@
         "name": "meta_data",
         "type": "object",
         "required": false,
-        "description": "Metadata copied to every leg."
+        "description": "Metadata copied to every leg. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       },
       {
         "name": "dry_run",
@@ -993,7 +993,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -1353,7 +1353,7 @@
         "name": "meta_data",
         "type": "object",
         "required": false,
-        "description": "Free-form key-value metadata. The keys `inflight`, `atomic`, `allow_overdraft`, `overdraft_limit` and `QUEUED_PARENT_TRANSACTION` are set by the server and overwritten."
+        "description": "Free-form key-value metadata. The keys `inflight`, `atomic`, `allow_overdraft`, `overdraft_limit` and `QUEUED_PARENT_TRANSACTION` are set by the server and overwritten. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       }
     ],
     "response": {
@@ -2010,7 +2010,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -2319,7 +2319,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -2658,7 +2658,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -3112,7 +3112,7 @@
               "name": "meta_data",
               "type": "object",
               "required": false,
-              "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+              "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
             }
           ]
         },
@@ -3527,7 +3527,7 @@
         "name": "meta_data",
         "type": "object",
         "required": false,
-        "description": "Merged over the original's metadata; your keys win."
+        "description": "Merged over the original's metadata; your keys win. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       },
       {
         "name": "dry_run",
@@ -3755,7 +3755,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -4123,7 +4123,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -4605,7 +4605,7 @@
           "name": "meta_data",
           "type": "object",
           "required": false,
-          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         },
         {
           "name": "queued",

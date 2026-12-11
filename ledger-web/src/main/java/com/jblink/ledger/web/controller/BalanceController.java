@@ -5,14 +5,12 @@ import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.HotBalanceService;
 import com.jblink.ledger.service.QueuedAmountsService;
-import com.jblink.ledger.service.domain.Scopes;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.Caller;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import com.jblink.ledger.web.dto.request.FilterRequest;
 import com.jblink.ledger.web.dto.request.ShardBalanceRequest;
-import com.jblink.ledger.web.dto.request.UpdateBalanceIdentityRequest;
 import com.jblink.ledger.web.dto.response.BalanceResponse;
 import com.jblink.ledger.web.mapper.BalanceMapper;
 import com.jblink.ledger.web.mapper.FilterMapper;
@@ -21,7 +19,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -32,7 +29,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -48,7 +44,6 @@ public class BalanceController {
   static final int DEFAULT_LIMIT = 10;
 
   private static final String LEDGER = "ledger";
-  static final String IDENTITY_UPDATED = "Balance identity updated successfully";
 
   private final BalanceService balances;
   private final QueuedAmountsService queued;
@@ -109,25 +104,6 @@ public class BalanceController {
   public ResponseEntity<Object> filter(@RequestBody FilterRequest request) {
     return FilterMapper.toResponse(
         balances.list(FilterMapper.fromBody(request)), BalanceMapper::toResponse);
-  }
-
-  /**
-   * Links the balance to an identity (05 §3; Jblink {@code UpdateBalanceIdentity}). Besides {@code
-   * balances:write} (the scope matrix), an API key needs {@code identities:read} for the identity
-   * it links (item 15 ruling, security over parity).
-   */
-  @PutMapping("/{id}/identity")
-  public ResponseEntity<Map<String, String>> updateIdentity(
-      @PathVariable String id,
-      @RequestBody UpdateBalanceIdentityRequest request,
-      @AuthenticationPrincipal(errorOnInvalidType = false) @Nullable Caller caller) {
-    String identityId = request.identityId();
-    if (identityId == null || identityId.isBlank()) {
-      throw new ValidationException(ErrorCode.GEN_VALIDATION_ERROR, "identity_id is required");
-    }
-    ResourceScopes.require(caller, "identities", Scopes.READ);
-    balances.updateIdentity(id, identityId);
-    return ResponseEntity.ok(Map.of("message", IDENTITY_UPDATED));
   }
 
   /**

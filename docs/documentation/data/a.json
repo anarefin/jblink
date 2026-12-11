@@ -22,7 +22,7 @@
         "name": "meta_data",
         "type": "object",
         "required": false,
-        "description": "Your custom key-value data to store on the ledger."
+        "description": "Your custom key-value data to store on the ledger. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       }
     ],
     "response": {
@@ -51,7 +51,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -173,7 +173,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -281,7 +281,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -418,7 +418,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -632,7 +632,7 @@
               "name": "meta_data",
               "type": "object",
               "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
+              "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
             }
           ]
         },
@@ -755,12 +755,6 @@
         "description": "Currency or asset code, for example `USD`. Cannot be changed later."
       },
       {
-        "name": "identity_id",
-        "type": "string",
-        "required": false,
-        "description": "Identity that owns the balance. Must exist in your tenant."
-      },
-      {
         "name": "precision",
         "type": "integer",
         "required": false,
@@ -776,7 +770,7 @@
         "name": "meta_data",
         "type": "object",
         "required": false,
-        "description": "Your custom key-value data."
+        "description": "Your custom key-value data. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       },
       {
         "name": "hot",
@@ -838,12 +832,6 @@
           "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
         },
         {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-        },
-        {
           "name": "balance_id",
           "type": "string",
           "required": true,
@@ -883,7 +871,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         },
         {
           "name": "shard_count",
@@ -900,7 +888,6 @@
         "body": {
           "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
           "currency": "USD",
-          "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
           "precision": 100,
           "meta_data": {
             "purpose": "main wallet"
@@ -919,7 +906,6 @@
             "debit_balance": 0,
             "inflight_debit_balance": 0,
             "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-            "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
             "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
             "currency": "USD",
             "precision": 100,
@@ -961,12 +947,17 @@
       {
         "status": 400,
         "code": "BAL_VALIDATION_ERROR",
+        "when": "An unknown parameter is sent, for example `identity_id`: identities were removed, so it is refused rather than ignored."
+      },
+      {
+        "status": 400,
+        "code": "BAL_VALIDATION_ERROR",
         "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, or a removed fund-lineage field (`track_fund_lineage` or `allocation_strategy`) was sent. Field messages are in `errors`."
       },
       {
         "status": 400,
         "code": "GEN_BAD_REQUEST",
-        "when": "`ledger_id` (\"Invalid ledger ID\") or `identity_id` (\"Invalid identity ID\") does not exist in your tenant."
+        "when": "`ledger_id` (\"Invalid ledger ID\") does not exist in your tenant."
       },
       {
         "status": 409,
@@ -987,12 +978,15 @@
       {
         "type": "note",
         "text": "When you call with an API key, Jblink adds `JBLINK_GENERATED_BY` with the key id to `meta_data`."
+      },
+      {
+        "type": "note",
+        "text": "Jblink stores no identities and no personal data. Sending `identity_id` is refused with 400 `BAL_VALIDATION_ERROR` (unknown parameter). Keep the link to your customer record in your product, or a non-personal reference in `meta_data`."
       }
     ],
     "related": [
       "get-balance",
       "create-ledger",
-      "create-identity",
       "record-transaction",
       "core-concepts"
     ]
@@ -1101,12 +1095,6 @@
           "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
         },
         {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-        },
-        {
           "name": "balance_id",
           "type": "string",
           "required": true,
@@ -1158,7 +1146,7 @@
               "name": "meta_data",
               "type": "object",
               "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
+              "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
             }
           ]
         },
@@ -1178,7 +1166,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         },
         {
           "name": "shard_count",
@@ -1208,7 +1196,6 @@
             "queued_debit_balance": 0,
             "queued_credit_balance": 0,
             "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-            "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
             "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
             "currency": "USD",
             "precision": 100,
@@ -1344,12 +1331,6 @@
           "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
         },
         {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-        },
-        {
           "name": "balance_id",
           "type": "string",
           "required": true,
@@ -1389,7 +1370,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         },
         {
           "name": "shard_count",
@@ -1417,7 +1398,6 @@
             "debit_balance": 105075,
             "inflight_debit_balance": 0,
             "ledger_id": "general_ledger_id",
-            "identity_id": "",
             "balance_id": "bln_01a25d8e-8a2b-745f-88af-3a2866b22c7e",
             "indicator": "@docs-a-settlement",
             "currency": "USD",
@@ -1456,259 +1436,6 @@
       "get-balance",
       "create-balance",
       "record-transaction"
-    ]
-  },
-  {
-    "group": "Balances",
-    "slug": "update-balance-identity",
-    "title": "Link balance to identity",
-    "method": "PUT",
-    "path": "/balances/{id}/identity",
-    "summary": "Set or change the identity that owns a balance.",
-    "description": "Links the balance to an existing identity, replacing any previous link. The identity is checked first, then the balance.",
-    "auth": "tenant",
-    "scope": "balances:write",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The balance id (`bln_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [
-      {
-        "name": "identity_id",
-        "type": "string",
-        "required": true,
-        "description": "The identity to link (`idt_...`). Must exist in your tenant; must not be blank."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns a confirmation message.",
-      "fields": [
-        {
-          "name": "message",
-          "type": "string",
-          "required": true,
-          "description": "Always `Balance identity updated successfully`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/balances/bln_01a25d8e-8993-72f8-9375-67f73865db09/identity",
-        "query": "",
-        "body": {
-          "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7"
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "message": "Balance identity updated successfully"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "identity_id is required",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "identity_id is required",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "Insufficient permissions for identities:read",
-            "error_detail": {
-              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-              "message": "Insufficient permissions for identities:read",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`identity_id` is missing or blank."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "The identity does not exist in your tenant."
-      },
-      {
-        "status": 404,
-        "code": "BAL_NOT_FOUND",
-        "when": "The balance does not exist in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:write`, or lacks `identities:read` (or `identities:write`) for the identity being linked."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "API keys need two scopes here: `balances:write` for the balance and `identities:read` (or `identities:write`) for the identity it links to. The master key needs neither."
-      }
-    ],
-    "related": [
-      "get-balance",
-      "create-identity",
-      "create-api-key"
-    ]
-  },
-  {
-    "group": "Balances",
-    "slug": "shard-balance",
-    "title": "Make a balance hot",
-    "method": "POST",
-    "path": "/balances/{id}/shard",
-    "summary": "Turn an existing balance into a hot (sharded) balance, keeping its amounts.",
-    "description": "Spreads the balance's amounts over `shard_count` hidden shards so that concurrent postings stop waiting for each other. The balance, credit and debit totals read the same before and after. Only the tenant admin (master key or a `tenant_admin` token) may call it, and only while the balance holds no inflight funds. Once hot, a background rebalancer keeps the shards level with internal `internal.rebalance.*` transfers that are hidden from transaction listings unless you filter for them. See `docs/hot-balances.md`.",
-    "auth": "tenant",
-    "scope": "tenant admin (master key) only",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The balance id (`bln_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [
-      {
-        "name": "shard_count",
-        "type": "integer",
-        "required": false,
-        "description": "8, 16, 32 or 64. Absent (or an empty body) means 32. Fixed once set."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns the balance, now with `shard_count`.",
-      "fields": [
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "The balance id."
-        },
-        {
-          "name": "balance",
-          "type": "integer",
-          "required": true,
-          "description": "Unchanged by the conversion."
-        },
-        {
-          "name": "shard_count",
-          "type": "integer",
-          "required": true,
-          "description": "The number of shards."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/balances/bln_01a25d8e-8993-72f8-9375-67f73865db09/shard",
-        "query": "",
-        "body": {
-          "shard_count": 16
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
-            "ledger_id": "ldg_01a25d8e-7a10-7d4c-8f3e-2b7c45e1d0aa",
-            "currency": "USD",
-            "precision": 100,
-            "balance": 125000,
-            "credit_balance": 125000,
-            "debit_balance": 0,
-            "inflight_balance": 0,
-            "inflight_credit_balance": 0,
-            "inflight_debit_balance": 0,
-            "version": 4,
-            "shard_count": 16,
-            "created_at": "2026-12-11T09:00:00Z",
-            "meta_data": {}
-          }
-        },
-        {
-          "status": 409,
-          "body": {
-            "error": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 has inflight funds; commit or void them before making it hot",
-            "error_detail": {
-              "code": "BAL_HAS_INFLIGHT",
-              "message": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 has inflight funds; commit or void them before making it hot",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "Insufficient permissions: only the tenant admin (master key) may do this",
-            "error_detail": {
-              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-              "message": "Insufficient permissions: only the tenant admin (master key) may do this",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "BAL_VALIDATION_ERROR",
-        "when": "`shard_count` is not 8, 16, 32 or 64."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller is an API key (any scopes) rather than the tenant admin."
-      },
-      {
-        "status": 404,
-        "code": "BAL_NOT_FOUND",
-        "when": "The balance does not exist in your tenant."
-      },
-      {
-        "status": 409,
-        "code": "BAL_ALREADY_HOT",
-        "when": "The balance is already hot."
-      },
-      {
-        "status": 409,
-        "code": "BAL_HAS_INFLIGHT",
-        "when": "The balance holds inflight funds; commit or void them first."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "info",
-        "text": "Rebalance transfers (`internal.rebalance.*`, source = destination = the hot balance) move money between shards: the balance does not change, while `credit_balance` and `debit_balance` each rise by the amount moved. `GET /transactions` leaves them out unless you filter on it, e.g. `?reference_like=internal.rebalance.%`."
-      }
-    ],
-    "related": [
-      "create-balance",
-      "get-balance"
     ]
   },
   {
@@ -1752,7 +1479,7 @@
         "name": "<field>_<op>",
         "type": "string",
         "required": false,
-        "description": "A filter, for example `currency_eq=USD` or `created_at_gte=2026-12-01`. Filterable fields: `balance_id`, `ledger_id`, `identity_id`, `indicator`, `currency` (text); `balance`, `credit_balance`, `debit_balance`, `inflight_balance`, `inflight_credit_balance`, `inflight_debit_balance` (number, minor units); `created_at` (timestamp); `meta_data.<key>`. Operators: `eq`, `ne` (alias `neq`), `gt`, `gte` (`gteq`), `lt`, `lte` (`lteq`), `in` (comma-separated, at most 100 values), `between` (two values separated by `|`, e.g. `10|20`), `like` and `ilike` (text fields only, `%` wildcard), `isnull` and `isnotnull` (value ignored). At most 20 filters; each value at most 1000 characters. Unknown fields or operators are rejected, never ignored."
+        "description": "A filter, for example `currency_eq=USD` or `created_at_gte=2026-12-01`. Filterable fields: `balance_id`, `ledger_id`, `indicator`, `currency` (text); `balance`, `credit_balance`, `debit_balance`, `inflight_balance`, `inflight_credit_balance`, `inflight_debit_balance` (number, minor units); `created_at` (timestamp); `meta_data.<key>`. Operators: `eq`, `ne` (alias `neq`), `gt`, `gte` (`gteq`), `lt`, `lte` (`lteq`), `in` (comma-separated, at most 100 values), `between` (two values separated by `|`, e.g. `10|20`), `like` and `ilike` (text fields only, `%` wildcard), `isnull` and `isnotnull` (value ignored). At most 20 filters; each value at most 1000 characters. Unknown fields or operators are rejected, never ignored."
       }
     ],
     "body": [],
@@ -1809,12 +1536,6 @@
           "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
         },
         {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-        },
-        {
           "name": "balance_id",
           "type": "string",
           "required": true,
@@ -1854,7 +1575,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
+          "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         },
         {
           "name": "shard_count",
@@ -1883,7 +1604,6 @@
               "debit_balance": 0,
               "inflight_debit_balance": 0,
               "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-              "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
               "balance_id": "bln_01a25d8e-89dd-7980-8624-af374fb27180",
               "currency": "USD",
               "precision": 100,
@@ -1954,7 +1674,7 @@
             "name": "field",
             "type": "string",
             "required": true,
-            "description": "Field to filter on: `balance_id`, `ledger_id`, `identity_id`, `indicator`, `currency` (text); `balance`, `credit_balance`, `debit_balance`, `inflight_balance`, `inflight_credit_balance`, `inflight_debit_balance` (number, minor units); `created_at` (timestamp); `meta_data.<key>`. For `meta_data.<key>` the key must match `^[a-zA-Z][a-zA-Z0-9_]*$`."
+            "description": "Field to filter on: `balance_id`, `ledger_id`, `indicator`, `currency` (text); `balance`, `credit_balance`, `debit_balance`, `inflight_balance`, `inflight_credit_balance`, `inflight_debit_balance` (number, minor units); `created_at` (timestamp); `meta_data.<key>`. For `meta_data.<key>` the key must match `^[a-zA-Z][a-zA-Z0-9_]*$`."
           },
           {
             "name": "operator",
@@ -2100,12 +1820,6 @@
               "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
             },
             {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-            },
-            {
               "name": "balance_id",
               "type": "string",
               "required": true,
@@ -2145,7 +1859,7 @@
               "name": "meta_data",
               "type": "object",
               "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
+              "description": "Your custom key-value data. `{}` when none was set. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
             },
             {
               "name": "shard_count",
@@ -2200,7 +1914,6 @@
                 "debit_balance": 0,
                 "inflight_debit_balance": 4000,
                 "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-                "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
                 "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
                 "currency": "USD",
                 "precision": 100,
@@ -2407,6 +2120,147 @@
     ],
     "related": [
       "create-balance-snapshots",
+      "get-balance"
+    ]
+  },
+  {
+    "group": "Balances",
+    "slug": "shard-balance",
+    "title": "Make a balance hot",
+    "method": "POST",
+    "path": "/balances/{id}/shard",
+    "summary": "Turn an existing balance into a hot (sharded) balance, keeping its amounts.",
+    "description": "Spreads the balance's amounts over `shard_count` hidden shards so that concurrent postings stop waiting for each other. The balance, credit and debit totals read the same before and after. Only the tenant admin (master key or a `tenant_admin` token) may call it, and only while the balance holds no inflight funds. Once hot, a background rebalancer keeps the shards level with internal `internal.rebalance.*` transfers that are hidden from transaction listings unless you filter for them. See `docs/hot-balances.md`.",
+    "auth": "tenant",
+    "scope": "tenant admin (master key) only",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The balance id (`bln_...`)."
+      }
+    ],
+    "query_params": [],
+    "body": [
+      {
+        "name": "shard_count",
+        "type": "integer",
+        "required": false,
+        "description": "8, 16, 32 or 64. Absent (or an empty body) means 32. Fixed once set."
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the balance, now with `shard_count`.",
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "string",
+          "required": true,
+          "description": "The balance id."
+        },
+        {
+          "name": "balance",
+          "type": "integer",
+          "required": true,
+          "description": "Unchanged by the conversion."
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "required": true,
+          "description": "The number of shards."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/balances/bln_01a25d8e-8993-72f8-9375-67f73865db09/shard",
+        "query": "",
+        "body": {
+          "shard_count": 16
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
+            "ledger_id": "ldg_01a25d8e-7a10-7d4c-8f3e-2b7c45e1d0aa",
+            "currency": "USD",
+            "precision": 100,
+            "balance": 125000,
+            "credit_balance": 125000,
+            "debit_balance": 0,
+            "inflight_balance": 0,
+            "inflight_credit_balance": 0,
+            "inflight_debit_balance": 0,
+            "version": 4,
+            "shard_count": 16,
+            "created_at": "2026-12-11T09:00:00Z",
+            "meta_data": {}
+          }
+        },
+        {
+          "status": 409,
+          "body": {
+            "error": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 has inflight funds; commit or void them before making it hot",
+            "error_detail": {
+              "code": "BAL_HAS_INFLIGHT",
+              "message": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 has inflight funds; commit or void them before making it hot",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "Insufficient permissions: only the tenant admin (master key) may do this",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "Insufficient permissions: only the tenant admin (master key) may do this",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "BAL_VALIDATION_ERROR",
+        "when": "`shard_count` is not 8, 16, 32 or 64."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The caller is an API key (any scopes) rather than the tenant admin."
+      },
+      {
+        "status": 404,
+        "code": "BAL_NOT_FOUND",
+        "when": "The balance does not exist in your tenant."
+      },
+      {
+        "status": 409,
+        "code": "BAL_ALREADY_HOT",
+        "when": "The balance is already hot."
+      },
+      {
+        "status": 409,
+        "code": "BAL_HAS_INFLIGHT",
+        "when": "The balance holds inflight funds; commit or void them first."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "info",
+        "text": "Rebalance transfers (`internal.rebalance.*`, source = destination = the hot balance) move money between shards: the balance does not change, while `credit_balance` and `debit_balance` each rise by the amount moved. `GET /transactions` leaves them out unless you filter on it, e.g. `?reference_like=internal.rebalance.%`."
+      }
+    ],
+    "related": [
+      "create-balance",
       "get-balance"
     ]
   },
@@ -3565,2019 +3419,13 @@
     ]
   },
   {
-    "group": "Identities",
-    "slug": "create-identity",
-    "title": "Create identity",
-    "method": "POST",
-    "path": "/identities",
-    "summary": "Create a person or organization that balances and accounts can belong to.",
-    "description": "Creates an identity. Every field is optional, so you can describe an individual (names, date of birth) or an organization (`organization_name`).",
-    "auth": "tenant",
-    "scope": "identities:write",
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "identity_type",
-        "type": "string",
-        "required": false,
-        "description": "Free-form type, for example `individual` or `organization`."
-      },
-      {
-        "name": "first_name",
-        "type": "string",
-        "required": false,
-        "description": "First name. Tokenizable."
-      },
-      {
-        "name": "last_name",
-        "type": "string",
-        "required": false,
-        "description": "Last name. Tokenizable."
-      },
-      {
-        "name": "other_names",
-        "type": "string",
-        "required": false,
-        "description": "Middle or other names. Tokenizable."
-      },
-      {
-        "name": "gender",
-        "type": "string",
-        "required": false,
-        "description": "Gender."
-      },
-      {
-        "name": "email_address",
-        "type": "string",
-        "required": false,
-        "description": "Email address. Tokenizable."
-      },
-      {
-        "name": "phone_number",
-        "type": "string",
-        "required": false,
-        "description": "Phone number. Tokenizable."
-      },
-      {
-        "name": "nationality",
-        "type": "string",
-        "required": false,
-        "description": "Nationality."
-      },
-      {
-        "name": "organization_name",
-        "type": "string",
-        "required": false,
-        "description": "Organization name, for business identities. Used as the default account name."
-      },
-      {
-        "name": "category",
-        "type": "string",
-        "required": false,
-        "description": "Free-form category."
-      },
-      {
-        "name": "street",
-        "type": "string",
-        "required": false,
-        "description": "Street address. Tokenizable."
-      },
-      {
-        "name": "country",
-        "type": "string",
-        "required": false,
-        "description": "Country."
-      },
-      {
-        "name": "state",
-        "type": "string",
-        "required": false,
-        "description": "State, region or county."
-      },
-      {
-        "name": "post_code",
-        "type": "string",
-        "required": false,
-        "description": "Postal code. Tokenizable."
-      },
-      {
-        "name": "city",
-        "type": "string",
-        "required": false,
-        "description": "City."
-      },
-      {
-        "name": "dob",
-        "type": "string (date)",
-        "required": false,
-        "description": "Date of birth: `YYYY-MM-DD` or an RFC 3339 timestamp (only the UTC date is kept)."
-      },
-      {
-        "name": "meta_data",
-        "type": "object",
-        "required": false,
-        "description": "Your custom key-value data. The server-owned `tokenized_fields` key is ignored."
-      }
-    ],
-    "response": {
-      "status": 201,
-      "description": "Returns the created Identity object. Text fields you did not send are `\"\"`.",
-      "fields": [
-        {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Unique identity id, prefixed `idt_`."
-        },
-        {
-          "name": "identity_type",
-          "type": "string",
-          "required": true,
-          "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-        },
-        {
-          "name": "organization_name",
-          "type": "string",
-          "required": true,
-          "description": "Organization name, for business identities. `\"\"` when unset."
-        },
-        {
-          "name": "category",
-          "type": "string",
-          "required": true,
-          "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-        },
-        {
-          "name": "first_name",
-          "type": "string",
-          "required": true,
-          "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "last_name",
-          "type": "string",
-          "required": true,
-          "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "other_names",
-          "type": "string",
-          "required": true,
-          "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "gender",
-          "type": "string",
-          "required": true,
-          "description": "Gender. `\"\"` when unset."
-        },
-        {
-          "name": "email_address",
-          "type": "string",
-          "required": true,
-          "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "phone_number",
-          "type": "string",
-          "required": true,
-          "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "nationality",
-          "type": "string",
-          "required": true,
-          "description": "Nationality. `\"\"` when unset."
-        },
-        {
-          "name": "street",
-          "type": "string",
-          "required": true,
-          "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "country",
-          "type": "string",
-          "required": true,
-          "description": "Country. `\"\"` when unset."
-        },
-        {
-          "name": "state",
-          "type": "string",
-          "required": true,
-          "description": "State, region or county. `\"\"` when unset."
-        },
-        {
-          "name": "post_code",
-          "type": "string",
-          "required": true,
-          "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "city",
-          "type": "string",
-          "required": true,
-          "description": "City. `\"\"` when unset."
-        },
-        {
-          "name": "dob",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "Date of birth at midnight UTC. Omitted when unset."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the identity was created (RFC 3339, UTC)."
-        },
-        {
-          "name": "meta_data",
-          "type": "object",
-          "required": true,
-          "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities",
-        "query": "",
-        "body": {
-          "identity_type": "individual",
-          "first_name": "Jane",
-          "last_name": "Doe",
-          "other_names": "Amara",
-          "gender": "female",
-          "email_address": "jane.doe@example.com",
-          "phone_number": "+447700900123",
-          "nationality": "GB",
-          "street": "221B Baker Street",
-          "country": "United Kingdom",
-          "state": "Greater London",
-          "post_code": "NW1 6XE",
-          "city": "London",
-          "dob": "1990-04-17",
-          "category": "retail",
-          "meta_data": {
-            "customer_ref": "CUS-10492",
-            "source": "docs-a"
-          }
-        }
-      },
-      "responses": [
-        {
-          "status": 201,
-          "body": {
-            "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-            "identity_type": "individual",
-            "organization_name": "",
-            "category": "retail",
-            "first_name": "Jane",
-            "last_name": "Doe",
-            "other_names": "Amara",
-            "gender": "female",
-            "email_address": "jane.doe@example.com",
-            "phone_number": "+447700900123",
-            "nationality": "GB",
-            "street": "221B Baker Street",
-            "country": "United Kingdom",
-            "state": "Greater London",
-            "post_code": "NW1 6XE",
-            "city": "London",
-            "dob": "1990-04-17T00:00:00Z",
-            "created_at": "2026-12-10T01:25:47.595927Z",
-            "meta_data": {
-              "customer_ref": "CUS-10492",
-              "source": "docs-a"
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "dob must be a date (YYYY-MM-DD) or an RFC 3339 timestamp",
-            "error_detail": {
-              "code": "IDT_VALIDATION_ERROR",
-              "message": "dob must be a date (YYYY-MM-DD) or an RFC 3339 timestamp",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "IDT_VALIDATION_ERROR",
-        "when": "`dob` is neither a `YYYY-MM-DD` date nor an RFC 3339 timestamp."
-      },
-      {
-        "status": 400,
-        "code": "GEN_MALFORMED_REQUEST",
-        "when": "The body is not valid JSON."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:write`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Field names are snake_case; camelCase names such as `firstName` are also accepted."
-      },
-      {
-        "type": "tip",
-        "text": "To protect personal data at rest, tokenize sensitive fields after creating the identity with `POST /identities/{id}/tokenize`."
-      }
-    ],
-    "related": [
-      "get-identity",
-      "tokenize-fields",
-      "create-balance"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "get-identity",
-    "title": "Get identity",
-    "method": "GET",
-    "path": "/identities/{id}",
-    "summary": "Retrieve an identity by its id.",
-    "description": "Returns one identity. Tokenized fields show their token, not the original value; use the detokenize endpoints to read the plaintext.",
-    "auth": "tenant",
-    "scope": "identities:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the Identity object.",
-      "fields": [
-        {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Unique identity id, prefixed `idt_`."
-        },
-        {
-          "name": "identity_type",
-          "type": "string",
-          "required": true,
-          "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-        },
-        {
-          "name": "organization_name",
-          "type": "string",
-          "required": true,
-          "description": "Organization name, for business identities. `\"\"` when unset."
-        },
-        {
-          "name": "category",
-          "type": "string",
-          "required": true,
-          "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-        },
-        {
-          "name": "first_name",
-          "type": "string",
-          "required": true,
-          "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "last_name",
-          "type": "string",
-          "required": true,
-          "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "other_names",
-          "type": "string",
-          "required": true,
-          "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "gender",
-          "type": "string",
-          "required": true,
-          "description": "Gender. `\"\"` when unset."
-        },
-        {
-          "name": "email_address",
-          "type": "string",
-          "required": true,
-          "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "phone_number",
-          "type": "string",
-          "required": true,
-          "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "nationality",
-          "type": "string",
-          "required": true,
-          "description": "Nationality. `\"\"` when unset."
-        },
-        {
-          "name": "street",
-          "type": "string",
-          "required": true,
-          "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "country",
-          "type": "string",
-          "required": true,
-          "description": "Country. `\"\"` when unset."
-        },
-        {
-          "name": "state",
-          "type": "string",
-          "required": true,
-          "description": "State, region or county. `\"\"` when unset."
-        },
-        {
-          "name": "post_code",
-          "type": "string",
-          "required": true,
-          "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "city",
-          "type": "string",
-          "required": true,
-          "description": "City. `\"\"` when unset."
-        },
-        {
-          "name": "dob",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "Date of birth at midnight UTC. Omitted when unset."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the identity was created (RFC 3339, UTC)."
-        },
-        {
-          "name": "meta_data",
-          "type": "object",
-          "required": true,
-          "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-            "identity_type": "individual",
-            "organization_name": "",
-            "category": "retail",
-            "first_name": "Jane",
-            "last_name": "Doe",
-            "other_names": "Amara",
-            "gender": "female",
-            "email_address": "jane.doe@example.com",
-            "phone_number": "+447700900123",
-            "nationality": "GB",
-            "street": "221B Baker Street",
-            "country": "United Kingdom",
-            "state": "Greater London",
-            "post_code": "NW1 6XE",
-            "city": "London",
-            "dob": "1990-04-17T00:00:00Z",
-            "created_at": "2026-12-10T01:25:47.595927Z",
-            "meta_data": {
-              "source": "docs-a",
-              "customer_ref": "CUS-10492"
-            }
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "Identity not found",
-            "error_detail": {
-              "code": "IDT_NOT_FOUND",
-              "message": "Identity not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:read`."
-      }
-    ],
-    "callouts": [],
-    "related": [
-      "update-identity",
-      "get-tokenized-fields",
-      "detokenize-fields"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "update-identity",
-    "title": "Update identity",
-    "method": "PUT",
-    "path": "/identities/{id}",
-    "summary": "Change fields of an identity.",
-    "description": "Sets every non-empty field you send and merges `meta_data` into the existing data; fields you omit or send as `\"\"` keep their value, so a field cannot be cleared this way. A new value for a tokenized field is tokenized again in the same mode.",
-    "auth": "tenant",
-    "scope": "identities:write",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [
-      {
-        "name": "identity_type",
-        "type": "string",
-        "required": false,
-        "description": "Free-form type, for example `individual` or `organization`."
-      },
-      {
-        "name": "first_name",
-        "type": "string",
-        "required": false,
-        "description": "First name. Tokenizable."
-      },
-      {
-        "name": "last_name",
-        "type": "string",
-        "required": false,
-        "description": "Last name. Tokenizable."
-      },
-      {
-        "name": "other_names",
-        "type": "string",
-        "required": false,
-        "description": "Middle or other names. Tokenizable."
-      },
-      {
-        "name": "gender",
-        "type": "string",
-        "required": false,
-        "description": "Gender."
-      },
-      {
-        "name": "email_address",
-        "type": "string",
-        "required": false,
-        "description": "Email address. Tokenizable."
-      },
-      {
-        "name": "phone_number",
-        "type": "string",
-        "required": false,
-        "description": "Phone number. Tokenizable."
-      },
-      {
-        "name": "nationality",
-        "type": "string",
-        "required": false,
-        "description": "Nationality."
-      },
-      {
-        "name": "organization_name",
-        "type": "string",
-        "required": false,
-        "description": "Organization name, for business identities. Used as the default account name."
-      },
-      {
-        "name": "category",
-        "type": "string",
-        "required": false,
-        "description": "Free-form category."
-      },
-      {
-        "name": "street",
-        "type": "string",
-        "required": false,
-        "description": "Street address. Tokenizable."
-      },
-      {
-        "name": "country",
-        "type": "string",
-        "required": false,
-        "description": "Country."
-      },
-      {
-        "name": "state",
-        "type": "string",
-        "required": false,
-        "description": "State, region or county."
-      },
-      {
-        "name": "post_code",
-        "type": "string",
-        "required": false,
-        "description": "Postal code. Tokenizable."
-      },
-      {
-        "name": "city",
-        "type": "string",
-        "required": false,
-        "description": "City."
-      },
-      {
-        "name": "dob",
-        "type": "string (date)",
-        "required": false,
-        "description": "Date of birth: `YYYY-MM-DD` or an RFC 3339 timestamp (only the UTC date is kept)."
-      },
-      {
-        "name": "meta_data",
-        "type": "object",
-        "required": false,
-        "description": "Keys to merge into the existing `meta_data` (new keys win). The server-owned `tokenized_fields` key is ignored."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns a confirmation message. Read the identity again to see the result.",
-      "fields": [
-        {
-          "name": "message",
-          "type": "string",
-          "required": true,
-          "description": "Always `Identity updated successfully`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-        "query": "",
-        "body": {
-          "phone_number": "+447700900456",
-          "city": "Manchester",
-          "meta_data": {
-            "kyc_level": "2"
-          }
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "message": "Identity updated successfully"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "No fields provided for update",
-            "error_detail": {
-              "code": "GEN_BAD_REQUEST",
-              "message": "No fields provided for update",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_BAD_REQUEST",
-        "when": "The body changes nothing (no non-empty field, no `dob`, no `meta_data`)."
-      },
-      {
-        "status": 400,
-        "code": "IDT_VALIDATION_ERROR",
-        "when": "`dob` is neither a `YYYY-MM-DD` date nor an RFC 3339 timestamp."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "IDT_TOKENIZATION_DISABLED",
-        "when": "You changed a tokenized field but tokenization is not configured for your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:write`."
-      }
-    ],
-    "callouts": [],
-    "related": [
-      "get-identity",
-      "update-metadata"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "delete-identity",
-    "title": "Delete identity",
-    "method": "DELETE",
-    "path": "/identities/{id}",
-    "summary": "Permanently delete an identity.",
-    "description": "Hard-deletes the identity. Deletion is refused while any balance or account still references the identity.",
-    "auth": "tenant",
-    "scope": "identities:delete",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns a confirmation message.",
-      "fields": [
-        {
-          "name": "message",
-          "type": "string",
-          "required": true,
-          "description": "Always `Identity deleted successfully`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8f-3fe0-703b-849d-28a799071820",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "message": "Identity deleted successfully"
-          }
-        },
-        {
-          "status": 409,
-          "body": {
-            "error": "identity is referenced by a balance or account and cannot be deleted",
-            "error_detail": {
-              "code": "GEN_CONFLICT",
-              "message": "identity is referenced by a balance or account and cannot be deleted",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "Identity not found",
-            "error_detail": {
-              "code": "IDT_NOT_FOUND",
-              "message": "Identity not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 409,
-        "code": "GEN_CONFLICT",
-        "when": "A balance or account still references the identity."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:delete`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Deletion cannot be undone."
-      }
-    ],
-    "related": [
-      "get-identity",
-      "update-balance-identity"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "list-identities",
-    "title": "List identities",
-    "method": "GET",
-    "path": "/identities",
-    "summary": "List identities, newest first, with optional filters.",
-    "description": "Returns a page of identities sorted by `created_at` descending. Filter with `<field>_<op>=value`, for example `identity_type_eq=individual` or `meta_data.customer_ref_eq=CUS-10492`. For sorting or a total count, use `POST /identities/filter`.",
-    "auth": "tenant",
-    "scope": "identities:read",
-    "path_params": [],
-    "query_params": [
-      {
-        "name": "limit",
-        "type": "integer",
-        "required": false,
-        "default": "20",
-        "description": "Number of items to return, 1 to 100. Any other value is rejected."
-      },
-      {
-        "name": "offset",
-        "type": "integer",
-        "required": false,
-        "default": "0",
-        "description": "Number of items to skip. Must be 0 or more."
-      },
-      {
-        "name": "logical_operator",
-        "type": "string",
-        "required": false,
-        "default": "and",
-        "enum": [
-          "and",
-          "or"
-        ],
-        "description": "How multiple filters combine."
-      },
-      {
-        "name": "<field>_<op>",
-        "type": "string",
-        "required": false,
-        "description": "A filter, for example `currency_eq=USD` or `created_at_gte=2026-12-01`. Filterable fields: `identity_id`, `identity_type`, `first_name`, `last_name`, `other_names`, `gender`, `email_address`, `phone_number`, `nationality`, `street`, `country`, `state`, `organization_name`, `category`, `post_code`, `city` (text); `dob`, `created_at` (timestamp); `meta_data.<key>`. Operators: `eq`, `ne` (alias `neq`), `gt`, `gte` (`gteq`), `lt`, `lte` (`lteq`), `in` (comma-separated, at most 100 values), `between` (two values separated by `|`, e.g. `10|20`), `like` and `ilike` (text fields only, `%` wildcard), `isnull` and `isnotnull` (value ignored). At most 20 filters; each value at most 1000 characters. Unknown fields or operators are rejected, never ignored."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns an array of Identity objects (possibly empty).",
-      "fields": [
-        {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Unique identity id, prefixed `idt_`."
-        },
-        {
-          "name": "identity_type",
-          "type": "string",
-          "required": true,
-          "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-        },
-        {
-          "name": "organization_name",
-          "type": "string",
-          "required": true,
-          "description": "Organization name, for business identities. `\"\"` when unset."
-        },
-        {
-          "name": "category",
-          "type": "string",
-          "required": true,
-          "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-        },
-        {
-          "name": "first_name",
-          "type": "string",
-          "required": true,
-          "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "last_name",
-          "type": "string",
-          "required": true,
-          "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "other_names",
-          "type": "string",
-          "required": true,
-          "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "gender",
-          "type": "string",
-          "required": true,
-          "description": "Gender. `\"\"` when unset."
-        },
-        {
-          "name": "email_address",
-          "type": "string",
-          "required": true,
-          "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "phone_number",
-          "type": "string",
-          "required": true,
-          "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "nationality",
-          "type": "string",
-          "required": true,
-          "description": "Nationality. `\"\"` when unset."
-        },
-        {
-          "name": "street",
-          "type": "string",
-          "required": true,
-          "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "country",
-          "type": "string",
-          "required": true,
-          "description": "Country. `\"\"` when unset."
-        },
-        {
-          "name": "state",
-          "type": "string",
-          "required": true,
-          "description": "State, region or county. `\"\"` when unset."
-        },
-        {
-          "name": "post_code",
-          "type": "string",
-          "required": true,
-          "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-        },
-        {
-          "name": "city",
-          "type": "string",
-          "required": true,
-          "description": "City. `\"\"` when unset."
-        },
-        {
-          "name": "dob",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "Date of birth at midnight UTC. Omitted when unset."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the identity was created (RFC 3339, UTC)."
-        },
-        {
-          "name": "meta_data",
-          "type": "object",
-          "required": true,
-          "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities",
-        "query": "?meta_data.source_eq=docs-a&identity_type_eq=individual&limit=1",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": [
-            {
-              "identity_id": "idt_01a25d8f-3f98-722f-b0b5-a404c9eeecb1",
-              "identity_type": "individual",
-              "organization_name": "",
-              "category": "",
-              "first_name": "John",
-              "last_name": "Smith",
-              "other_names": "",
-              "gender": "",
-              "email_address": "john.smith@example.com",
-              "phone_number": "+14155550142",
-              "nationality": "",
-              "street": "500 Market Street",
-              "country": "United States",
-              "state": "",
-              "post_code": "94105",
-              "city": "San Francisco",
-              "created_at": "2026-12-10T01:26:38.744789Z",
-              "meta_data": {
-                "source": "docs-a"
-              }
-            }
-          ]
-        },
-        {
-          "status": 400,
-          "body": {
-            "errors": [
-              {
-                "param": "foo",
-                "message": "invalid filter parameter: expected <field>_<operator>"
-              }
-            ],
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "invalid filter parameters",
-              "details": [
-                {
-                  "param": "foo",
-                  "message": "invalid filter parameter: expected <field>_<operator>"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`limit` is not an integer from 1 to 100, `offset` is negative or not an integer, or a filter parameter is malformed (unknown field or operator, bad value, more than 20 filters). Filter problems are listed in `errors` and `error_detail.details` as `{param, message}` items."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "A filter on a tokenized field compares against the stored token, not the plaintext."
-      }
-    ],
-    "related": [
-      "filter-identities",
-      "pagination"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "filter-identities",
-    "title": "Filter identities",
-    "method": "POST",
-    "path": "/identities/filter",
-    "summary": "Query identities with structured filters, sorting and an optional total count.",
-    "description": "Runs a structured query over your identities, for example every organization in a country, or identities by a `meta_data` key. Set `include_count` to get the total number of matches.",
-    "auth": "tenant",
-    "scope": "identities:read",
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "filters",
-        "type": "array<object>",
-        "required": false,
-        "description": "Conditions to apply. At most 20. Omit or send `[]` for none.",
-        "children": [
-          {
-            "name": "field",
-            "type": "string",
-            "required": true,
-            "description": "Field to filter on: `identity_id`, `identity_type`, `first_name`, `last_name`, `other_names`, `gender`, `email_address`, `phone_number`, `nationality`, `street`, `country`, `state`, `organization_name`, `category`, `post_code`, `city` (text); `dob`, `created_at` (timestamp); `meta_data.<key>`. For `meta_data.<key>` the key must match `^[a-zA-Z][a-zA-Z0-9_]*$`."
-          },
-          {
-            "name": "operator",
-            "type": "string",
-            "required": true,
-            "enum": [
-              "eq",
-              "ne",
-              "gt",
-              "gte",
-              "lt",
-              "lte",
-              "in",
-              "between",
-              "like",
-              "ilike",
-              "isnull",
-              "isnotnull"
-            ],
-            "description": "Comparison operator (case-insensitive; `neq`, `gteq`, `lteq` are accepted aliases). `like`/`ilike` work on text fields only; `meta_data` itself supports only `isnull`/`isnotnull`."
-          },
-          {
-            "name": "value",
-            "type": "string | number | boolean",
-            "required": false,
-            "description": "Operand for single-value operators. Timestamps accept a date (`2026-12-01`) or an RFC 3339 timestamp; `eq` on a timestamp matches the whole unit of the precision given (a date matches the whole day)."
-          },
-          {
-            "name": "values",
-            "type": "array<string>",
-            "required": false,
-            "description": "Operands for `in` (1 to 100 values) and `between` (exactly 2 values: low, high)."
-          }
-        ]
-      },
-      {
-        "name": "logical_operator",
-        "type": "string",
-        "required": false,
-        "default": "and",
-        "enum": [
-          "and",
-          "or"
-        ],
-        "description": "How the filters combine."
-      },
-      {
-        "name": "limit",
-        "type": "integer",
-        "required": false,
-        "default": "20",
-        "description": "Number of items to return, 1 to 100. `0` or absent means 20."
-      },
-      {
-        "name": "offset",
-        "type": "integer",
-        "required": false,
-        "default": "0",
-        "description": "Number of items to skip. A negative value is treated as 0."
-      },
-      {
-        "name": "sort_by",
-        "type": "string",
-        "required": false,
-        "default": "created_at",
-        "description": "Field to sort by: any filterable field except `meta_data`. Ties are broken by insertion order."
-      },
-      {
-        "name": "sort_order",
-        "type": "string",
-        "required": false,
-        "default": "desc",
-        "enum": [
-          "asc",
-          "desc"
-        ],
-        "description": "Sort direction. Any other value is treated as `desc`."
-      },
-      {
-        "name": "include_count",
-        "type": "boolean",
-        "required": false,
-        "default": "false",
-        "description": "When `true`, the response is `{data, total_count}` instead of a bare array."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns a bare array of Identity objects, or, when `include_count` is `true`, an object with `data` and `total_count`.",
-      "fields": [
-        {
-          "name": "data",
-          "type": "array<object>",
-          "required": true,
-          "description": "The matching Identity objects. When `include_count` is false the response body is this array itself.",
-          "children": [
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique identity id, prefixed `idt_`."
-            },
-            {
-              "name": "identity_type",
-              "type": "string",
-              "required": true,
-              "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-            },
-            {
-              "name": "organization_name",
-              "type": "string",
-              "required": true,
-              "description": "Organization name, for business identities. `\"\"` when unset."
-            },
-            {
-              "name": "category",
-              "type": "string",
-              "required": true,
-              "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-            },
-            {
-              "name": "first_name",
-              "type": "string",
-              "required": true,
-              "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "last_name",
-              "type": "string",
-              "required": true,
-              "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "other_names",
-              "type": "string",
-              "required": true,
-              "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "gender",
-              "type": "string",
-              "required": true,
-              "description": "Gender. `\"\"` when unset."
-            },
-            {
-              "name": "email_address",
-              "type": "string",
-              "required": true,
-              "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "phone_number",
-              "type": "string",
-              "required": true,
-              "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "nationality",
-              "type": "string",
-              "required": true,
-              "description": "Nationality. `\"\"` when unset."
-            },
-            {
-              "name": "street",
-              "type": "string",
-              "required": true,
-              "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "country",
-              "type": "string",
-              "required": true,
-              "description": "Country. `\"\"` when unset."
-            },
-            {
-              "name": "state",
-              "type": "string",
-              "required": true,
-              "description": "State, region or county. `\"\"` when unset."
-            },
-            {
-              "name": "post_code",
-              "type": "string",
-              "required": true,
-              "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "city",
-              "type": "string",
-              "required": true,
-              "description": "City. `\"\"` when unset."
-            },
-            {
-              "name": "dob",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Date of birth at midnight UTC. Omitted when unset."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the identity was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-            }
-          ]
-        },
-        {
-          "name": "total_count",
-          "type": "integer",
-          "required": false,
-          "description": "Total number of matches, ignoring `limit` and `offset`. Present only when `include_count` is `true`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/filter",
-        "query": "",
-        "body": {
-          "filters": [
-            {
-              "field": "meta_data.source",
-              "operator": "eq",
-              "value": "docs-a"
-            },
-            {
-              "field": "identity_type",
-              "operator": "in",
-              "values": [
-                "individual",
-                "organization"
-              ]
-            }
-          ],
-          "logical_operator": "and",
-          "limit": 1,
-          "offset": 0,
-          "sort_by": "created_at",
-          "sort_order": "desc"
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": [
-            {
-              "identity_id": "idt_01a25d8f-3fe0-703b-849d-28a799071820",
-              "identity_type": "organization",
-              "organization_name": "Acme Trading Ltd (docs-a)",
-              "category": "merchant",
-              "first_name": "",
-              "last_name": "",
-              "other_names": "",
-              "gender": "",
-              "email_address": "",
-              "phone_number": "",
-              "nationality": "",
-              "street": "",
-              "country": "Kenya",
-              "state": "",
-              "post_code": "",
-              "city": "",
-              "created_at": "2026-12-10T01:26:38.816797Z",
-              "meta_data": {
-                "source": "docs-a"
-              }
-            }
-          ]
-        },
-        {
-          "status": 400,
-          "body": {
-            "errors": [
-              {
-                "param": "sort_by",
-                "message": "invalid sort_by field"
-              }
-            ],
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "invalid sort_by field",
-              "details": [
-                {
-                  "param": "sort_by",
-                  "message": "invalid sort_by field"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`limit` is outside 1 to 100, `logical_operator` is not `and`/`or`, a filter names an unknown field or operator, has the wrong number of values, a value of the wrong type, or `sort_by` is not sortable. Filter problems are listed in `errors` and `error_detail.details` as `{param, message}` items."
-      },
-      {
-        "status": 400,
-        "code": "GEN_MALFORMED_REQUEST",
-        "when": "The body is not valid JSON."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "This is a read-only query sent as POST. An API key with either the `:read` or the `:write` scope of the resource may call it."
-      },
-      {
-        "type": "note",
-        "text": "A filter on a tokenized field compares against the stored token, not the plaintext."
-      }
-    ],
-    "related": [
-      "list-identities",
-      "pagination"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "get-tokenized-fields",
-    "title": "List tokenized fields",
-    "method": "GET",
-    "path": "/identities/{id}/tokenized-fields",
-    "summary": "See which fields of an identity are tokenized.",
-    "description": "Returns the names of the identity's fields that are currently stored as tokens.",
-    "auth": "tenant",
-    "scope": "identities:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the list of tokenized field names.",
-      "fields": [
-        {
-          "name": "tokenized_fields",
-          "type": "array<string>",
-          "required": true,
-          "description": "snake_case names of the tokenized fields, in alphabetical order. Empty when none are tokenized."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8f-3f98-722f-b0b5-a404c9eeecb1/tokenized-fields",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "tokenized_fields": [
-              "email_address",
-              "first_name",
-              "phone_number"
-            ]
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "Identity not found",
-            "error_detail": {
-              "code": "IDT_NOT_FOUND",
-              "message": "Identity not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:read`."
-      }
-    ],
-    "callouts": [],
-    "related": [
-      "tokenize-fields",
-      "detokenize-fields"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "tokenize-field",
-    "title": "Tokenize field",
-    "method": "POST",
-    "path": "/identities/{id}/tokenize/{field}",
-    "summary": "Replace one identity field with a token.",
-    "description": "Encrypts one field of the identity with your tenant's key and stores the token in its place. The original value can be read back only through the detokenize endpoints. Tokenizable fields: `first_name`, `last_name`, `other_names`, `email_address`, `phone_number`, `street`, `post_code`.",
-    "auth": "tenant",
-    "scope": "identities:write",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      },
-      {
-        "name": "field",
-        "type": "string",
-        "required": true,
-        "enum": [
-          "first_name",
-          "last_name",
-          "other_names",
-          "email_address",
-          "phone_number",
-          "street",
-          "post_code"
-        ],
-        "description": "Field to tokenize, in snake_case (camelCase is accepted)."
-      }
-    ],
-    "query_params": [
-      {
-        "name": "mode",
-        "type": "string",
-        "required": false,
-        "default": "format_preserving",
-        "enum": [
-          "format_preserving",
-          "standard"
-        ],
-        "description": "Token format. `format_preserving` keeps the value's shape (`FPT:<masked>:<token>`, letters stay letters, digits stay digits, punctuation is kept); `standard` stores an opaque base64 AES-GCM token."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns a confirmation message.",
-      "fields": [
-        {
-          "name": "message",
-          "type": "string",
-          "required": true,
-          "description": "Always `Field tokenized successfully`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8f-3f98-722f-b0b5-a404c9eeecb1/tokenize/email_address",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "message": "Field tokenized successfully"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "field country is not tokenizable",
-            "error_detail": {
-              "code": "IDT_FIELD_NOT_TOKENIZABLE",
-              "message": "field country is not tokenizable",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "tokenization is disabled: no tokenization key is configured for this tenant",
-            "error_detail": {
-              "code": "IDT_TOKENIZATION_DISABLED",
-              "message": "tokenization is disabled: no tokenization key is configured for this tenant",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "IDT_FIELD_NOT_TOKENIZABLE",
-        "when": "The field is not one of `first_name`, `last_name`, `other_names`, `email_address`, `phone_number`, `street`, `post_code`."
-      },
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`mode` is not `standard` or `format_preserving`."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 409,
-        "code": "IDT_FIELD_ALREADY_TOKENIZED",
-        "when": "The field is already tokenized."
-      },
-      {
-        "status": 403,
-        "code": "IDT_TOKENIZATION_DISABLED",
-        "when": "No tokenization key is configured for your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:write`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Tokenization must be enabled for your tenant by your Jblink operator; otherwise every tokenize call returns 403 `IDT_TOKENIZATION_DISABLED`."
-      }
-    ],
-    "related": [
-      "tokenize-fields",
-      "detokenize-field",
-      "get-tokenized-fields"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "tokenize-fields",
-    "title": "Tokenize fields",
-    "method": "POST",
-    "path": "/identities/{id}/tokenize",
-    "summary": "Replace several identity fields with tokens in one call.",
-    "description": "Tokenizes several fields at once. The call is all or nothing: if any field is not tokenizable or already tokenized, nothing changes. Tokenizable fields: `first_name`, `last_name`, `other_names`, `email_address`, `phone_number`, `street`, `post_code`.",
-    "auth": "tenant",
-    "scope": "identities:write",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      }
-    ],
-    "query_params": [
-      {
-        "name": "mode",
-        "type": "string",
-        "required": false,
-        "default": "format_preserving",
-        "enum": [
-          "format_preserving",
-          "standard"
-        ],
-        "description": "Token format. `format_preserving` keeps the value's shape (`FPT:<masked>:<token>`, letters stay letters, digits stay digits, punctuation is kept); `standard` stores an opaque base64 AES-GCM token."
-      }
-    ],
-    "body": [
-      {
-        "name": "fields",
-        "type": "array<string>",
-        "required": true,
-        "description": "Field names to tokenize, in snake_case (camelCase accepted). Must contain at least one."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns a confirmation message.",
-      "fields": [
-        {
-          "name": "message",
-          "type": "string",
-          "required": true,
-          "description": "Always `Fields tokenized successfully`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8f-3f98-722f-b0b5-a404c9eeecb1/tokenize",
-        "query": "?mode=standard",
-        "body": {
-          "fields": [
-            "first_name",
-            "phone_number"
-          ]
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "message": "Fields tokenized successfully"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "at least one field must be specified",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "at least one field must be specified",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "tokenization is disabled: no tokenization key is configured for this tenant",
-            "error_detail": {
-              "code": "IDT_TOKENIZATION_DISABLED",
-              "message": "tokenization is disabled: no tokenization key is configured for this tenant",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`fields` is missing or empty, or `mode` is invalid."
-      },
-      {
-        "status": 400,
-        "code": "IDT_FIELD_NOT_TOKENIZABLE",
-        "when": "The field is not one of `first_name`, `last_name`, `other_names`, `email_address`, `phone_number`, `street`, `post_code`."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 409,
-        "code": "IDT_FIELD_ALREADY_TOKENIZED",
-        "when": "The field is already tokenized."
-      },
-      {
-        "status": 403,
-        "code": "IDT_TOKENIZATION_DISABLED",
-        "when": "No tokenization key is configured for your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:write`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Tokenization must be enabled for your tenant by your Jblink operator; otherwise this returns 403 `IDT_TOKENIZATION_DISABLED`."
-      }
-    ],
-    "related": [
-      "tokenize-field",
-      "detokenize-fields",
-      "get-tokenized-fields"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "detokenize-field",
-    "title": "Detokenize field",
-    "method": "GET",
-    "path": "/identities/{id}/detokenize/{field}",
-    "summary": "Read the plaintext value of one tokenized field.",
-    "description": "Decrypts one tokenized field and returns its original value. The stored token is not changed. Every call is audited with the caller's key id and the field name (never the value).",
-    "auth": "tenant",
-    "scope": "identities:write",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      },
-      {
-        "name": "field",
-        "type": "string",
-        "required": true,
-        "description": "A currently tokenized field, in snake_case (camelCase accepted)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the field and its plaintext value.",
-      "fields": [
-        {
-          "name": "field",
-          "type": "string",
-          "required": true,
-          "description": "The field name, as you sent it."
-        },
-        {
-          "name": "value",
-          "type": "string",
-          "required": true,
-          "description": "The original plaintext value."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8f-3f98-722f-b0b5-a404c9eeecb1/detokenize/email_address",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "field": "email_address",
-            "value": "john.smith@example.com"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "field email_address is not tokenized",
-            "error_detail": {
-              "code": "IDT_FIELD_NOT_TOKENIZED",
-              "message": "field email_address is not tokenized",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "IDT_FIELD_NOT_TOKENIZED",
-        "when": "The field is not tokenized (or not a tokenizable field)."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "IDT_TOKENIZATION_DISABLED",
-        "when": "No tokenization key is configured for your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:write`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Although this is a GET, it returns plaintext personal data, so an API key needs `identities:write`; `identities:read` is not enough."
-      }
-    ],
-    "related": [
-      "detokenize-fields",
-      "tokenize-field"
-    ]
-  },
-  {
-    "group": "Identities",
-    "slug": "detokenize-fields",
-    "title": "Detokenize fields",
-    "method": "POST",
-    "path": "/identities/{id}/detokenize",
-    "summary": "Read the plaintext values of several tokenized fields.",
-    "description": "Decrypts the named tokenized fields, or every tokenized field when `fields` is empty or the body is omitted. Stored tokens are not changed. Every call is audited with the caller's key id and the field names (never the values).",
-    "auth": "tenant",
-    "scope": "identities:write",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The identity id (`idt_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [
-      {
-        "name": "fields",
-        "type": "array<string>",
-        "required": false,
-        "description": "Tokenized fields to read. Empty, absent, or no body at all means every tokenized field."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns a map of field name to plaintext value.",
-      "fields": [
-        {
-          "name": "fields",
-          "type": "object",
-          "required": true,
-          "description": "Map of field name to plaintext value, for example `{\"email_address\": \"john.smith@example.com\"}`. `{}` when nothing is tokenized."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/identities/idt_01a25d8f-3f98-722f-b0b5-a404c9eeecb1/detokenize",
-        "query": "",
-        "body": {
-          "fields": [
-            "first_name",
-            "phone_number"
-          ]
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "fields": {
-              "first_name": "John",
-              "phone_number": "+14155550142"
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "field phone_number is not tokenized",
-            "error_detail": {
-              "code": "IDT_FIELD_NOT_TOKENIZED",
-              "message": "field phone_number is not tokenized",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "IDT_FIELD_NOT_TOKENIZED",
-        "when": "A named field is not tokenized. Nothing is returned."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "No identity with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "IDT_TOKENIZATION_DISABLED",
-        "when": "No tokenization key is configured for your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `identities:write`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Returns plaintext personal data, so an API key needs `identities:write`; `identities:read` is not enough."
-      }
-    ],
-    "related": [
-      "detokenize-field",
-      "tokenize-fields",
-      "get-tokenized-fields"
-    ]
-  },
-  {
     "group": "Metadata",
     "slug": "update-metadata",
     "title": "Update metadata",
     "method": "POST",
     "path": "/{entityId}/metadata",
-    "summary": "Merge custom key-value data into a ledger, balance, identity or transaction.",
-    "description": "Shallow-merges `meta_data` into the entity's existing metadata: new keys are added, existing keys are overwritten, and keys you omit are kept. The entity type is taken from the id prefix: `ldg_` (ledger), `bln_` (balance), `idt_` (identity) or `txn_` (transaction). Emits `<entity>.metadata.updated`, for example `balance.metadata.updated`.",
+    "summary": "Merge custom key-value data into a ledger, balance or transaction.",
+    "description": "Shallow-merges `meta_data` into the entity's existing metadata: new keys are added, existing keys are overwritten, and keys you omit are kept. The entity type is taken from the id prefix: `ldg_` (ledger), `bln_` (balance) or `txn_` (transaction). Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities. Emits `<entity>.metadata.updated`, for example `balance.metadata.updated`.",
     "auth": "tenant",
     "scope": "metadata:write",
     "path_params": [
@@ -5585,7 +3433,7 @@
         "name": "entityId",
         "type": "string",
         "required": true,
-        "description": "Id of the ledger (`ldg_`), balance (`bln_`), identity (`idt_`) or transaction (`txn_`)."
+        "description": "Id of the ledger (`ldg_`), balance (`bln_`) or transaction (`txn_`)."
       }
     ],
     "query_params": [],
@@ -5594,7 +3442,7 @@
         "name": "meta_data",
         "type": "object",
         "required": true,
-        "description": "Keys to merge. Values can be any JSON; nested objects replace the existing value of that key rather than being merged."
+        "description": "Keys to merge. Values can be any JSON; nested objects replace the existing value of that key rather than being merged. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
       }
     ],
     "response": {
@@ -5605,7 +3453,7 @@
           "name": "meta_data",
           "type": "object",
           "required": true,
-          "description": "The merged metadata as stored."
+          "description": "The merged metadata as stored. Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities."
         }
       ]
     },
@@ -5674,7 +3522,7 @@
       {
         "status": 400,
         "code": "META_UNSUPPORTED_ENTITY",
-        "when": "The prefix is not `ldg_`, `bln_`, `idt_` or `txn_` (for example an account id)."
+        "when": "The prefix is not `ldg_`, `bln_` or `txn_` (for example a removed `idt_` identity id)."
       },
       {
         "status": 404,
@@ -5690,7 +3538,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic` and the queued-parent marker; on identities `tokenized_fields`."
+        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic` and the queued-parent marker."
       },
       {
         "type": "note",
@@ -5703,7 +3551,6 @@
     ],
     "related": [
       "update-ledger",
-      "update-identity",
       "get-transaction",
       "ledger-metadata-history"
     ]

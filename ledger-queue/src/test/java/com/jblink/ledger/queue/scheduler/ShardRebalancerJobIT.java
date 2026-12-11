@@ -81,10 +81,7 @@ class ShardRebalancerJobIT {
     tenant = tenants.create(NewTenant.named("rebalancer-job", null)).tenant().tenantId();
     as(() -> {
       String ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
-      hot =
-          balances
-              .create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()).hot(8))
-              .balanceId();
+      hot = balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of()).hot(8)).balanceId();
       // One credit lands on one shard: maximal skew.
       transactions.record(
           new NewTransaction(

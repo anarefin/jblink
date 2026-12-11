@@ -24,8 +24,8 @@ _Avoid_: Account, wallet, pot
 A human-readable alias such as `@World` that names a balance in the general ledger, unique per tenant and currency.
 _Avoid_: Alias, system account
 
-**Identity**:
-A person or organisation that balances can belong to.
+**Identity** (removed):
+The person or organisation record a balance could belong to was removed by jledger ticket 05 (D-105.1), together with PII tokenization. Products own people and their personal data; never put PII in `meta_data` (Q8).
 _Avoid_: Customer, user, party
 
 **Account** (removed):

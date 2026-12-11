@@ -67,7 +67,7 @@
 | JBLINK_QUEUE_BACKPRESSURE_MEMORY_PERCENT | `ledger.queue.backpressure.memory-percent` | 85 |
 | JBLINK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS | `ledger.queue.backpressure.max-pending-tasks` | 0 (off) |
 | JBLINK_QUEUE_BACKPRESSURE_CHECK_INTERVAL | `ledger.queue.backpressure.check-interval` | 500ms |
-| JBLINK_TOKENIZATION_SECRET | `ledger.tokenization.local-secret` (32 bytes; `local` KeyProvider) | — |
+| JBLINK_TOKENIZATION_SECRET | **Removed with identities** (jledger ticket 05, D-105.1); ignored. `ledger.tenancy.at-rest-encryption-key` is gone too | — |
 | JBLINK_ENABLE_OBSERVABILITY | `management.tracing.enabled` / OTLP export | false |
 | JBLINK_ENABLE_TELEMETRY | **Not ported.** There is no phone-home telemetry | — |
 | JBLINK_MONITORING_DSN | `management.otlp.metrics.export.url` / `management.opentelemetry.tracing.export.otlp.endpoint` | — |
@@ -79,7 +79,7 @@
 ## 2. Observability
 - **Logging:** SLF4J and Logback, with structured JSON (`logging.structured.format.console=ecs`) in non-local profiles.
   - MDC keys: `request_id`, `tenant_id`, `principal`, `transaction_id`, `trace_id`, `span_id`.
-  - Never log PII, secrets, API keys or the full request bodies of identity endpoints.
+  - Never log PII, secrets or API keys. Jblink has no identity endpoints any more (D-105.1); no PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
 - **Tracing:** Micrometer Tracing with an OpenTelemetry bridge and OTLP export. W3C propagation.
   - Spans: HTTP, JDBC (datasource-micrometer), Redisson, queue consume, and outbox dispatch.
   - The trace context is propagated through queue payloads using the `traceparent` field.

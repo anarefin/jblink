@@ -18,12 +18,11 @@ CREATE TABLE ledger.tenants (
   name             TEXT NOT NULL,
   status           TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
   master_key_hash  TEXT,                            -- bcrypt; per-tenant master key (D-8)
-  tokenization_key_ref TEXT,                        -- KMS key id or encrypted DEK
   settings         JSONB NOT NULL DEFAULT '{}',     -- per-tenant overrides (e.g. enable_queued_checks)
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
-This table is **not** under RLS. Only the platform-admin role can access it. V103.1 (jledger ticket 03, D-103.1) dropped the `webhook_url`, `webhook_secret` and `webhook_headers` columns.
+This table is **not** under RLS. Only the platform-admin role can access it. V103.1 (jledger ticket 03, D-103.1) dropped the `webhook_url`, `webhook_secret` and `webhook_headers` columns; V105.1 (jledger ticket 05, D-105.1) dropped `tokenization_key_ref`.
 
 ### 2.2 ledgers (`sql/1708676327.sql`)
 ```sql
@@ -39,7 +38,9 @@ CREATE INDEX ON ledger.ledgers (tenant_id, created_at DESC);
 ```
 `general_ledger_id` is a reserved ledger. Because `ledger_id` is globally unique, the stored value is `general_ledger_id` only for the one-off seed. **Resolution rule:** the API value `general_ledger_id` maps to the tenant's general ledger row, stored as `ledger_id = 'general_ledger_id:' || tenant_id`. The API layer translates it in both directions, so clients only ever see `general_ledger_id`. A tenant's general ledger is created when the tenant is created.
 
-### 2.3 identity
+### 2.3 identity (removed)
+> **Removed by jledger ticket 05 (D-105.1 identities).** The routes answer 404 `GEN_NOT_FOUND`; `V105.1__drop_identity_and_tokenization.sql` drops the table. This section is kept as history. It also drops `balances.identity_id` with `balances_identity_id_fkey` and its two indexes. No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
+
 ```sql
 CREATE TABLE ledger.identity (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -64,7 +65,6 @@ CREATE TABLE ledger.balances (
   tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
   balance_id TEXT NOT NULL UNIQUE,
   ledger_id TEXT NOT NULL REFERENCES ledger.ledgers(ledger_id),
-  identity_id TEXT REFERENCES ledger.identity(identity_id),
   indicator TEXT,
   currency TEXT NOT NULL,
   precision BIGINT CHECK (precision >= 1),               -- D-15; NULL until fixed by creation or first transaction
@@ -83,12 +83,11 @@ CREATE TABLE ledger.balances (
   CONSTRAINT uq_indicator_currency UNIQUE (tenant_id, indicator, currency)
 );
 CREATE INDEX ON ledger.balances (tenant_id, created_at DESC);
-CREATE INDEX ON ledger.balances (identity_id);
 CREATE INDEX ON ledger.balances (ledger_id);
-CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
+CREATE INDEX ON ledger.balances (tenant_id, currency);
 ```
 - The `bal_eq` and `bal_if_eq` CHECK constraints are new, and enforce BAL-1 and BAL-2 in the database.
-- As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`; `bal_allocation_strategy` went with its column in V102.1). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
+- As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`; `bal_allocation_strategy` went with its column in V102.1). `identity_id` (with no foreign key until ticket 29) was dropped by V105.1 (D-105.1). A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
 - **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'JBLINK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.JBLINK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
 
 ### 2.5 accounts (removed)
@@ -303,7 +302,7 @@ CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   event_type TEXT NOT NULL,        -- ENQUEUE | MONITOR_EVAL (INDEX removed, D-104.1; LINEAGE removed, D-102.2; WEBHOOK and HOOK removed, D-103.1/D-103.2)
-  aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
+  aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | reconciliation | bulk (identity removed, D-105.1)
   aggregate_id TEXT NOT NULL,
   dedup_key TEXT,                  -- e.g. lineage: transaction_id
   payload JSONB NOT NULL,

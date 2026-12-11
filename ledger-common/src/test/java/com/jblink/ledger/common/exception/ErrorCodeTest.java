@@ -35,8 +35,6 @@ class ErrorCodeTest {
     "BAL_ALREADY_HOT, 409",
     "BAL_HAS_INFLIGHT, 409",
     "LGR_DUPLICATE, 409",
-    "IDT_FIELD_ALREADY_TOKENIZED, 409",
-    "IDT_TOKENIZATION_DISABLED, 403",
     "RECON_UPLOAD_HOST_NOT_ALLOWED, 400",
     "RECON_START_FAILED, 500",
     "META_INVALID_ENTITY_ID, 400",
@@ -53,9 +51,9 @@ class ErrorCodeTest {
     // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
     // TENANT_SUSPENDED. jledger ticket 04 removed the 3 ACC_* and 4 SRCH_* codes; jledger 06
     // added TXN_ALREADY_REVERSED; jledger 02 removed ADMIN_BACKUP_FAILED; jledger 03 removed
-    // AUTH_MASTER_KEY_REQUIRED and the three HOOK_*; jledger 15 added BAL_ALREADY_HOT and
-    // BAL_HAS_INFLIGHT.
-    assertThat(ErrorCode.values()).hasSize(73);
+    // AUTH_MASTER_KEY_REQUIRED and the three HOOK_*; jledger 05 removed the 7 IDT_*; jledger 15
+    // added BAL_ALREADY_HOT and BAL_HAS_INFLIGHT.
+    assertThat(ErrorCode.values()).hasSize(66);
   }
 
   @ParameterizedTest

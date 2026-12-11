@@ -254,7 +254,6 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><code>balances</code></td><td><code>/balances</code>, <code>/balances-snapshots</code></td></tr>
 <tr><td><code>balance-monitors</code></td><td><code>/balance-monitors</code></td></tr>
 <tr><td><code>transactions</code></td><td><code>/transactions</code>, <code>/refund-transaction</code></td></tr>
-<tr><td><code>identities</code></td><td><code>/identities</code></td></tr>
 <tr><td><code>metadata</code></td><td><code>/{id}/metadata</code></td></tr>
 <tr><td><code>reconciliation</code></td><td><code>/reconciliation</code></td></tr>
 <tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
@@ -265,8 +264,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tbody><tr><td><code>GET</code>, <code>HEAD</code></td><td><code>read</code></td></tr><tr><td><code>POST</code>, <code>PUT</code>, <code>PATCH</code></td><td><code>write</code></td></tr><tr><td><code>DELETE</code></td><td><code>delete</code></td></tr></tbody></table></div>
 <h3>Special cases</h3>
 <ul>
-<li><code>POST /{ledgers,balances,identities,transactions}/filter</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
-<li>Detokenizing identity fields needs <code>identities:write</code>, even on <code>GET</code>, because it reveals personal data.</li>
+<li><code>POST /{ledgers,balances,transactions}/filter</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
 <li>Some endpoints touch more than one resource. Each endpoint page lists these extra scopes.</li>
 <li>An API key cannot create a key with broader scopes than its own, or one that outlives it.</li>
 </ul>
@@ -297,14 +295,14 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <thead><tr><th>Object</th><th>ID prefix</th><th>What it is</th></tr></thead>
 <tbody>
 <tr><td><a href="#create-ledger">Ledger</a></td><td><code>ldg_</code></td><td>A named group of balances, such as "Customer wallets". Every tenant also has a system ledger, <code>general_ledger_id</code>, that holds indicator balances.</td></tr>
-<tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger, optionally owned by an identity.</td></tr>
+<tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger.</td></tr>
 <tr><td><a href="#record-transaction">Transaction</a></td><td><code>txn_</code></td><td>An immutable movement of an amount from a source balance to a destination balance.</td></tr>
-<tr><td><a href="#create-identity">Identity</a></td><td><code>idt_</code></td><td>A person or organisation that owns balances. Personal fields can be tokenized.</td></tr>
 <tr><td><a href="#create-monitor">Balance monitor</a></td><td><code>mon_</code></td><td>A condition on a balance; it records its condition state when it becomes true.</td></tr>
 <tr><td><a href="#bulk-transactions">Bulk batch</a></td><td><code>bulk_</code></td><td>A group of transactions submitted together.</td></tr>
 <tr><td><a href="#create-api-key">API key</a></td><td><code>api_key_</code></td><td>A scoped credential.</td></tr>
 <tr><td><a href="#start-reconciliation">Reconciliation</a></td><td><code>recon_</code>, <code>rule_</code>, <code>upload_</code></td><td>A matching run of external records against ledger transactions.</td></tr>
 </tbody></table></div>
+<p>Jblink stores no people: there are no identities, and it keeps no personal data. Your product owns customer records and personal data, and links them to balances by ID. Routes of removed features, such as <code>/identities</code> and <code>PUT /balances/{id}/identity</code>, answer <code>404</code> <code>GEN_NOT_FOUND</code>.</p>
 <h2 id="amounts">Amounts and precision</h2>
 <p>Jblink stores money as whole integers in <b>minor units</b>. <code>precision</code> is the scale factor between the amount you send and the stored integer: with <code>precision: 100</code>, <code>amount: 125.50</code> is stored as <code>precise_amount: 12550</code>. Precision is a multiplier such as 100 or 1000, not a number of decimal places.</p>
 <ul>
@@ -357,7 +355,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 </tbody></table></div>
 <p>Use synchronous calls when a person is waiting for a definite answer. Use the queued default for high volume and for transactions that hit busy shared balances such as fee accounts. For queued transactions, learn the outcome by polling <code>GET /transactions/reference/&lt;reference&gt;_q</code>.</p>
 <h2 id="metadata">Metadata</h2>
-<p>Most objects accept <code>meta_data</code>, a free-form JSON object for your own keys (order IDs, customer IDs). Keys starting with <code>JBLINK_</code> are reserved for the ledger. Update metadata later with <a href="#update-metadata"><code>POST /{id}/metadata</code></a>.</p>
+<p>Most objects accept <code>meta_data</code>, a free-form JSON object for your own keys (order IDs, customer IDs). Keys starting with <code>JBLINK_</code> are reserved for the ledger. Do not store personal data (PII) in <code>meta_data</code>; products own PII (Q8). Jblink stores no identities. Update metadata later with <a href="#update-metadata"><code>POST /{id}/metadata</code></a>.</p>
 </template>
 
 <template id="g-errors" data-title="Errors" data-sum="Error envelope and the full error-code catalogue.">
@@ -405,7 +403,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <template id="g-pagination" data-title="Pagination & filtering" data-sum="List filters, the filter endpoint and paging.">
 <p class="eyebrow">Get started</p>
 <h1>Pagination &amp; filtering</h1>
-<p class="lead">Ledgers, balances, transactions and identities can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
+<p class="lead">Ledgers, balances and transactions can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
 <h2 id="query">Query-string filters</h2>
 <p>On <code>GET</code> list endpoints, write each filter as <code>&lt;field&gt;_&lt;operator&gt;=&lt;value&gt;</code>:</p>
 <pre class="blk" data-lang="bash">curl "$JBLINK_URL/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;created_at_gte=2026-12-01T00:00:00Z&amp;limit=50&amp;offset=0" \
@@ -418,7 +416,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><code>in</code></td><td>Any of a comma-separated list (up to 100)</td><td><code>currency_in=USD,EUR</code></td></tr>
 <tr><td><code>between</code></td><td>Inclusive range, values separated by <code>|</code></td><td><code>created_at_between=2026-12-01T00:00:00Z|2026-12-31T23:59:59Z</code></td></tr>
 <tr><td><code>like</code>, <code>ilike</code></td><td>Pattern match (<code>%</code> wildcard); <code>ilike</code> ignores case</td><td><code>name_ilike=%wallet%</code></td></tr>
-<tr><td><code>isnull</code>, <code>isnotnull</code></td><td>Field is or is not set</td><td><code>identity_id_isnotnull=true</code></td></tr>
+<tr><td><code>isnull</code>, <code>isnotnull</code></td><td>Field is or is not set</td><td><code>indicator_isnotnull=true</code></td></tr>
 </tbody></table></div>
 <ul>
 <li><code>limit</code> is 1–100. The default is 10 for ledgers and balances and 20 for the others. <code>offset</code> starts at 0.</li>
@@ -447,9 +445,8 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <thead><tr><th>Entity</th><th>Fields</th></tr></thead>
 <tbody>
 <tr><td>Ledgers</td><td><code>ledger_id</code> <code>name</code> <code>created_at</code> <code>meta_data</code></td></tr>
-<tr><td>Balances</td><td><code>balance_id</code> <code>ledger_id</code> <code>identity_id</code> <code>indicator</code> <code>currency</code> <code>balance</code> <code>credit_balance</code> <code>debit_balance</code> <code>inflight_balance</code> <code>inflight_credit_balance</code> <code>inflight_debit_balance</code> <code>created_at</code> <code>meta_data</code></td></tr>
+<tr><td>Balances</td><td><code>balance_id</code> <code>ledger_id</code> <code>indicator</code> <code>currency</code> <code>balance</code> <code>credit_balance</code> <code>debit_balance</code> <code>inflight_balance</code> <code>inflight_credit_balance</code> <code>inflight_debit_balance</code> <code>created_at</code> <code>meta_data</code></td></tr>
 <tr><td>Transactions</td><td><code>transaction_id</code> <code>parent_transaction</code> <code>amount</code> <code>currency</code> <code>source</code> <code>destination</code> <code>balance_id</code> (source or destination) <code>indicator</code> <code>reference</code> <code>status</code> <code>created_at</code> <code>effective_date</code> <code>description</code> <code>precision</code> <code>meta_data</code></td></tr>
-<tr><td>Identities</td><td><code>identity_id</code> <code>first_name</code> <code>last_name</code> <code>other_names</code> <code>gender</code> <code>dob</code> <code>email_address</code> <code>phone_number</code> <code>nationality</code> <code>street</code> <code>country</code> <code>state</code> <code>organization_name</code> <code>category</code> <code>identity_type</code> <code>post_code</code> <code>city</code> <code>created_at</code> <code>meta_data</code></td></tr>
 </tbody></table></div>
 <p>An unknown field or operator returns <code>400</code> with the validation envelope.</p>
 </template>
@@ -598,7 +595,7 @@ async function recordWithRetry(body, attempts = 4) {
 const ENDPOINTS = JSON.parse(document.getElementById('ep-data').textContent);
 const ERRORS = __ERRORS__;
 const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','recipes'];
-const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Identities','Metadata','Reconciliation','API keys','System','Platform administration'];
+const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Metadata','Reconciliation','API keys','System','Platform administration'];
 const LANGS = [['curl','cURL'],['node','Node.js'],['python','Python'],['java','Java']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');

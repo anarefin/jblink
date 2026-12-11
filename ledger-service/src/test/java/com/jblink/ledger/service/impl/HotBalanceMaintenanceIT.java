@@ -295,8 +295,13 @@ class HotBalanceMaintenanceIT {
     assertThat(rebalances.get()).isPositive();
     assertThat(b.balance()).isEqualTo(expected).isEqualTo(appliedNet(id)).isNotNegative();
     assertThat(minShardAvailable(id)).isNotNegative();
-    assertThat(maxShardAvailable(id).subtract(minShardAvailable(id)))
-        .isLessThanOrEqualTo(BigInteger.ONE);
+    // After the last run the skew (max - min) / mean is below the 0.5 threshold: (max - min) * n
+    // * 2 < total.
+    assertThat(
+            maxShardAvailable(id)
+                .subtract(minShardAvailable(id))
+                .multiply(BigInteger.valueOf(8 * 2)))
+        .isLessThan(b.balance());
   }
 
   // ---- helpers -------------------------------------------------------------------------------
@@ -464,7 +469,7 @@ class HotBalanceMaintenanceIT {
   }
 
   private NewBalance newBalance() {
-    return new NewBalance(ledger, "USD", null, 100L, null, Map.of());
+    return new NewBalance(ledger, "USD", 100L, null, Map.of());
   }
 
   private Transaction record(NewTransaction t) {

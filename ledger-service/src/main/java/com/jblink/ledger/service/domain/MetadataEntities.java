@@ -21,8 +21,7 @@ public final class MetadataEntities {
   public enum Type {
     TRANSACTION,
     LEDGER,
-    BALANCE,
-    IDENTITY
+    BALANCE
   }
 
   /**
@@ -58,7 +57,6 @@ public final class MetadataEntities {
       case "txn" -> Type.TRANSACTION;
       case "ldg" -> Type.LEDGER;
       case "bln" -> Type.BALANCE;
-      case "idt" -> Type.IDENTITY;
       default ->
           throw new ValidationException(
               ErrorCode.META_UNSUPPORTED_ENTITY, "unsupported entity type for ID: " + entityId);
@@ -66,8 +64,8 @@ public final class MetadataEntities {
   }
 
   /**
-   * A copy of {@code patch} ready to merge: transactions lose the server-owned flags, identities
-   * the server-owned {@code tokenized_fields} (07 §8). The input is never modified.
+   * A copy of {@code patch} ready to merge: transactions lose the server-owned flags. The input is
+   * never modified.
    *
    * @throws ValidationException {@code GEN_VALIDATION_ERROR} for a number out of range
    */
@@ -76,9 +74,6 @@ public final class MetadataEntities {
     Map<String, Object> copy = new LinkedHashMap<>(patch);
     if (type == Type.TRANSACTION) {
       SERVER_OWNED_TRANSACTION_KEYS.forEach(copy::remove);
-    }
-    if (type == Type.IDENTITY) {
-      copy.remove(TokenizableField.META_KEY);
     }
     return copy;
   }

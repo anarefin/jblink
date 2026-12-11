@@ -10,8 +10,6 @@
       "tenant_id": "",
       "master_key": "",
       "ledger_id": "",
-      "identity_id": "",
-      "identity_org_id": "",
       "bal_alice": "",
       "bal_bob": "",
       "bal_cash": "",
@@ -139,7 +137,7 @@
             ]
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('has paths', () => pm.expect(pm.response.json()).to.have.property('paths'));\n{\n  const doc = pm.response.json();\n  pm.test('OpenAPI 3.1', () => pm.expect(doc.openapi).to.match(/^3\\.1/));\n  pm.test('documents core paths', () => pm.expect(Object.keys(doc.paths)).to.include.members(['/ledgers', '/balances', '/transactions', '/identities']));\n}",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('has paths', () => pm.expect(pm.response.json()).to.have.property('paths'));\n{\n  const doc = pm.response.json();\n  pm.test('OpenAPI 3.1', () => pm.expect(doc.openapi).to.match(/^3\\.1/));\n  pm.test('documents core paths', () => pm.expect(Object.keys(doc.paths)).to.include.members(['/ledgers', '/balances', '/transactions']));\n}",
           "checks": [
             "status is 200",
             "has paths",
@@ -340,6 +338,65 @@
         },
         {
           "id": "01.07",
+          "folder": "01",
+          "name": "NEG 404 GEN_NOT_FOUND removed identities route",
+          "title": "removed identities route",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/identities",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "GEN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "01.08",
+          "folder": "01",
+          "name": "NEG 404 GEN_NOT_FOUND removed detokenize route",
+          "title": "removed detokenize route",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/identities/idt_{{unknown}}/detokenize",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "GEN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "01.09",
+          "folder": "01",
+          "name": "NEG 404 GEN_NOT_FOUND removed balance identity route",
+          "title": "removed balance identity route",
+          "kind": "unhappy",
+          "method": "PUT",
+          "path": "/balances/bln_{{unknown}}/identity",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "GEN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "01.10",
           "folder": "01",
           "name": "NEG 400 GEN_VALIDATION_ERROR non-numeric limit",
           "title": "non-numeric limit",
@@ -641,450 +698,12 @@
       ]
     },
     {
-      "id": "03",
-      "name": "Identities",
-      "fullName": "03 Identities",
-      "deps": [
-        "01"
-      ],
-      "requests": [
-        {
-          "id": "03.01",
-          "folder": "03",
-          "name": "Create identity",
-          "title": "Create identity",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/identities",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"identity_type\": \"individual\",\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\",\n  \"email_address\": \"jane.doe@example.com\",\n  \"phone_number\": \"+15550100\",\n  \"gender\": \"female\",\n  \"nationality\": \"US\",\n  \"dob\": \"1990-05-01\",\n  \"country\": \"US\",\n  \"city\": \"Austin\",\n  \"meta_data\": {\n    \"customer_tier\": \"gold\"\n  }\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "identity_id"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('identity_id', pm.response.json().identity_id);\n{\n  const b = pm.response.json();\n  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));\n  pm.test('echoes fields', () => { pm.expect(b.identity_type).to.eql('individual'); pm.expect(b.first_name).to.eql('Jane'); pm.expect(b.email_address).to.eql('jane.doe@example.com'); });\n  pm.test('dob as RFC 3339', () => pm.expect(b.dob).to.eql('1990-05-01T00:00:00Z'));\n}",
-          "checks": [
-            "status is 201",
-            "idt_ id",
-            "echoes fields",
-            "dob as RFC 3339"
-          ]
-        },
-        {
-          "id": "03.02",
-          "folder": "03",
-          "name": "Create identity (organization)",
-          "title": "Create identity (organization)",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/identities",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"identity_type\": \"organization\",\n  \"organization_name\": \"Acme Corp {{run}}\",\n  \"category\": \"merchant\",\n  \"email_address\": \"ops@acme.example\"\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "identity_org_id"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('identity_org_id', pm.response.json().identity_id);\n{\n  const b = pm.response.json();\n  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));\n  pm.test('organization', () => { pm.expect(b.identity_type).to.eql('organization'); pm.expect(b.category).to.eql('merchant'); });\n}",
-          "checks": [
-            "status is 201",
-            "idt_ id",
-            "organization"
-          ]
-        },
-        {
-          "id": "03.03",
-          "folder": "03",
-          "name": "Get identity",
-          "title": "Get identity",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/identities/{{identity_id}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('Jane', () => pm.expect(pm.response.json().first_name).to.eql('Jane'));\n{\n  pm.test('same id', () => pm.expect(pm.response.json().identity_id).to.eql(pm.collectionVariables.get('identity_id')));\n}",
-          "checks": [
-            "status is 200",
-            "Jane",
-            "same id"
-          ]
-        },
-        {
-          "id": "03.04",
-          "folder": "03",
-          "name": "Update identity",
-          "title": "Update identity",
-          "kind": "happy",
-          "method": "PUT",
-          "path": "/identities/{{identity_id}}",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"phone_number\": \"+15550199\"\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('message', () => pm.expect(pm.response.json().message).to.eql('Identity updated successfully'));",
-          "checks": [
-            "status is 200",
-            "message"
-          ]
-        },
-        {
-          "id": "03.05",
-          "folder": "03",
-          "name": "List identities",
-          "title": "List identities",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/identities?limit=20",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('array of identities', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array'); a.forEach(i => pm.expect(i.identity_id).to.match(/^idt_/)); });\n}",
-          "checks": [
-            "status is 200",
-            "array of identities"
-          ]
-        },
-        {
-          "id": "03.06",
-          "folder": "03",
-          "name": "Filter identities",
-          "title": "Filter identities",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/identities/filter",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"first_name\",\n      \"operator\": \"eq\",\n      \"value\": \"Jane\"\n    }\n  ],\n  \"limit\": 5\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('every row matches first_name=Jane', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array').that.is.not.empty; a.forEach(i => pm.expect(i.first_name).to.eql('Jane')); });\n  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(5));\n}",
-          "checks": [
-            "status is 200",
-            "every row matches first_name=Jane",
-            "limit honoured"
-          ]
-        },
-        {
-          "id": "03.07",
-          "folder": "03",
-          "name": "Tokenized fields",
-          "title": "Tokenized fields",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/identities/{{identity_id}}/tokenized-fields",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('tokenized_fields array', () => pm.expect(pm.response.json().tokenized_fields).to.be.an('array'));\n}",
-          "checks": [
-            "status is 200",
-            "tokenized_fields array"
-          ]
-        },
-        {
-          "id": "03.08",
-          "folder": "03",
-          "name": "Tokenize one field",
-          "title": "Tokenize one field",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/identities/{{identity_id}}/tokenize/email_address?mode=format_preserving",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200,
-              403
-            ]
-          },
-          "captures": [],
-          "test": "// Tokenization needs a per-tenant key; docker compose ships without one.\nif (pm.response.code === 403) {\n  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));\n} else {\n  pm.test('status is 200', () => pm.response.to.have.status(200));\n}",
-          "checks": [
-            "disabled: IDT_TOKENIZATION_DISABLED",
-            "status is 200"
-          ]
-        },
-        {
-          "id": "03.09",
-          "folder": "03",
-          "name": "Tokenize fields",
-          "title": "Tokenize fields",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/identities/{{identity_id}}/tokenize?mode=standard",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"fields\": [\n    \"first_name\"\n  ]\n}",
-          "expect": {
-            "status": [
-              200,
-              403
-            ]
-          },
-          "captures": [],
-          "test": "if (pm.response.code === 403) {\n  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));\n} else {\n  pm.test('status is 200', () => pm.response.to.have.status(200));\n}",
-          "checks": [
-            "disabled: IDT_TOKENIZATION_DISABLED",
-            "status is 200"
-          ]
-        },
-        {
-          "id": "03.10",
-          "folder": "03",
-          "name": "Detokenize one field",
-          "title": "Detokenize one field",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/identities/{{identity_id}}/detokenize/email_address",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200,
-              400
-            ]
-          },
-          "captures": [],
-          "test": "// Only tokenized when the tokenize calls above succeeded.\nif (pm.response.code === 400) {\n  pm.test('IDT_FIELD_NOT_TOKENIZED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_FIELD_NOT_TOKENIZED'));\n} else {\n  pm.test('status is 200', () => pm.response.to.have.status(200));\n  pm.test('plaintext back', () => pm.expect(JSON.stringify(pm.response.json())).to.include('jane.doe@example.com'));\n}",
-          "checks": [
-            "IDT_FIELD_NOT_TOKENIZED",
-            "status is 200",
-            "plaintext back"
-          ]
-        },
-        {
-          "id": "03.11",
-          "folder": "03",
-          "name": "Detokenize all",
-          "title": "Detokenize all",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/identities/{{identity_id}}/detokenize",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"fields\": []\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('fields object', () => pm.expect(pm.response.json().fields).to.be.an('object'));\n}",
-          "checks": [
-            "status is 200",
-            "fields object"
-          ]
-        },
-        {
-          "id": "03.12",
-          "folder": "03",
-          "name": "NEG 404 IDT_NOT_FOUND get unknown identity",
-          "title": "get unknown identity",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/identities/idt_{{unknown}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.13",
-          "folder": "03",
-          "name": "NEG 404 IDT_NOT_FOUND update unknown identity",
-          "title": "update unknown identity",
-          "kind": "unhappy",
-          "method": "PUT",
-          "path": "/identities/idt_{{unknown}}",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"phone_number\": \"+15550000\"\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.14",
-          "folder": "03",
-          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
-          "title": "filter on unknown field",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/identities/filter",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.15",
-          "folder": "03",
-          "name": "NEG 404 IDT_NOT_FOUND tokenized fields of unknown identity",
-          "title": "tokenized fields of unknown identity",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/identities/idt_{{unknown}}/tokenized-fields",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.16",
-          "folder": "03",
-          "name": "NEG 400 IDT_FIELD_NOT_TOKENIZABLE tokenize unknown field",
-          "title": "tokenize unknown field",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/identities/{{identity_id}}/tokenize/no_such_field",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "IDT_FIELD_NOT_TOKENIZABLE"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.17",
-          "folder": "03",
-          "name": "NEG 400 GEN_VALIDATION_ERROR tokenize with no fields",
-          "title": "tokenize with no fields",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/identities/{{identity_id}}/tokenize",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"fields\": []\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.18",
-          "folder": "03",
-          "name": "NEG 404 IDT_NOT_FOUND detokenize field of unknown identity",
-          "title": "detokenize field of unknown identity",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/identities/idt_{{unknown}}/detokenize/email_address",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "03.19",
-          "folder": "03",
-          "name": "NEG 404 IDT_NOT_FOUND detokenize unknown identity",
-          "title": "detokenize unknown identity",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/identities/idt_{{unknown}}/detokenize",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"fields\": []\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        }
-      ]
-    },
-    {
       "id": "04",
       "name": "Balances",
       "fullName": "04 Balances",
       "deps": [
         "01",
-        "02",
-        "03"
+        "02"
       ],
       "requests": [
         {
@@ -1216,30 +835,6 @@
         {
           "id": "04.06",
           "folder": "04",
-          "name": "Link balance to identity",
-          "title": "Link balance to identity",
-          "kind": "happy",
-          "method": "PUT",
-          "path": "/balances/{{bal_alice}}/identity",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Balance identity updated successfully'));\n}",
-          "checks": [
-            "status is 200",
-            "message"
-          ]
-        },
-        {
-          "id": "04.07",
-          "folder": "04",
           "name": "List balances",
           "title": "List balances",
           "kind": "happy",
@@ -1260,7 +855,7 @@
           ]
         },
         {
-          "id": "04.08",
+          "id": "04.07",
           "folder": "04",
           "name": "Filter balances",
           "title": "Filter balances",
@@ -1285,7 +880,7 @@
           ]
         },
         {
-          "id": "04.09",
+          "id": "04.08",
           "folder": "04",
           "name": "NEG 400 BAL_VALIDATION_ERROR create balance without ledger_id",
           "title": "create balance without ledger_id",
@@ -1306,7 +901,7 @@
           "checks": []
         },
         {
-          "id": "04.10",
+          "id": "04.09",
           "folder": "04",
           "name": "NEG 400 GEN_BAD_REQUEST create balance in unknown ledger",
           "title": "create balance in unknown ledger",
@@ -1327,7 +922,7 @@
           "checks": []
         },
         {
-          "id": "04.11",
+          "id": "04.10",
           "folder": "04",
           "name": "NEG 404 BAL_NOT_FOUND get unknown balance",
           "title": "get unknown balance",
@@ -1346,7 +941,7 @@
           "checks": []
         },
         {
-          "id": "04.12",
+          "id": "04.11",
           "folder": "04",
           "name": "NEG 404 BAL_NOT_FOUND unknown indicator",
           "title": "unknown indicator",
@@ -1365,49 +960,7 @@
           "checks": []
         },
         {
-          "id": "04.13",
-          "folder": "04",
-          "name": "NEG 404 IDT_NOT_FOUND link balance to unknown identity",
-          "title": "link balance to unknown identity",
-          "kind": "unhappy",
-          "method": "PUT",
-          "path": "/balances/{{bal_bob}}/identity",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "04.14",
-          "folder": "04",
-          "name": "NEG 404 BAL_NOT_FOUND link unknown balance to identity",
-          "title": "link unknown balance to identity",
-          "kind": "unhappy",
-          "method": "PUT",
-          "path": "/balances/bln_{{unknown}}/identity",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "BAL_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "04.15",
+          "id": "04.12",
           "folder": "04",
           "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
           "title": "filter on unknown field",
@@ -1428,7 +981,7 @@
           "checks": []
         },
         {
-          "id": "04.16",
+          "id": "04.13",
           "folder": "04",
           "name": "NEG 400 GEN_VALIDATION_ERROR filter limit out of range",
           "title": "filter limit out of range",
@@ -3089,30 +2642,6 @@
         {
           "id": "13.04",
           "folder": "13",
-          "name": "Merge metadata on identity",
-          "title": "Merge metadata on identity",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/{{identity_id}}/metadata",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"meta_data\": {\n    \"segment\": \"retail\"\n  }\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ segment: 'retail', customer_tier: 'gold' }));\n}",
-          "checks": [
-            "status is 200",
-            "merged"
-          ]
-        },
-        {
-          "id": "13.05",
-          "folder": "13",
           "name": "NEG 404 META_ENTITY_NOT_FOUND metadata on unknown balance",
           "title": "metadata on unknown balance",
           "kind": "unhappy",
@@ -3132,7 +2661,7 @@
           "checks": []
         },
         {
-          "id": "13.06",
+          "id": "13.05",
           "folder": "13",
           "name": "NEG 400 META_UNSUPPORTED_ENTITY metadata on unsupported id prefix",
           "title": "metadata on unsupported id prefix",
@@ -3153,7 +2682,7 @@
           "checks": []
         },
         {
-          "id": "13.07",
+          "id": "13.06",
           "folder": "13",
           "name": "NEG 400 GEN_MALFORMED_REQUEST metadata without meta_data",
           "title": "metadata without meta_data",
@@ -3174,7 +2703,7 @@
           "checks": []
         },
         {
-          "id": "13.08",
+          "id": "13.07",
           "folder": "13",
           "name": "Metadata history of balance",
           "title": "Metadata history of balance",
@@ -3196,7 +2725,7 @@
           ]
         },
         {
-          "id": "13.09",
+          "id": "13.08",
           "folder": "13",
           "name": "Metadata history of transaction",
           "title": "Metadata history of transaction",
@@ -3218,7 +2747,7 @@
           ]
         },
         {
-          "id": "13.10",
+          "id": "13.09",
           "folder": "13",
           "name": "Metadata history of ledger",
           "title": "Metadata history of ledger",
@@ -3240,7 +2769,7 @@
           ]
         },
         {
-          "id": "13.11",
+          "id": "13.10",
           "folder": "13",
           "name": "NEG 404 BAL_NOT_FOUND metadata history of unknown balance",
           "title": "metadata history of unknown balance",
@@ -3259,7 +2788,7 @@
           "checks": []
         },
         {
-          "id": "13.12",
+          "id": "13.11",
           "folder": "13",
           "name": "NEG 400 GEN_VALIDATION_ERROR metadata history limit over 100",
           "title": "metadata history limit over 100",
@@ -4300,44 +3829,6 @@
         {
           "id": "19.05",
           "folder": "19",
-          "name": "NEG 409 GEN_CONFLICT delete identity in use is refused",
-          "title": "delete identity in use is refused",
-          "kind": "unhappy",
-          "method": "DELETE",
-          "path": "/identities/{{identity_id}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              409
-            ],
-            "code": "GEN_CONFLICT"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "19.06",
-          "folder": "19",
-          "name": "NEG 404 IDT_NOT_FOUND delete unknown identity",
-          "title": "delete unknown identity",
-          "kind": "unhappy",
-          "method": "DELETE",
-          "path": "/identities/idt_{{unknown}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "IDT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "19.07",
-          "folder": "19",
           "name": "Revoke API key",
           "title": "Revoke API key",
           "kind": "happy",
@@ -4357,7 +3848,7 @@
           ]
         },
         {
-          "id": "19.08",
+          "id": "19.06",
           "folder": "19",
           "name": "Revoke again is idempotent",
           "title": "Revoke again is idempotent",
@@ -4378,7 +3869,7 @@
           ]
         },
         {
-          "id": "19.09",
+          "id": "19.07",
           "folder": "19",
           "name": "NEG 404 APIKEY_NOT_FOUND revoke with another owner",
           "title": "revoke with another owner",
@@ -4397,7 +3888,7 @@
           "checks": []
         },
         {
-          "id": "19.10",
+          "id": "19.08",
           "folder": "19",
           "name": "NEG 401 AUTH_INVALID_API_KEY revoked key is rejected",
           "title": "revoked key is rejected",

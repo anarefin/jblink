@@ -37,11 +37,7 @@ import org.springframework.context.annotation.Import;
 /** 07 §1, 02 §2.1, §2.2, §4, A-14, D-8, ID-1, ID-3, 07 §11 against PostgreSQL. */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.at-rest-encryption-key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
 @Import(LedgerContainersConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class TenantServiceIT {
