@@ -7,8 +7,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a repository that reads no tenant table (for example the health probe), so the 07 §2
- * ArchUnit rule lets services call it outside a transaction.
+ * Marks a repository, or a value row a repository returns, that reads no tenant table (for example
+ * the health probe, or {@code BalanceShardRepository.ShardRow}), so the 07 §2 ArchUnit rule lets
+ * services call it outside a transaction.
  */
 @Documented
 @Retention(RetentionPolicy.CLASS)
