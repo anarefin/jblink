@@ -72,3 +72,5 @@ Ticket 11 completes the snapshot payloads of the bulk, inflight, queued-batch, r
 
 - Partitions: `ledger.ensure_ledger_events_partitions(months_ahead)` creates the monthly partitions. The migration runs it for 12 months; the application runs it at start-up and daily (`ledger.events.partition-months-ahead`, default 3; `ledger.events.partition-cron`, default `0 20 0 * * *` UTC). A row whose month has no partition lands in `ledger_events_default`, so a write never fails.
 - Each commit that writes events locks its tenant's `ledger_event_counters` row from just before commit until commit. Writes of one tenant's events are therefore serialized at commit; writes of different tenants are not.
+
+To receive these events on Kafka instead of polling, run the `cdc` compose profile: see [cdc.md](cdc.md) (jledger 13, D-113.1).

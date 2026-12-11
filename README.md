@@ -42,6 +42,7 @@ What starts (`docker-compose.yaml`):
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
 | `minio` | S3-compatible object store, kept for the planned bulk export (the backup API is removed). Console on :9001 |
 | `frontend` | Test console UI on :3001, only under the `ui` profile (see below) |
+| `kafka`, `debezium` | Kafka (KRaft) on localhost:29092 and Debezium Server, only under the `cdc` profile (see below) |
 | `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. With `LEDGER_MIGRATE_ON_STARTUP=true` it applies the Flyway migrations as `ledger_owner` at start-up, then serves as `ledger_app` |
 
 Check it:
@@ -126,11 +127,25 @@ docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :300
 - Outside profile `local`, logs are ECS JSON with the MDC keys `request_id`, `tenant_id`,
   `principal`, `trace_id` and `span_id`. Never log credentials or PII. Jblink stores no people (D-105.1): products own PII and keep it out of `meta_data`.
 
+### Events on Kafka (jledger 13, D-113.1)
+
+```sh
+docker compose --profile cdc up -d --build   # adds Kafka (KRaft) and Debezium Server
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+  --topic jblink.events --from-beginning --property print.key=true --property print.headers=true
+docker compose --profile cdc down -v         # stop it and delete its data
+```
+
+Debezium's Outbox Event Router sends every `ledger_events` row to topic `jblink.events`: key
+`tenant_id`, value the event payload, header `id` the `event_id`. Debezium's role `jblink_cdc`
+bypasses RLS, so the topic holds all tenants: consumers must filter on `tenant_id` and dedupe on
+`event_id` (delivery is at least once). See [docs/cdc.md](docs/cdc.md).
+
 The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
 The Postgres, Redis and MinIO ports are bound to loopback (`127.0.0.1`) only, and only
 the app port 5001 is published on all interfaces. Override the defaults through environment
 variables or a git-ignored `.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
-`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`.
+`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `JBLINK_CDC_PASSWORD`.
 `docker compose down -v` deletes the volumes. Do this after changing `LEDGER_OWNER_PASSWORD`,
 because the init script only runs on an empty data directory, and if start-up fails with a Flyway
 checksum mismatch on a database migrated by an older build.
