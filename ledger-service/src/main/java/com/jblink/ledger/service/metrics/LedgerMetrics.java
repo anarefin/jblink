@@ -23,6 +23,20 @@ public final class LedgerMetrics {
   public static final String PREFIX = "ledger.";
   public static final String TENANT_TAG = "tenant";
 
+  /** Counter: balances found drifting by the self-reconciliation (jledger 12), per tenant. */
+  public static final String SELF_RECON_DRIFT = "ledger.self_recon.drift";
+
+  /** Counter: business dates the EOD catch-up left unclosed (jledger 17), per tenant. */
+  public static final String EOD_SKIPPED_DATES = "ledger.eod.skipped_dates";
+
+  /**
+   * Meters that keep the {@code tenant} tag even without {@code ledger.metrics.tenant-tag-enabled}:
+   * their alert must name the tenant (ticket 12: "per tenant, no PII"), and they move rarely, so
+   * the extra series are few.
+   */
+  public static final java.util.Set<String> ALWAYS_PER_TENANT =
+      java.util.Set.of(SELF_RECON_DRIFT, EOD_SKIPPED_DATES);
+
   private LedgerMetrics() {}
 
   /** A counter {@code name} with {@code tags} (key/value pairs) plus the tenant tag. */

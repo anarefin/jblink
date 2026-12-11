@@ -1,6 +1,7 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.repository.SelfReconRepository;
 import com.jblink.ledger.service.SelfReconciliationService;
 import com.jblink.ledger.service.domain.LedgerEventNames;
@@ -17,8 +18,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
-import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,8 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SelfReconciliationServiceImpl implements SelfReconciliationService {
 
-  /** Counter: balances found drifting, summed over runs; tagged {@code tenant} when enabled. */
-  public static final String DRIFT_METRIC = "ledger.self_recon.drift";
+  /** Counter: balances found drifting, summed over runs; always tagged {@code tenant}. */
+  public static final String DRIFT_METRIC = LedgerMetrics.SELF_RECON_DRIFT;
 
   /** Counter: runs, tagged {@code outcome} {@code clean} or {@code drift}. */
   public static final String RUNS_METRIC = "ledger.self_recon.runs";
@@ -49,16 +50,19 @@ public class SelfReconciliationServiceImpl implements SelfReconciliationService 
   private final LedgerEventSink sink;
   private final Clock clock;
   private final MeterRegistry meters;
+  private final IdGenerator ids;
 
   SelfReconciliationServiceImpl(
       SelfReconRepository repository,
       LedgerEventSink sink,
       Clock clock,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      IdGenerator ids) {
     this.repository = repository;
     this.sink = sink;
     this.clock = clock;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
+    this.ids = ids;
     // Registered at zero (jledger 18, D-118.2): Prometheus then sees the first drift as an
     // increase of an existing series, which the SelfReconDrift alert needs.
     this.meters.counter(DRIFT_METRIC);
@@ -67,14 +71,22 @@ public class SelfReconciliationServiceImpl implements SelfReconciliationService 
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public Optional<Instant> lastScheduledFire() {
+    TenantContext.require();
+    return repository.lastFire();
+  }
+
+  @Override
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public SelfReconReport run(@Nullable Instant scheduledFor) {
     String tenant = TenantContext.require();
     Instant started = clock.instant();
     String runId =
-        scheduledFor == null
-            ? "sr_" + UUID.randomUUID()
-            : "sr_sched_" + scheduledFor.getEpochSecond();
+        scheduledFor == null ? ids.next("sr") : "sr_sched_" + scheduledFor.getEpochSecond();
+    if (scheduledFor != null) {
+      repository.recordFire(tenant, scheduledFor);
+    }
     List<SelfReconRepository.Row> rows = repository.recompute();
     List<BalanceDrift> drifts = new ArrayList<>();
     for (SelfReconRepository.Row r : rows) {

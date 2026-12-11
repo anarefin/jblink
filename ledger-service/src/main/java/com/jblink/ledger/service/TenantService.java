@@ -6,6 +6,8 @@ import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.model.TenantPatch;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Tenant management (07 §1) and master-key authentication (A-14, D-8). Runs as the {@code
@@ -21,6 +23,32 @@ public interface TenantService {
 
   /** Newest first. */
   List<Tenant> list(int limit, int offset);
+
+  /** Up to {@code limit} tenants with an id above {@code afterTenantId} (all when null), by id. */
+  List<Tenant> listAfter(@Nullable String afterTenantId, int limit);
+
+  /** The page size of {@link #forEachTenant}. */
+  int TENANT_PAGE = 100;
+
+  /**
+   * Runs {@code action} for every tenant, by id, a page of {@value #TENANT_PAGE} at a time. Pages
+   * are keyed by tenant id, not offset, so a tenant created mid-scan never shifts another out of a
+   * page: none already seen is visited twice and none already there is skipped. The background
+   * jobs' one tenant loop; {@code action} handles its own failures.
+   */
+  default void forEachTenant(Consumer<Tenant> action) {
+    String after = null;
+    while (true) {
+      List<Tenant> page = listAfter(after, TENANT_PAGE);
+      for (Tenant tenant : page) {
+        action.accept(tenant);
+      }
+      if (page.size() < TENANT_PAGE) {
+        return;
+      }
+      after = page.getLast().tenantId();
+    }
+  }
 
   /**
    * One tenant.

@@ -136,6 +136,20 @@ class EodJobIT {
     assertThat(events(t.id)).hasSize(1);
   }
 
+  // After an outage over several midnights, one tick closes every missed business date in order.
+  @Test
+  void anOutageOfSeveralDaysClosesEveryMissedDate() {
+    Tenant t = tenant(TOKYO);
+    LocalDate today = LocalDate.now(clock.withZone(TOKYO));
+
+    node(EodSchedule.endOf(today.plusDays(2), TOKYO).plusSeconds(30), Duration.ZERO).run();
+
+    for (LocalDate d : List.of(today, today.plusDays(1), today.plusDays(2))) {
+      assertThat(TenantContext.callAs(t.id, () -> eod.find(d))).isPresent();
+    }
+    assertThat(TenantContext.callAs(t.id, () -> eod.lastClosed())).contains(today.plusDays(2));
+  }
+
   // Forced failure: a tampered chain link and a balance that no posting explains.
   @Test
   void aTamperedLedgerFailsTheIntegrityCheck() throws SQLException {
@@ -222,6 +236,88 @@ class EodJobIT {
       org.assertj.core.api.Assertions.assertThatThrownBy(() -> superuser(sql, b))
           .isInstanceOf(SQLException.class)
           .hasMessageContaining("append-only");
+    }
+  }
+
+  // The snapshot of business date D is as of the end of D in the tenant's timezone: a posting made
+  // after that cutoff but before the run is not in it, for an ordinary and a hot (sharded) balance.
+  @Test
+  void aPostingAfterTheCutoffIsNotInThatDaysSnapshot() throws SQLException {
+    String id =
+        tenants
+            .create(new NewTenant("eod-cutoff", null, Map.of(), "Asia/Tokyo"))
+            .tenant()
+            .tenantId();
+    LocalDate yesterday = LocalDate.now(clock.withZone(TOKYO)).minusDays(1);
+    Instant cutoff = EodSchedule.endOf(yesterday, TOKYO);
+    String[] ids =
+        TenantContext.callAs(
+            id,
+            () -> {
+              String ledger = ledgers.create(new NewLedger("eod", Map.of())).ledgerId();
+              String plain =
+                  balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
+              String hot =
+                  balances
+                      .create(new NewBalance(ledger, "USD", 100L, null, Map.of(), 8))
+                      .balanceId();
+              String before = transfer("@World", plain, "100");
+              transfer(plain, hot, "40");
+              return new String[] {plain, hot, before};
+            });
+    String plain = ids[0];
+    String hot = ids[1];
+    // Before the cutoff: the tenant's balances and the first posting. The second is after it.
+    backdate("UPDATE ledger.balances SET created_at = ? WHERE tenant_id = ?", cutoff, id);
+    backdate(
+        "UPDATE ledger.transactions SET created_at = ? WHERE transaction_id = ?", cutoff, ids[2]);
+
+    EodRun run = TenantContext.callAs(id, () -> eod.close(yesterday, 2)).run();
+
+    assertThat(run.passed()).isTrue();
+    assertThat(snapshot(plain, yesterday)).isEqualTo("10000,10000,0");
+    assertThat(snapshot(hot, yesterday)).isEqualTo("0,0,0");
+    assertThat(
+            strings(
+                "SELECT CAST(balance AS text) FROM ledger.balance_snapshots"
+                    + " WHERE tenant_id = ? AND business_date = CAST(? AS date)"
+                    + " AND balance_id NOT IN (?, ?)",
+                id,
+                yesterday.toString(),
+                plain,
+                hot))
+        .containsExactly("-10000");
+    assertThat(
+            strings(
+                "SELECT last_tx_id FROM ledger.balance_snapshots WHERE balance_id = ?"
+                    + " AND business_date = CAST(? AS date)",
+                plain,
+                yesterday.toString()))
+        .containsExactly(ids[2]);
+  }
+
+  private static String snapshot(String balanceId, LocalDate date) {
+    return strings(
+            "SELECT CAST(balance AS text) || ',' || CAST(credit_balance AS text) || ','"
+                + " || CAST(debit_balance AS text) FROM ledger.balance_snapshots"
+                + " WHERE balance_id = ? AND business_date = CAST(? AS date)",
+            balanceId,
+            date.toString())
+        .getFirst();
+  }
+
+  /** Moves rows to one hour before {@code cutoff}, past the append-only guards (superuser). */
+  private static void backdate(String sql, Instant cutoff, String param) throws SQLException {
+    try (Connection c = LedgerContainers.superuserConnection()) {
+      try (var st = c.createStatement()) {
+        st.execute("SET session_replication_role = replica");
+      }
+      try (PreparedStatement ps = c.prepareStatement(sql)) {
+        ps.setObject(
+            1, java.time.OffsetDateTime.ofInstant(cutoff.minusSeconds(3600), ZoneOffset.UTC));
+        ps.setString(2, param);
+        ps.executeUpdate();
+      }
     }
   }
 

@@ -4,7 +4,6 @@ import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
-import com.jblink.ledger.service.model.Tenant;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -30,7 +29,6 @@ public class OverdueSweeper {
 
   public static final String METRIC = "ledger.recovery.sweeper.reenqueued.total";
 
-  private static final int TENANT_PAGE = 100;
   private static final Logger log = LoggerFactory.getLogger(OverdueSweeper.class);
 
   private final RedissonClient redisson;
@@ -62,21 +60,15 @@ public class OverdueSweeper {
 
   /** One sweep of every tenant; returns the items re-enqueued. */
   public int sweep() {
-    int total = 0;
-    for (int offset = 0; ; offset += TENANT_PAGE) {
-      List<Tenant> page = tenants.list(TENANT_PAGE, offset);
-      for (Tenant tenant : page) {
-        try {
-          total += TenantContext.callAs(tenant.tenantId(), () -> sweep(tenant.tenantId()));
-        } catch (RuntimeException e) {
-          log.warn("sweep of tenant {} failed: {}", tenant.tenantId(), e.toString());
-        }
+    int[] total = {0};
+    tenants.forEachTenant(tenant -> {
+      try {
+        total[0] += TenantContext.callAs(tenant.tenantId(), () -> sweep(tenant.tenantId()));
+      } catch (RuntimeException e) {
+        log.warn("sweep of tenant {} failed: {}", tenant.tenantId(), e.toString());
       }
-      if (page.size() < TENANT_PAGE) {
-        break;
-      }
-    }
-    return total;
+    });
+    return total[0];
   }
 
   private int sweep(String tenantId) {

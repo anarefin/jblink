@@ -2,6 +2,7 @@ package com.jblink.ledger.service;
 
 import com.jblink.ledger.service.model.SelfReconReport;
 import java.time.Instant;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,4 +27,11 @@ public interface SelfReconciliationService {
    *     fire is recorded at most once: a second run for the same fire writes no second event.
    */
   SelfReconReport run(@Nullable Instant scheduledFor);
+
+  /**
+   * The bound tenant's last schedule fire that ran (recorded by {@link #run} with a fire, in the
+   * run's transaction), if any. The job starts the tenant's window there, so a fire missed while
+   * every worker was down still runs once.
+   */
+  Optional<Instant> lastScheduledFire();
 }

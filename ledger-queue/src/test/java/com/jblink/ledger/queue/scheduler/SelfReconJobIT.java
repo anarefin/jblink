@@ -123,6 +123,28 @@ class SelfReconJobIT {
     assertThat(completed(dhaka)).hasSize(2);
   }
 
+  // A fire while every worker was down runs once when a worker starts again: each tenant's window
+  // starts at its last scheduled run, stored with the run, not at the worker's start-up.
+  @Test
+  void aFireMissedAcrossARestartRunsOnce() {
+    Instant first = Instant.parse("2026-12-10T18:30:00Z"); // 00:30 Dhaka on 11 Dec
+    assertThat(
+            node(SelfReconSchedule.DEFAULT_CRON, first.minusSeconds(10)).tick(first.plusSeconds(5)))
+        .contains(dhaka);
+
+    // Every worker is down over the next fire (00:30 Dhaka on 12 Dec); one starts 10 minutes later.
+    Instant missed = first.plus(Duration.ofDays(1));
+    Instant boot = missed.plusSeconds(600);
+    SelfReconJob restarted = node(SelfReconSchedule.DEFAULT_CRON, boot);
+
+    assertThat(restarted.tick(boot.plusSeconds(15))).contains(dhaka);
+    assertThat(completed(dhaka))
+        .extracting(e -> e.payload().get("scheduled_for"))
+        .containsExactly(first.toString(), missed.toString());
+    assertThat(restarted.tick(boot.plusSeconds(30))).doesNotContain(dhaka);
+    assertThat(completed(dhaka)).hasSize(2);
+  }
+
   @Test
   void aTickWithNoFireInItsWindowRunsNothing() {
     Instant start = Instant.parse("2026-12-10T10:00:05Z");

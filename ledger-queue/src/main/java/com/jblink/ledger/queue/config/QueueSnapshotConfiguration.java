@@ -1,14 +1,19 @@
 package com.jblink.ledger.queue.config;
 
 import com.jblink.ledger.queue.scheduler.BalanceSnapshotJob;
+import com.jblink.ledger.queue.scheduler.ExportRecoveryJob;
 import com.jblink.ledger.service.EodService;
+import com.jblink.ledger.service.ExportService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.schedule.EodSchedule;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Clock;
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.provider.redis.spring.RedisLockProvider;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -58,7 +63,8 @@ public class QueueSnapshotConfiguration {
       TenantService tenants,
       EodService eod,
       SnapshotJobProperties properties,
-      Clock clock) {
+      Clock clock,
+      ObjectProvider<MeterRegistry> meters) {
     return new BalanceSnapshotJob(
         locks,
         tenants,
@@ -67,6 +73,14 @@ public class QueueSnapshotConfiguration {
         properties.batchSize(),
         properties.lockAtMostFor(),
         properties.lockAtLeastFor(),
-        clock);
+        clock,
+        properties.maxCatchUpDays(),
+        meters.getIfAvailable(() -> Metrics.globalRegistry));
+  }
+
+  /** Marks exports left unfinished by a dead node as failed (ledger.export.stale-after). */
+  @Bean
+  ExportRecoveryJob exportRecoveryJob(TenantService tenants, ExportService exports) {
+    return new ExportRecoveryJob(tenants, exports);
   }
 }

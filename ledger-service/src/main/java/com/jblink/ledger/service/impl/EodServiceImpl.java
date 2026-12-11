@@ -10,11 +10,12 @@ import com.jblink.ledger.service.config.ExportProperties;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.ChainReport;
 import com.jblink.ledger.service.model.EodRun;
+import com.jblink.ledger.service.schedule.EodSchedule;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +51,6 @@ public class EodServiceImpl implements EodService {
   private final TenantService tenants;
   private final ExportService exports;
   private final ExportProperties exportProperties;
-  private final Clock clock;
   private final MeterRegistry meters;
 
   EodServiceImpl(
@@ -60,7 +60,6 @@ public class EodServiceImpl implements EodService {
       TenantService tenants,
       ExportService exports,
       ExportProperties exportProperties,
-      Clock clock,
       ObjectProvider<MeterRegistry> meters) {
     this.writer = writer;
     this.recorder = recorder;
@@ -68,7 +67,6 @@ public class EodServiceImpl implements EodService {
     this.tenants = tenants;
     this.exports = exports;
     this.exportProperties = exportProperties;
-    this.clock = clock;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
     this.meters.counter(RUNS_METRIC, "outcome", "passed");
     this.meters.counter(RUNS_METRIC, "outcome", "failed");
@@ -85,8 +83,9 @@ public class EodServiceImpl implements EodService {
       return new Outcome(closed.get(), 0, false);
     }
     String timezone = tenants.get(tenantId).timezone();
-    Instant now = clock.instant();
-    EodSnapshotWriter.Result snapshot = writer.snapshot(businessDate, now, batchSize);
+    // As of the end of the business date, the same cut as the export's (EodSchedule#endOf).
+    Instant cutoff = EodSchedule.endOf(businessDate, ZoneId.of(timezone));
+    EodSnapshotWriter.Result snapshot = writer.snapshot(businessDate, cutoff, batchSize);
     ChainReport report = chain.verify();
 
     List<Map<String, Object>> currencies = new ArrayList<>();
@@ -110,7 +109,7 @@ public class EodServiceImpl implements EodService {
     details.put("chain", chainDetails(report));
 
     boolean recorded =
-        recorder.record(tenantId, businessDate, timezone, now, count, passed, details);
+        recorder.record(tenantId, businessDate, timezone, cutoff, count, passed, details);
     EodRun run = recorder.find(businessDate).orElseThrow();
     if (!recorded) {
       return new Outcome(run, snapshot.written(), false);
@@ -135,6 +134,12 @@ public class EodServiceImpl implements EodService {
           report.verified());
     }
     return new Outcome(run, snapshot.written(), true);
+  }
+
+  @Override
+  public Optional<LocalDate> lastClosed() {
+    TenantContext.require();
+    return recorder.lastClosed();
   }
 
   @Override

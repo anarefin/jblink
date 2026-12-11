@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.config;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -18,6 +19,8 @@ import org.springframework.util.unit.DataSize;
  * @param partSize the multipart upload part size: the memory one running export holds (at least
  *     5MB, the S3 minimum)
  * @param maxRangeDays the longest date range one export covers
+ * @param staleAfter how long an export may stay pending or running before the recovery sweep marks
+ *     it failed (its node died); longer than the slowest export
  */
 @ConfigurationProperties("ledger.export")
 public record ExportProperties(
@@ -30,11 +33,15 @@ public record ExportProperties(
     @DefaultValue("exports") String prefix,
     @DefaultValue("false") boolean afterEod,
     @DefaultValue("8MB") DataSize partSize,
-    @DefaultValue("366") int maxRangeDays) {
+    @DefaultValue("366") int maxRangeDays,
+    @DefaultValue("1h") Duration staleAfter) {
 
   public ExportProperties {
     if (partSize.toBytes() < DataSize.ofMegabytes(5).toBytes()) {
       throw new IllegalArgumentException("ledger.export.part-size must be at least 5MB");
+    }
+    if (staleAfter.isNegative() || staleAfter.isZero()) {
+      throw new IllegalArgumentException("ledger.export.stale-after must be positive");
     }
     if (maxRangeDays < 1) {
       throw new IllegalArgumentException("ledger.export.max-range-days must be >= 1");

@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
@@ -88,6 +89,14 @@ public class TenantServiceImpl implements TenantService {
   @Transactional(transactionManager = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
   public List<Tenant> list(int limit, int offset) {
     return repository.findAll(limit, offset).stream().map(TenantServiceImpl::toModel).toList();
+  }
+
+  @Override
+  @Transactional(transactionManager = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
+  public List<Tenant> listAfter(@Nullable String afterTenantId, int limit) {
+    return repository.findAfter(afterTenantId, limit).stream()
+        .map(TenantServiceImpl::toModel)
+        .toList();
   }
 
   @Override

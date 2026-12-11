@@ -11,9 +11,11 @@ import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BalanceSnapshotService;
 import com.jblink.ledger.service.EodService;
+import com.jblink.ledger.service.ExportService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
+import com.jblink.ledger.service.impl.ExportServiceImpl;
 import com.jblink.ledger.service.model.CreatedTenant;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
@@ -96,6 +98,8 @@ class AdminExportIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceSnapshotService snapshots;
   @Autowired EodService eod;
+  @Autowired ExportService exportService;
+  @Autowired io.micrometer.core.instrument.MeterRegistry meters;
 
   @Test
   void anExportStreamsOneTenantsRowsAsCsvToMinio() {
@@ -181,6 +185,40 @@ class AdminExportIT {
     assertThat(done.getString("trigger")).isEqualTo("EOD");
     assertThat(done.getInt("row_counts.transactions")).isEqualTo(2);
     assertThat(object(done.getString("object_keys.balance_snapshots"))).contains(today + ",");
+  }
+
+  // An export left pending by a node that died is marked failed by the recovery sweep, and counted.
+  @Test
+  void aStaleExportIsMarkedFailedByTheRecoverySweep() throws SQLException {
+    String tenant = tenantWithTransfers(1, new ArrayList<>());
+    String id = "exp_stale_" + UUID.randomUUID();
+    try (Connection c = LedgerContainers.superuserConnection();
+        PreparedStatement ps =
+            c.prepareStatement(
+                "INSERT INTO ledger.exports"
+                    + " (export_id, tenant_id, from_date, to_date, kinds, trigger, status,"
+                    + " created_at)"
+                    + " VALUES (?, ?, DATE '2020-01-01', DATE '2020-01-01',"
+                    + " ARRAY['transactions'], 'API', 'pending', now() - interval '2 hours')")) {
+      ps.setString(1, id);
+      ps.setString(2, tenant);
+      ps.executeUpdate();
+    }
+    double before = staleFailures();
+
+    assertThat(TenantContext.callAs(tenant, exportService::failStale)).isEqualTo(1);
+
+    JsonPath failed = asAdmin().get("/admin/exports/" + id).then().extract().jsonPath();
+    assertThat(failed.getString("status")).isEqualTo("failed");
+    assertThat(failed.getString("error")).contains("did not finish");
+    assertThat(staleFailures()).isEqualTo(before + 1);
+    assertThat(TenantContext.callAs(tenant, exportService::failStale)).isZero();
+  }
+
+  private double staleFailures() {
+    return meters.find(ExportServiceImpl.FAILED_METRIC).tag("reason", "stale").counters().stream()
+        .mapToDouble(io.micrometer.core.instrument.Counter::count)
+        .sum();
   }
 
   @Test

@@ -6,11 +6,9 @@ import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.metrics.ChainMetrics;
 import com.jblink.ledger.service.model.ChainReport;
-import com.jblink.ledger.service.model.Tenant;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor.TaskResult;
@@ -36,7 +34,6 @@ public class HashChainJob {
 
   public static final String LOCK_NAME = "hashchain";
 
-  private static final int TENANT_PAGE = 100;
   private static final Logger log = LoggerFactory.getLogger(HashChainJob.class);
 
   private final LockingTaskExecutor locks;
@@ -121,27 +118,21 @@ public class HashChainJob {
     if (verify) {
       lastVerified = now;
     }
-    int sealed = 0;
-    for (int offset = 0; ; offset += TENANT_PAGE) {
-      List<Tenant> page = tenants.list(TENANT_PAGE, offset);
-      for (Tenant tenant : page) {
-        try {
-          sealed += TenantContext.callAs(tenant.tenantId(), () -> sealTenant(cutoff));
-        } catch (RuntimeException e) {
-          log.warn("hash chain sealing of tenant {} failed: {}", tenant.tenantId(), e.toString());
-        }
-        if (verify) {
-          verify(tenant.tenantId());
-        }
+    int[] sealed = {0};
+    tenants.forEachTenant(tenant -> {
+      try {
+        sealed[0] += TenantContext.callAs(tenant.tenantId(), () -> sealTenant(cutoff));
+      } catch (RuntimeException e) {
+        log.warn("hash chain sealing of tenant {} failed: {}", tenant.tenantId(), e.toString());
       }
-      if (page.size() < TENANT_PAGE) {
-        break;
+      if (verify) {
+        verify(tenant.tenantId());
       }
+    });
+    if (sealed[0] > 0) {
+      log.debug("hash chain sealed {} rows", sealed[0]);
     }
-    if (sealed > 0) {
-      log.debug("hash chain sealed {} rows", sealed);
-    }
-    return sealed;
+    return sealed[0];
   }
 
   private void verify(String tenantId) {

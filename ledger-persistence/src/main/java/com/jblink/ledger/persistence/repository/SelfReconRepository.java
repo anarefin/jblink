@@ -2,8 +2,12 @@ package com.jblink.ledger.persistence.repository;
 
 import jakarta.persistence.EntityManager;
 import java.math.BigInteger;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -101,6 +105,39 @@ public class SelfReconRepository {
               integer(r[10])));
     }
     return out;
+  }
+
+  /** The bound tenant's last scheduled fire that ran (V121.1), if any. */
+  public Optional<Instant> lastFire() {
+    List<?> rows =
+        entityManager
+            .createNativeQuery(
+                "SELECT last_fire FROM ledger.self_recon_last_fire"
+                    + " WHERE tenant_id = current_setting('app.tenant_id', true)")
+            .getResultList();
+    return rows.stream().findFirst().map(SelfReconRepository::instant);
+  }
+
+  /** Records {@code fire} as the bound tenant's last scheduled fire, unless a later one is. */
+  public void recordFire(String tenantId, Instant fire) {
+    entityManager
+        .createNativeQuery(
+            "INSERT INTO ledger.self_recon_last_fire (tenant_id, last_fire) VALUES (:tenant, :fire)"
+                + " ON CONFLICT (tenant_id) DO UPDATE SET"
+                + " last_fire = GREATEST(ledger.self_recon_last_fire.last_fire, EXCLUDED.last_fire),"
+                + " updated_at = now()")
+        .setParameter("tenant", tenantId)
+        .setParameter("fire", Timestamp.from(fire))
+        .executeUpdate();
+  }
+
+  private static Instant instant(Object value) {
+    return switch (value) {
+      case Instant i -> i;
+      case OffsetDateTime o -> o.toInstant();
+      case Timestamp t -> t.toInstant();
+      default -> throw new IllegalStateException("unexpected timestamp type " + value.getClass());
+    };
   }
 
   /** Every amount column is {@code NUMERIC(78,0)}: whole minor units, read as text. */

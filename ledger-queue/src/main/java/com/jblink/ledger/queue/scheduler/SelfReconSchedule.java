@@ -1,8 +1,8 @@
 package com.jblink.ledger.queue.scheduler;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.Optional;
 import org.springframework.scheduling.support.CronExpression;
 
@@ -34,15 +34,23 @@ public final class SelfReconSchedule {
 
   /**
    * The latest fire in {@code (after, now]} for a tenant in {@code zone}, if any. A worker calls
-   * this each tick with its previous tick time as {@code after}, so it sees every fire once; if it
-   * was down over several fires, only the latest is run.
+   * this each tick with its previous tick time (or the tenant's last scheduled run) as {@code
+   * after}, so it sees every fire once; if it was down over several fires, only the latest is run.
+   * Fires are read on the local wall clock, then placed in {@code zone}: a fire in a
+   * daylight-saving gap moves forward by the gap's length instead of not happening, one in a
+   * repeated hour happens once.
    */
   public Optional<Instant> dueFire(ZoneId zone, Instant after, Instant now) {
     Instant latest = null;
-    ZonedDateTime next = cron.next(after.atZone(zone));
-    while (next != null && !next.toInstant().isAfter(now)) {
-      latest = next.toInstant();
-      next = cron.next(next);
+    LocalDateTime cursor = LocalDateTime.ofInstant(after, zone).minusDays(1);
+    for (LocalDateTime next = cron.next(cursor); next != null; next = cron.next(next)) {
+      Instant at = next.atZone(zone).toInstant();
+      if (at.isAfter(now)) {
+        break;
+      }
+      if (at.isAfter(after)) {
+        latest = at;
+      }
     }
     return Optional.ofNullable(latest);
   }

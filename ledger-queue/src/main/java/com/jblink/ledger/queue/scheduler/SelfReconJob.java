@@ -11,7 +11,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
@@ -30,14 +32,17 @@ import org.springframework.scheduling.annotation.Scheduled;
  * clock skew, so the other workers seeing the same fire skip it: one run per tenant per fire. The
  * event's dedup key on the fire is the last guard.
  *
- * <p>A worker starts its window at start-up, so fires while every worker was down are not caught
- * up; {@code POST /admin/self-recon/run} runs one on demand.
+ * <p>Each tenant's window starts at its last scheduled run, stored with the run ({@link
+ * SelfReconciliationService#lastScheduledFire}); a tenant that never had one starts at the worker's
+ * start-up. So a fire while every worker was down runs once (the latest missed one) when a worker
+ * starts again. Before running, the stored fire is read again, so a fire another worker already ran
+ * is not run twice once its lock has expired. {@code POST /admin/self-recon/run} runs one on
+ * demand.
  */
 public class SelfReconJob {
 
   public static final String LOCK_PREFIX = "self-recon:";
 
-  private static final int TENANT_PAGE = 100;
   private static final Logger log = LoggerFactory.getLogger(SelfReconJob.class);
 
   private final LockingTaskExecutor locks;
@@ -49,6 +54,12 @@ public class SelfReconJob {
   private final Duration lockAtLeastFor;
   private final Clock clock;
   private Instant lastTick;
+
+  /** When this worker started: the window start of a tenant that never had a scheduled run. */
+  private final Instant started;
+
+  /** Per tenant, where the next window starts: its last fire run or seen (cached). */
+  private final Map<String, Instant> windowStarts = new HashMap<>();
 
   /**
    * A job whose first window starts at {@code lastTick}.
@@ -73,6 +84,7 @@ public class SelfReconJob {
     this.lockAtLeastFor = lockAtLeastFor;
     this.clock = clock;
     this.lastTick = lastTick;
+    this.started = lastTick;
   }
 
   /** The cron expression, as configured. */
@@ -99,25 +111,39 @@ public class SelfReconJob {
    * @return the tenants this worker reconciled
    */
   public synchronized List<String> tick(Instant now) {
-    Instant after = lastTick;
+    Instant previous = lastTick;
     lastTick = now;
     List<String> ran = new ArrayList<>();
-    if (!now.isAfter(after)) {
+    if (!now.isAfter(previous)) {
       return ran;
     }
-    for (int offset = 0; ; offset += TENANT_PAGE) {
-      List<Tenant> page = tenants.list(TENANT_PAGE, offset);
-      for (Tenant tenant : page) {
+    tenants.forEachTenant(tenant -> {
+      String id = tenant.tenantId();
+      try {
+        Instant after = windowStarts.computeIfAbsent(id, t -> lastFire(t).orElse(started));
         Optional<Instant> fire = schedule.dueFire(zone(tenant), after, now);
-        if (fire.isPresent() && runLocked(tenant.tenantId(), fire.get())) {
-          ran.add(tenant.tenantId());
+        if (fire.isEmpty()) {
+          return;
         }
+        // Another worker may have run it already: the stored last fire says so.
+        Optional<Instant> stored = lastFire(id);
+        if (stored.isPresent() && !stored.get().isBefore(fire.get())) {
+          windowStarts.put(id, stored.get());
+          return;
+        }
+        windowStarts.put(id, fire.get());
+        if (runLocked(id, fire.get())) {
+          ran.add(id);
+        }
+      } catch (RuntimeException e) {
+        log.warn("self-reconciliation of tenant {} failed: {}", id, e.toString());
       }
-      if (page.size() < TENANT_PAGE) {
-        break;
-      }
-    }
+    });
     return ran;
+  }
+
+  private Optional<Instant> lastFire(String tenantId) {
+    return TenantContext.callAs(tenantId, selfRecon::lastScheduledFire);
   }
 
   private boolean runLocked(String tenantId, Instant fire) {

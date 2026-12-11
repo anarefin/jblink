@@ -23,6 +23,9 @@ public interface EodService {
    */
   Outcome close(LocalDate businessDate, int batchSize);
 
+  /** The bound tenant's latest closed business date, if any. */
+  Optional<LocalDate> lastClosed();
+
   /** The bound tenant's run for {@code businessDate}, if it ran. */
   Optional<EodRun> find(LocalDate businessDate);
 }

@@ -17,7 +17,6 @@ import com.jblink.ledger.service.metrics.HotBalanceRebalanceMetrics;
 import com.jblink.ledger.service.metrics.ShardSkewMetrics;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
-import com.jblink.ledger.service.model.Tenant;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.function.Supplier;
@@ -57,7 +56,6 @@ public class HotBalanceServiceImpl implements HotBalanceService {
   static final String REBALANCE_DESCRIPTION = "internal shard rebalance";
 
   private static final Logger log = LoggerFactory.getLogger(HotBalanceServiceImpl.class);
-  private static final int TENANT_PAGE = 100;
 
   private final HotBalanceMaintenanceSteps steps;
   private final BalanceService balances;
@@ -124,21 +122,16 @@ public class HotBalanceServiceImpl implements HotBalanceService {
 
   @Override
   public int rebalanceAllTenants() {
-    int written = 0;
-    for (int offset = 0; ; offset += TENANT_PAGE) {
-      List<Tenant> page = tenants.list(TENANT_PAGE, offset);
-      for (Tenant tenant : page) {
-        try {
-          written += TenantContext.callAs(tenant.tenantId(), this::rebalanceTenant);
-        } catch (RuntimeException e) {
-          rebalanceMetrics.failed(tenant.tenantId());
-          log.error("shard rebalance of tenant {} failed", tenant.tenantId(), e);
-        }
+    int[] written = {0};
+    tenants.forEachTenant(tenant -> {
+      try {
+        written[0] += TenantContext.callAs(tenant.tenantId(), this::rebalanceTenant);
+      } catch (RuntimeException e) {
+        rebalanceMetrics.failed(tenant.tenantId());
+        log.error("shard rebalance of tenant {} failed", tenant.tenantId(), e);
       }
-      if (page.size() < TENANT_PAGE) {
-        return written;
-      }
-    }
+    });
+    return written[0];
   }
 
   @Override

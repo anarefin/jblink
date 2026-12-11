@@ -170,39 +170,74 @@ public class ExportRepository {
         .optional();
   }
 
-  public void markRunning(String exportId, Instant at) {
-    entityManager
-        .createNativeQuery(
-            "UPDATE ledger.exports SET status = 'running', started_at = :at"
-                + " WHERE export_id = :id AND status = 'pending'")
-        .setParameter("id", exportId)
-        .setParameter("at", Timestamp.from(at))
-        .executeUpdate();
+  /**
+   * Moves a {@code pending} export to {@code running}.
+   *
+   * @return {@code false} when it was not pending (already started, or swept as stale)
+   */
+  public boolean markRunning(String exportId, Instant at) {
+    return entityManager
+            .createNativeQuery(
+                "UPDATE ledger.exports SET status = 'running', started_at = :at"
+                    + " WHERE export_id = :id AND status = 'pending'")
+            .setParameter("id", exportId)
+            .setParameter("at", Timestamp.from(at))
+            .executeUpdate()
+        == 1;
   }
 
-  public void markDone(
+  /**
+   * Moves a {@code running} export to {@code done}.
+   *
+   * @return {@code false} when it was no longer running (swept as stale meanwhile)
+   */
+  public boolean markDone(
       String exportId, Map<String, String> objectKeys, Map<String, Long> rowCounts, Instant at) {
-    entityManager
-        .createNativeQuery(
-            "UPDATE ledger.exports SET status = 'done', object_keys = CAST(:keys AS jsonb),"
-                + " row_counts = CAST(:counts AS jsonb), completed_at = :at"
-                + " WHERE export_id = :id")
-        .setParameter("id", exportId)
-        .setParameter("keys", JSON.writeValueAsString(objectKeys))
-        .setParameter("counts", JSON.writeValueAsString(rowCounts))
-        .setParameter("at", Timestamp.from(at))
-        .executeUpdate();
+    return entityManager
+            .createNativeQuery(
+                "UPDATE ledger.exports SET status = 'done', object_keys = CAST(:keys AS jsonb),"
+                    + " row_counts = CAST(:counts AS jsonb), completed_at = :at"
+                    + " WHERE export_id = :id AND status = 'running'")
+            .setParameter("id", exportId)
+            .setParameter("keys", JSON.writeValueAsString(objectKeys))
+            .setParameter("counts", JSON.writeValueAsString(rowCounts))
+            .setParameter("at", Timestamp.from(at))
+            .executeUpdate()
+        == 1;
   }
 
+  /** Marks an unfinished export {@code failed}; a finished one is left alone. */
   public void markFailed(String exportId, String error, Instant at) {
     entityManager
         .createNativeQuery(
             "UPDATE ledger.exports SET status = 'failed', error = :error, completed_at = :at"
-                + " WHERE export_id = :id")
+                + " WHERE export_id = :id AND status IN ('pending', 'running')")
         .setParameter("id", exportId)
         .setParameter("error", error)
         .setParameter("at", Timestamp.from(at))
         .executeUpdate();
+  }
+
+  /**
+   * Marks the bound tenant's exports {@code pending} or {@code running} since before {@code before}
+   * (by {@code started_at}, else {@code created_at}) {@code failed} with {@code error}.
+   *
+   * @return the export ids marked
+   */
+  public List<String> failStale(Instant before, String error, Instant at) {
+    @SuppressWarnings("unchecked")
+    List<String> ids =
+        entityManager
+            .createNativeQuery(
+                "UPDATE ledger.exports SET status = 'failed', error = :error, completed_at = :at"
+                    + " WHERE status IN ('pending', 'running')"
+                    + " AND COALESCE(started_at, created_at) < :before"
+                    + " RETURNING export_id")
+            .setParameter("error", error)
+            .setParameter("at", Timestamp.from(at))
+            .setParameter("before", Timestamp.from(before))
+            .getResultList();
+    return ids;
   }
 
   /**

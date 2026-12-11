@@ -9,7 +9,9 @@ import java.util.List;
 /**
  * Keeps the {@code tenant} tag on {@code ledger.*} meters only when {@code
  * ledger.metrics.tenant-tag-enabled=true} (09 §2): per-tenant series are opt-in because they
- * multiply cardinality by the number of tenants. Other meters are left alone.
+ * multiply cardinality by the number of tenants. The meters in {@link
+ * LedgerMetrics#ALWAYS_PER_TENANT} (self-reconciliation drift, EOD gaps) keep it always. Other
+ * meters are left alone.
  */
 public final class TenantTagMeterFilter implements MeterFilter {
 
@@ -21,7 +23,9 @@ public final class TenantTagMeterFilter implements MeterFilter {
 
   @Override
   public Meter.Id map(Meter.Id id) {
-    if (tenantTagEnabled || !id.getName().startsWith(LedgerMetrics.PREFIX)) {
+    if (tenantTagEnabled
+        || !id.getName().startsWith(LedgerMetrics.PREFIX)
+        || LedgerMetrics.ALWAYS_PER_TENANT.contains(id.getName())) {
       return id;
     }
     List<Tag> kept = new ArrayList<>();

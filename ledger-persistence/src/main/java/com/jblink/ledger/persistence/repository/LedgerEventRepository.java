@@ -35,9 +35,17 @@ public class LedgerEventRepository {
 
   static final String LOCK_COUNTER =
       """
-      INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES (DEFAULT, 0)
+      INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq)
+      VALUES (current_setting('app.tenant_id', true), 0)
       ON CONFLICT (tenant_id) DO UPDATE SET last_seq = ledger.ledger_event_counters.last_seq
       RETURNING last_seq
+      """;
+
+  /** Only the bound tenant's row, named explicitly rather than left to RLS alone. */
+  static final String SAVE_COUNTER =
+      """
+      UPDATE ledger.ledger_event_counters SET last_seq = :seq
+      WHERE tenant_id = current_setting('app.tenant_id', true)
       """;
 
   static final String PAGE =
@@ -104,10 +112,12 @@ public class LedgerEventRepository {
 
   /** Stores the last seq used; the row is locked by {@link #lockCounter}. */
   public void saveCounter(long lastSeq) {
-    entityManager
-        .createNativeQuery("UPDATE ledger.ledger_event_counters SET last_seq = :seq")
-        .setParameter("seq", lastSeq)
-        .executeUpdate();
+    int updated =
+        entityManager.createNativeQuery(SAVE_COUNTER).setParameter("seq", lastSeq).executeUpdate();
+    if (updated != 1) {
+      throw new IllegalStateException(
+          "expected to update the bound tenant's event counter, updated " + updated + " rows");
+    }
   }
 
   /** Up to {@code limit} events after {@code after}, in seq order, of {@code type} if given. */
