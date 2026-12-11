@@ -97,19 +97,21 @@ class GatewayAuthenticationFilterTest {
   }
 
   @Test
-  void thePlatformKeyStillAuthenticatesThePlatformAdmin() throws Exception {
+  void thePlatformKeyIsNotHonoured() throws Exception {
+    // The gateway authenticates platform admins and forwards role platform_admin: the ledger
+    // compares no platform key, so there is nothing to guess through the gateway.
     MockHttpServletRequest request = request("/admin/tenants");
     request.addHeader("X-Platform-Key", PLATFORM_KEY);
+    AtomicReference<@Nullable Authentication> seen = new AtomicReference<>();
+    MockHttpServletResponse response = new MockHttpServletResponse();
 
-    LedgerAuthentication caller = passed(filter(null), request);
+    filter(null)
+        .doFilter(
+            request,
+            response,
+            (req, res) -> seen.set(SecurityContextHolder.getContext().getAuthentication()));
 
-    assertThat(caller.getName()).isEqualTo("platform_admin");
-    assertThat(authorities(caller)).contains(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
-
-    MockHttpServletRequest wrong = request("/admin/tenants");
-    wrong.addHeader("X-Platform-Key", "not-the-key");
-    assertThat(refused(filter(null), wrong).getStatus()).isEqualTo(401);
-    assertThat(wrong.getAttribute(GatewayAuthenticationFilter.SECRET_REFUSED_ATTRIBUTE)).isNull();
+    assertThat(seen.get()).isNull();
   }
 
   @Test
@@ -190,7 +192,7 @@ class GatewayAuthenticationFilterTest {
   }
 
   private GatewayAuthenticationFilter filter(@Nullable String sharedSecret) {
-    return new GatewayAuthenticationFilter(tenants, errors, sharedSecret, PLATFORM_KEY);
+    return new GatewayAuthenticationFilter(tenants, errors, sharedSecret);
   }
 
   private void active(String tenantId) {

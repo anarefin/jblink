@@ -48,8 +48,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * The mapping is the one bearer JWTs get ({@code JwtCallerConverter}). With no {@value
  * #TENANT_HEADER} and no {@code platform_admin} role the request goes on unauthenticated and is
- * refused where a caller is required. {@code X-Jblink-Key} is neither checked nor honoured. {@code
- * X-Platform-Key} still authenticates the platform admin (a cheap digest comparison).
+ * refused where a caller is required. {@code X-Jblink-Key} and {@code X-Platform-Key} are neither
+ * checked nor honoured: the gateway authenticates platform admins too and forwards role {@code
+ * platform_admin}, so the only secret the ledger compares is the gateway's (whose refusals the
+ * brute-force guard charges).
  *
  * <p>The ledger must then be reachable only through the gateway (network policy): anyone who can
  * reach it directly can claim any tenant, unless the shared secret is set.
@@ -85,17 +87,12 @@ public final class GatewayAuthenticationFilter extends OncePerRequestFilter {
   private final TenantService tenants;
   private final ErrorEnvelopeWriter errors;
   private final byte @Nullable [] secretDigest;
-  private final byte @Nullable [] platformKeyDigest;
 
   public GatewayAuthenticationFilter(
-      TenantService tenants,
-      ErrorEnvelopeWriter errors,
-      @Nullable String sharedSecret,
-      @Nullable String platformAdminKey) {
+      TenantService tenants, ErrorEnvelopeWriter errors, @Nullable String sharedSecret) {
     this.tenants = tenants;
     this.errors = errors;
     this.secretDigest = digestOrNull(sharedSecret);
-    this.platformKeyDigest = digestOrNull(platformAdminKey);
   }
 
   @Override
@@ -114,21 +111,6 @@ public final class GatewayAuthenticationFilter extends OncePerRequestFilter {
         errors.reject(request, response, ErrorCode.AUTH_INVALID_API_KEY, "invalid gateway secret");
         return;
       }
-    }
-    String platformKey = header(request, CredentialAuthenticationFilter.PLATFORM_KEY_HEADER);
-    if (platformKey != null) {
-      if (platformKeyDigest == null
-          || !MessageDigest.isEqual(platformKeyDigest, sha256(platformKey))) {
-        errors.reject(
-            request,
-            response,
-            ErrorCode.AUTH_INVALID_API_KEY,
-            CredentialAuthenticationFilter.INVALID_KEY);
-        return;
-      }
-      authenticate(LedgerAuthentication.platformAdmin());
-      chain.doFilter(request, response);
-      return;
     }
     String tenantId = header(request, TENANT_HEADER);
     String subject = header(request, SUBJECT_HEADER);

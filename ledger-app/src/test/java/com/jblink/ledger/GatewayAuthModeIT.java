@@ -139,7 +139,8 @@ class GatewayAuthModeIT {
             .header("X-Jblink-Gateway-Secret", SECRET)
             .header("X-Platform-Key", PLATFORM_KEY)
             .get("/admin/tenants");
-    assertThat(byKey.statusCode()).isEqualTo(200);
+    // Not honoured in gateway mode: the gateway authenticates platform admins.
+    assertThat(byKey.statusCode()).isEqualTo(401);
 
     Response tenantCaller = gateway(tenant(), "tenant_admin", null).get("/admin/tenants");
     assertThat(tenantCaller.statusCode()).isEqualTo(403);

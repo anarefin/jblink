@@ -100,7 +100,8 @@ public class SecurityConfiguration {
       requireStrongGatewaySecret(properties.gatewaySharedSecret());
       log.warn(
           "ledger.security.auth-mode=gateway: the ledger verifies no credential and trusts the"
-              + " X-Jblink-Tenant / -Subject / -Roles / -Scopes headers (jledger 19, D-119.1)."
+              + " X-Jblink-Tenant / -Subject / -Roles / -Scopes headers (jledger 19, D-119.1);"
+              + " X-Platform-Key and X-Jblink-Key are ignored."
               + " Make it reachable only through the gateway{}.",
           properties.gatewaySharedSecret() == null || properties.gatewaySharedSecret().isBlank()
               ? " (no gateway shared secret is set)"
@@ -143,8 +144,7 @@ public class SecurityConfiguration {
     }
     if (gateway) {
       http.addFilterBefore(
-          new GatewayAuthenticationFilter(
-              tenants, errors, properties.gatewaySharedSecret(), properties.platformAdminKey()),
+          new GatewayAuthenticationFilter(tenants, errors, properties.gatewaySharedSecret()),
           AnonymousAuthenticationFilter.class);
     } else {
       http.addFilterBefore(
