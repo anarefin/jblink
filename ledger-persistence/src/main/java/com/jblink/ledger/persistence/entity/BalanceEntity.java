@@ -10,6 +10,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
@@ -22,6 +23,11 @@ import org.jspecify.annotations.Nullable;
  * are never written by dirty checking (A-8), only inserted empty here and later changed by native,
  * version-checked {@code UPDATE}s (ticket 08). {@code tenant_id} comes from the column default, as
  * for every tenant table.
+ *
+ * <p>Hot balances (jledger 14, D-114): when {@code shard_count} is set, the amounts live in {@code
+ * ledger.balance_shards} and every amount column and the version are read as this row's value plus
+ * the shards' sum ({@code ledger.shard_sum}, STABLE, so one load sees one snapshot). The same
+ * expressions back the {@code ledger.balances_aggregate} view used by native reads.
  */
 @Entity
 @Table(name = "balances")
@@ -53,26 +59,57 @@ public class BalanceEntity {
   @Column(name = "precision", updatable = false)
   private @Nullable Long precision;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN balance ELSE balance"
+              + " + ledger.shard_sum(balance_id, 1) END")
   @Column(name = "balance", nullable = false, updatable = false, precision = 78)
   private BigInteger balance = BigInteger.ZERO;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN credit_balance ELSE credit_balance"
+              + " + ledger.shard_sum(balance_id, 2) END")
   @Column(name = "credit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger creditBalance = BigInteger.ZERO;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN debit_balance ELSE debit_balance"
+              + " + ledger.shard_sum(balance_id, 3) END")
   @Column(name = "debit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger debitBalance = BigInteger.ZERO;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN inflight_balance ELSE inflight_balance"
+              + " + ledger.shard_sum(balance_id, 4) END")
   @Column(name = "inflight_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger inflightBalance = BigInteger.ZERO;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN inflight_credit_balance ELSE inflight_credit_balance"
+              + " + ledger.shard_sum(balance_id, 5) END")
   @Column(name = "inflight_credit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger inflightCreditBalance = BigInteger.ZERO;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN inflight_debit_balance ELSE inflight_debit_balance"
+              + " + ledger.shard_sum(balance_id, 6) END")
   @Column(name = "inflight_debit_balance", nullable = false, updatable = false, precision = 78)
   private BigInteger inflightDebitBalance = BigInteger.ZERO;
 
+  @ColumnTransformer(
+      read =
+          "CASE WHEN shard_count IS NULL THEN version ELSE version"
+              + " + CAST(ledger.shard_sum(balance_id, 7) AS bigint) END")
   @Column(name = "version", nullable = false, updatable = false)
   private long version = 1;
+
+  @Column(name = "shard_count", updatable = false)
+  private @Nullable Integer shardCount;
 
   @Column(name = "inflight_expires_at", updatable = false)
   private @Nullable Instant inflightExpiresAt;
@@ -172,6 +209,16 @@ public class BalanceEntity {
 
   public long getVersion() {
     return version;
+  }
+
+  /** The hot balance's shard count (8, 16, 32 or 64), or {@code null} for an ordinary balance. */
+  public @Nullable Integer getShardCount() {
+    return shardCount;
+  }
+
+  /** Only before insert: the count is immutable afterwards (D-114). */
+  public void setShardCount(@Nullable Integer shardCount) {
+    this.shardCount = shardCount;
   }
 
   public @Nullable Instant getInflightExpiresAt() {

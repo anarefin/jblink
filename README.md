@@ -11,6 +11,9 @@ Usage patterns built on existing endpoints, each with a runnable Postman scenari
 - [FX paired legs](docs/fx-paired-legs.md): a currency conversion as an atomic bulk of two
   single-currency legs through `@fx-<CCY>` position balances. The engine does no conversion.
 
+[Hot balances](docs/hot-balances.md): `POST /balances` with `hot: {shard_count}` for fee pools and
+merchants that take many postings at once (Postman folder 21).
+
 ## Run it on a laptop
 
 Step-by-step guide with a seeding Postman collection for every endpoint:

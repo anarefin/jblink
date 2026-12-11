@@ -51,6 +51,7 @@ public class QueuedBatchApplier {
   private final TransactionProperties lockProperties;
   private final ObjectProvider<SiblingFailurePolicy> policy;
   private final MeterRegistry meters;
+  private final HotBalanceLocks hotLocks;
 
   public QueuedBatchApplier(
       QueuedBatchReader reader,
@@ -59,7 +60,9 @@ public class QueuedBatchApplier {
       CoalescingProperties properties,
       TransactionProperties lockProperties,
       ObjectProvider<SiblingFailurePolicy> policy,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      HotBalanceLocks hotLocks) {
+    this.hotLocks = hotLocks;
     this.reader = reader;
     this.writer = writer;
     this.locker = locker;
@@ -108,6 +111,11 @@ public class QueuedBatchApplier {
     for (TransactionEntity s : candidates.siblings()) {
       balanceIds.add(Objects.requireNonNull(s.getSource()));
       balanceIds.add(Objects.requireNonNull(s.getDestination()));
+    }
+    // Jledger 14 (D-114): hot balances are applied one transaction at a time (QueuedBatchWriter).
+    if (balanceIds.stream().anyMatch(id -> hotLocks.isHot(task.tenantId(), id))) {
+      result("skipped");
+      return Optional.empty();
     }
     List<String> keys = BalanceLockKeys.of(task.tenantId(), new ArrayList<>(balanceIds));
 
