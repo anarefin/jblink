@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
@@ -80,6 +81,23 @@ public class TenantRepository {
                 + " FROM ledger.tenants"
                 + " ORDER BY created_at DESC, tenant_id LIMIT ? OFFSET ?")
         .params(limit, offset)
+        .query(TenantRepository::map)
+        .list();
+  }
+
+  /** Up to {@code limit} tenants with an id above {@code afterId} (all when null), by id. */
+  public List<TenantRow> findAfter(@Nullable String afterId, int limit) {
+    if (afterId == null) {
+      return jdbc.sql("SELECT " + COLUMNS + " FROM ledger.tenants ORDER BY tenant_id LIMIT ?")
+          .param(limit)
+          .query(TenantRepository::map)
+          .list();
+    }
+    return jdbc.sql(
+            "SELECT "
+                + COLUMNS
+                + " FROM ledger.tenants WHERE tenant_id > ? ORDER BY tenant_id LIMIT ?")
+        .params(afterId, limit)
         .query(TenantRepository::map)
         .list();
   }
