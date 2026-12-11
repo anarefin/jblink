@@ -182,6 +182,16 @@ ledger:
     scheduled-grace: 2m
     sweep-batch-size: 100
     reenqueue-cooldown: 10m
+  # Jledger 15 (D-115.2): the shard rebalancer, leader-elected on worker instances
+  # (ledger:lock:job:shard-rebalancer). Every interval it levels each hot balance whose shard skew
+  # ((max - min) / mean of the shards' funds) is at least skew-threshold, with one zero-sum
+  # internal.rebalance.* transfer; gauge ledger.balance.shard.skew shows the skew per hot balance.
+  hot-balances:
+    rebalance:
+      enabled: true
+      interval: 30s
+      skew-threshold: 0.5
+      batch-size: 100
   # 03 §12, 02 §2.9 (ticket 31): daily balance snapshots on worker instances, @Scheduled by cron
   # (UTC) and ShedLock-guarded in Redis (ledger:lock:shedlock:balance-snapshots), so one node runs
   # it. Each tenant's balances are snapshotted batch-size at a time, at most one per balance per UTC

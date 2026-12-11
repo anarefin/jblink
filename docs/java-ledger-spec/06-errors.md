@@ -88,6 +88,8 @@ Port of `internal/apierror/codes.go:140-240`.
 | BAL_MONITOR_NOT_FOUND | 404 | |
 | BAL_INVALID_TIMESTAMP | 400 | |
 | BAL_VALIDATION_ERROR | 400 | |
+| BAL_ALREADY_HOT | 409 | **New (D-115.1).** `POST /balances/{id}/shard` on a balance that is already hot |
+| BAL_HAS_INFLIGHT | 409 | **New (D-115.1).** `POST /balances/{id}/shard` while the balance holds inflight funds |
 | LGR_NOT_FOUND | 404 | |
 | LGR_DUPLICATE | 409 | |
 | RECON_NOT_FOUND | 404 | |

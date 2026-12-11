@@ -254,6 +254,16 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     why: 'The create-balance body breaks a rule: ledger_id or currency missing, precision not a whole number, an indicator outside the general ledger or not starting with @, or a removed fund-lineage field (track_fund_lineage, allocation_strategy).',
     fix: 'Check the "errors" map in the response. A minimal body is {"ledger_id": "<ldg_ id>", "currency": "USD", "precision": 100}.',
   },
+  BAL_ALREADY_HOT: {
+    status: 409,
+    why: 'POST /balances/{id}/shard was sent for a balance that is already hot (sharded). The shard count is fixed once set.',
+    fix: 'Nothing to do: the balance is already sharded. GET /balances/{id} shows its shard_count.',
+  },
+  BAL_HAS_INFLIGHT: {
+    status: 409,
+    why: 'POST /balances/{id}/shard was refused because the balance holds inflight (held) money. A balance is made hot only when nothing is on hold.',
+    fix: 'Commit or void its holds on the Holds page (inflight_balance back to 0), then send the request again.',
+  },
 
   // ── Ledgers ───────────────────────────────────────────────────────────────────────────
   LGR_NOT_FOUND: {

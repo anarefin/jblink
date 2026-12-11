@@ -2219,6 +2219,55 @@
     }
    }
   },
+  "/balances/{id}/shard": {
+   "post": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "shard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShardBalanceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/balances/indicator/{indicator}/currency/{currency}": {
    "get": {
     "tags": [
@@ -3556,6 +3605,13 @@
      "currency",
      "ledger_id"
     ]
+   },
+   "ShardBalanceRequest": {
+    "properties": {
+     "shard_count": {
+      "type": "number"
+     }
+    }
    },
    "Hot": {
     "properties": {
