@@ -105,7 +105,7 @@ class BalancesIT {
         .body("$", not(hasKey("queued_credit_balance")))
         .body("$", not(hasKey("precision")))
         .body("$", hasKey("identity_id"))
-        .body("$", hasKey("inflight_expires_at"))
+        .body("$", not(hasKey("inflight_expires_at")))
         .body("meta_data", equalTo(Map.of()));
   }
 

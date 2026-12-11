@@ -1250,8 +1250,8 @@
         {
           "name": "completed_at",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When the run finished; `null` until it completes."
+          "required": false,
+          "description": "When the run finished; omitted until it completes."
         }
       ]
     },
@@ -2327,14 +2327,14 @@
         {
           "name": "last_run",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When the hook was last called; `null` until the first call."
+          "required": false,
+          "description": "When the hook was last called; omitted until the first call."
         },
         {
           "name": "last_success",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When a call last succeeded; `null` until one does."
+          "required": false,
+          "description": "When a call last succeeded; omitted until one does."
         }
       ]
     },
@@ -2362,9 +2362,7 @@
             "active": false,
             "timeout": 10,
             "retry_count": 2,
-            "created_at": "2026-12-10T01:27:08.738371Z",
-            "last_run": null,
-            "last_success": null
+            "created_at": "2026-12-10T01:27:08.738371Z"
           }
         },
         {
@@ -2522,14 +2520,14 @@
         {
           "name": "last_run",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When the hook was last called; `null` until the first call."
+          "required": false,
+          "description": "When the hook was last called; omitted until the first call."
         },
         {
           "name": "last_success",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When a call last succeeded; `null` until one does."
+          "required": false,
+          "description": "When a call last succeeded; omitted until one does."
         }
       ]
     },
@@ -2550,9 +2548,7 @@
             "active": false,
             "timeout": 10,
             "retry_count": 2,
-            "created_at": "2026-12-10T01:27:08.738371Z",
-            "last_run": null,
-            "last_success": null
+            "created_at": "2026-12-10T01:27:08.738371Z"
           }
         },
         {
@@ -2683,14 +2679,14 @@
             {
               "name": "last_run",
               "type": "string (date-time)",
-              "required": true,
-              "description": "When the hook was last called; `null` until the first call."
+              "required": false,
+              "description": "When the hook was last called; omitted until the first call."
             },
             {
               "name": "last_success",
               "type": "string (date-time)",
-              "required": true,
-              "description": "When a call last succeeded; `null` until one does."
+              "required": false,
+              "description": "When a call last succeeded; omitted until one does."
             }
           ]
         }
@@ -2714,9 +2710,7 @@
               "active": false,
               "timeout": 30,
               "retry_count": 3,
-              "created_at": "2026-11-29T04:56:04.445110Z",
-              "last_run": null,
-              "last_success": null
+              "created_at": "2026-11-29T04:56:04.445110Z"
             },
             {
               "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
@@ -2726,9 +2720,7 @@
               "active": false,
               "timeout": 10,
               "retry_count": 2,
-              "created_at": "2026-12-10T01:27:08.738371Z",
-              "last_run": null,
-              "last_success": null
+              "created_at": "2026-12-10T01:27:08.738371Z"
             }
           ]
         },
@@ -2893,14 +2885,14 @@
         {
           "name": "last_run",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When the hook was last called; `null` until the first call."
+          "required": false,
+          "description": "When the hook was last called; omitted until the first call."
         },
         {
           "name": "last_success",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When a call last succeeded; `null` until one does."
+          "required": false,
+          "description": "When a call last succeeded; omitted until one does."
         }
       ]
     },
@@ -2928,9 +2920,7 @@
             "active": false,
             "timeout": 15,
             "retry_count": 3,
-            "created_at": "2026-12-10T01:27:08.738371Z",
-            "last_run": null,
-            "last_success": null
+            "created_at": "2026-12-10T01:27:08.738371Z"
           }
         },
         {
@@ -3167,8 +3157,8 @@
         {
           "name": "last_used_at",
           "type": "string (date-time)",
-          "required": true,
-          "description": "When the key last authenticated a request; `null` if never. Updated at most about once a minute."
+          "required": false,
+          "description": "When the key last authenticated a request; omitted if never. Updated at most about once a minute."
         },
         {
           "name": "is_revoked",
@@ -3380,8 +3370,8 @@
             {
               "name": "last_used_at",
               "type": "string (date-time)",
-              "required": true,
-              "description": "When the key last authenticated a request; `null` if never. Updated at most about once a minute."
+              "required": false,
+              "description": "When the key last authenticated a request; omitted if never. Updated at most about once a minute."
             },
             {
               "name": "is_revoked",

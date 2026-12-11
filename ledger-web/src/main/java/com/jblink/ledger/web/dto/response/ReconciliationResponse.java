@@ -1,5 +1,6 @@
 package com.jblink.ledger.web.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -15,5 +16,5 @@ public record ReconciliationResponse(
     int matchedTransactions,
     int unmatchedTransactions,
     boolean isDryRun,
-    @Nullable Instant startedAt,
-    @Nullable Instant completedAt) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant startedAt,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant completedAt) {}

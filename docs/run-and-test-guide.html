@@ -379,7 +379,7 @@ curl command.</p>
 <h2 id="concepts"><span class="step">10</span>Key concepts in one place</h2>
 <div class="card">
 <ul>
-  <li><strong>JSON naming:</strong> snake_case everywhere. Timestamps are RFC 3339 UTC; an unset time is <code>0001-01-01T00:00:00Z</code>.</li>
+  <li><strong>JSON naming:</strong> snake_case everywhere. Timestamps are RFC 3339 UTC; an unset time is left out of the response.</li>
   <li><strong>Ids:</strong> <code>ldg_</code>, <code>bln_</code>, <code>idt_</code>, <code>acc_</code>, <code>txn_</code>, <code>bulk_</code>, <code>mon_</code>,
     <code>hook_</code>, <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, <code>api_key_</code>, <code>tnt_</code>, each followed by a UUIDv7.</li>
   <li><strong>Money:</strong> balances and <code>precise_amount</code> are integers in minor units. <code>amount</code> is major units × <code>precision</code>.</li>

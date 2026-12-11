@@ -5,7 +5,7 @@
 |---|---|
 | API-1 | Paths, methods, status codes and JSON field names MUST match Jblink exactly (source: `api/api.go:46-149`). The paths have **no** version prefix; this is intentional, for compatibility |
 | API-2 | JSON uses **snake_case**: `spring.jackson.property-naming-strategy=SNAKE_CASE` |
-| API-3 | Timestamps are RFC 3339 (`2006-01-02T15:04:05Z07:00`), serialized in UTC with `Z`. Inputs accept any offset |
+| API-3 | Timestamps are RFC 3339 (`2006-01-02T15:04:05Z07:00`), serialized in UTC with `Z`. Inputs accept any offset. An unset date is left out of every response, never sent as `null` or Go's zero time (D-23) |
 | API-4 | Integer amounts (`precise_amount`, `balance`, …) are serialized as **JSON numbers**, never strings. `BigInteger` stays exact through Jackson |
 | API-5 | Jblink's `omitempty` behaviour: omit fields that Jblink tags `omitempty` when they are empty, using `@JsonInclude(NON_EMPTY)` per field. Never omit non-omitempty fields; for example `transaction.amount` and `balance.identity_id` (sent as `""`) are always present |
 | API-6 | **Auth headers:** `X-Jblink-Key: <api key or tenant master key>` **or** `Authorization: Bearer <JWT>`. For JWT, the tenant comes from a claim; for API keys, from the key's record. See 07 |
@@ -47,7 +47,7 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 
 `POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, an unknown `allocation_strategy`, `track_fund_lineage` without `identity_id`) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Jblink's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
 
-Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger`, `identity` and `allocation_strategy` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is Go's zero time `0001-01-01T00:00:00Z`, as Jblink sends it. `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
+Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger`, `identity` and `allocation_strategy` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
 
 ## 4. Balance monitors
 | Method & path | Request | Success |
@@ -133,7 +133,7 @@ As built (ticket 08):
 
 As built (ticket 29):
 - Deliberate deviations from Jblink (security over parity, user ruling of 2026-11-28; 07 §5, §8): both detokenize routes need `identities:write`, and the format-preserving mask covers every Unicode letter and digit with an HKDF-derived HMAC key, so visible parts differ from Jblink's.
-- Every field is optional (organisation identities need no name). `dob` is a date or an RFC 3339 timestamp; the response carries Jblink's field order, `""` for unset text and Go's zero time for an unset `dob`. A bad `dob` is 400 `IDT_VALIDATION_ERROR`. `GET /identities` pages by 20.
+- Every field is optional (organisation identities need no name). `dob` is a date or an RFC 3339 timestamp; the response carries Jblink's field order, `""` for unset text, and an unset `dob` is omitted (D-23). A bad `dob` is 400 `IDT_VALIDATION_ERROR`. `GET /identities` pages by 20.
 - `PUT` sets each non-empty field and merges `meta_data`; a body with nothing in it is 400 `GEN_BAD_REQUEST` `"No fields provided for update"`. A new value for a tokenized field is tokenized again. `meta_data.tokenized_fields` is server-owned: create, `PUT` and `POST /{idt_…}/metadata` drop it from the client's patch.
 - `DELETE` while a balance (or, from ticket 30, an account) names the identity is 409 `GEN_CONFLICT`. `POST /balances` with an `identity_id` the tenant does not have is 400 `GEN_BAD_REQUEST` `"Invalid identity ID"`.
 - Field names are snake_case (`first_name`); Jblink's camelCase (`firstName`) is accepted. `tokenized_fields` is stored as `{"first_name": true}` and listed in snake_case. Tokenize defaults to the format-preserving form (as Jblink); `?mode=standard` stores the bare AES-GCM token. A batch tokenize is all or nothing.

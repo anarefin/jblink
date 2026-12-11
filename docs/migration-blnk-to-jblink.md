@@ -1,0 +1,51 @@
+# Migrating from Blnk to Jblink
+
+Audience: teams moving a client, SDK or deployment from Blnk (the open-source Go ledger) to Jblink (this Java service).
+
+Jblink keeps Blnk's HTTP API: the same unversioned paths, snake_case JSON, error codes and error envelope (decision A-2 in `docs/java-ledger-spec/00-index.md`). The differences fall into three groups, plus a few deliberate behaviour changes listed at the end:
+
+1. **Renames.** Headers, environment variables and one metadata key carry `jblink` names. There are no Blnk aliases, so an unchanged Blnk client gets 401.
+2. **Removed features.** Routes for removed features return 404 `GEN_NOT_FOUND`.
+3. **Kept drift.** Places where Jblink already behaved differently from Blnk and keeps doing so. Each one has a deviation number (D-n) in `00-index.md` §4.
+
+Every release also lists its changes in [CHANGELOG.md](../CHANGELOG.md).
+
+## Rename table
+
+| Blnk | Jblink | Where |
+|---|---|---|
+| `X-Blnk-Key: <secret>` | `X-Jblink-Key: mk_<tenant_id>_<secret>` for the tenant master key, or an API key | Request header |
+| `X-Blnk-Signature` | `X-Jblink-Signature` (same HMAC algorithm) | Webhook delivery header |
+| `X-Blnk-Timestamp` | `X-Jblink-Timestamp` | Webhook delivery header |
+| `meta_data.BLNK_GENERATED_BY` | `meta_data.JBLINK_GENERATED_BY` | Stamped on records created with an API key or a JWT |
+| `BLNK_*` environment variables | `JBLINK_*`, for example `BLNK_SERVER_SECRET_KEY` → `JBLINK_SERVER_SECRET_KEY`, `BLNK_DATA_SOURCE_DNS` → `JBLINK_DATA_SOURCE_DNS`, `BLNK_REDIS_DNS` → `JBLINK_REDIS_DNS` | Deployment |
+| `blnk.json` config file | `application.yml` with Spring profiles, overridden by `JBLINK_*` variables | Deployment |
+
+`JblinkEnvironmentPostProcessor` maps the supported `JBLINK_*` variables onto Spring properties. A variable that has no mapping is ignored.
+
+## Removed features
+
+Each removal ticket adds one row here.
+
+| Feature | Blnk routes or settings | What to use instead |
+|---|---|---|
+
+## Kept drift
+
+Jblink keeps these differences from Blnk (jledger spec Q2). Update a client that depends on the Blnk behaviour.
+
+| D-n | Area | Blnk | Jblink |
+|---|---|---|---|
+| D-16 | Unknown query parameters | Ignored | 400 `GEN_VALIDATION_ERROR` for any parameter that is neither reserved nor `<field>_<op>`. For example `?foo=bar` fails |
+| D-17 | `limit` above 100 | Quietly reset to 20 | 400 "Invalid limit value" |
+| D-18 | Legacy `errors` key | One flat string; bulk items read `transactions[i]: msg` | A map of field to message, also copied into `error_detail.details`; bulk keys look like `transactions[i].<field>` |
+| D-19 | `error_detail.details` | Left out when empty | Always present, `null` when empty |
+| D-20 | Amount and distribution validation codes | `TXN_VALIDATION_ERROR` | `TXN_INVALID_AMOUNT` for a bad amount, `TXN_INVALID_DISTRIBUTION` for a bad split distribution |
+| D-21 | `bulk_…` IDs on `POST /{id}/metadata` | Treated as transactions | 400 `META_UNSUPPORTED_ENTITY`; only `txn`, `ldg`, `bln` and `idt` IDs are accepted |
+| D-22 | Detokenize scope | `GET …/detokenize/{field}` needs `identities:read` | Both detokenize routes need `identities:write`. This drift goes away when identities and tokenization are removed |
+
+## Other behaviour changes
+
+| D-n | Area | Blnk | Jblink |
+|---|---|---|---|
+| D-23 | Unset dates (jledger Q17) | Sent as Go's zero time `0001-01-01T00:00:00Z` | Left out of every response. A set date is unchanged (RFC 3339, UTC, `Z`). Check whether the field is present, not whether it equals the zero time |

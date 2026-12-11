@@ -30,7 +30,6 @@
       "currency": "USD",
       "precision": 100,
       "created_at": "2026-01-02T03:04:05Z",
-      "inflight_expires_at": "0001-01-01T00:00:00Z",
       "meta_data": {},
       "track_fund_lineage": false
     }

@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * indicator}, {@code ledger} and {@code allocation_strategy}; {@code identity_id} is always
  * present, as {@code ""} when unset. {@code precision} is this service's addition (D-15), shown
  * once fixed. The {@code queued_*} sums (01 §3.2) are present only when {@code with_queued=true}
- * asked for them.
+ * asked for them. An unset {@code inflight_expires_at} is omitted (Q17, D-number in 00-index §4).
  */
 public record BalanceResponse(
     BigInteger balance,
@@ -32,7 +32,7 @@ public record BalanceResponse(
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Long precision,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable LedgerResponse ledger,
     Instant createdAt,
-    Instant inflightExpiresAt,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant inflightExpiresAt,
     Map<String, Object> metaData,
     boolean trackFundLineage,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable String allocationStrategy) {}

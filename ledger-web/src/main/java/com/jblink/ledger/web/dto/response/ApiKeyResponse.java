@@ -18,7 +18,7 @@ public record ApiKeyResponse(
     List<String> scopes,
     Instant expiresAt,
     Instant createdAt,
-    @Nullable Instant lastUsedAt,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant lastUsedAt,
     @JsonProperty("is_revoked") boolean revoked,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant revokedAt) {
 

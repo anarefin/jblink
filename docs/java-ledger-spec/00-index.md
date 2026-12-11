@@ -4,14 +4,16 @@
 |---|---|
 | Status | Draft v1.0 |
 | Date | 2026-11-27 |
-| Reference implementation | Jblink (Go). This repository is the behavioural source of truth unless a [deviation](#4-deviations-from-jblink) says otherwise |
+| Reference implementation | Blnk (Go), the upstream open-source ledger. Its source is the behavioural source of truth unless a [deviation](#4-deviations-from-blnk) says otherwise |
 | Target stack | Java 25, Spring Boot 4.1.3, PostgreSQL 18.7, Redis 8.12 (Redisson 4.8), Typesense 30.2 |
 
 ## 1. Purpose
 
-This spec defines a multi-tenant, double-entry ledger service. It is a Java/Spring Boot re-implementation with full feature parity with Jblink, and keeps Jblink's HTTP API contract: the same paths, snake_case JSON, the `X-Jblink-Key` header, the error codes and the error envelope. Existing Jblink clients and SDKs must work against it unchanged.
+This spec defines **Jblink**, a multi-tenant, double-entry ledger service written in Java/Spring Boot. It re-implements **Blnk**, an open-source ledger written in Go, and keeps Blnk's HTTP API contract: the same unversioned paths, snake_case JSON, error codes and error envelope. Jblink and Blnk are two different products. Headers and environment variables carry `jblink` names (`X-Jblink-Key`, `JBLINK_*`) with no Blnk aliases, and the behaviour changes listed in §4 are kept and documented (A-2). A Blnk client moves over by following [docs/migration-blnk-to-jblink.md](../migration-blnk-to-jblink.md).
 
-Each behavioural rule cites the Jblink source it came from, as `file:line`, so it can be traced and tested. Where this spec intentionally differs from Jblink, the text is marked **[DEVIATION D-n]**.
+**Naming note.** Files 01 to 11 were written before the products were told apart in the text. Where they say "Jblink" about Go source (a `file:line` such as `api/errors.go:140`, Gin, asynq, ozzo, `omitempty`, Go's zero time), they mean Blnk, the upstream product. Everywhere else "Jblink" means this Java service.
+
+Each behavioural rule cites the Blnk source it came from, as `file:line`, so it can be traced and tested. Where this spec intentionally differs from Blnk, the text is marked **[DEVIATION D-n]**.
 
 Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance criteria use EARS syntax (`WHEN <trigger> THE SYSTEM SHALL <response>`).
 
@@ -36,40 +38,48 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 
 | ID | Topic | Decision | Rationale |
 |---|---|---|---|
-| A-1 | Scope | Full Jblink feature parity | The service replaces Jblink |
-| A-2 | API | Jblink-compatible contract. Internals follow Spring/Java conventions | Existing clients keep working |
+| A-1 | Scope | Full Blnk feature parity | The service replaces Blnk |
+| A-2 | API | **Rewritten by jledger Q2.** Blnk's API contract is kept: paths, snake_case JSON, error codes and envelope. Headers and env vars use `jblink` names (`X-Jblink-Key`, `X-Jblink-Signature`, `JBLINK_*`) with no Blnk aliases. The existing drift from Blnk is kept and documented as deviations D-16 to D-22, and in `docs/migration-blnk-to-jblink.md`. Internals follow Spring/Java conventions | Blnk clients move over by following one rename table and drift list, rather than the service carrying aliases and old quirks |
 | A-3 | Persistence | PostgreSQL 18 is the single system of record | ACID double-entry |
-| A-4 | Async and locking | Redis 8 through **Redisson** (open source): distributed locks, **Redis Streams** partition queues, a ZSET delay scheduler, the cache and atomic-batch state. `RReliableQueue` is Redisson PRO only (ADR 0001) | Equivalent to Jblink's asynq plus Redis lock |
+| A-4 | Async and locking | Redis 8 through **Redisson** (open source): distributed locks, **Redis Streams** partition queues, a ZSET delay scheduler, the cache and atomic-batch state. `RReliableQueue` is Redisson PRO only (ADR 0001) | Equivalent to Blnk's asynq plus Redis lock |
 | A-5 | Tenancy | Shared schema with a `tenant_id` column on every table, enforced by PostgreSQL Row-Level Security | Scales to many tenants and keeps migrations simple |
-| A-6 | AuthN | OAuth2/JWT resource server **and** tenant-scoped API keys (`X-Jblink-Key`) | Humans and services use JWT; machines use API keys, as in Jblink |
-| A-7 | Search | Typesense, fed through the transactional outbox | Parity with Jblink |
+| A-6 | AuthN | OAuth2/JWT resource server **and** tenant-scoped API keys (`X-Jblink-Key`) | Humans and services use JWT; machines use API keys, as in Blnk |
+| A-7 | Search | Typesense, fed through the transactional outbox | Parity with Blnk |
 | A-8 | Data access | **Spring Data JPA** entities and repositories. The transaction hot path (version-checked balance updates, queued-debit aggregates, coalescing batches, outbox claim, history replay) uses **native SQL** through `@Query(nativeQuery = true)` or `EntityManager`. Balances are not updated by Hibernate dirty checking. No jOOQ | Stakeholder choice; native SQL keeps the ledger SQL explicit |
 | A-9 | Migrations | Flyway | Spring Boot native |
 | A-10 | Concurrency model | Virtual threads (`spring.threads.virtual.enabled=true`) | I/O-bound workload |
-| A-11 | Jblink defects | Fixed, and each fix recorded as a deviation | Requested by the stakeholder |
+| A-11 | Blnk defects | Fixed, and each fix recorded as a deviation | Requested by the stakeholder |
 | A-12 | Structure | Traditional layered Spring MVC (controller, service, repository, entity, enums, exception, dto, mapper) inside a multi-module Gradle build. No Spring Modulith | Stakeholder choice |
 | A-13 | Deferred | CI pipelines, Helm/Kubernetes, load tests and SLO verification are out of scope for v1. The target is a laptop deployment with docker compose | Stakeholder choice |
 | A-14 | Master key | `X-Jblink-Key: mk_<tenant_id>_<secret>` (07 §1) | Routable without a lookup |
 
-## 4. Deviations from Jblink
+## 4. Deviations from Blnk
 
-| ID | Jblink behaviour | This service | Spec section |
+| ID | Blnk behaviour | Jblink | Spec section |
 |---|---|---|---|
 | D-1 | A transaction's currency is never checked against the source or destination balance currency (`transaction_dryrun.go:619` only warns) | **MUST reject** the transaction with `TXN_VALIDATION_ERROR` when its currency differs from either balance's currency. The one exception is an `@indicator` balance, which is auto-created in the transaction's currency | 03 §4 |
-| D-2 | Webhooks, search indexing and hooks are fire-and-forget goroutines that run after commit, so they are lost if the process crashes (`transaction_execution.go:224-260`) | A **transactional outbox** (`outbox_events`) is written in the same DB transaction as the ledger change and delivered at least once | 04 §8, 08 |
+| D-2 | Webhooks, search indexing and hooks are fire-and-forget goroutines that run after commit, so they are lost if the process crashes (`transaction_execution.go:224-260`) | A **transactional outbox** (`outbox_events`) is written in the same DB transaction as the ledger change and delivered at least once. **Superseded by jledger tickets 1, 2 and 3** (webhooks, hooks and search removed); the outbox stays for internal work | 04 §8, 08 |
 | D-3 | Error codes are chosen by matching substrings of the error message (`api/errors.go:198-274`) | A typed `LedgerException` hierarchy, with each subclass carrying its code | 06 |
 | D-4 | Queue partitions have no ordering guarantee, because several workers can pull from the same partition (`cmd/workers.go:358-374`) | **Strict FIFO per partition**: each partition has exactly one consumer, guaranteed by a lease | 04 §4 |
-| D-5 | Hooks are stored in Redis (`internal/hooks/manager.go:34`) | Hooks are stored in PostgreSQL (`hooks` table) and cached in Redis | 02, 08 |
+| D-5 | Hooks are stored in Redis (`internal/hooks/manager.go:34`) | Hooks are stored in PostgreSQL (`hooks` table) and cached in Redis. **Superseded by jledger ticket 2** (hooks removed) | 02, 08 |
 | D-6 | Coalescing cannot be disabled (`config/config.go:440`), and the hot-pair TTL is multiplied twice (`:497`) | Both settings honour their configured values. Durations use Spring `Duration` | 09 |
-| D-7 | Account creation looks up a balance even when `balance_id` is empty (`account.go:136`) | Looks up the balance only when `balance_id` is given | 08 §8 |
+| D-7 | Account creation looks up a balance even when `balance_id` is empty (`account.go:136`) | Looks up the balance only when `balance_id` is given. **Superseded by jledger ticket 5** (accounts removed) | 08 §8 |
 | D-8 | Single tenant, with one global master key | Multi-tenant. The master key is **per tenant**, and a platform-admin role manages tenants | 07 |
 | D-9 | Execution flags (`inflight`, `atomic`, `allow_overdraft`, `overdraft_limit`) live only in `meta_data` | Stored as real columns **and** mirrored into `meta_data` for API compatibility | 02 |
 | D-10 | Unique constraint `UNIQUE(indicator, currency)` is global | `UNIQUE(tenant_id, indicator, currency)`. Every uniqueness constraint is scoped to the tenant | 02 |
-| D-11 | Webhooks are signed with the server master secret | Signed with a per-tenant webhook secret, using the same algorithm and headers | 08 §1 |
-| D-12 | Pre-transaction hooks are queued and do not block the transaction (`internal/hooks/manager.go:300`) | Behaviour kept (non-blocking). Blocking pre-hooks MAY be added later behind `ledger.hooks.pre-blocking=true`. **The default matches Jblink** | 08 §2 |
-| D-13 | Repeating a `reference` always gives 409 `TXN_DUPLICATE_REFERENCE` (`api/transactions.go:187-192`), so a client that timed out cannot safely retry | **Idempotent replay**: if the request fingerprint matches the stored row, respond **200** with that row and `Idempotent-Replayed: true`. If it differs, respond 409 `TXN_IDEMPOTENCY_MISMATCH`. Controlled by `ledger.transaction.idempotent-replay` (default `true`; `false` restores Jblink behaviour) | 03 §3.1 |
+| D-11 | Webhooks are signed with the server master secret | Signed with a per-tenant webhook secret, using the same algorithm and headers. **Superseded by jledger ticket 1** (webhooks removed) | 08 §1 |
+| D-12 | Pre-transaction hooks are queued and do not block the transaction (`internal/hooks/manager.go:300`) | Behaviour kept (non-blocking). Blocking pre-hooks MAY be added later behind `ledger.hooks.pre-blocking=true`. **The default matches Blnk**. **Superseded by jledger ticket 2** (hooks removed) | 08 §2 |
+| D-13 | Repeating a `reference` always gives 409 `TXN_DUPLICATE_REFERENCE` (`api/transactions.go:187-192`), so a client that timed out cannot safely retry | **Idempotent replay**: if the request fingerprint matches the stored row, respond **200** with that row and `Idempotent-Replayed: true`. If it differs, respond 409 `TXN_IDEMPOTENCY_MISMATCH`. Controlled by `ledger.transaction.idempotent-replay` (default `true`; `false` restores Blnk behaviour) | 03 §3.1 |
 | D-15 | Balances have no precision. `POST /balances` accepts `precision` (`api/model/balance.go:22`) and drops it, so transactions with different precisions mix incompatible minor units in one balance | `balances.precision` is fixed at creation, or by the first transaction (under the balance lock). A transaction with a different precision is rejected with `TXN_VALIDATION_ERROR`. An auto-created indicator takes the transaction's precision (ADR 0003) | 02 §2.4, 03 §4 |
 | D-14 | The `skip_queue` funds check ignores queued debits unless `enable_queued_checks` is on (`transaction_queue.go:107-120`, `model/model.go:160-212`), so a sync debit can overtake earlier queued debits on the same balance and make them fail | On the sync path the funds check **always** subtracts the source's queued debits, whatever `enable_queued_checks` says. The worker path is unchanged | 03 §6 |
+| D-16 | Unknown query parameters are ignored (`internal/filter/parser.go:75-80`) | **Kept drift (Q2).** A query parameter that is neither reserved nor `<field>_<op>` is rejected with 400 `GEN_VALIDATION_ERROR`, so `?foo=bar` fails instead of being silently ignored | 05 |
+| D-17 | `limit` above 100 is quietly reset to 20 (`database/ledger.go:85-87`) | **Kept drift (Q2).** `limit` above 100 is rejected with 400 "Invalid limit value" | 05 |
+| D-18 | The legacy `errors` key holds one flat string (the ozzo message); bulk items read `transactions[i]: msg` (`api/errors.go:184-193`) | **Kept drift (Q2).** `errors` is a map of field to message, also copied into `error_detail.details`; bulk keys look like `transactions[i].<field>` | 06 |
+| D-19 | `error_detail.details` is left out when empty (`omitempty`, `internal/apierror/apierror.go:45`) | **Kept drift (Q2).** `details` is always present, `null` when empty | 06 |
+| D-20 | Amount and negative-split failures both return `TXN_VALIDATION_ERROR` (`transactions.go:148`, `api/model/model.go:113`) | **Kept drift (Q2).** They return `TXN_INVALID_AMOUNT` and `TXN_INVALID_DISTRIBUTION` | 03, 06 |
+| D-21 | `bulk_…` IDs on `POST /:id/metadata` are treated as transactions (`metadata.go:75`) | **Kept drift (Q2).** Only `txn`, `ldg`, `bln` and `idt` IDs are accepted; `bulk_…` returns 400 `META_UNSUPPORTED_ENTITY` | 05 |
+| D-22 | `GET …/detokenize/{field}` needs `identities:read` | **Kept drift (Q2) while identities exist:** both detokenize routes need `identities:write`. **Superseded by jledger ticket 4** (identities and tokenization removed), after which the drift is gone | 07 |
+| D-23 | An unset date is sent as Go's zero time `0001-01-01T00:00:00Z` (`model/transaction.go:82-84`) | **jledger Q17.** An unset date is left out of every response (balance `inflight_expires_at`, transaction `scheduled_for` / `inflight_expiry_date` / `inflight_commit_date`, API key `last_used_at`, reconciliation `started_at` / `completed_at`, identity `dob` and the rest). A set date is written unchanged, as RFC 3339 UTC | 05 |
 
 ## 5. Glossary
 

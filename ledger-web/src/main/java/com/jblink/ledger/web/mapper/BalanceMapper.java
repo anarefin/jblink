@@ -8,16 +8,12 @@ import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import com.jblink.ledger.web.dto.response.BalanceResponse;
 import com.jblink.ledger.web.validation.CreateBalanceValidator;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /** Balance DTOs to and from service models (hand-written: flat records). */
 public final class BalanceMapper {
-
-  /** Go's zero {@code time.Time}, which Jblink sends for an unset {@code inflight_expires_at}. */
-  static final Instant GO_ZERO_TIME = Instant.parse("0001-01-01T00:00:00Z");
 
   private static final String DEFAULT_STRATEGY = "FIFO";
 
@@ -48,7 +44,6 @@ public final class BalanceMapper {
   public static BalanceResponse toResponse(Balance b, @Nullable QueuedAmounts queued) {
     Ledger ledger = b.ledger();
     String identityId = b.identityId();
-    Instant expiresAt = b.inflightExpiresAt();
     return new BalanceResponse(
         b.balance(),
         b.version(),
@@ -67,7 +62,7 @@ public final class BalanceMapper {
         b.precision(),
         ledger == null ? null : LedgerMapper.toResponse(ledger),
         b.createdAt(),
-        expiresAt == null ? GO_ZERO_TIME : expiresAt,
+        b.inflightExpiresAt(),
         b.metaData(),
         b.trackFundLineage(),
         b.allocationStrategy());

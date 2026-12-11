@@ -63,7 +63,7 @@ public final class IdentityMapper {
         text(identity.state()),
         text(identity.postCode()),
         text(identity.city()),
-        dob == null ? BalanceMapper.GO_ZERO_TIME : dob.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        dob == null ? null : dob.atStartOfDay(ZoneOffset.UTC).toInstant(),
         identity.createdAt(),
         identity.metaData());
   }
