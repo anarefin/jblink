@@ -65,6 +65,7 @@ Because `seq` has no gaps, a consumer that always resumes from its stored cursor
 | `balance.created` | `balance_event` | A balance is created, including an indicator balance created on the fly |
 | `<entity>.metadata.updated` | the entity's | `POST /{id}/metadata` changed it |
 | `bulk_transaction.<status>`, `balance.monitor` | `bulk`, `balance_monitor` | A bulk batch finishes; a balance monitor fires |
+| `ledger.eod.completed`, `ledger.eod.integrity_failed` | `eod_run` (id = business date) | The tenant's end-of-day run for a business date passed or failed its integrity check (jledger 17). Payload: `tenant_id`, `business_date`, `timezone`, `snapshot_time`, `snapshots`, `passed`, `details` (`currencies` with each `sum`, `unbalanced_currencies`, `chain` verification report) |
 
 Ticket 11 completes the snapshot payloads of the bulk, inflight, queued-batch, rejection and monitor events and documents each with an example.
 

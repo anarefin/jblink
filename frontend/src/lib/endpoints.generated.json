@@ -22,6 +22,28 @@
     "hasBody": true
   },
   {
+    "method": "POST",
+    "path": "/admin/exports",
+    "summary": "",
+    "tag": "admin-export-controller",
+    "params": [],
+    "hasBody": true
+  },
+  {
+    "method": "GET",
+    "path": "/admin/exports/{id}",
+    "summary": "",
+    "tag": "admin-export-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
     "method": "GET",
     "path": "/admin/tenants",
     "summary": "",

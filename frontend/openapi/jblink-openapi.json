@@ -2535,6 +2535,104 @@
      }
     }
    }
+  },
+  "/admin/exports/{id}": {
+   "get": {
+    "tags": [
+     "admin-export-controller",
+     "extension"
+    ],
+    "operationId": "get_6",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/admin/exports": {
+   "post": {
+    "tags": [
+     "admin-export-controller",
+     "extension"
+    ],
+    "operationId": "create_5",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Accepted",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -4246,6 +4344,95 @@
      "events",
      "next_cursor"
     ]
+   },
+   "ExportResponse": {
+    "properties": {
+     "export_id": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "trigger": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "bucket": {
+      "type": "string"
+     },
+     "object_keys": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "row_counts": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "error": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "completed_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "bucket",
+     "completed_at",
+     "created_at",
+     "error",
+     "export_id",
+     "from",
+     "kinds",
+     "object_keys",
+     "row_counts",
+     "started_at",
+     "status",
+     "tenant_id",
+     "to",
+     "trigger"
+    ]
+   },
+   "CreateExportRequest": {
+    "properties": {
+     "tenant": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
    }
   },
   "securitySchemes": {

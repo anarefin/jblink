@@ -35,6 +35,16 @@
         "200": "string"
       }
     },
+    "GET /admin/exports/{id}": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "extension": true,
+      "responses": {
+        "200": "#ExportResponse"
+      }
+    },
     "GET /admin/tenants": {
       "success": [
         "200"
@@ -244,6 +254,17 @@
       "request": "#UpdateTenantRequest",
       "responses": {
         "200": "#TenantResponse"
+      }
+    },
+    "POST /admin/exports": {
+      "success": [
+        "202"
+      ],
+      "auth": true,
+      "extension": true,
+      "request": "#CreateExportRequest",
+      "responses": {
+        "202": "#ExportResponse"
       }
     },
     "POST /admin/tenants": {
@@ -797,6 +818,15 @@
         "ledger_id"
       ]
     },
+    "CreateExportRequest": {
+      "properties": {
+        "from": "string",
+        "kinds": "array<string>",
+        "tenant": "string",
+        "to": "string"
+      },
+      "required": []
+    },
     "CreateLedgerRequest": {
       "properties": {
         "meta_data": "map<any>",
@@ -896,6 +926,40 @@
       "required": [
         "events",
         "next_cursor"
+      ]
+    },
+    "ExportResponse": {
+      "properties": {
+        "bucket": "string",
+        "completed_at": "string:date-time",
+        "created_at": "string:date-time",
+        "error": "string",
+        "export_id": "string",
+        "from": "string",
+        "kinds": "array<string>",
+        "object_keys": "map<any>",
+        "row_counts": "map<any>",
+        "started_at": "string:date-time",
+        "status": "string",
+        "tenant_id": "string",
+        "to": "string",
+        "trigger": "string"
+      },
+      "required": [
+        "bucket",
+        "completed_at",
+        "created_at",
+        "error",
+        "export_id",
+        "from",
+        "kinds",
+        "object_keys",
+        "row_counts",
+        "started_at",
+        "status",
+        "tenant_id",
+        "to",
+        "trigger"
       ]
     },
     "ExternalTransaction": {

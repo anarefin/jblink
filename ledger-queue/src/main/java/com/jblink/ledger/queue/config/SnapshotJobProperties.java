@@ -5,25 +5,32 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * The daily balance-snapshot job under {@code ledger.snapshots.*} (ticket 31; 03 §12, 09 §5). It
- * runs with the partition worker ({@code worker} profile).
+ * The per-tenant EOD job under {@code ledger.snapshots.*} (ticket 31; 03 §12, 09 §5; jledger 17).
+ * It runs with the partition worker ({@code worker} profile).
  *
  * @param enabled whether the scheduled job runs at all
- * @param cron when it runs, a Spring cron expression evaluated in UTC
+ * @param cron when each tenant's day closes: a daily Spring cron expression read in the tenant's
+ *     timezone; its latest fire closes the tenant-local day before it (D-117.1)
+ * @param tick how often each worker checks for a due business date
  * @param batchSize balances per database transaction
  * @param lockAtMostFor how long the ShedLock lock survives a node that died mid-run
- * @param lockAtLeastFor how long the lock is kept after a quick run, so a node with a skewed clock
- *     cannot run the same day again
+ * @param lockAtLeastFor how long the lock is kept after a quick run; a closed business date is
+ *     never run twice anyway (unique per tenant in {@code eod_runs})
  */
 @ConfigurationProperties("ledger.snapshots")
 public record SnapshotJobProperties(
     @DefaultValue("true") boolean enabled,
     @DefaultValue("0 0 0 * * *") String cron,
+    @DefaultValue("1m") Duration tick,
     @DefaultValue("1000") int batchSize,
     @DefaultValue("1h") Duration lockAtMostFor,
-    @DefaultValue("5m") Duration lockAtLeastFor) {
+    @DefaultValue("30s") Duration lockAtLeastFor) {
 
   public SnapshotJobProperties {
+    org.springframework.scheduling.support.CronExpression.parse(cron);
+    if (tick.isNegative() || tick.isZero()) {
+      throw new IllegalArgumentException("ledger.snapshots.tick must be positive");
+    }
     if (batchSize < 1) {
       throw new IllegalArgumentException("ledger.snapshots.batch-size must be >= 1");
     }

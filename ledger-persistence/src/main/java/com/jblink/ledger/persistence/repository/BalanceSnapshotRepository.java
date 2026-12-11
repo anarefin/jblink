@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -19,8 +20,10 @@ public class BalanceSnapshotRepository {
 
   /**
    * One batch of balances after {@code :after} (by {@code balances.id}), each with its latest
-   * APPLIED row (one indexed probe per side), inserted at {@code :now}. A balance that already has
-   * a snapshot that UTC day is skipped by {@code uq_snapshot_balance_day}.
+   * APPLIED row (one indexed probe per side), inserted at {@code :now}. An ad hoc snapshot ({@code
+   * :businessDate} null) is skipped when the balance already has one that UTC day ({@code
+   * uq_snapshot_balance_day}); an EOD snapshot when it already has one for that business date
+   * ({@code uq_snapshot_balance_business_date}, jledger 17).
    */
   static final String TAKE_BATCH =
       """
@@ -31,10 +34,11 @@ public class BalanceSnapshotRepository {
         INSERT INTO ledger.balance_snapshots
           (tenant_id, balance_id, ledger_id, balance, credit_balance, debit_balance,
            inflight_balance, inflight_credit_balance, inflight_debit_balance, currency,
-           snapshot_time, last_tx_id, last_tx_seq)
+           snapshot_time, last_tx_id, last_tx_seq, business_date)
         SELECT b.tenant_id, b.balance_id, b.ledger_id, b.balance, b.credit_balance,
                b.debit_balance, b.inflight_balance, b.inflight_credit_balance,
-               b.inflight_debit_balance, b.currency, :now, last.transaction_id, last.id
+               b.inflight_debit_balance, b.currency, :now, last.transaction_id, last.id,
+               CAST(:businessDate AS date)
         FROM batch b
         LEFT JOIN LATERAL (
           SELECT x.id, x.transaction_id FROM (
@@ -95,8 +99,16 @@ public class BalanceSnapshotRepository {
     this.entityManager = entityManager;
   }
 
-  /** Snapshots up to {@code limit} balances with a row id above {@code afterId}, at {@code now}. */
+  /** Ad hoc snapshots of up to {@code limit} balances with a row id above {@code afterId}. */
   public Batch takeBatch(long afterId, int limit, Instant now) {
+    return takeBatch(afterId, limit, now, null);
+  }
+
+  /**
+   * Snapshots up to {@code limit} balances with a row id above {@code afterId}, at {@code now},
+   * stamped with {@code businessDate} (an EOD run, jledger 17) or with none (ad hoc).
+   */
+  public Batch takeBatch(long afterId, int limit, Instant now, @Nullable LocalDate businessDate) {
     Object[] row =
         (Object[])
             entityManager
@@ -104,6 +116,7 @@ public class BalanceSnapshotRepository {
                 .setParameter("after", afterId)
                 .setParameter("limit", limit)
                 .setParameter("now", Timestamp.from(now))
+                .setParameter("businessDate", businessDate == null ? null : businessDate.toString())
                 .getSingleResult();
     return new Batch(
         ((Number) row[0]).intValue(),

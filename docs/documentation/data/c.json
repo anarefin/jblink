@@ -3261,5 +3261,431 @@
       "core-concepts",
       "get-transaction"
     ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "start-export",
+    "title": "Export transactions and snapshots to CSV",
+    "method": "POST",
+    "path": "/admin/exports",
+    "summary": "Start a background CSV export of one tenant's transactions and balance snapshots to MinIO/S3.",
+    "description": "Records an export and answers 202 at once; the export then runs in the background and streams each kind as one CSV file into the configured bucket (`ledger.export.*`), so its memory use does not grow with the range. `from` and `to` are business dates in the tenant's timezone, both included: transactions created from `from` 00:00 to the end of `to` in that zone, the end-of-day snapshots of those dates, and ad hoc snapshots taken in that window. Poll `GET /admin/exports/{id}` for the result.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [],
+    "query_params": [],
+    "body": [
+      {
+        "name": "tenant",
+        "type": "string",
+        "required": true,
+        "description": "The tenant to export."
+      },
+      {
+        "name": "from",
+        "type": "string",
+        "required": true,
+        "description": "First business date, `YYYY-MM-DD`."
+      },
+      {
+        "name": "to",
+        "type": "string",
+        "required": true,
+        "description": "Last business date, `YYYY-MM-DD`, included. At most 366 days after `from` (`ledger.export.max-range-days`)."
+      },
+      {
+        "name": "kinds",
+        "type": "array<string>",
+        "required": false,
+        "description": "`transactions` and/or `balance_snapshots`. Omitted means both."
+      }
+    ],
+    "response": {
+      "status": 202,
+      "description": "Returns the export, usually still `pending`.",
+      "fields": [
+        {
+          "name": "export_id",
+          "type": "string",
+          "required": true,
+          "description": "The export's id (`exp_…`)."
+        },
+        {
+          "name": "tenant_id",
+          "type": "string",
+          "required": true,
+          "description": "The tenant exported. An export covers exactly one tenant."
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "required": true,
+          "description": "First business date (`YYYY-MM-DD`, tenant timezone)."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "required": true,
+          "description": "Last business date, included."
+        },
+        {
+          "name": "kinds",
+          "type": "array<string>",
+          "required": true,
+          "description": "`transactions` and/or `balance_snapshots`."
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "required": true,
+          "description": "`API` (this endpoint) or `EOD` (after a passed end-of-day run, when `ledger.export.after-eod` is on)."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "`pending`, `running`, `done` or `failed`."
+        },
+        {
+          "name": "bucket",
+          "type": "string",
+          "required": true,
+          "description": "The MinIO/S3 bucket the files go to."
+        },
+        {
+          "name": "object_keys",
+          "type": "object",
+          "required": true,
+          "description": "Per kind, the object key of its CSV file (`<prefix>/<tenant>/<export id>/<kind>.csv`). Empty until done."
+        },
+        {
+          "name": "row_counts",
+          "type": "object",
+          "required": true,
+          "description": "Per kind, the data rows written (the header line is not counted). Empty until done."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "Why it failed. Left out otherwise."
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true,
+          "description": "When it was requested (RFC 3339, UTC)."
+        },
+        {
+          "name": "started_at",
+          "type": "string",
+          "required": false,
+          "description": "When it started running. Left out while pending."
+        },
+        {
+          "name": "completed_at",
+          "type": "string",
+          "required": false,
+          "description": "When it finished. Left out until done or failed."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/exports",
+        "query": "",
+        "body": {
+          "tenant": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+          "from": "2026-12-01",
+          "to": "2026-12-10",
+          "kinds": [
+            "transactions",
+            "balance_snapshots"
+          ]
+        }
+      },
+      "responses": [
+        {
+          "status": 202,
+          "body": {
+            "export_id": "exp_7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "from": "2026-12-01",
+            "to": "2026-12-10",
+            "kinds": [
+              "transactions",
+              "balance_snapshots"
+            ],
+            "trigger": "API",
+            "status": "pending",
+            "bucket": "jblink-exports",
+            "object_keys": {},
+            "row_counts": {},
+            "created_at": "2026-12-11T06:00:00.123456Z"
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "from must not be after to",
+            "error_detail": {
+              "code": "GEN_VALIDATION_ERROR",
+              "message": "from must not be after to",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "tenant not found",
+            "error_detail": {
+              "code": "TENANT_NOT_FOUND",
+              "message": "tenant not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_MISSING_PARAMETER",
+        "when": "`tenant`, `from` or `to` is missing."
+      },
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "A date is not `YYYY-MM-DD`, `from` is after `to`, the range is too long, or a kind is unknown."
+      },
+      {
+        "status": 404,
+        "code": "TENANT_NOT_FOUND",
+        "when": "`tenant` names an unknown tenant."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Transactions CSV columns: transaction_id, parent_transaction, reference, source, destination, amount, precise_amount, precision, currency, status, description, effective_date, created_at, chain_seq, chain_hash, meta_data. Balance snapshot CSV columns: business_date, snapshot_time, balance_id, ledger_id, currency, balance, credit_balance, debit_balance, inflight_balance, inflight_credit_balance, inflight_debit_balance, last_tx_id, last_tx_seq. UTF-8, RFC 4180 quoting, CRLF line ends; a text field starting with = + - @ is prefixed with ' so a spreadsheet does not run it as a formula."
+      },
+      {
+        "type": "note",
+        "text": "With `ledger.export.after-eod=true` (`JBLINK_EXPORT_AFTER_EOD`) each passed end-of-day run also exports its own business date, with trigger `EOD`. Exported files are copies; the ledger keeps every row for at least seven years (see the retention policy)."
+      },
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "get-export",
+      "verify-chain"
+    ]
+  },
+  {
+    "group": "Platform administration",
+    "slug": "get-export",
+    "title": "Get an export",
+    "method": "GET",
+    "path": "/admin/exports/{id}",
+    "summary": "Read an export's status, and once done the object key and row count of each CSV file.",
+    "description": "Answers with the export as stored: `pending` until a worker thread picks it up, `running` while it streams, then `done` with `object_keys` and `row_counts`, or `failed` with `error`.",
+    "auth": "platform",
+    "scope": null,
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The export id (`exp_…`)."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns the export.",
+      "fields": [
+        {
+          "name": "export_id",
+          "type": "string",
+          "required": true,
+          "description": "The export's id (`exp_…`)."
+        },
+        {
+          "name": "tenant_id",
+          "type": "string",
+          "required": true,
+          "description": "The tenant exported. An export covers exactly one tenant."
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "required": true,
+          "description": "First business date (`YYYY-MM-DD`, tenant timezone)."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "required": true,
+          "description": "Last business date, included."
+        },
+        {
+          "name": "kinds",
+          "type": "array<string>",
+          "required": true,
+          "description": "`transactions` and/or `balance_snapshots`."
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "required": true,
+          "description": "`API` (this endpoint) or `EOD` (after a passed end-of-day run, when `ledger.export.after-eod` is on)."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": "`pending`, `running`, `done` or `failed`."
+        },
+        {
+          "name": "bucket",
+          "type": "string",
+          "required": true,
+          "description": "The MinIO/S3 bucket the files go to."
+        },
+        {
+          "name": "object_keys",
+          "type": "object",
+          "required": true,
+          "description": "Per kind, the object key of its CSV file (`<prefix>/<tenant>/<export id>/<kind>.csv`). Empty until done."
+        },
+        {
+          "name": "row_counts",
+          "type": "object",
+          "required": true,
+          "description": "Per kind, the data rows written (the header line is not counted). Empty until done."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "Why it failed. Left out otherwise."
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true,
+          "description": "When it was requested (RFC 3339, UTC)."
+        },
+        {
+          "name": "started_at",
+          "type": "string",
+          "required": false,
+          "description": "When it started running. Left out while pending."
+        },
+        {
+          "name": "completed_at",
+          "type": "string",
+          "required": false,
+          "description": "When it finished. Left out until done or failed."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/admin/exports/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "export_id": "exp_7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+            "from": "2026-12-01",
+            "to": "2026-12-10",
+            "kinds": [
+              "transactions",
+              "balance_snapshots"
+            ],
+            "trigger": "API",
+            "status": "done",
+            "bucket": "jblink-exports",
+            "object_keys": {
+              "transactions": "exports/tnt_01a25d90-2b50-7912-8626-b64f083d813e/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7/transactions.csv",
+              "balance_snapshots": "exports/tnt_01a25d90-2b50-7912-8626-b64f083d813e/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7/balance_snapshots.csv"
+            },
+            "row_counts": {
+              "transactions": 1842,
+              "balance_snapshots": 310
+            },
+            "created_at": "2026-12-11T06:00:00.123456Z",
+            "started_at": "2026-12-11T06:00:00.140000Z",
+            "completed_at": "2026-12-11T06:00:01.902000Z"
+          }
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "export exp_7c9e6679-7425-40de-944b-e07fc1f90ae7 not found",
+            "error_detail": {
+              "code": "GEN_NOT_FOUND",
+              "message": "export exp_7c9e6679-7425-40de-944b-e07fc1f90ae7 not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 404,
+        "code": "GEN_NOT_FOUND",
+        "when": "No export has this id."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_MISSING_API_KEY",
+        "when": "No `X-Platform-Key` header was sent."
+      },
+      {
+        "status": 401,
+        "code": "AUTH_INVALID_API_KEY",
+        "when": "The `X-Platform-Key` value is wrong."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+      }
+    ],
+    "related": [
+      "start-export"
+    ]
   }
 ]

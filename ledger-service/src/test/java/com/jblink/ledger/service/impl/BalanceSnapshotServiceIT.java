@@ -50,8 +50,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Daily balance snapshots (03 §12, 02 §2.9) against PostgreSQL: all six fields with the last
- * APPLIED row, at most one per balance per UTC day, the meta-only immutability trigger and RLS (10
- * §4, §6). Ports Jblink {@code database/balance_snapshot_test.go} ({@code TakeBalanceSnapshots}).
+ * APPLIED row, at most one per balance per UTC day, the append-only trigger and RLS (10 §4, §6).
+ * Ports Jblink {@code database/balance_snapshot_test.go} ({@code TakeBalanceSnapshots}).
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
@@ -169,31 +169,27 @@ class BalanceSnapshotServiceIT {
                 .containsExactly(tenant));
   }
 
-  // 02 §2.9: only meta_data may change.
+  // Jledger 17 (D-117.1): a snapshot is append-only; not even meta_data changes, nor can it go.
   @Test
-  void onlyMetaDataOfASnapshotCanChange() throws SQLException {
+  void aSnapshotIsAppendOnly() throws SQLException {
     String b = balance();
     as(() -> snapshots.takeSnapshots(1000));
 
-    superuser(
-        "UPDATE ledger.balance_snapshots SET meta_data = '{\"k\":\"v\"}' WHERE balance_id = ?", b);
-    assertThatThrownBy(() ->
-            superuser(
-                "UPDATE ledger.balance_snapshots SET credit_balance = 1 WHERE balance_id = ?", b))
-        .isInstanceOf(SQLException.class)
-        .hasMessageContaining("immutable");
-    assertThatThrownBy(() ->
-            superuser(
-                "UPDATE ledger.balance_snapshots SET snapshot_time = now() WHERE balance_id"
-                    + " = ?",
-                b))
-        .isInstanceOf(SQLException.class);
+    for (String sql :
+        List.of(
+            "UPDATE ledger.balance_snapshots SET meta_data = '{\"k\":\"v\"}' WHERE balance_id = ?",
+            "UPDATE ledger.balance_snapshots SET credit_balance = 1 WHERE balance_id = ?",
+            "DELETE FROM ledger.balance_snapshots WHERE balance_id = ?")) {
+      assertThatThrownBy(() -> superuser(sql, b))
+          .isInstanceOf(SQLException.class)
+          .hasMessageContaining("append-only");
+    }
     assertThat(
             snapshotRows(
-                "SELECT credit_balance || ',' || (meta_data->>'k') FROM ledger.balance_snapshots"
+                "SELECT credit_balance || ',' || meta_data FROM ledger.balance_snapshots"
                     + " WHERE balance_id = ?",
                 b))
-        .containsExactly("0,v");
+        .containsExactly("0,{}");
   }
 
   // 10 §6: tenant A's run never snapshots tenant B, and B never reads A's snapshots.

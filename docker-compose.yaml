@@ -56,7 +56,7 @@ services:
       retries: 20
 
   minio:
-    # Kept for the Phase 5 bulk export (jledger Q11); the backup API that used it is removed (D-102.1).
+    # The bucket of the CSV exports (jledger 17, POST /admin/exports); console on :9001.
     # MinIO stopped publishing community images on Docker Hub and Quay; Chainguard's build is
     # pinned by digest.
     image: cgr.dev/chainguard/minio:latest@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c
@@ -105,6 +105,13 @@ services:
       JBLINK_REDIS_MIN_IDLE_CONNS: ${JBLINK_REDIS_MIN_IDLE_CONNS:-}
       JBLINK_QUEUE_NUMBER_OF_QUEUES: ${JBLINK_QUEUE_NUMBER_OF_QUEUES:-}
       JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY: ${JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY:-}
+      # Jledger 17: CSV exports (POST /admin/exports, and after each passed EOD when
+      # JBLINK_EXPORT_AFTER_EOD=true) go to the minio service below.
+      JBLINK_EXPORT_ENDPOINT: ${JBLINK_EXPORT_ENDPOINT:-http://minio:9000}
+      JBLINK_EXPORT_BUCKET: ${JBLINK_EXPORT_BUCKET:-jblink-exports}
+      JBLINK_EXPORT_ACCESS_KEY: ${MINIO_ROOT_USER:-ledger}
+      JBLINK_EXPORT_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
+      JBLINK_EXPORT_AFTER_EOD: ${JBLINK_EXPORT_AFTER_EOD:-false}
       # Slack, cloud DSN, built-in SSL and telemetry variables are dropped (D-109.2): set, they are
       # ignored with a start-up WARN.
     ports:
