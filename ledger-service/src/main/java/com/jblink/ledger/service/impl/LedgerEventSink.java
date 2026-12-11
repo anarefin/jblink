@@ -5,7 +5,8 @@ import java.util.Map;
 /**
  * Where the ledger's own events go: {@code transaction.<status>}, {@code
  * bulk_transaction.<status>}, {@code balance.monitor}, {@code <entity>.metadata.updated} and the
- * rest, each named in Blnk's terms ({@link com.jblink.ledger.service.domain.LedgerEventNames}).
+ * rest, each keeping the name the upstream product Blnk gave it ({@link
+ * com.jblink.ledger.service.domain.LedgerEventNames}).
  *
  * <p>Ticket 03 removed webhooks (Q13); ticket 10 made {@link LedgerEventLog} the sink, which
  * appends each event to {@code ledger_events} with the tenant's next {@code seq} (D-110.1). Every

@@ -201,6 +201,7 @@ a bare number is seconds); a malformed value fails start-up naming the variable:
 | `JBLINK_SELF_RECON_CRON` | `ledger.self-recon.cron`: daily self-reconciliation, six-field Spring cron read in each tenant's timezone. Demos: `"0 * * * * *"` (every minute) | `0 30 0 * * *` |
 | `JBLINK_SELF_RECON_ENABLED` | `ledger.self-recon.enabled` (worker instances only; `POST /admin/self-recon/run` works either way) | true |
 | `JBLINK_SELF_RECON_TICK` | `ledger.self-recon.tick`: how often a worker checks whether the cron fired | 15s |
+| `JBLINK_SNAPSHOTS_CRON` | `ledger.snapshots.cron`: per-tenant end of day (EOD snapshots and integrity check, D-117.1), six-field Spring cron read in each tenant's timezone. Demos: `"0 * * * * *"` (every minute) | `0 0 0 * * *` |
 
 Dropped (D-109.2): `JBLINK_SLACK_WEBHOOK_URL`, `JBLINK_CLOUD_DSN`, `JBLINK_SERVER_SSL`,
 `JBLINK_SERVER_SSL_DOMAIN`, `JBLINK_SERVER_SSL_EMAIL`, `JBLINK_CERT_STORAGE_PATH`,

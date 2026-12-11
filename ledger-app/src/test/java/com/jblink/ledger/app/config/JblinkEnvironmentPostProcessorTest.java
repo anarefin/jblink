@@ -348,6 +348,16 @@ class JblinkEnvironmentPostProcessorTest {
         .hasMessageContaining("JBLINK_UPLOAD_URL_TIMEOUT_SEC");
   }
 
+  // Jledger 17 (D-117.1): the end-of-day cron, e.g. every minute for a demo.
+  @Test
+  void mapsTheSnapshotsCron() {
+    StandardEnvironment env = environment(Map.of("JBLINK_SNAPSHOTS_CRON", " 0 * * * * * "));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.snapshots.cron")).isEqualTo("0 * * * * *");
+  }
+
   @Test
   void addsNothingWhenNoJblinkVariablesAreSet() {
     StandardEnvironment env = environment(Map.of());
