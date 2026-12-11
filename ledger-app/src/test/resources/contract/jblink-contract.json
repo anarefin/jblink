@@ -326,6 +326,16 @@
         "200": "object"
       }
     },
+    "POST /balances/{id}/shard": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "request": "#ShardBalanceRequest",
+      "responses": {
+        "200": "#BalanceResponse"
+      }
+    },
     "POST /ledgers": {
       "success": [
         "201"
@@ -1257,6 +1267,12 @@
         "tenant_id",
         "trigger"
       ]
+    },
+    "ShardBalanceRequest": {
+      "properties": {
+        "shard_count": "number"
+      },
+      "required": []
     },
     "StartReconciliationRequest": {
       "properties": {
