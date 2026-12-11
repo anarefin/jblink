@@ -51,6 +51,46 @@ class TenantBootstrapIT {
         .doesNotContain(BOOTSTRAP_SECRET);
   }
 
+  // Jledger 09 (Q1): JBLINK_DEFAULT_TENANT_NAME / _TIMEZONE reach the bootstrapped tenant.
+  @Test
+  void theDefaultTenantTakesItsNameAndTimezoneFromTheEnvironment() {
+    String url = LedgerContainers.createMigratedDatabase("bootstrap_tenant_tz_it");
+    String[] args =
+        args(
+            url,
+            "--ledger.tenancy.bootstrap.master-key=" + BOOTSTRAP_SECRET,
+            "--ledger.tenancy.bootstrap.name=MFS",
+            "--ledger.tenancy.bootstrap.timezone=Asia/Kolkata");
+
+    try (ConfigurableApplicationContext context =
+        SpringApplication.run(LedgerApplication.class, args)) {
+      assertThat(context.getBean(TenantService.class).list(10, 0))
+          .singleElement()
+          .satisfies(
+              t -> {
+                assertThat(t.name()).isEqualTo("MFS");
+                assertThat(t.timezone()).isEqualTo("Asia/Kolkata");
+              });
+    }
+  }
+
+  @Test
+  void anInvalidBootstrapTimezoneFailsStartUp() {
+    String url = LedgerContainers.createMigratedDatabase("bootstrap_tenant_badtz_it");
+
+    Throwable failure =
+        catchThrowable(() ->
+            SpringApplication.run(
+                    LedgerApplication.class,
+                    args(
+                        url,
+                        "--ledger.tenancy.bootstrap.master-key=" + BOOTSTRAP_SECRET,
+                        "--ledger.tenancy.bootstrap.timezone=Mars/Olympus"))
+                .close());
+
+    assertThat(failure).hasStackTraceContaining("ledger.tenancy.bootstrap.timezone");
+  }
+
   @Test
   void createTenantCommandWritesTheMasterKeyToAFileAndServesNothing(
       @TempDir Path dir, CapturedOutput output) throws Exception {

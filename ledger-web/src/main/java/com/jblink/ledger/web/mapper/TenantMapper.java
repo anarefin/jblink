@@ -20,13 +20,15 @@ public final class TenantMapper {
     return new NewTenant(
         request.name().trim(),
         request.masterKey(),
-        request.settings() == null ? Map.of() : request.settings());
+        request.settings() == null ? Map.of() : request.settings(),
+        request.timezone());
   }
 
   public static TenantPatch toModel(UpdateTenantRequest request) {
     return new TenantPatch(
         request.status() == null ? null : TenantStatus.valueOf(request.status()),
-        request.settings());
+        request.settings(),
+        request.timezone());
   }
 
   public static TenantResponse toResponse(Tenant tenant) {
@@ -35,7 +37,8 @@ public final class TenantMapper {
         tenant.name(),
         tenant.status().name(),
         tenant.settings(),
-        tenant.createdAt());
+        tenant.createdAt(),
+        tenant.timezone());
   }
 
   public static CreatedTenantResponse toResponse(CreatedTenant created) {
@@ -45,6 +48,7 @@ public final class TenantMapper {
         tenant.name(),
         tenant.status().name(),
         created.masterKey(),
-        tenant.createdAt());
+        tenant.createdAt(),
+        tenant.timezone());
   }
 }

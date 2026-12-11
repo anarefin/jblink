@@ -170,6 +170,55 @@ class TenantServiceIT {
         ErrorCode.TENANT_NOT_FOUND);
   }
 
+  // Jledger 09 (Q11): every tenant has an IANA timezone, Asia/Dhaka unless set.
+  @Test
+  void aTenantDefaultsToAsiaDhakaAndKeepsAnIanaTimezone() {
+    Tenant plain = tenants.create(NewTenant.named("NoZone", null)).tenant();
+    Tenant zoned =
+        tenants.create(new NewTenant("Zoned", null, Map.of(), "Europe/London")).tenant();
+
+    assertThat(plain.timezone()).isEqualTo("Asia/Dhaka");
+    assertThat(zoned.timezone()).isEqualTo("Europe/London");
+    assertThat(tenants.get(zoned.tenantId()).timezone()).isEqualTo("Europe/London");
+    assertThat(
+            single(
+                "SELECT timezone FROM ledger.tenants WHERE tenant_id = ?", plain.tenantId()))
+        .isEqualTo("Asia/Dhaka");
+  }
+
+  @Test
+  void theTimezoneIsUpdatedAndOtherFieldsStay() {
+    String id =
+        tenants
+            .create(new NewTenant("Move", null, Map.of("x", 1)))
+            .tenant()
+            .tenantId();
+
+    Tenant updated = tenants.update(id, new TenantPatch(null, null, "America/New_York"));
+
+    assertThat(updated.timezone()).isEqualTo("America/New_York");
+    assertThat(updated.settings()).containsEntry("x", 1);
+    assertThat(tenants.update(id, new TenantPatch(TenantStatus.ACTIVE, null)).timezone())
+        .isEqualTo("America/New_York");
+  }
+
+  @Test
+  void aTimezoneThatIsNotAnIanaZoneIdIsRefused() {
+    String id = tenants.create(NewTenant.named("BadZone", null)).tenant().tenantId();
+
+    for (String bad : List.of("Mars/Olympus", "+06:00", "UTC+6", "GMT+6", "asia/dhaka", " ")) {
+      assertCode(
+          () -> tenants.create(new NewTenant("Bad", null, Map.of(), bad)),
+          ValidationException.class,
+          ErrorCode.TENANT_INVALID_TIMEZONE);
+      assertCode(
+          () -> tenants.update(id, new TenantPatch(null, null, bad)),
+          ValidationException.class,
+          ErrorCode.TENANT_INVALID_TIMEZONE);
+    }
+    assertThat(tenants.get(id).timezone()).isEqualTo("Asia/Dhaka");
+  }
+
   @Test
   void bootstrapDoesNothingOnceATenantExists() {
     tenants.create(NewTenant.named("Existing", null));

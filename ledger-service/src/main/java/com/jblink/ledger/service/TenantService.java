@@ -56,5 +56,12 @@ public interface TenantService {
    * Creates the default tenant with {@code masterKeySecret} if no tenant exists yet (09 §1.1). Safe
    * to call from several instances at once.
    */
-  Optional<CreatedTenant> bootstrapDefaultTenant(String name, String masterKeySecret);
+  Optional<CreatedTenant> bootstrapDefaultTenant(
+      String name, String timezone, String masterKeySecret);
+
+  /** {@link #bootstrapDefaultTenant(String, String, String)} in {@code Asia/Dhaka}. */
+  default Optional<CreatedTenant> bootstrapDefaultTenant(String name, String masterKeySecret) {
+    return bootstrapDefaultTenant(
+        name, com.jblink.ledger.service.domain.TenantTimezone.DEFAULT, masterKeySecret);
+  }
 }

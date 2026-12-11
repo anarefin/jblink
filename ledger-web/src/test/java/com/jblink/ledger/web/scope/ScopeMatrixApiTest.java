@@ -88,7 +88,8 @@ class ScopeMatrixApiTest {
                 "scope",
                 com.jblink.ledger.service.model.TenantStatus.ACTIVE,
                 Map.of(),
-                Instant.now()));
+                Instant.now(),
+                "Asia/Dhaka"));
     given(apiKeys.verify(anyString()))
         .willAnswer(inv -> {
           String key = inv.getArgument(0);

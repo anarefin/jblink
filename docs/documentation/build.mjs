@@ -101,6 +101,7 @@ const ERRORS = [
   ['QUEUE_BACKPRESSURE', 503, 'The transaction queue is under pressure; back off and retry with the same reference.'],
   ['TENANT_NOT_FOUND', 404, 'No such tenant (operators only).'],
   ['TENANT_SUSPENDED', 403, 'The tenant is suspended.'],
+  ['TENANT_INVALID_TIMEZONE', 400, 'The tenant `timezone` is not an IANA zone ID such as `Asia/Dhaka` (operators only).'],
 ];
 // check against ErrorCode.java
 if (repo) {

@@ -79,6 +79,51 @@ class TenantAdminAndAuthIT {
     asAdmin().get("/admin/tenants?limit=100").then().statusCode(200).body("tenant_id", hasItem(id));
   }
 
+  // Jledger 09: every tenant response carries an IANA timezone; a bad one is 400.
+  @Test
+  void theTenantTimezoneIsSetValidatedAndAlwaysReturned() {
+    String id =
+        asAdmin()
+            .contentType(ContentType.JSON)
+            .body(Map.of("name", "NoZone"))
+            .post("/admin/tenants")
+            .then()
+            .statusCode(201)
+            .body("timezone", equalTo("Asia/Dhaka"))
+            .extract()
+            .path("tenant_id");
+
+    asAdmin()
+        .contentType(ContentType.JSON)
+        .body(Map.of("timezone", "Europe/London"))
+        .patch("/admin/tenants/" + id)
+        .then()
+        .statusCode(200)
+        .body("timezone", equalTo("Europe/London"));
+    asAdmin().get("/admin/tenants/" + id).then().body("timezone", equalTo("Europe/London"));
+    asAdmin()
+        .get("/admin/tenants?limit=100")
+        .then()
+        .body("find { it.tenant_id == '" + id + "' }.timezone", equalTo("Europe/London"));
+
+    assertError(
+        asAdmin()
+            .contentType(ContentType.JSON)
+            .body(Map.of("name", "BadZone", "timezone", "Mars/Olympus"))
+            .post("/admin/tenants")
+            .then(),
+        400,
+        "TENANT_INVALID_TIMEZONE");
+    assertError(
+        asAdmin()
+            .contentType(ContentType.JSON)
+            .body(Map.of("timezone", "+06:00"))
+            .patch("/admin/tenants/" + id)
+            .then(),
+        400,
+        "TENANT_INVALID_TIMEZONE");
+  }
+
   @Test
   void aNewTenantSeesOnlyItsOwnGeneralLedgerThroughItsMasterKey() {
     String[] a = createTenant();

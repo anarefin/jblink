@@ -3423,7 +3423,7 @@
           "credential": "platform",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
+          "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
           "expect": {
             "status": [
               201
@@ -3432,10 +3432,11 @@
           "captures": [
             "new_tenant_id"
           ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));\npm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);\n{\n  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));\n}",
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));\npm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);\npm.test('timezone stored (jledger 09)', () => pm.expect(pm.response.json().timezone).to.eql('Asia/Kolkata'));\n{\n  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));\n}",
           "checks": [
             "status is 201",
             "master key shown once",
+            "timezone stored (jledger 09)",
             "ACTIVE"
           ]
         },
@@ -3654,6 +3655,27 @@
         {
           "id": "18.12",
           "folder": "18",
+          "name": "NEG 400 TENANT_INVALID_TIMEZONE create tenant with an offset timezone",
+          "title": "create tenant with an offset timezone",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/tenants",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Bad zone {{run}}\",\n  \"timezone\": \"+06:00\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TENANT_INVALID_TIMEZONE"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "18.13",
+          "folder": "18",
           "name": "NEG 400 GEN_VALIDATION_ERROR set unknown tenant status",
           "title": "set unknown tenant status",
           "kind": "unhappy",
@@ -3673,7 +3695,7 @@
           "checks": []
         },
         {
-          "id": "18.13",
+          "id": "18.14",
           "folder": "18",
           "name": "NEG 404 TENANT_NOT_FOUND get unknown tenant",
           "title": "get unknown tenant",
@@ -3692,7 +3714,7 @@
           "checks": []
         },
         {
-          "id": "18.14",
+          "id": "18.15",
           "folder": "18",
           "name": "NEG 404 TENANT_NOT_FOUND patch unknown tenant",
           "title": "patch unknown tenant",
@@ -3713,7 +3735,7 @@
           "checks": []
         },
         {
-          "id": "18.15",
+          "id": "18.16",
           "folder": "18",
           "name": "NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant",
           "title": "rotate key of unknown tenant",

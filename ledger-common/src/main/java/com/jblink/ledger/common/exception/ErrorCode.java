@@ -75,7 +75,9 @@ public enum ErrorCode {
   /** New: platform admin API only. */
   TENANT_NOT_FOUND(404),
   /** New: any call by a suspended tenant. */
-  TENANT_SUSPENDED(403);
+  TENANT_SUSPENDED(403),
+  /** Jledger 09: a tenant {@code timezone} that is not an IANA zone ID (platform admin API). */
+  TENANT_INVALID_TIMEZONE(400);
 
   /**
    * Jblink's pre-catalogue generic codes (06 §2). They are accepted as input only and are never
