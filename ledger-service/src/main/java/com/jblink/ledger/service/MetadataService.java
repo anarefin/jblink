@@ -6,7 +6,7 @@ import java.util.Map;
  * {@code POST /{entity-id}/metadata} (05 §9, ID-4), a port of Jblink {@code UpdateMetadata}. The
  * merge runs in the database, so concurrent updates to one entity keep each other's keys. Each
  * committed update publishes a {@link com.jblink.ledger.service.model.MetadataUpdated} event, the
- * hook for the {@code <entity>.metadata.updated} webhook (ticket 26).
+ * hook for the {@code <entity>.metadata.updated} ledger event (ticket 26).
  */
 public interface MetadataService {
 

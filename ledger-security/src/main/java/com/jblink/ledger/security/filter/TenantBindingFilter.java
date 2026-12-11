@@ -67,7 +67,6 @@ public final class TenantBindingFilter extends OncePerRequestFilter {
 
   static boolean isAdminPath(HttpServletRequest request) {
     String path = request.getRequestURI().substring(request.getContextPath().length());
-    return path.equals("/admin")
-        || path.startsWith("/admin/");
+    return path.equals("/admin") || path.startsWith("/admin/");
   }
 }

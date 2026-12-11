@@ -19,7 +19,7 @@ public interface BulkTransactionService {
    *       items refunded and INFLIGHT items voided), a non-atomic one keeps the earlier items
    *       (BK-5); the result then carries {@link BulkResult#failure()}.
    *   <li>With {@code run_async} the batch runs in the background and its outcome is written as a
-   *       {@code bulk_transaction.*} webhook outbox row (BK-6); the result is {@code processing}.
+   *       {@code bulk_transaction.*} ledger event (BK-6); the result is {@code processing}.
    * </ul>
    *
    * @throws com.jblink.ledger.common.exception.ValidationException {@code TXN_BULK_EMPTY}, {@code

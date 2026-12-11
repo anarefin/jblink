@@ -4,7 +4,7 @@ import type { ErrorDetail } from './types';
  * Jblink uses three error envelopes (see ledger-common/.../exception/ErrorEnvelope.java):
  *   standard  {"error": "...", "error_detail": {code, message, details}}
  *   legacy    {"errors": {...field errors}, "error_detail": {...}}   (ledgers, balances, txns)
- *   bare      {"code", "message", "details", "error_detail"?}          (hooks)
+ *   bare      {"code", "message", "details", "error_detail"?}          (no Jblink route since hooks were removed)
  * This normalises all of them.
  */
 export interface ParsedError {

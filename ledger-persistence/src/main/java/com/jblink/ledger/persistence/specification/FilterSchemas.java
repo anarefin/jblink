@@ -1,9 +1,6 @@
 package com.jblink.ledger.persistence.specification;
 
-/**
- * The registered entity whitelists (05 §13.2). Identities add theirs here with their
- * tickets.
- */
+/** The registered entity whitelists (05 §13.2). Identities add theirs here with their tickets. */
 public final class FilterSchemas {
 
   /** {@code ledger.ledgers}: {@code ledger_id, name, created_at, meta_data}. */

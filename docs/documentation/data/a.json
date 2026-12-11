@@ -6,7 +6,7 @@
     "method": "POST",
     "path": "/ledgers",
     "summary": "Create a ledger to group related balances.",
-    "description": "Creates a named ledger in your tenant. Ledgers are containers that group balances, for example one ledger per product line. Emits the `ledger.created` webhook. Every tenant also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
+    "description": "Creates a named ledger in your tenant. Ledgers are containers that group balances, for example one ledger per product line. Every tenant also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
     "auth": "tenant",
     "scope": "ledgers:write",
     "path_params": [],
@@ -124,8 +124,7 @@
       "get-ledger",
       "create-balance",
       "update-metadata",
-      "core-concepts",
-      "webhooks"
+      "core-concepts"
     ]
   },
   {
@@ -737,7 +736,7 @@
     "method": "POST",
     "path": "/balances",
     "summary": "Create a balance in a ledger to hold value in one currency.",
-    "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision; Set `indicator` only on General Ledger balances to give them an `@alias`. Emits the `balance.created` webhook.",
+    "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision. Set `indicator` only on General Ledger balances to give them an `@alias`.",
     "auth": "tenant",
     "scope": "balances:write",
     "path_params": [],
@@ -2358,7 +2357,7 @@
     "method": "POST",
     "path": "/balance-monitors",
     "summary": "Get notified when a balance crosses a threshold.",
-    "description": "Creates a rule that compares one field of a balance with a threshold after every change to that balance. When it fires, Jblink sends the `balance.monitor` webhook to your tenant's webhook URL with the monitor and the balance that triggered it.",
+    "description": "Creates a rule that compares one field of a balance with a threshold after every change to that balance. When it fires, the monitor records its condition state (`condition_state`). Jblink no longer sends webhooks (jledger ticket 03).",
     "auth": "tenant",
     "scope": "balance-monitors:write",
     "path_params": [],
@@ -2440,7 +2439,7 @@
         "name": "call_back_url",
         "type": "string",
         "required": false,
-        "description": "Stored with the monitor but never returned. Notifications are delivered to your tenant webhook URL."
+        "description": "Stored with the monitor but never returned. Jblink no longer sends webhooks (jledger ticket 03)."
       }
     ],
     "response": {
@@ -2644,7 +2643,6 @@
     "related": [
       "get-monitor",
       "update-monitor",
-      "webhooks",
       "get-balance"
     ]
   },
@@ -3432,7 +3430,7 @@
     "method": "POST",
     "path": "/identities",
     "summary": "Create a person or organization that balances and accounts can belong to.",
-    "description": "Creates an identity. Every field is optional, so you can describe an individual (names, date of birth) or an organization (`organization_name`). Emits the `identity.created` webhook.",
+    "description": "Creates an identity. Every field is optional, so you can describe an individual (names, date of birth) or an organization (`organization_name`).",
     "auth": "tenant",
     "scope": "identities:write",
     "path_params": [],
@@ -5566,7 +5564,6 @@
       "update-ledger",
       "update-identity",
       "get-transaction",
-      "webhooks",
       "ledger-metadata-history"
     ]
   },

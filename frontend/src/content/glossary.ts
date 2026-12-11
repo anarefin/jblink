@@ -277,13 +277,6 @@ export const GLOSSARY: Term[] = [
     example: '{ "balance_id": "bln_…", "condition": { "field": "balance", "operator": ">", "value": 5000, "precision": 100 }, "trigger": "edge" }',
   },
   {
-    id: 'hook',
-    term: 'Hook',
-    short: 'An HTTP callback you register that Jblink calls before or after each transaction.',
-    long: '`type` is `PRE_TRANSACTION` or `POST_TRANSACTION`, with an absolute public `url`, a `timeout` in seconds and a `retry_count`. Hook calls are queued and do not block or veto the transaction. Hook endpoints need the master key or an API key with `hooks:*`. Ids start with `hook_`.',
-    example: '{ "name": "fraud-check", "url": "https://example.com/hooks/pre", "type": "PRE_TRANSACTION", "active": true, "timeout": 10, "retry_count": 3 }',
-  },
-  {
     id: 'reconciliation',
     term: 'Reconciliation',
     short: 'Matching transactions reported by an outside party (e.g. your bank statement) against the ledger\'s transactions.',
@@ -339,7 +332,7 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
+    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {
@@ -369,7 +362,7 @@ export const GLOSSARY: Term[] = [
     id: 'error-envelope',
     term: 'Error envelope',
     short: 'The JSON shape of every error; always branch on `error_detail.code`, never on the message.',
-    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are three shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances); and bare `{code, message, details, error_detail}` (hooks). A 500 `GEN_INTERNAL` always says just "internal server error".',
+    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are two shapes: standard `{"error": "<msg>", error_detail}`; and legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances). A 500 `GEN_INTERNAL` always says just "internal server error".',
     example: '{ "error": "transaction not found", "error_detail": { "code": "TXN_NOT_FOUND", "message": "transaction not found", "details": null } }',
   },
   {

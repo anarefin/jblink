@@ -4,27 +4,21 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
-import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
-import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.model.RejectionOutcome;
 import com.jblink.ledger.service.model.TransactionTask;
-import com.jblink.ledger.service.outbox.OutboxEventType;
-import com.jblink.ledger.service.outbox.OutboxEventsWritten;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The rejection's database transaction (03 §14, 04 §3.4): the REJECTED queue copy and its {@code
- * WEBHOOK transaction.rejected} outbox event commit together or not at all. Balances are not
- * touched. The event's aggregate is the transaction, not the source balance, so an event no
- * dispatcher delivers yet (ticket 26) never holds back the partition's ENQUEUE events (04 §8).
+ * transaction.rejected} event commit together or not at all. Balances are not touched. jledger
+ * ticket 03: the event was a {@code WEBHOOK} outbox row; it goes to the {@link LedgerEventSink}
+ * until ticket 10 writes {@code ledger_events}.
  */
 @Service
 @Transactional
@@ -32,26 +26,15 @@ public class QueuedRejectionWriter {
 
   static final String AGGREGATE_TYPE = "transaction";
 
-  /** The webhook event name (08 §1). */
+  /** The event name (08 §1). */
   public static final String EVENT = "transaction.rejected";
 
   private final TransactionRepository transactions;
-  private final OutboxEventRepository outbox;
-  private final OutboxProperties outboxProperties;
-  private final ApplicationEventPublisher events;
-  private final LedgerEvents ledgerEvents;
+  private final LedgerEventSink sink;
 
-  public QueuedRejectionWriter(
-      TransactionRepository transactions,
-      OutboxEventRepository outbox,
-      OutboxProperties outboxProperties,
-      ApplicationEventPublisher events,
-      LedgerEvents ledgerEvents) {
-    this.ledgerEvents = ledgerEvents;
+  QueuedRejectionWriter(TransactionRepository transactions, LedgerEventSink sink) {
     this.transactions = transactions;
-    this.outbox = outbox;
-    this.outboxProperties = outboxProperties;
-    this.events = events;
+    this.sink = sink;
   }
 
   /**
@@ -92,17 +75,8 @@ public class QueuedRejectionWriter {
     payload.put("event", EVENT);
     payload.put("transaction_id", copy.transactionId());
     payload.put("parent_transaction_id", parent.transactionId());
-    long eventId =
-        outbox.insert(
-            OutboxEventType.WEBHOOK.name(),
-            AGGREGATE_TYPE,
-            copy.transactionId(),
-            EVENT + ":" + copy.transactionId(),
-            payload,
-            outboxProperties.maxAttempts());
-    events.publishEvent(new OutboxEventsWritten(List.of(eventId)));
-    // Ticket 27: Jblink runs post-transaction hooks on a rejection too (transaction_rejection.go).
-    ledgerEvents.postTransactionHooks(List.of(copy));
+    sink.emit(
+        EVENT, AGGREGATE_TYPE, copy.transactionId(), EVENT + ":" + copy.transactionId(), payload);
     return RejectionOutcome.rejected(TransactionRows.toModel(saved, false));
   }
 }

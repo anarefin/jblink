@@ -85,7 +85,7 @@ services:
       # X-Platform-Key for /admin/tenants, and the default tenant's master-key secret.
       LEDGER_SECURITY_PLATFORM_ADMIN_KEY: ${LEDGER_SECURITY_PLATFORM_ADMIN_KEY:-ledger_platform_dev_key}
       JBLINK_SERVER_SECRET_KEY: ${JBLINK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
-      # base64 32-byte AES key sealing webhook secrets at rest (laptop-only default).
+      # base64 32-byte AES key; unused since webhooks were removed (laptop-only default).
       LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY: ${LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY:-bGVkZ2VyLWxhcHRvcC1vbmx5LWRldi1rZXktMzJieXQ=}
       # Bearer token for GET /metrics (07 §7); Prometheus below presents the same value.
       JBLINK_METRICS_BEARER_TOKEN: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}

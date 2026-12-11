@@ -1,7 +1,7 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.service.domain.BalanceSnapshot;
-import com.jblink.ledger.service.domain.WebhookEvents;
+import com.jblink.ledger.service.domain.LedgerEventNames;
 import com.jblink.ledger.service.model.BalanceMonitor;
 import com.jblink.ledger.service.outbox.OutboxEventType;
 import java.util.ArrayList;
@@ -25,9 +25,11 @@ class MonitorEvents {
   static final String MONITOR_AGGREGATE = "balance_monitor";
 
   private final OutboxWrites writes;
+  private final LedgerEventSink sink;
 
-  MonitorEvents(OutboxWrites writes) {
+  MonitorEvents(OutboxWrites writes, LedgerEventSink sink) {
     this.writes = writes;
+    this.sink = sink;
   }
 
   /**
@@ -62,22 +64,22 @@ class MonitorEvents {
   }
 
   /**
-   * {@code balance.monitor} for a monitor that fired on {@code balance}, written in the
-   * evaluation's transaction (the edge CAS commits with it, 08 §3). The body is frozen here: the
-   * monitor (never its {@code call_back_url}) plus the balance snapshot that triggered it. Dedup
-   * {@code balance.monitor:<monitor>:<balance version>}.
+   * {@code balance.monitor} for a monitor that fired on {@code balance}, emitted in the
+   * evaluation's transaction (the edge CAS commits with it, 08 §3): the monitor (never its {@code
+   * call_back_url}) plus the balance snapshot that triggered it. Dedup {@code
+   * balance.monitor:<monitor>:<balance version>}. jledger ticket 03: this was a {@code WEBHOOK}
+   * outbox row; it goes to the {@link LedgerEventSink} for ticket 10.
    */
-  long alert(BalanceMonitor monitor, BalanceSnapshot balance) {
-    Map<String, Object> payload = OutboxWrites.payload(WebhookEvents.BALANCE_MONITOR);
+  void alert(BalanceMonitor monitor, BalanceSnapshot balance) {
+    Map<String, Object> payload = OutboxWrites.payload(LedgerEventNames.BALANCE_MONITOR);
     payload.put("monitor_id", monitor.monitorId());
     payload.put("balance_id", balance.balanceId());
-    payload.put("data", BalanceMonitorJson.webhookData(monitor, balance));
-    return writes.publish(
-        writes.insert(
-            OutboxEventType.WEBHOOK,
-            MONITOR_AGGREGATE,
-            monitor.monitorId(),
-            WebhookEvents.BALANCE_MONITOR + ":" + monitor.monitorId() + ":" + balance.version(),
-            payload));
+    payload.put("data", BalanceMonitorJson.eventData(monitor, balance));
+    sink.emit(
+        LedgerEventNames.BALANCE_MONITOR,
+        MONITOR_AGGREGATE,
+        monitor.monitorId(),
+        LedgerEventNames.BALANCE_MONITOR + ":" + monitor.monitorId() + ":" + balance.version(),
+        payload);
   }
 }

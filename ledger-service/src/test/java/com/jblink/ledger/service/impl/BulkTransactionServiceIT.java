@@ -479,12 +479,12 @@ class BulkTransactionServiceIT {
 
   // TestCreateBulkTransactionsAsync, ...InflightAsync, BK-6: 202-style result, then the event.
   @Test
-  void anAsyncBatchReportsItsOutcomeAsAWebhookEvent() {
+  void anAsyncBatchReportsItsOutcomeAsAnEvent() {
     BulkResult applied = submit(false, false, true, true, pay("10", src, dst));
     assertThat(applied.status()).isEqualTo(BulkResult.PROCESSING);
     await().atMost(Duration.ofSeconds(20)).until(() -> !webhooks(applied.batchId()).isEmpty());
     assertThat(webhooks(applied.batchId())).containsExactly("bulk_transaction.applied");
-    assertThat(payload(applied.batchId())).contains("\"transaction_count\": 1");
+    assertThat(payload(applied.batchId())).contains("transaction_count=1");
 
     BulkResult held = submit(false, true, true, true, pay("10", src, dst));
     await().atMost(Duration.ofSeconds(20)).until(() -> !webhooks(held.batchId()).isEmpty());
@@ -510,7 +510,7 @@ class BulkTransactionServiceIT {
     assertThat(webhooks(ok.batchId())).isEmpty();
     assertThat(process(okIds.get(1)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(webhooks(ok.batchId())).containsExactly("bulk_transaction.applied");
-    assertThat(payload(ok.batchId())).contains("\"transaction_count\": 2");
+    assertThat(payload(ok.batchId())).contains("transaction_count=2");
 
     BulkResult bad = submit(true, false, false, true, pay("10", src, dst), pay("500", src, dst));
     await().atMost(Duration.ofSeconds(20)).until(() -> itemIds(bad.batchId()).size() == 2);
@@ -773,20 +773,21 @@ class BulkTransactionServiceIT {
         parentId);
   }
 
+  /** The batch's {@code bulk_transaction.*} events (jledger ticket 03: no longer outbox rows). */
   private static List<String> webhooks(String batchId) {
-    return query(
-        "SELECT payload->>'event' FROM ledger.outbox_events"
-            + " WHERE event_type = 'WEBHOOK' AND aggregate_type = 'bulk' AND aggregate_id = ?"
-            + " ORDER BY id",
-        batchId);
+    return RecordingLedgerEventSink.of(batchId).stream()
+        .filter(e -> e.aggregateType().equals("bulk"))
+        .map(RecordingLedgerEventSink.Event::event)
+        .toList();
   }
 
   private static String payload(String batchId) {
-    return query(
-            "SELECT payload::text FROM ledger.outbox_events"
-                + " WHERE event_type = 'WEBHOOK' AND aggregate_type = 'bulk' AND aggregate_id = ?",
-            batchId)
-        .getFirst();
+    return RecordingLedgerEventSink.of(batchId).stream()
+        .filter(e -> e.aggregateType().equals("bulk"))
+        .findFirst()
+        .orElseThrow()
+        .payload()
+        .toString();
   }
 
   private static List<String> query(String sql, String arg) {

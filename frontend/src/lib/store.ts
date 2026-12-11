@@ -155,7 +155,6 @@ export const VAR_LABELS: Record<string, string> = {
   monitor_id: 'Balance monitor',
   api_key: 'API key (plaintext)',
   api_key_id: 'API key id',
-  hook_id: 'Hook',
   rule_id: 'Matching rule',
   upload_id: 'Recon upload',
   recon_id: 'Reconciliation (upload)',

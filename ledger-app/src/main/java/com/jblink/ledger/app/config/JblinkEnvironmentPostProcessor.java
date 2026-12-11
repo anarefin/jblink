@@ -87,7 +87,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapBackpressure(environment, mapped);
     mapReconciliationUpload(environment, mapped);
     mapReconciliationRun(environment, mapped);
-    mapWebhook(environment, mapped);
     mapTokenization(environment, mapped);
     mapHashChain(environment, mapped);
     if (mapped.isEmpty()) {
@@ -127,14 +126,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
       if (value != null && !value.isBlank()) {
         mapped.put(e.getValue(), goDurationExact(e.getKey(), value.trim()).toMillis() + "ms");
       }
-    }
-  }
-
-  /** 09 §1.1: the webhook delivery queue's consumers per worker (ticket 26). */
-  private static void mapWebhook(ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String concurrency = environment.getProperty("JBLINK_QUEUE_WEBHOOK_CONCURRENCY");
-    if (concurrency != null && !concurrency.isBlank()) {
-      mapped.put("ledger.queue.webhook-concurrency", concurrency.trim());
     }
   }
 

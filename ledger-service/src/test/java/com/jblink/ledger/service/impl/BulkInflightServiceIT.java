@@ -183,7 +183,7 @@ class BulkInflightServiceIT {
     // IF-5, 09 §2: each success is a single commit: its child, outbox rows and count.
     String child = childIds(full.transactionId()).getFirst();
     assertThat(outbox(child))
-        .containsExactlyInAnyOrder("WEBHOOK:transaction.applied", "MONITOR_EVAL", "MONITOR_EVAL");
+        .containsExactlyInAnyOrder("EVENT:transaction.applied", "MONITOR_EVAL", "MONITOR_EVAL");
     assertThat(count(InflightServiceImpl.COMMIT_METRIC)).isEqualTo(commits + 2);
   }
 
@@ -224,7 +224,7 @@ class BulkInflightServiceIT {
         .containsExactly("APPLIED:4000", "VOID:6000");
     String child = childIds(open.transactionId()).getFirst();
     assertThat(outbox(child))
-        .containsExactlyInAnyOrder("WEBHOOK:transaction.void", "MONITOR_EVAL", "MONITOR_EVAL");
+        .containsExactlyInAnyOrder("EVENT:transaction.void", "MONITOR_EVAL", "MONITOR_EVAL");
     assertThat(count(InflightServiceImpl.VOID_METRIC)).isEqualTo(voids + 2);
     // Five holds of 10000: 4000 + 10000 committed, the rest released.
     assertBalances(-14_000, 0, 14_000, 0);
@@ -618,10 +618,14 @@ class BulkInflightServiceIT {
   }
 
   private static List<String> outbox(String childId) {
-    return query(
-        "SELECT event_type || COALESCE(':' || (payload->>'event'), '') FROM ledger.outbox_events"
-            + " WHERE payload->>'transaction_id' = ?",
-        childId);
+    List<String> rows =
+        new ArrayList<>(
+            query(
+                "SELECT event_type FROM ledger.outbox_events"
+                    + " WHERE payload->>'transaction_id' = ?",
+                childId));
+    RecordingLedgerEventSink.ofTransaction(childId).forEach(e -> rows.add("EVENT:" + e));
+    return rows;
   }
 
   private static List<String> query(String sql, String arg) {

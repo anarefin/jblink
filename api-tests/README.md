@@ -10,7 +10,7 @@ negative cases (400 / 401 / 403 / 404 / 409) too.
 ./gradlew apiTestStack apiTest                 # start docker compose, then run every folder
 ./gradlew apiTest                              # stack already running
 ./gradlew apiTest -PapiFolder=07               # one folder + the folders it depends on
-./gradlew apiTest -PapiFolder=07,15            # several (numbers or name prefixes)
+./gradlew apiTest -PapiFolder=07,16            # several (numbers or name prefixes)
 ./gradlew apiTest -PapiBaseUrl=http://host:5001 -PapiEnv=path/to/env.json -PapiMaxMs=5000
 ./gradlew apiTestCoverage                      # only the endpoint coverage check
 ```
@@ -38,8 +38,8 @@ don't publish reports from a shared environment.
   `max_ms` (default 2000), and a JSON content type when there is a body.
 - **Negative cases are named `NEG <status> [ERROR_CODE] description`**, e.g.
   `NEG 404 LGR_NOT_FOUND get unknown ledger`. The shared script reads the name and asserts the status,
-  the error envelope (`error_detail {code, message, details}`, plus `error`/`errors`, or the bare hook
-  shape on `/hooks`), and the code. A new negative case usually needs no test script of its own.
+  the error envelope (`error_detail {code, message, details}`, plus `error`/`errors`), and the
+  code. A new negative case usually needs no test script of its own.
 - Unknown ids use `{{unknown}}`, a well-formed UUIDv7 behind the right prefix (`ldg_{{unknown}}`).
 - Results that depend on the environment are asserted strictly on both branches: tokenization is
   either 403 `IDT_TOKENIZATION_DISABLED` (compose has no tokenization key) or 200.

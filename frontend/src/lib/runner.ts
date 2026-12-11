@@ -203,7 +203,6 @@ export const SEED_STEPS: { name: string; why: string }[] = [
   { name: 'Refundable payment @World -> Bob', why: 'A payment we can refund later.' },
   { name: 'Create monitor', why: 'Watch Alice — notify when her balance crosses a threshold.' },
   { name: 'Create read-only key', why: 'An API key that can only read ledgers/balances (to test 403s).' },
-  { name: 'Create hook (inactive)', why: 'A webhook definition (inactive, so it never fires).' },
   { name: 'Create matching rule', why: 'A reconciliation rule: match on amount + reference.' },
 ];
 

@@ -19,13 +19,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * A pool of consumers of one Redis stream in one consumer group, on virtual threads (the webhook,
- * hook queues). Each consumer loops: create the group if needed, claim entries
- * idle past the visibility timeout ({@code XAUTOCLAIM}, at most once a second), otherwise read new
- * ones ({@code XREADGROUP}, blocking up to the poll timeout), and hand them to {@link #handle}. A
- * failure is logged by kind, the group is recreated after {@code NOGROUP} (Redis lost the stream),
- * and the consumer pauses 500 ms. Subclasses acknowledge what they handled with {@link
- * #acknowledge}.
+ * A pool of consumers of one Redis stream in one consumer group, on virtual threads. Each consumer
+ * loops: create the group if needed, claim entries idle past the visibility timeout ({@code
+ * XAUTOCLAIM}, at most once a second), otherwise read new ones ({@code XREADGROUP}, blocking up to
+ * the poll timeout), and hand them to {@link #handle}. A failure is logged by kind, the group is
+ * recreated after {@code NOGROUP} (Redis lost the stream), and the consumer pauses 500 ms.
+ * Subclasses acknowledge what they handled with {@link #acknowledge}.
  */
 public abstract class StreamConsumerPool implements SmartLifecycle {
 

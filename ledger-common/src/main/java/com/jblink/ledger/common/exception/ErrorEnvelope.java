@@ -39,13 +39,6 @@ public final class ErrorEnvelope {
     return body;
   }
 
-  /** Hook endpoints: {@code {code, message, details, error_detail}}. */
-  public static Map<String, Object> bare(ErrorCode code, String message, @Nullable Object details) {
-    Map<String, Object> body = detail(code, message, details);
-    body.put(ERROR_DETAIL, detail(code, message, details));
-    return body;
-  }
-
   /** The standard shape for an exception, hiding the message of a {@code GEN_INTERNAL} error. */
   public static Map<String, Object> of(LedgerException e) {
     return standard(e.code(), clientMessage(e), e.details());

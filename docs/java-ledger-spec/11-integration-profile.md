@@ -23,11 +23,11 @@ The trade-off: **sync gives the caller certainty, queued gives the system throug
 | Cash-out at an agent | Sync hold, then commit when the agent confirms | Funds must be reserved before cash is handed over |
 | Merchant payment, bill pay | Sync for the customer debit; see §4 if the merchant wallet is hot | The user needs an answer; a busy merchant is a hot destination |
 | Fee, commission, VAT, cashback | Queued, or into sharded GLs (§4) | GLs are hot; nobody waits on these legs |
-| Salary, bulk disbursement, government transfers | `POST /transactions/bulk` with `run_async: true`, then webhooks | High volume, a hot source pool, nobody waits per item |
+| Salary, bulk disbursement, government transfers | `POST /transactions/bulk` with `run_async: true`, then poll the batch | High volume, a hot source pool, nobody waits per item |
 | Add money from a bank or card | Queued, triggered by the rail's confirmation | The result already arrives asynchronously from the external rail |
 | Payout to a bank or another wallet provider | Sync hold → external call → commit or void | Funds must stay reserved until the external rail answers |
 | Settlement, sweeps, end-of-day GL postings | Queued or bulk | Back-office work |
-| Partner and merchant APIs | Queued, with webhooks to the partner | The usual way mobile-money platforms expose payments to third parties |
+| Partner and merchant APIs | Queued, with the partner polling status | The usual way mobile-money platforms expose payments to third parties |
 
 ## 3. Hold then commit
 For flows that depend on something outside the ledger (an agent, a bank, a biller):
@@ -66,16 +66,15 @@ The same reasoning applies to large merchant collection wallets and distributor 
 ## 6. Final status of a queued transaction
 The 201 response returns the QUEUED **parent**. The worker writes the outcome on a **queue copy** with reference `<ref>_q` and `parent_transaction` = the parent's ID (03 §1). The parent stays QUEUED. Do not poll it.
 
-1. **Webhooks (primary).** Handle `transaction.applied`, `transaction.inflight`, `transaction.rejected` and `transaction.void`. Verify the signature (07 §9). Delivery is at least once, so deduplicate on `data.transaction_id` + `event` (08 §1). Match the event to your business record with `data.reference` (strip `_q`) or `data.meta_data`. A rejection gives its reason in `data.meta_data.jblink_rejection_reason`.
-2. **Polling (fallback).** `GET /transactions/reference/{ref}_q`, or `POST /transactions/filter` on `parent_transaction`. A 404 means the transaction is not processed yet. Back off exponentially (for example 200 ms, then doubling up to 5 s) and stop at a timeout you define.
-3. **Never** report QUEUED rows as money moved (03 §1 reporting rule).
+1. **Polling.** Jblink sends no webhooks (removed by jledger ticket 03, D-103.1). Call `GET /transactions/reference/{ref}_q`, or `POST /transactions/filter` on `parent_transaction`. A 404 means the transaction is not processed yet. Back off exponentially (for example 200 ms, then doubling up to 5 s) and stop at a timeout you define. Match the result to your business record with `reference` (strip `_q`) or `meta_data`. A rejection gives its reason in `meta_data.jblink_rejection_reason`.
+2. **Never** report QUEUED rows as money moved (03 §1 reporting rule).
 
 ## 7. Reconciliation job
 Run a scheduled job on the caller side:
 - Find business records whose ledger transaction has been QUEUED longer than the expected lag (09 §3), or INFLIGHT past the external SLA.
 - QUEUED: look up `<ref>_q`. If it is still missing, ask the ledger to re-drive it (`POST /transactions/recover?threshold=…`, 04 §6) and alert.
 - INFLIGHT: check with the external party, then commit or void.
-- Compare webhook-derived state with ledger state each day.
+- Compare your recorded state with ledger state each day.
 
 ## 8. Anti-patterns
 - Sync posting into one unsharded fee, VAT or merchant balance at high volume.

@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 public record RejectionOutcome(Kind kind, @Nullable Transaction rejected) {
 
   public enum Kind {
-    /** The REJECTED copy and its webhook event were committed. */
+    /** The REJECTED copy and its ledger event were committed. */
     REJECTED,
     /** A terminal child or the copy's reference already existed (CG-2): nothing written. */
     ALREADY_PROCESSED,

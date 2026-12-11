@@ -128,17 +128,5 @@
       "error": "ledger not found",
       "error_detail": {"code": "LGR_NOT_FOUND", "message": "ledger not found", "details": null}
     }
-  },
-  {
-    "name": "hook-error",
-    "source": "Jblink api/hooks_test.go TestRegisterHook (invalid); 06 §1 bare form",
-    "operation": "POST /hooks",
-    "status": "default",
-    "body": {
-      "code": "HOOK_INVALID",
-      "message": "invalid hook data",
-      "details": null,
-      "error_detail": {"code": "HOOK_INVALID", "message": "invalid hook data", "details": null}
-    }
   }
 ]
