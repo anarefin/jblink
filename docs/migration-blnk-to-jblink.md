@@ -49,3 +49,5 @@ Jblink keeps these differences from Blnk (jledger spec Q2). Update a client that
 | D-n | Area | Blnk | Jblink |
 |---|---|---|---|
 | D-23 | Unset dates (jledger Q17) | Sent as Go's zero time `0001-01-01T00:00:00Z` | Left out of every response. A set date is unchanged (RFC 3339, UTC, `Z`). Check whether the field is present, not whether it equals the zero time |
+| D-24 | Corrections (jledger Q4) | Refund only; rows can be deleted by the database role | Money rows are append-only in PostgreSQL. Correct a transaction with `POST /transactions/{id}/reverse` (linked reversal, once; 409 `TXN_ALREADY_REVERSED`). Refunds still work, but a transaction is corrected once, by either |
+| D-25 | Metadata history (jledger Q4) | `meta_data` overwritten in place | Every change is kept; read it with `GET /{ledgers\|balances\|transactions}/{id}/metadata/history` |

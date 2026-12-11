@@ -1,6 +1,7 @@
 package com.jblink.ledger.security.filter;
 
 import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.tenant.ActorContext;
 import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.security.config.ErrorEnvelopeWriter;
 import com.jblink.ledger.security.context.LedgerAuthentication;
@@ -59,10 +60,13 @@ public final class TenantBindingFilter extends OncePerRequestFilter {
     try {
       TenantContext.callAs(
           tenant.get(),
-          () -> {
-            chain.doFilter(request, response);
-            return null;
-          });
+          () ->
+              ActorContext.callAs(
+                  caller.getName(),
+                  () -> {
+                    chain.doFilter(request, response);
+                    return null;
+                  }));
     } catch (IOException | ServletException | RuntimeException | Error e) {
       throw e;
     } catch (Throwable e) {

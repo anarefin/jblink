@@ -393,6 +393,30 @@
     "hasBody": false
   },
   {
+    "method": "GET",
+    "path": "/balances/{id}/metadata/history",
+    "summary": "",
+    "tag": "metadata-history-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
     "method": "POST",
     "path": "/balances/filter",
     "summary": "",
@@ -692,6 +716,30 @@
     "hasBody": true
   },
   {
+    "method": "GET",
+    "path": "/ledgers/{id}/metadata/history",
+    "summary": "",
+    "tag": "metadata-history-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
     "method": "POST",
     "path": "/ledgers/filter",
     "summary": "",
@@ -879,6 +927,44 @@
     "path": "/transactions/{id}/lineage",
     "summary": "",
     "tag": "lineage-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/transactions/{id}/metadata/history",
+    "summary": "",
+    "tag": "metadata-history-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/{id}/reverse",
+    "summary": "",
+    "tag": "reversal-controller",
     "params": [
       {
         "name": "id",

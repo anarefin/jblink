@@ -30,6 +30,7 @@ class ErrorCodeTest {
     "TXN_DUPLICATE_REFERENCE, 409",
     "TXN_IDEMPOTENCY_MISMATCH, 409",
     "TXN_ALREADY_REFUNDED, 409",
+    "TXN_ALREADY_REVERSED, 409",
     "BAL_HISTORY_NOT_FOUND, 404",
     "LGR_DUPLICATE, 409",
     "ACC_GENERATION_FAILED, 500",
@@ -53,8 +54,8 @@ class ErrorCodeTest {
   @Test
   void theFullCatalogueIsDefined() {
     // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
-    // TENANT_SUSPENDED.
-    assertThat(ErrorCode.values()).hasSize(82);
+    // TENANT_SUSPENDED, plus jledger 06's TXN_ALREADY_REVERSED.
+    assertThat(ErrorCode.values()).hasSize(83);
   }
 
   @ParameterizedTest

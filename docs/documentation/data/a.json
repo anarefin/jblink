@@ -7871,7 +7871,470 @@
       "update-ledger",
       "update-identity",
       "get-transaction",
-      "webhooks"
+      "webhooks",
+      "ledger-metadata-history"
+    ]
+  },
+  {
+    "group": "Metadata",
+    "slug": "ledger-metadata-history",
+    "title": "List ledger metadata history",
+    "method": "GET",
+    "path": "/ledgers/{id}/metadata/history",
+    "summary": "Every change to a ledger's `meta_data`, oldest first.",
+    "description": "Each change of the ledger's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
+    "auth": "tenant",
+    "scope": "ledgers:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the ledger."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Entries per page, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Entries to skip."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of history entries, oldest first; `[]` when the metadata never changed.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true,
+          "description": "Entry ID; entries are listed in this order."
+        },
+        {
+          "name": "entity_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ledger",
+            "balance",
+            "transaction"
+          ],
+          "description": "Kind of record."
+        },
+        {
+          "name": "entity_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the record."
+        },
+        {
+          "name": "changed_by",
+          "type": "string",
+          "required": true,
+          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+        },
+        {
+          "name": "changed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the change was made."
+        },
+        {
+          "name": "old_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` before the change."
+        },
+        {
+          "name": "new_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` after the change."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/ledgers/ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203/metadata/history",
+        "query": "?limit=20&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 41,
+              "entity_type": "ledger",
+              "entity_id": "ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203",
+              "changed_by": "master_key",
+              "changed_at": "2026-12-11T06:10:02.114208Z",
+              "old_value": {
+                "owner": "alice"
+              },
+              "new_value": {
+                "owner": "alice",
+                "tier": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "ledger ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203 not found",
+            "error_detail": {
+              "code": "LGR_NOT_FOUND",
+              "message": "ledger ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203 not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is not 1 to 100, or `offset` is negative or not a number."
+      },
+      {
+        "status": 404,
+        "code": "LGR_NOT_FOUND",
+        "when": "No ledger with this ID exists for your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The API key lacks `ledgers:read`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "History is kept for ledgers, balances and transactions. Setting a key to the value it already has records nothing."
+      }
+    ],
+    "related": [
+      "update-metadata"
+    ]
+  },
+  {
+    "group": "Metadata",
+    "slug": "balance-metadata-history",
+    "title": "List balance metadata history",
+    "method": "GET",
+    "path": "/balances/{id}/metadata/history",
+    "summary": "Every change to a balance's `meta_data`, oldest first.",
+    "description": "Each change of the balance's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
+    "auth": "tenant",
+    "scope": "balances:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the balance."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Entries per page, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Entries to skip."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of history entries, oldest first; `[]` when the metadata never changed.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true,
+          "description": "Entry ID; entries are listed in this order."
+        },
+        {
+          "name": "entity_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ledger",
+            "balance",
+            "transaction"
+          ],
+          "description": "Kind of record."
+        },
+        {
+          "name": "entity_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the record."
+        },
+        {
+          "name": "changed_by",
+          "type": "string",
+          "required": true,
+          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+        },
+        {
+          "name": "changed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the change was made."
+        },
+        {
+          "name": "old_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` before the change."
+        },
+        {
+          "name": "new_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` after the change."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/balances/bln_01a25d8e-3496-72ec-8608-451a3a49772d/metadata/history",
+        "query": "?limit=20&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 41,
+              "entity_type": "balance",
+              "entity_id": "bln_01a25d8e-3496-72ec-8608-451a3a49772d",
+              "changed_by": "master_key",
+              "changed_at": "2026-12-11T06:10:02.114208Z",
+              "old_value": {
+                "owner": "alice"
+              },
+              "new_value": {
+                "owner": "alice",
+                "tier": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "balance bln_01a25d8e-3496-72ec-8608-451a3a49772d not found",
+            "error_detail": {
+              "code": "BAL_NOT_FOUND",
+              "message": "balance bln_01a25d8e-3496-72ec-8608-451a3a49772d not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is not 1 to 100, or `offset` is negative or not a number."
+      },
+      {
+        "status": 404,
+        "code": "BAL_NOT_FOUND",
+        "when": "No balance with this ID exists for your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The API key lacks `balances:read`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "History is kept for ledgers, balances and transactions. Setting a key to the value it already has records nothing."
+      }
+    ],
+    "related": [
+      "update-metadata"
+    ]
+  },
+  {
+    "group": "Metadata",
+    "slug": "transaction-metadata-history",
+    "title": "List transaction metadata history",
+    "method": "GET",
+    "path": "/transactions/{id}/metadata/history",
+    "summary": "Every change to a transaction's `meta_data`, oldest first.",
+    "description": "Each change of the transaction's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
+    "auth": "tenant",
+    "scope": "transactions:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the transaction."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Entries per page, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Entries to skip."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of history entries, oldest first; `[]` when the metadata never changed.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true,
+          "description": "Entry ID; entries are listed in this order."
+        },
+        {
+          "name": "entity_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ledger",
+            "balance",
+            "transaction"
+          ],
+          "description": "Kind of record."
+        },
+        {
+          "name": "entity_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the record."
+        },
+        {
+          "name": "changed_by",
+          "type": "string",
+          "required": true,
+          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+        },
+        {
+          "name": "changed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the change was made."
+        },
+        {
+          "name": "old_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` before the change."
+        },
+        {
+          "name": "new_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` after the change."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/transactions/txn_01a25d8e-77be-79ba-905e-75a99bfe0418/metadata/history",
+        "query": "?limit=20&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 41,
+              "entity_type": "transaction",
+              "entity_id": "txn_01a25d8e-77be-79ba-905e-75a99bfe0418",
+              "changed_by": "master_key",
+              "changed_at": "2026-12-11T06:10:02.114208Z",
+              "old_value": {
+                "owner": "alice"
+              },
+              "new_value": {
+                "owner": "alice",
+                "tier": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "transaction txn_01a25d8e-77be-79ba-905e-75a99bfe0418 not found",
+            "error_detail": {
+              "code": "TXN_NOT_FOUND",
+              "message": "transaction txn_01a25d8e-77be-79ba-905e-75a99bfe0418 not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is not 1 to 100, or `offset` is negative or not a number."
+      },
+      {
+        "status": 404,
+        "code": "TXN_NOT_FOUND",
+        "when": "No transaction with this ID exists for your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The API key lacks `transactions:read`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "History is kept for ledgers, balances and transactions. Setting a key to the value it already has records nothing."
+      }
+    ],
+    "related": [
+      "update-metadata"
     ]
   }
 ]

@@ -78,6 +78,7 @@ const ERRORS = [
   ['TXN_ALREADY_COMMITTED', 409, 'The hold is already fully committed.'],
   ['TXN_ALREADY_VOIDED', 409, 'The hold is already voided.'],
   ['TXN_ALREADY_REFUNDED', 409, 'The transaction was already refunded.'],
+  ['TXN_ALREADY_REVERSED', 409, 'The transaction was already corrected, by a reversal or a refund.'],
   ['BAL_NOT_FOUND', 404, 'No such balance.'],
   ['BAL_HISTORY_NOT_FOUND', 404, 'No balance history at the requested time.'],
   ['BAL_MONITOR_NOT_FOUND', 404, 'No such balance monitor.'],

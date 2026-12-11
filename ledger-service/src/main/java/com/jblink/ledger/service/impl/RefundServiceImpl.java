@@ -178,7 +178,10 @@ public class RefundServiceImpl implements RefundService {
     return queuedWriter.persistBehind(parent, task, partitionBalanceId);
   }
 
-  private static PreparedTransaction childOf(PreparedTransaction t, String parentTransaction) {
+  /**
+   * {@code t} as a child of {@code parentTransaction}; also used by {@link ReversalServiceImpl}.
+   */
+  static PreparedTransaction childOf(PreparedTransaction t, String parentTransaction) {
     return new PreparedTransaction(
         t.transactionId(),
         parentTransaction,

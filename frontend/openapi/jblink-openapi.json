@@ -3496,6 +3496,223 @@
      }
     }
    }
+  },
+  "/transactions/{id}/reverse": {
+   "post": {
+    "tags": [
+     "reversal-controller"
+    ],
+    "operationId": "reverseTransaction",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "The reversal",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/{id}/metadata/history": {
+   "get": {
+    "tags": [
+     "metadata-history-controller"
+    ],
+    "operationId": "transactionMetadataHistory",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MetadataChangeResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ledgers/{id}/metadata/history": {
+   "get": {
+    "tags": [
+     "metadata-history-controller"
+    ],
+    "operationId": "ledgerMetadataHistory",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MetadataChangeResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/{id}/metadata/history": {
+   "get": {
+    "tags": [
+     "metadata-history-controller"
+    ],
+    "operationId": "balanceMetadataHistory",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MetadataChangeResponse"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -5555,6 +5772,42 @@
      "details",
      "error_detail",
      "message"
+    ]
+   },
+   "MetadataChangeResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "entity_type": {
+      "type": "string"
+     },
+     "entity_id": {
+      "type": "string"
+     },
+     "changed_by": {
+      "type": "string"
+     },
+     "changed_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "old_value": {
+      "type": "object"
+     },
+     "new_value": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "changed_at",
+     "changed_by",
+     "entity_id",
+     "entity_type",
+     "id",
+     "new_value",
+     "old_value"
     ]
    }
   },

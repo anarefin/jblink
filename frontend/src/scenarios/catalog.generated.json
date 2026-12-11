@@ -2476,6 +2476,117 @@
           },
           "captures": [],
           "checks": []
+        },
+        {
+          "id": "08.08",
+          "folder": "08",
+          "name": "Reversible payment @World -> Bob",
+          "title": "Reversible payment @World -> Bob",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"seed-reversible-{{run}}\",\n  \"description\": \"Posted by mistake\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_reversible"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('txn_reversible', pm.response.json().transaction_id);",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "08.09",
+          "folder": "08",
+          "name": "Reverse it (linked reversal)",
+          "title": "Reverse it (linked reversal)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/{{txn_reversible}}/reverse",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_reversal"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.collectionVariables.set('txn_reversal', b.transaction_id);\npm.test('APPLIED, linked to the original', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('txn_reversible')); pm.expect(b.meta_data.reversal_of).to.eql(pm.collectionVariables.get('txn_reversible')); pm.expect(b.reference).to.eql(pm.collectionVariables.get('txn_reversible') + '_reversal'); });\npm.test('opposite legs, same amount', () => { pm.expect(b.source).to.eql(pm.collectionVariables.get('bal_bob')); pm.expect(b.precise_amount).to.eql(1250); pm.expect(b.currency).to.eql('USD'); });",
+          "checks": [
+            "status is 201",
+            "APPLIED, linked to the original",
+            "opposite legs, same amount"
+          ]
+        },
+        {
+          "id": "08.10",
+          "folder": "08",
+          "name": "NEG 409 TXN_ALREADY_REVERSED reverse again is refused",
+          "title": "reverse again is refused",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/{{txn_reversible}}/reverse",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "expect": {
+            "status": [
+              409
+            ],
+            "code": "TXN_ALREADY_REVERSED"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "08.11",
+          "folder": "08",
+          "name": "NEG 400 TXN_INVALID_STATUS_ACTION reversing a reversal is refused",
+          "title": "reversing a reversal is refused",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/{{txn_reversal}}/reverse",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_INVALID_STATUS_ACTION"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "08.12",
+          "folder": "08",
+          "name": "NEG 404 TXN_NOT_FOUND reverse unknown transaction",
+          "title": "reverse unknown transaction",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/txn_{{unknown}}/reverse",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TXN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
         }
       ]
     },
@@ -3406,6 +3517,110 @@
               400
             ],
             "code": "GEN_MALFORMED_REQUEST"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "13.08",
+          "folder": "13",
+          "name": "Metadata history of balance",
+          "title": "Metadata history of balance",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{bal_alice}}/metadata/history?limit=20&offset=0",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst h = pm.response.json();\npm.test('oldest first, the merge is recorded', () => { pm.expect(h).to.be.an('array').that.is.not.empty; const last = h[h.length - 1]; pm.expect(last.entity_type).to.eql('balance'); pm.expect(last.new_value).to.include({ tier: 'gold' }); pm.expect(last.changed_by).to.be.a('string'); pm.expect(last).to.have.property('old_value'); });",
+          "checks": [
+            "status is 200",
+            "oldest first, the merge is recorded"
+          ]
+        },
+        {
+          "id": "13.09",
+          "folder": "13",
+          "name": "Metadata history of transaction",
+          "title": "Metadata history of transaction",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/transactions/{{txn_fund}}/metadata/history",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('the merge is recorded', () => pm.expect(pm.response.json().some((e) => e.new_value && e.new_value.note === 'seeded')).to.be.true);",
+          "checks": [
+            "status is 200",
+            "the merge is recorded"
+          ]
+        },
+        {
+          "id": "13.10",
+          "folder": "13",
+          "name": "Metadata history of ledger",
+          "title": "Metadata history of ledger",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/ledgers/{{ledger_id}}/metadata/history",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('entries are ledger changes', () => pm.response.json().forEach((e) => pm.expect(e.entity_type).to.eql('ledger')));",
+          "checks": [
+            "status is 200",
+            "entries are ledger changes"
+          ]
+        },
+        {
+          "id": "13.11",
+          "folder": "13",
+          "name": "NEG 404 BAL_NOT_FOUND metadata history of unknown balance",
+          "title": "metadata history of unknown balance",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/balances/bln_{{unknown}}/metadata/history",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "BAL_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "13.12",
+          "folder": "13",
+          "name": "NEG 400 GEN_VALIDATION_ERROR metadata history limit over 100",
+          "title": "metadata history limit over 100",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/ledgers/{{ledger_id}}/metadata/history?limit=101",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
           },
           "captures": [],
           "checks": []

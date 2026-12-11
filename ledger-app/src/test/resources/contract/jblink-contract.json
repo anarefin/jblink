@@ -200,6 +200,15 @@
         "200": "#BalanceLineageResponse"
       }
     },
+    "GET /balances/{id}/metadata/history": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#MetadataChangeResponse>"
+      }
+    },
     "GET /health": {
       "success": [
         "200"
@@ -280,6 +289,15 @@
         "200": "#LedgerResponse"
       }
     },
+    "GET /ledgers/{id}/metadata/history": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#MetadataChangeResponse>"
+      }
+    },
     "GET /mocked-account": {
       "success": [
         "200"
@@ -341,6 +359,15 @@
       "auth": true,
       "responses": {
         "200": "#TransactionLineageResponse"
+      }
+    },
+    "GET /transactions/{id}/metadata/history": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "array<#MetadataChangeResponse>"
       }
     },
     "PATCH /admin/tenants/{id}": {
@@ -668,6 +695,15 @@
       "auth": true,
       "responses": {
         "200": "#RecoverResponse"
+      }
+    },
+    "POST /transactions/{id}/reverse": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "responses": {
+        "201": "#TransactionResponse"
       }
     },
     "POST /{entityId}/metadata": {
@@ -1444,6 +1480,26 @@
         "name",
         "rule_id",
         "updated_at"
+      ]
+    },
+    "MetadataChangeResponse": {
+      "properties": {
+        "changed_at": "string:date-time",
+        "changed_by": "string",
+        "entity_id": "string",
+        "entity_type": "string",
+        "id": "integer:int64",
+        "new_value": "object",
+        "old_value": "object"
+      },
+      "required": [
+        "changed_at",
+        "changed_by",
+        "entity_id",
+        "entity_type",
+        "id",
+        "new_value",
+        "old_value"
       ]
     },
     "Provider": {

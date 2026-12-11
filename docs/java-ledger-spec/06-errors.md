@@ -85,6 +85,7 @@ Port of `internal/apierror/codes.go:140-240`.
 | TXN_ALREADY_COMMITTED | 409 | |
 | TXN_ALREADY_VOIDED | 409 | |
 | TXN_ALREADY_REFUNDED | 409 | |
+| TXN_ALREADY_REVERSED | 409 | **New (D-24).** The transaction already has its reversal or its refund |
 | BAL_NOT_FOUND | 404 | |
 | BAL_HISTORY_NOT_FOUND | 404 | |
 | BAL_MONITOR_NOT_FOUND | 404 | |

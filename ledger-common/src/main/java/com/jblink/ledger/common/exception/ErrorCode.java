@@ -50,6 +50,8 @@ public enum ErrorCode {
   TXN_ALREADY_COMMITTED(409),
   TXN_ALREADY_VOIDED(409),
   TXN_ALREADY_REFUNDED(409),
+  /** New (jledger 06, D-24): the transaction already has its reversal (or its refund). */
+  TXN_ALREADY_REVERSED(409),
   BAL_NOT_FOUND(404),
   BAL_HISTORY_NOT_FOUND(404),
   BAL_MONITOR_NOT_FOUND(404),
