@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.metrics;
 
+import com.jblink.ledger.service.domain.TenantBalanceKey;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -22,7 +23,7 @@ public class ShardSkewMetrics {
   public static final String SKEW = "ledger.balance.shard.skew";
 
   private final MeterRegistry registry;
-  private final Map<String, AtomicReference<Double>> skews = new ConcurrentHashMap<>();
+  private final Map<TenantBalanceKey, AtomicReference<Double>> skews = new ConcurrentHashMap<>();
 
   public ShardSkewMetrics(ObjectProvider<MeterRegistry> registry) {
     this.registry = registry.getIfAvailable(() -> Metrics.globalRegistry);
@@ -32,7 +33,7 @@ public class ShardSkewMetrics {
   public void record(String tenantId, String balanceId, BigDecimal skew) {
     skews
         .computeIfAbsent(
-            tenantId + "\n" + balanceId,
+            new TenantBalanceKey(tenantId, balanceId),
             k -> {
               AtomicReference<Double> holder = new AtomicReference<>(0.0);
               Gauge.builder(LedgerMetrics.checked(SKEW), holder, AtomicReference::get)

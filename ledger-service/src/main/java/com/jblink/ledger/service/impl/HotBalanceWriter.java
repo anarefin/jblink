@@ -8,7 +8,6 @@ import com.jblink.ledger.persistence.repository.BalanceShardRepository;
 import com.jblink.ledger.persistence.repository.BalanceShardRepository.ShardRow;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.ShardAllocation;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -86,15 +85,7 @@ public class HotBalanceWriter {
       return;
     }
     List<ShardRow> locked = shards.lockAll(id);
-    List<BalanceAmounts> current = new ArrayList<>(locked.size());
-    for (ShardRow s : locked) {
-      current.add(
-          new BalanceAmounts(
-              s.creditBalance(),
-              s.debitBalance(),
-              s.inflightCreditBalance(),
-              s.inflightDebitBalance()));
-    }
+    List<BalanceAmounts> current = locked.stream().map(HotShards::amounts).toList();
     Map<Integer, BalanceAmounts> changed;
     try {
       changed = ShardAllocation.allocate(current, h, delta);
@@ -109,7 +100,7 @@ public class HotBalanceWriter {
     // every balance amount write is (D-107).
     for (Map.Entry<Integer, BalanceAmounts> e : changed.entrySet()) {
       BalanceAmounts a = e.getValue();
-      int rows =
+      HotShards.requireWritten(
           shards.write(
               id,
               e.getKey(),
@@ -117,14 +108,8 @@ public class HotBalanceWriter {
               a.creditBalance(),
               a.debitBalance(),
               a.inflightCreditBalance(),
-              a.inflightDebitBalance());
-      if (rows == 0) {
-        throw new ConflictException(
-            ErrorCode.GEN_CONFLICT,
-            "Optimistic locking failure: a shard of balance with ID '%s' was updated by another"
-                    .formatted(id)
-                + " transaction");
-      }
+              a.inflightDebitBalance()),
+          id);
     }
   }
 
