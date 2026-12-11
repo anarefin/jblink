@@ -126,12 +126,13 @@ class FinalGuardSchemaIT {
   void anInflightDebitCountsAgainstTheFloor() throws SQLException {
     String id = balance();
     try (Connection c = app()) {
-      assertThatThrownBy(() ->
-              update(
-                  c,
-                  id,
-                  "inflight_debit_balance = inflight_debit_balance + 1,"
-                      + " inflight_balance = inflight_balance - 1"))
+      assertThatThrownBy(
+              () ->
+                  update(
+                      c,
+                      id,
+                      "inflight_debit_balance = inflight_debit_balance + 1,"
+                          + " inflight_balance = inflight_balance - 1"))
           .hasMessageContaining("bal_available_floor");
     }
   }
@@ -143,11 +144,12 @@ class FinalGuardSchemaIT {
     Map<String, BigInteger> floors = new HashMap<>();
     floors.put(id, BigInteger.valueOf(-30));
     int rows =
-        inTenant(() -> {
-          balanceWrites.declareFloors(floors);
-          return balanceWrites.updateAmounts(
-              id, b.getVersion(), BigInteger.ZERO, n(30), BigInteger.ZERO, BigInteger.ZERO, null);
-        });
+        inTenant(
+            () -> {
+              balanceWrites.declareFloors(floors);
+              return balanceWrites.updateAmounts(
+                  id, b.getVersion(), BigInteger.ZERO, n(30), BigInteger.ZERO, BigInteger.ZERO, null);
+            });
     assertThat(rows).isEqualTo(1);
     assertThat(available(id)).isEqualTo(-30);
   }
@@ -201,7 +203,10 @@ class FinalGuardSchemaIT {
   }
 
   private static void debit(Connection c, String id, long amount) throws SQLException {
-    update(c, id, "debit_balance = debit_balance + " + amount + ", balance = balance - " + amount);
+    update(
+        c,
+        id,
+        "debit_balance = debit_balance + " + amount + ", balance = balance - " + amount);
   }
 
   private static void update(Connection c, String id, String set) throws SQLException {
@@ -246,8 +251,8 @@ class FinalGuardSchemaIT {
   }
 
   private String balance() {
-    return inTenant(() ->
-            balances.saveAndFlush(new BalanceEntity("bln_" + UUID.randomUUID(), ledger, "USD")))
+    return inTenant(
+            () -> balances.saveAndFlush(new BalanceEntity("bln_" + UUID.randomUUID(), ledger, "USD")))
         .getBalanceId();
   }
 

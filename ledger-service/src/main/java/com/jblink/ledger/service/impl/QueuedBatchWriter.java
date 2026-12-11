@@ -461,8 +461,7 @@ public class QueuedBatchWriter {
           t.overdraftLimit(),
           t.precision());
       amounts.put(t.source(), from.debit(t.preciseAmount(), t.inflight()));
-      lowerFloor(
-          t.source(), FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision()));
+      lowerFloor(t.source(), FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision()));
       amounts.put(
           t.destination(),
           Objects.requireNonNull(amounts.get(t.destination()))
