@@ -113,7 +113,7 @@ class TransactionEvents {
       case "transaction" -> TRANSACTION_AGGREGATE;
       case "balance" -> BALANCE_AGGREGATE;
       case "ledger" -> LEDGER_AGGREGATE;
-      default -> entity; // identity -> IdentityEvents.IDENTITY_AGGREGATE
+      default -> entity;
     };
   }
 }

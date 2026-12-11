@@ -14,7 +14,6 @@ import org.jspecify.annotations.Nullable;
 public record NewBalance(
     String ledgerId,
     String currency,
-    @Nullable String identityId,
     @Nullable Long precision,
     @Nullable String indicator,
     Map<String, Object> metaData) {

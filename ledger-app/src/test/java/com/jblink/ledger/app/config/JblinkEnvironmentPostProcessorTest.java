@@ -324,18 +324,6 @@ class JblinkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("management.tracing.export.otlp.enabled")).isEqualTo("true");
   }
 
-  // Ruling 7, 09 §1.1: the local key provider's 32-byte secret, kept byte for byte.
-  @Test
-  void mapsTheTokenizationSecret() {
-    StandardEnvironment env =
-        environment(Map.of("JBLINK_TOKENIZATION_SECRET", "12345678901234567890123456789012"));
-
-    processor.postProcessEnvironment(env, new SpringApplication());
-
-    assertThat(env.getProperty("ledger.tokenization.local-secret"))
-        .isEqualTo("12345678901234567890123456789012");
-  }
-
   @Test
   void mapsTheReconciliationUploadWhitelistAndTimeout() {
     StandardEnvironment env =

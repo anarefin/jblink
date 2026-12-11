@@ -29,7 +29,6 @@ import org.springframework.context.annotation.Import;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "ledger.security.platform-admin-key=" + TenantAdminAndAuthIT.PLATFORM_KEY,
-      "ledger.tenancy.at-rest-encryption-key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "ledger.tenancy.master-key-bcrypt-cost=4"
     })
 @Import(LedgerContainersConfiguration.class)

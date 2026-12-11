@@ -22,6 +22,9 @@ public class CreateBalanceValidator
   /** The message for a removed balance field (D-16, D-102.2). */
   static final String UNKNOWN_PARAMETER = "unknown parameter: fund lineage was removed";
 
+  /** The message for {@code identity_id} (D-16, D-105.1). */
+  static final String UNKNOWN_IDENTITY_PARAMETER = "unknown parameter: identities were removed";
+
   private static final Pattern INDICATOR = Pattern.compile("^@\\S+$");
   private static final BigDecimal MAX_PRECISION = BigDecimal.valueOf(Long.MAX_VALUE);
 
@@ -63,6 +66,10 @@ public class CreateBalanceValidator
     }
     if (request.allocationStrategy() != null) {
       valid = reject(context, "allocationStrategy", UNKNOWN_PARAMETER);
+    }
+    // D-105.1: identities are removed, so identity_id is an unknown parameter too.
+    if (request.identityId() != null) {
+      valid = reject(context, "identityId", UNKNOWN_IDENTITY_PARAMETER);
     }
     return valid;
   }

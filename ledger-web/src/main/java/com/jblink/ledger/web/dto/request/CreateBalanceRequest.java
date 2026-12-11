@@ -17,14 +17,15 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code track_fund_lineage} and {@code allocation_strategy} belonged to fund lineage, which is
  * removed (jledger Q14/15, D-102.2). They are read only so that a request sending either one is
  * refused with 400 as an unknown parameter (D-16) instead of being silently dropped, and are left
- * out of the OpenAPI document.
+ * out of the OpenAPI document. {@code identity_id} is handled the same way: identities are removed
+ * (jledger Q8, Q14/15, D-105.1).
  */
 @ValidationEnvelope(code = ErrorCode.BAL_VALIDATION_ERROR, legacyErrorsKey = true)
 @ValidCreateBalance
 public record CreateBalanceRequest(
     @NotBlank(message = "cannot be blank") @Nullable String ledgerId,
     @NotBlank(message = "cannot be blank") @Nullable String currency,
-    @Nullable String identityId,
+    @Schema(hidden = true) @Nullable Object identityId,
     @Nullable BigDecimal precision,
     @Nullable String indicator,
     @Schema(hidden = true) @Nullable Object trackFundLineage,

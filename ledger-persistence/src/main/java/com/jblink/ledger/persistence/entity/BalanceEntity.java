@@ -41,9 +41,6 @@ public class BalanceEntity {
   @Column(name = "ledger_id", nullable = false, updatable = false)
   private String ledgerId;
 
-  @Column(name = "identity_id")
-  private @Nullable String identityId;
-
   @Column(name = "indicator", updatable = false)
   private @Nullable String indicator;
 
@@ -115,14 +112,6 @@ public class BalanceEntity {
 
   public String getLedgerId() {
     return ledgerId;
-  }
-
-  public @Nullable String getIdentityId() {
-    return identityId;
-  }
-
-  public void setIdentityId(@Nullable String identityId) {
-    this.identityId = identityId;
   }
 
   public @Nullable String getIndicator() {

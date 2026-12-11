@@ -86,7 +86,6 @@ class ResponseDatesJsonTest {
         "bln_1",
         "ldg_1",
         null,
-        null,
         "USD",
         null,
         BigInteger.ZERO,

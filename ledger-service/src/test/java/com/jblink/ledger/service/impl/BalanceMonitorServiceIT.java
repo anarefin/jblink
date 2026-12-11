@@ -149,9 +149,7 @@ class BalanceMonitorServiceIT {
     String foreign =
         TenantContext.callAs(
                 foreignTenant,
-                () ->
-                    balances.create(
-                        new NewBalance(foreignLedger, "USD", null, 100L, null, Map.of())))
+                () -> balances.create(new NewBalance(foreignLedger, "USD", 100L, null, Map.of())))
             .balanceId();
 
     for (String balance : List.of("bln_missing", foreign)) {
@@ -613,7 +611,7 @@ class BalanceMonitorServiceIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
         .balanceId();
   }
 

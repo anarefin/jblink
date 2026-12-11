@@ -40,7 +40,7 @@ public class IndicatorResolver {
         return balances
             .create(
                 new NewBalance(
-                    GeneralLedgerIds.PUBLIC_ID, currency, null, precision, identifier, Map.of()))
+                    GeneralLedgerIds.PUBLIC_ID, currency, precision, identifier, Map.of()))
             .balanceId();
       } catch (ConflictException lostTheRace) {
         return balances.getByIndicator(identifier, currency).balanceId();

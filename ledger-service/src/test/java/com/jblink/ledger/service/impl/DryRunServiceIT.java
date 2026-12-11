@@ -521,7 +521,7 @@ class DryRunServiceIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
         .balanceId();
   }
 

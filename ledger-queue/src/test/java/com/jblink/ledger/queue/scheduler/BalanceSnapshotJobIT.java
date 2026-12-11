@@ -80,9 +80,7 @@ class BalanceSnapshotJobIT {
             String ledger = ledgers.create(new NewLedger("snap", Map.of())).ledgerId();
             for (int i = 0; i < 3; i++) {
               ids.add(
-                  balances
-                      .create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()))
-                      .balanceId());
+                  balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId());
             }
             return null;
           });

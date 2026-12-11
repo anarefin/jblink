@@ -17,7 +17,6 @@ import org.jspecify.annotations.Nullable;
 public record Balance(
     String balanceId,
     String ledgerId,
-    @Nullable String identityId,
     @Nullable String indicator,
     String currency,
     @Nullable Long precision,
@@ -42,7 +41,6 @@ public record Balance(
     return new Balance(
         balanceId,
         ledgerId,
-        identityId,
         indicator,
         currency,
         precision,

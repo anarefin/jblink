@@ -34,7 +34,7 @@ public final class ScopeMatrix {
 
   /** POST endpoints that only read: {@code :read} or {@code :write} both suffice (Jblink). */
   private static final Set<String> READ_QUERY_PATHS =
-      Set.of("/ledgers/filter", "/balances/filter", "/identities/filter", "/transactions/filter");
+      Set.of("/ledgers/filter", "/balances/filter", "/transactions/filter");
 
   private ScopeMatrix() {}
 
@@ -96,14 +96,8 @@ public final class ScopeMatrix {
     return Scopes.RESOURCES.contains(first) ? Optional.of(first) : Optional.empty();
   }
 
-  /**
-   * {@code read}, {@code write} or {@code delete}; read-only POST queries need only read. Both
-   * detokenize routes return plaintext PII, so even the GET needs write (ticket 29, 07 §8).
-   */
+  /** {@code read}, {@code write} or {@code delete}; read-only POST queries need only read. */
   public static Optional<String> actionFor(String method, String path) {
-    if (isDetokenizePath(path)) {
-      return Optional.of(Scopes.WRITE);
-    }
     if ("POST".equals(method) && isReadQueryPath(path)) {
       return Optional.of(Scopes.READ);
     }
@@ -134,15 +128,6 @@ public final class ScopeMatrix {
       }
     }
     return true;
-  }
-
-  /** {@code /identities/{id}/detokenize} and {@code /identities/{id}/detokenize/{field}}. */
-  private static boolean isDetokenizePath(String path) {
-    String[] parts = stripLeadingSlash(path).split("/", -1);
-    return parts.length >= 3
-        && parts.length <= 4
-        && parts[0].equals("identities")
-        && parts[2].equals("detokenize");
   }
 
   private static boolean isReadQueryPath(String path) {

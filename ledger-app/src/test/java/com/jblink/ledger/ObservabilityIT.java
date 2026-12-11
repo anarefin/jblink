@@ -49,7 +49,6 @@ import tools.jackson.databind.json.JsonMapper;
     properties = {
       "ledger.security.metrics-bearer-token=" + ObservabilityIT.METRICS_TOKEN,
       "ledger.security.platform-admin-key=" + ObservabilityIT.PLATFORM_KEY,
-      "ledger.tenancy.at-rest-encryption-key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "ledger.tenancy.master-key-bcrypt-cost=4",
       "management.tracing.sampling.probability=1.0"
     })

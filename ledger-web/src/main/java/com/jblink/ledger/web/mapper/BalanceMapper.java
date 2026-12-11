@@ -23,7 +23,6 @@ public final class BalanceMapper {
     return new NewBalance(
         Objects.requireNonNull(request.ledgerId(), "ledger_id"),
         Objects.requireNonNull(request.currency(), "currency"),
-        CreateBalanceValidator.trimToNull(request.identityId()),
         precision(request.precision()),
         CreateBalanceValidator.trimToNull(request.indicator()),
         metaData == null ? Map.of() : metaData);
@@ -36,7 +35,6 @@ public final class BalanceMapper {
   /** {@link #toResponse(Balance)} with the {@code queued_*} sums when {@code queued} is given. */
   public static BalanceResponse toResponse(Balance b, @Nullable QueuedAmounts queued) {
     Ledger ledger = b.ledger();
-    String identityId = b.identityId();
     return new BalanceResponse(
         b.balance(),
         b.version(),
@@ -48,7 +46,6 @@ public final class BalanceMapper {
         queued == null ? null : queued.queuedDebitBalance(),
         queued == null ? null : queued.queuedCreditBalance(),
         b.ledgerId(),
-        identityId == null ? "" : identityId,
         b.balanceId(),
         b.indicator(),
         b.currency(),

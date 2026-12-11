@@ -1,6 +1,6 @@
 package com.jblink.ledger.persistence.specification;
 
-/** The registered entity whitelists (05 §13.2). Identities add theirs here with their tickets. */
+/** The registered entity whitelists (05 §13.2). */
 public final class FilterSchemas {
 
   /** {@code ledger.ledgers}: {@code ledger_id, name, created_at, meta_data}. */
@@ -15,14 +15,13 @@ public final class FilterSchemas {
           .build();
 
   /**
-   * {@code ledger.balances}: {@code balance_id, ledger_id, identity_id, indicator, currency}, the
-   * six amount columns (numeric comparisons), {@code created_at, meta_data}.
+   * {@code ledger.balances}: {@code balance_id, ledger_id, indicator, currency}, the six amount
+   * columns (numeric comparisons), {@code created_at, meta_data}.
    */
   public static final FilterSchema BALANCES =
       FilterSchema.builder("balances")
           .column("balance_id", ColumnType.TEXT)
           .column("ledger_id", ColumnType.TEXT)
-          .column("identity_id", ColumnType.TEXT)
           .column("indicator", ColumnType.TEXT)
           .column("currency", ColumnType.TEXT)
           .column("balance", ColumnType.NUMERIC)
@@ -66,35 +65,6 @@ public final class FilterSchemas {
               "destination")
           .column("description", ColumnType.TEXT)
           .column("precision", ColumnType.NUMERIC)
-          .metaData("meta_data")
-          .defaultSort("created_at")
-          .tieBreaker("id")
-          .build();
-
-  /**
-   * {@code ledger.identity} (05 §13.2, Jblink {@code validation.go:70}). A tokenized field compares
-   * against its stored token, never the plaintext.
-   */
-  public static final FilterSchema IDENTITIES =
-      FilterSchema.builder("identities")
-          .column("identity_id", ColumnType.TEXT)
-          .column("first_name", ColumnType.TEXT)
-          .column("last_name", ColumnType.TEXT)
-          .column("other_names", ColumnType.TEXT)
-          .column("gender", ColumnType.TEXT)
-          .column("dob", ColumnType.TIMESTAMP)
-          .column("email_address", ColumnType.TEXT)
-          .column("phone_number", ColumnType.TEXT)
-          .column("nationality", ColumnType.TEXT)
-          .column("street", ColumnType.TEXT)
-          .column("country", ColumnType.TEXT)
-          .column("state", ColumnType.TEXT)
-          .column("organization_name", ColumnType.TEXT)
-          .column("category", ColumnType.TEXT)
-          .column("identity_type", ColumnType.TEXT)
-          .column("post_code", ColumnType.TEXT)
-          .column("city", ColumnType.TEXT)
-          .column("created_at", ColumnType.TIMESTAMP)
           .metaData("meta_data")
           .defaultSort("created_at")
           .tieBreaker("id")
