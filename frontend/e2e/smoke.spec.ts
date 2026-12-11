@@ -22,17 +22,19 @@ test('getting started → seed → run every scenario with zero failures', async
   await expect(page.getByRole('button', { name: /Run everything/ })).toBeVisible({ timeout: 9 * 60_000 });
   const failed = await page.getByText(/^\d+ failed$/).first().innerText();
   const passed = await page.getByText(/^\d+ passed$/).first().innerText();
-  console.log(`scenarios: ${passed}, ${failed}`);
-  if (failed !== '0 failed') {
+  const skipped = await page.getByText(/^\d+ skipped$/).first().innerText();
+  console.log(`scenarios: ${passed}, ${failed}, ${skipped}`);
+  if (failed !== '0 failed' || skipped !== '0 skipped') {
     const report = await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('jblink-console') ?? '{}').state?.scenarioRuns ?? {};
       return Object.values(s as Record<string, { id: string; status: string; note?: string; tests: { name: string; passed: boolean; error?: string }[]; result?: { status: number; text: string } }>)
-        .filter((r) => r.status === 'failed')
+        .filter((r) => r.status !== 'passed')
         .map((r) => `${r.id} [${r.result?.status}] ${r.tests.filter((t) => !t.passed).map((t) => `${t.name}: ${t.error}`).join(' | ')} ${r.note ?? ''} :: ${r.result?.text?.slice(0, 200)}`);
     });
     console.log(report.join('\n'));
   }
   expect(failed).toBe('0 failed');
+  expect(skipped, 'a skipped scenario needs a variable nothing set').toBe('0 skipped');
 });
 
 test('every feature page renders its intro and forms', async ({ page }) => {

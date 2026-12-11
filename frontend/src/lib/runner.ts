@@ -24,6 +24,14 @@ for (const r of allRequests)
   for (const v of r.captures) if (!varProducer[v]) varProducer[v] = { folder: r.folder, request: r };
 varProducer.tenant_id = { folder: '01', request: allRequests.find((r) => r.name === 'Find default tenant')! };
 
+/**
+ * The collection's non-empty initial values (e.g. evt_cursor = "0"), as Newman starts with them.
+ * Variables a script has set take precedence.
+ */
+const COLLECTION_DEFAULTS: Record<string, string> = Object.fromEntries(
+  Object.entries(catalog.collection.variables).filter(([, v]) => v !== ''),
+);
+
 /** "Environment" values the scripts may read. Secrets stay server-side; these are placeholders. */
 const ENV = { default_secret: '(server-side)', platform_key: '(server-side)', max_ms: '5000' };
 
@@ -55,7 +63,7 @@ export async function runScenario(item: CatalogRequest): Promise<ScenarioRun> {
   const at = () => new Date().toISOString();
   store.setScenarioRun({ id: item.id, status: 'running', tests: [], at: at() });
 
-  let vars = { ...useConsole.getState().vars };
+  let vars = { ...COLLECTION_DEFAULTS, ...useConsole.getState().vars };
   const req = toApiRequest(item);
   let last: ScenarioRun | undefined;
 
@@ -176,7 +184,7 @@ export async function runFolders(
   folderIds: string[],
   opts: RunOptions & { deps?: 'auto' | 'always' | 'never'; onProgress?: (e: ProgressEvent) => void } = {},
 ): Promise<ScenarioRun[]> {
-  const vars = useConsole.getState().vars;
+  const vars = { ...COLLECTION_DEFAULTS, ...useConsole.getState().vars };
   let folders: CatalogFolder[];
   if (opts.deps === 'never') folders = catalog.folders.filter((f) => folderIds.includes(f.id));
   else if (opts.deps === 'always') folders = withDeps(folderIds);

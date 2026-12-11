@@ -53,7 +53,7 @@ General ledger (general_ledger_id)
     'meta-data',
     'filter',
   ],
-  folders: ['04', '10'],
+  folders: ['04', '10', '21'],
   related: ['ledgers', 'transactions', 'monitors', 'metadata'],
   endpoints: [
     {
