@@ -13,13 +13,17 @@ import org.springframework.mock.env.MockEnvironment;
 @ExtendWith(OutputCaptureExtension.class)
 class SecureModeTest {
 
-  static final LedgerSecurityProperties INSECURE = new LedgerSecurityProperties(false, null);
+  static final LedgerSecurityProperties INSECURE =
+      new LedgerSecurityProperties(
+          false, null, LedgerSecurityProperties.AuthMode.CREDENTIALS, null);
 
   @Test
   void secureByDefault() {
     assertThat(
             SecurityConfiguration.enforceAuthentication(
-                new LedgerSecurityProperties(true, null), env("local")))
+                new LedgerSecurityProperties(
+                    true, null, LedgerSecurityProperties.AuthMode.CREDENTIALS, null),
+                env("local")))
         .isTrue();
   }
 

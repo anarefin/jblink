@@ -99,6 +99,15 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     if (secure != null && !secure.isBlank()) {
       mapped.put("ledger.security.secure", secure.trim());
     }
+    // Jledger 19 (D-119.1): gateway authentication.
+    String authMode = environment.getProperty("JBLINK_AUTH_MODE");
+    if (authMode != null && !authMode.isBlank()) {
+      mapped.put("ledger.security.auth-mode", authMode.trim());
+    }
+    String gatewaySecret = environment.getProperty("JBLINK_GATEWAY_SHARED_SECRET");
+    if (gatewaySecret != null && !gatewaySecret.isBlank()) {
+      mapped.put("ledger.security.gateway-shared-secret", gatewaySecret.trim());
+    }
     String bodyMb = environment.getProperty("JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB");
     if (bodyMb != null && !bodyMb.isBlank()) {
       mapped.put(

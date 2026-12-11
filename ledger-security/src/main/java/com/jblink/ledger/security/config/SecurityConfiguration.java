@@ -3,6 +3,7 @@ package com.jblink.ledger.security.config;
 import com.jblink.ledger.security.context.LedgerAuthentication;
 import com.jblink.ledger.security.filter.AuthFailureRateLimitFilter;
 import com.jblink.ledger.security.filter.CredentialAuthenticationFilter;
+import com.jblink.ledger.security.filter.GatewayAuthenticationFilter;
 import com.jblink.ledger.security.filter.GeneratedByFilter;
 import com.jblink.ledger.security.filter.RateLimitFilter;
 import com.jblink.ledger.security.filter.TenantBindingFilter;
@@ -93,6 +94,16 @@ public class SecurityConfiguration {
       ObjectProvider<Clock> clock,
       Environment environment) {
     boolean secure = enforceAuthentication(properties, environment);
+    boolean gateway = properties.authMode() == LedgerSecurityProperties.AuthMode.GATEWAY;
+    if (gateway) {
+      log.warn(
+          "ledger.security.auth-mode=gateway: the ledger verifies no credential and trusts the"
+              + " X-Jblink-Tenant / -Subject / -Roles / -Scopes headers (jledger 19, D-119.1)."
+              + " Make it reachable only through the gateway{}.",
+          properties.gatewaySharedSecret() == null || properties.gatewaySharedSecret().isBlank()
+              ? " (no gateway shared secret is set)"
+              : "");
+    }
     ErrorEnvelopeWriter errors = new ErrorEnvelopeWriter(json);
     JwtDecoder decoder = LedgerJwtDecoders.create(environment).orElse(null);
     if (decoder != null) {
@@ -111,14 +122,28 @@ public class SecurityConfiguration {
           new RateLimitFilter(
               limiter, tenants, rateLimits, json, clock.getIfAvailable(Clock::systemUTC)),
           AnonymousAuthenticationFilter.class);
-      // 07 §4.1: refused credentials are limited per address before any filter checks one.
-      rateLimits
-          .authFailures()
-          .rateLimit()
-          .ifPresent(authFailures ->
-              http.addFilterBefore(
-                  new AuthFailureRateLimitFilter(limiter, authFailures, json),
-                  BearerTokenAuthenticationFilter.class));
+      // 07 §4.1: refused credentials are limited per address before any filter checks one. In
+      // gateway mode the ledger checks no credential, so there is nothing to brute-force here.
+      if (!gateway) {
+        rateLimits
+            .authFailures()
+            .rateLimit()
+            .ifPresent(authFailures ->
+                http.addFilterBefore(
+                    new AuthFailureRateLimitFilter(limiter, authFailures, json),
+                    BearerTokenAuthenticationFilter.class));
+      }
+    }
+    if (gateway) {
+      http.addFilterBefore(
+          new GatewayAuthenticationFilter(
+              tenants, errors, properties.gatewaySharedSecret(), properties.platformAdminKey()),
+          AnonymousAuthenticationFilter.class);
+    } else {
+      http.addFilterBefore(
+          new CredentialAuthenticationFilter(
+              tenants, apiKeys, errors, properties.platformAdminKey()),
+          AnonymousAuthenticationFilter.class);
     }
     return http.csrf(AbstractHttpConfigurer::disable)
         .cors(AbstractHttpConfigurer::disable)
@@ -128,10 +153,6 @@ public class SecurityConfiguration {
         .logout(AbstractHttpConfigurer::disable)
         .requestCache(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .addFilterBefore(
-            new CredentialAuthenticationFilter(
-                tenants, apiKeys, errors, properties.platformAdminKey()),
-            AnonymousAuthenticationFilter.class)
         .addFilterBefore(new TenantBindingFilter(errors), AuthorizationFilter.class)
         .addFilterAfter(new GeneratedByFilter(), AuthorizationFilter.class)
         .authorizeHttpRequests(auth -> {

@@ -41,6 +41,22 @@ class JblinkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("ledger.security.secure")).isEqualTo("false");
   }
 
+  // Jledger 19 (D-119.1): gateway authentication.
+  @Test
+  void mapsTheAuthModeAndGatewaySharedSecret() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "JBLINK_AUTH_MODE", " gateway ",
+                "JBLINK_GATEWAY_SHARED_SECRET", "gateway-secret-1"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.security.auth-mode")).isEqualTo("gateway");
+    assertThat(env.getProperty("ledger.security.gateway-shared-secret"))
+        .isEqualTo("gateway-secret-1");
+  }
+
   @Test
   void mapsTheRateLimitVariables() {
     StandardEnvironment env =

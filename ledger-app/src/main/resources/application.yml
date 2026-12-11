@@ -18,6 +18,11 @@ ledger:
     # JBLINK_SERVER_SECURE. false is honoured only under profile local, and fails start-up under prod.
     secure: true
     # platform-admin-key (X-Platform-Key) has no default: set LEDGER_SECURITY_PLATFORM_ADMIN_KEY.
+    # Jledger 19 (D-119.1), JBLINK_AUTH_MODE: credentials (verify master keys, API keys, JWTs here)
+    # or gateway (verify none; trust the gateway's X-Jblink-Tenant / -Subject / -Roles / -Scopes
+    # headers, plus X-Jblink-Gateway-Secret when gateway-shared-secret / JBLINK_GATEWAY_SHARED_SECRET
+    # is set). Gateway mode needs the ledger reachable only through the gateway.
+    auth-mode: credentials
     # Bearer JWTs (07 §4.2) are on when spring.security.oauth2.resourceserver.jwt.issuer-uri or
     # jwk-set-uri is set; start-up then also requires issuer-uri and ...jwt.audiences.
     jwt:
