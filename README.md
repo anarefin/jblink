@@ -4,6 +4,13 @@ A Java 25 / Spring Boot 4 port of the Jblink ledger. The specification lives in
 [`docs/java-ledger-spec/`](docs/java-ledger-spec/00-index.md), the decisions in [`docs/adr/`](docs/adr/)
 and the vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 
+Usage patterns built on existing endpoints, each with a runnable Postman scenario (folder 20):
+
+- [Clearing-batch pattern](docs/clearing-batch-pattern.md): salary and disbursement runs that debit
+  the source once per chunk into `@clearing-<run>`, then fan out with bulk.
+- [FX paired legs](docs/fx-paired-legs.md): a currency conversion as an atomic bulk of two
+  single-currency legs through `@fx-<CCY>` position balances. The engine does no conversion.
+
 ## Run it on a laptop
 
 Step-by-step guide with a seeding Postman collection for every endpoint:
@@ -47,7 +54,7 @@ curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the
 
 A Next.js 16 web console for exploring and testing every endpoint without prior ledger knowledge:
 guided "Getting started" checklist, step-by-step tutorials, one page per feature with friendly forms,
-a one-click **Seed demo data**, and all 213 happy/unhappy scenarios from the Postman collection
+a one-click **Seed demo data**, and all 245 happy/unhappy scenarios from the Postman collection
 runnable in the browser with pass/fail and plain-English error explanations.
 
 ```sh

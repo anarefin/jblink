@@ -25,8 +25,8 @@ A **refund** undoes a transaction by recording a new one that moves the same amo
   REFUND POST /refund-transaction/{txn}
          original  @World ── 25 ──▶ Bob          (APPLIED)
          refund    Bob    ── 25 ──▶ @World       reference: <txn>_refund`,
-  concepts: ['bulk', 'atomic', 'refund', 'transaction', 'reference', 'idempotency', 'skip-queue', 'queue', 'dry-run', 'inflight', 'world', 'error-envelope', 'rate-limit'],
-  folders: ['08'],
+  concepts: ['bulk', 'atomic', 'clearing-batch', 'fx-paired-legs', 'refund', 'transaction', 'reference', 'idempotency', 'skip-queue', 'queue', 'dry-run', 'inflight', 'world', 'error-envelope', 'rate-limit'],
+  folders: ['08', '20'],
   related: ['transactions', 'holds', 'balances'],
   endpoints: [
     {

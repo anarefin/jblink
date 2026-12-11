@@ -35,6 +35,19 @@
       "recon_id": "",
       "recon_instant_id": "",
       "new_tenant_id": "",
+      "pat_ledger": "",
+      "pat_employer": "",
+      "pat_emp_1": "",
+      "pat_emp_2": "",
+      "pat_emp_3": "",
+      "pat_emp_4": "",
+      "pat_chunk_1_debit": "",
+      "pat_chunk_2_debit": "",
+      "pat_cust_usd": "",
+      "pat_cust_bdt": "",
+      "pat_fx_usd_before": "",
+      "pat_fx_bdt_before": "",
+      "pat_fx_batch": "",
       "unknown": "01a22565-59ce-718a-98dc-a5996f66ebba"
     }
   },
@@ -5014,6 +5027,793 @@
           },
           "captures": [],
           "checks": []
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "name": "Patterns: clearing batch & FX",
+      "fullName": "20 Patterns: clearing batch & FX",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "20.01",
+          "folder": "20",
+          "name": "Create patterns ledger",
+          "title": "Create patterns ledger",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/ledgers",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Patterns {{run}}\",\n  \"meta_data\": {\n    \"purpose\": \"clearing-batch and FX patterns\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_ledger"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_ledger', pm.response.json().ledger_id);",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "20.02",
+          "folder": "20",
+          "name": "Salary run: create employer balance",
+          "title": "Salary run: create employer balance",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employer\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_employer"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_employer', pm.response.json().balance_id);\npm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "USD, starts at zero"
+          ]
+        },
+        {
+          "id": "20.03",
+          "folder": "20",
+          "name": "Salary run: create employee 1",
+          "title": "Salary run: create employee 1",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-1\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_emp_1"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_emp_1', pm.response.json().balance_id);\npm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "USD, starts at zero"
+          ]
+        },
+        {
+          "id": "20.04",
+          "folder": "20",
+          "name": "Salary run: create employee 2",
+          "title": "Salary run: create employee 2",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-2\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_emp_2"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_emp_2', pm.response.json().balance_id);\npm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "USD, starts at zero"
+          ]
+        },
+        {
+          "id": "20.05",
+          "folder": "20",
+          "name": "Salary run: create employee 3",
+          "title": "Salary run: create employee 3",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-3\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_emp_3"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_emp_3', pm.response.json().balance_id);\npm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "USD, starts at zero"
+          ]
+        },
+        {
+          "id": "20.06",
+          "folder": "20",
+          "name": "Salary run: create employee 4",
+          "title": "Salary run: create employee 4",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-4\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_emp_4"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_emp_4', pm.response.json().balance_id);\npm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "USD, starts at zero"
+          ]
+        },
+        {
+          "id": "20.07",
+          "folder": "20",
+          "name": "Salary run: fund employer 1000.00 from @World",
+          "title": "Salary run: fund employer 1000.00 from @World",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"payroll-{{run}}-funding\",\n  \"description\": \"Salary run: fund employer 1000.00 from @World\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_employer}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
+          "checks": [
+            "status is 201",
+            "APPLIED"
+          ]
+        },
+        {
+          "id": "20.08",
+          "folder": "20",
+          "name": "Chunk 1: debit the employer once into @clearing-{{run}}",
+          "title": "Chunk 1: debit the employer once into @clearing-{{run}}",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"payroll-{{run}}-chunk-1\",\n  \"description\": \"Chunk 1: debit the employer once into @clearing-{{run}}\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 1,\n    \"recipients\": 2\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_chunk_1_debit"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('APPLIED, one debit of the chunk total', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(Number(b.precise_amount)).to.eql(30000); });\npm.test('debits the employer', () => pm.expect(b.source).to.eql(pm.collectionVariables.get('pat_employer')));\npm.collectionVariables.set('pat_chunk_1_debit', b.transaction_id);",
+          "checks": [
+            "status is 201",
+            "APPLIED, one debit of the chunk total",
+            "debits the employer"
+          ]
+        },
+        {
+          "id": "20.09",
+          "folder": "20",
+          "name": "Chunk 1: fan out from @clearing-{{run}} (bulk)",
+          "title": "Chunk 1: fan out from @clearing-{{run}} (bulk)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-1\",\n      \"description\": \"Salary employee 1\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_1}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 200.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-2\",\n      \"description\": \"Salary employee 2\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_2}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('applied, 2 credits', () => { pm.expect(b.status).to.eql('applied'); pm.expect(b.transaction_count).to.eql(2); });",
+          "checks": [
+            "status is 201",
+            "applied, 2 credits"
+          ]
+        },
+        {
+          "id": "20.10",
+          "folder": "20",
+          "name": "Chunk 1 retry: the same debit replays, nothing is debited twice",
+          "title": "Chunk 1 retry: the same debit replays, nothing is debited twice",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"payroll-{{run}}-chunk-1\",\n  \"description\": \"Chunk 1 retry: the same debit replays, nothing is debited twice\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 1,\n    \"recipients\": 2\n  }\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('Idempotent-Replayed header', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));\npm.test('same transaction', () => pm.expect(pm.response.json().transaction_id).to.eql(pm.collectionVariables.get('pat_chunk_1_debit')));",
+          "checks": [
+            "status is 200",
+            "Idempotent-Replayed header",
+            "same transaction"
+          ]
+        },
+        {
+          "id": "20.11",
+          "folder": "20",
+          "name": "NEG 409 TXN_DUPLICATE_REFERENCE Chunk 1 retry: a re-sent fan-out pays nobody twice",
+          "title": "Chunk 1 retry: a re-sent fan-out pays nobody twice",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-1\",\n      \"description\": \"Salary employee 1\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_1}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 200.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-2\",\n      \"description\": \"Salary employee 2\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_2}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              409
+            ],
+            "code": "TXN_DUPLICATE_REFERENCE"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "20.12",
+          "folder": "20",
+          "name": "Chunk 2: debit the employer once into @clearing-{{run}}",
+          "title": "Chunk 2: debit the employer once into @clearing-{{run}}",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 500.0,\n  \"reference\": \"payroll-{{run}}-chunk-2\",\n  \"description\": \"Chunk 2: debit the employer once into @clearing-{{run}}\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 2,\n    \"recipients\": 2\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_chunk_2_debit"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('APPLIED, one debit of the chunk total', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(Number(b.precise_amount)).to.eql(50000); });\npm.test('debits the employer', () => pm.expect(b.source).to.eql(pm.collectionVariables.get('pat_employer')));\npm.collectionVariables.set('pat_chunk_2_debit', b.transaction_id);",
+          "checks": [
+            "status is 201",
+            "APPLIED, one debit of the chunk total",
+            "debits the employer"
+          ]
+        },
+        {
+          "id": "20.13",
+          "folder": "20",
+          "name": "Chunk 2: fan out from @clearing-{{run}} (bulk)",
+          "title": "Chunk 2: fan out from @clearing-{{run}} (bulk)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 250.0,\n      \"reference\": \"payroll-{{run}}-chunk-2-emp-3\",\n      \"description\": \"Salary employee 3\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_3}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 2\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 250.0,\n      \"reference\": \"payroll-{{run}}-chunk-2-emp-4\",\n      \"description\": \"Salary employee 4\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_4}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 2\n      }\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('applied, 2 credits', () => { pm.expect(b.status).to.eql('applied'); pm.expect(b.transaction_count).to.eql(2); });",
+          "checks": [
+            "status is 201",
+            "applied, 2 credits"
+          ]
+        },
+        {
+          "id": "20.14",
+          "folder": "20",
+          "name": "Check: the employer was debited once per chunk",
+          "title": "Check: the employer was debited once per chunk",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"source\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_employer}}\"\n    },\n    {\n      \"field\": \"status\",\n      \"operator\": \"eq\",\n      \"value\": \"APPLIED\"\n    }\n  ],\n  \"logical_operator\": \"and\",\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst rows = pm.response.json().data;\npm.test('exactly two debits: 300.00 and 500.00', () => { pm.expect(rows.length).to.eql(2); pm.expect(rows.map(t => Number(t.precise_amount)).sort((a, b) => a - b)).to.eql([30000, 50000]); });\npm.test('one per chunk', () => pm.expect(rows.map(t => t.meta_data.chunk).sort()).to.eql([1, 2]));",
+          "checks": [
+            "status is 200",
+            "exactly two debits: 300.00 and 500.00",
+            "one per chunk"
+          ]
+        },
+        {
+          "id": "20.15",
+          "folder": "20",
+          "name": "Check: employer balance is 200.00",
+          "title": "Check: employer balance is 200.00",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{pat_employer}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('1000.00 in, 800.00 out', () => { pm.expect(Number(b.credit_balance)).to.eql(100000); pm.expect(Number(b.debit_balance)).to.eql(80000); pm.expect(Number(b.balance)).to.eql(20000); });",
+          "checks": [
+            "status is 200",
+            "1000.00 in, 800.00 out"
+          ]
+        },
+        {
+          "id": "20.16",
+          "folder": "20",
+          "name": "Check: every employee was credited once",
+          "title": "Check: every employee was credited once",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"balance_id\",\n      \"operator\": \"in\",\n      \"values\": [\n        \"{{pat_emp_1}}\",\n        \"{{pat_emp_2}}\",\n        \"{{pat_emp_3}}\",\n        \"{{pat_emp_4}}\"\n      ]\n    }\n  ],\n  \"include_count\": true\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst byId = Object.fromEntries(pm.response.json().data.map(b => [b.balance_id, Number(b.balance)]));\nconst want = { pat_emp_1: 10000, pat_emp_2: 20000, pat_emp_3: 25000, pat_emp_4: 25000 };\npm.test('salaries 100.00, 200.00, 250.00, 250.00', () => Object.entries(want).forEach(([v, amt]) => pm.expect(byId[pm.collectionVariables.get(v)], v).to.eql(amt)));",
+          "checks": [
+            "status is 200",
+            "salaries 100.00, 200.00, 250.00, 250.00"
+          ]
+        },
+        {
+          "id": "20.17",
+          "folder": "20",
+          "name": "Check: @clearing-{{run}} ends at zero",
+          "title": "Check: @clearing-{{run}} ends at zero",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@clearing-{{run}}/currency/USD",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('800.00 through, 0 left', () => { pm.expect(Number(b.credit_balance)).to.eql(80000); pm.expect(Number(b.debit_balance)).to.eql(80000); pm.expect(Number(b.balance)).to.eql(0); });\npm.test('lives in the general ledger', () => pm.expect(b.ledger_id).to.eql('general_ledger_id'));",
+          "checks": [
+            "status is 200",
+            "800.00 through, 0 left",
+            "lives in the general ledger"
+          ]
+        },
+        {
+          "id": "20.18",
+          "folder": "20",
+          "name": "FX: create customer USD wallet",
+          "title": "FX: create customer USD wallet",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"customer\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_cust_usd"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_cust_usd', pm.response.json().balance_id);\npm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "USD, starts at zero"
+          ]
+        },
+        {
+          "id": "20.19",
+          "folder": "20",
+          "name": "FX: create customer BDT wallet",
+          "title": "FX: create customer BDT wallet",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"BDT\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"customer\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_cust_bdt"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('pat_cust_bdt', pm.response.json().balance_id);\npm.test('BDT, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('BDT'); pm.expect(Number(b.balance)).to.eql(0); });",
+          "checks": [
+            "status is 201",
+            "BDT, starts at zero"
+          ]
+        },
+        {
+          "id": "20.20",
+          "folder": "20",
+          "name": "FX: fund the USD wallet 100.00 from @World",
+          "title": "FX: fund the USD wallet 100.00 from @World",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"fx-{{run}}-funding\",\n  \"description\": \"FX: fund the USD wallet 100.00 from @World\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_cust_usd}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "20.21",
+          "folder": "20",
+          "name": "FX: read position @fx-USD before",
+          "title": "FX: read position @fx-USD before",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@fx-USD/currency/USD",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200,
+              404
+            ]
+          },
+          "captures": [
+            "pat_fx_usd_before"
+          ],
+          "test": "pm.test('status is 200 or 404 (first run)', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));\npm.collectionVariables.set('pat_fx_usd_before', pm.response.code === 200 ? Number(pm.response.json().balance) : 0);",
+          "checks": [
+            "status is 200 or 404 (first run)"
+          ]
+        },
+        {
+          "id": "20.22",
+          "folder": "20",
+          "name": "FX: read position @fx-BDT before",
+          "title": "FX: read position @fx-BDT before",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@fx-BDT/currency/BDT",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200,
+              404
+            ]
+          },
+          "captures": [
+            "pat_fx_bdt_before"
+          ],
+          "test": "pm.test('status is 200 or 404 (first run)', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));\npm.collectionVariables.set('pat_fx_bdt_before', pm.response.code === 200 ? Number(pm.response.json().balance) : 0);",
+          "checks": [
+            "status is 200 or 404 (first run)"
+          ]
+        },
+        {
+          "id": "20.23",
+          "folder": "20",
+          "name": "FX: convert 100.00 USD to 11050.00 BDT as one atomic bulk",
+          "title": "FX: convert 100.00 USD to 11050.00 BDT as one atomic bulk",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"fx-{{run}}-usd\",\n      \"description\": \"FX leg 1: USD into the USD position\",\n      \"source\": \"{{pat_cust_usd}}\",\n      \"destination\": \"@fx-USD\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-bdt\"\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"BDT\",\n      \"amount\": 11050.0,\n      \"reference\": \"fx-{{run}}-bdt\",\n      \"description\": \"FX leg 2: BDT out of the BDT position\",\n      \"source\": \"@fx-BDT\",\n      \"destination\": \"{{pat_cust_bdt}}\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-usd\"\n      },\n      \"allow_overdraft\": true\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "pat_fx_batch"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('both legs applied', () => { pm.expect(b.status).to.eql('applied'); pm.expect(b.transaction_count).to.eql(2); });\npm.collectionVariables.set('pat_fx_batch', b.batch_id);",
+          "checks": [
+            "status is 201",
+            "both legs applied"
+          ]
+        },
+        {
+          "id": "20.24",
+          "folder": "20",
+          "name": "FX: the two legs share the batch and name each other",
+          "title": "FX: the two legs share the batch and name each other",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions/filter",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\"\n}",
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst rows = pm.response.json().data;\nconst by = Object.fromEntries(rows.map(t => [t.currency, t]));\npm.test('one USD leg and one BDT leg', () => { pm.expect(rows.length).to.eql(2); pm.expect(Object.keys(by).sort()).to.eql(['BDT', 'USD']); });\npm.test('amounts in minor units', () => { pm.expect(Number(by.USD.precise_amount)).to.eql(10000); pm.expect(Number(by.BDT.precise_amount)).to.eql(1105000); });\npm.test('rate and counter leg in meta_data', () => { pm.expect(by.USD.meta_data.fx_rate).to.eql('110.50'); pm.expect(by.USD.meta_data.counter_leg_reference).to.eql(by.BDT.reference); pm.expect(by.BDT.meta_data.counter_leg_reference).to.eql(by.USD.reference); });",
+          "checks": [
+            "status is 200",
+            "one USD leg and one BDT leg",
+            "amounts in minor units",
+            "rate and counter leg in meta_data"
+          ]
+        },
+        {
+          "id": "20.25",
+          "folder": "20",
+          "name": "FX: @fx-USD position is long 100.00",
+          "title": "FX: @fx-USD position is long 100.00",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@fx-USD/currency/USD",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('moved by 10000', () => pm.expect(Number(b.balance)).to.eql(Number(pm.collectionVariables.get('pat_fx_usd_before')) + (10000)));",
+          "checks": [
+            "status is 200",
+            "moved by 10000"
+          ]
+        },
+        {
+          "id": "20.26",
+          "folder": "20",
+          "name": "FX: @fx-BDT position is short 11050.00",
+          "title": "FX: @fx-BDT position is short 11050.00",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@fx-BDT/currency/BDT",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('moved by -1105000', () => pm.expect(Number(b.balance)).to.eql(Number(pm.collectionVariables.get('pat_fx_bdt_before')) + (-1105000)));",
+          "checks": [
+            "status is 200",
+            "moved by -1105000"
+          ]
+        },
+        {
+          "id": "20.27",
+          "folder": "20",
+          "name": "FX: the BDT wallet received 11050.00",
+          "title": "FX: the BDT wallet received 11050.00",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{pat_cust_bdt}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('balance 11050.00', () => pm.expect(Number(b.balance)).to.eql(1105000));",
+          "checks": [
+            "status is 200",
+            "balance 11050.00"
+          ]
+        },
+        {
+          "id": "20.28",
+          "folder": "20",
+          "name": "FX: fund the USD wallet 50.00 for a second conversion",
+          "title": "FX: fund the USD wallet 50.00 for a second conversion",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 50.0,\n  \"reference\": \"fx-{{run}}-funding-2\",\n  \"description\": \"FX: fund the USD wallet 50.00 for a second conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_cust_usd}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "20.29",
+          "folder": "20",
+          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS FX: a failing BDT leg rolls back the USD leg",
+          "title": "FX: a failing BDT leg rolls back the USD leg",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/transactions/bulk",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 50.0,\n      \"reference\": \"fx-{{run}}-fail-usd\",\n      \"description\": \"FX leg 1: USD into the USD position\",\n      \"source\": \"{{pat_cust_usd}}\",\n      \"destination\": \"@fx-USD\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}-fail\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-fail-bdt\"\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"BDT\",\n      \"amount\": 5525.0,\n      \"reference\": \"fx-{{run}}-fail-bdt\",\n      \"description\": \"FX leg 2: BDT out of the BDT position\",\n      \"source\": \"@fx-BDT\",\n      \"destination\": \"{{pat_cust_bdt}}\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}-fail\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-fail-usd\"\n      }\n    }\n  ]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "TXN_INSUFFICIENT_FUNDS"
+          },
+          "captures": [],
+          "test": "const b = pm.response.json();\npm.test('names the BDT leg', () => pm.expect(b.error).to.include('transactions[1]'));\npm.test('batch id returned', () => pm.expect(b.batch_id).to.match(/^bulk_/));\npm.test('the applied USD leg was refunded', () => pm.expect(b.error).to.include('1 applied transaction(s) from this batch have been refunded'));",
+          "checks": [
+            "names the BDT leg",
+            "batch id returned",
+            "the applied USD leg was refunded"
+          ]
+        },
+        {
+          "id": "20.30",
+          "folder": "20",
+          "name": "FX: after the failed conversion the USD wallet still holds 50.00",
+          "title": "FX: after the failed conversion the USD wallet still holds 50.00",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{pat_cust_usd}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('balance 50.00', () => pm.expect(Number(b.balance)).to.eql(5000));",
+          "checks": [
+            "status is 200",
+            "balance 50.00"
+          ]
+        },
+        {
+          "id": "20.31",
+          "folder": "20",
+          "name": "FX: after the failed conversion the BDT wallet is unchanged",
+          "title": "FX: after the failed conversion the BDT wallet is unchanged",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/{{pat_cust_bdt}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('balance 11050.00', () => pm.expect(Number(b.balance)).to.eql(1105000));",
+          "checks": [
+            "status is 200",
+            "balance 11050.00"
+          ]
+        },
+        {
+          "id": "20.32",
+          "folder": "20",
+          "name": "FX: after the failed conversion @fx-USD is unchanged",
+          "title": "FX: after the failed conversion @fx-USD is unchanged",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/balances/indicator/@fx-USD/currency/USD",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('moved by 10000', () => pm.expect(Number(b.balance)).to.eql(Number(pm.collectionVariables.get('pat_fx_usd_before')) + (10000)));",
+          "checks": [
+            "status is 200",
+            "moved by 10000"
+          ]
         }
       ]
     }
