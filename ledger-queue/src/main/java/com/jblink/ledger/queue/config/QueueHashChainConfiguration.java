@@ -1,6 +1,7 @@
 package com.jblink.ledger.queue.config;
 
 import com.jblink.ledger.queue.scheduler.HashChainJob;
+import com.jblink.ledger.service.ChainVerificationService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.MetricsConfiguration.MetricsProperties;
@@ -67,6 +68,7 @@ public class QueueHashChainConfiguration {
       HashChainService chain,
       ChainMetrics metrics,
       HashChainProperties properties,
+      ChainVerificationService verification,
       Clock clock) {
     return new HashChainJob(
         locks,
@@ -77,6 +79,8 @@ public class QueueHashChainConfiguration {
         HashChainProperties.MAX_BATCHES_PER_TICK,
         properties.trailingDelay(),
         properties.lockAtMostFor(),
+        verification,
+        properties.verifyInterval(),
         clock);
   }
 }

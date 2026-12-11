@@ -7,8 +7,10 @@ import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
+import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.persistence.repository.CoalescingRepository;
 import com.jblink.ledger.persistence.repository.OutboxEventRepository;
+import com.jblink.ledger.persistence.repository.ProcessedMessageRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.SiblingFailurePolicy;
 import com.jblink.ledger.service.config.CoalescingProperties;
@@ -35,6 +37,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,6 +116,8 @@ public class QueuedBatchWriter {
   private final InflightTimerRecorder inflightTimers;
   private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
+  private final BalanceWriteRepository balanceWrites;
+  private final ProcessedMessageRepository processedMessages;
 
   public QueuedBatchWriter(
       TransactionRepository transactions,
@@ -125,8 +130,12 @@ public class QueuedBatchWriter {
       ApplicationEventPublisher events,
       InflightTimerRecorder inflightTimers,
       SearchIndexEvents searchIndex,
-      LedgerEvents ledgerEvents) {
+      LedgerEvents ledgerEvents,
+      BalanceWriteRepository balanceWrites,
+      ProcessedMessageRepository processedMessages) {
     this.ledgerEvents = ledgerEvents;
+    this.balanceWrites = balanceWrites;
+    this.processedMessages = processedMessages;
     this.transactions = transactions;
     this.coalescing = coalescing;
     this.outbox = outbox;
@@ -211,12 +220,36 @@ public class QueuedBatchWriter {
       throw new NothingToCoalesce();
     }
 
+    // D-107: each copy's stream message key commits with the batch; a key already recorded
+    // fails the batch, and the single path then reports that message as already processed.
+    List<PreparedTransaction> keyed = new ArrayList<>();
+    keyed.add(leaderCopy);
+    keyed.addAll(appliedCopies);
+    for (PreparedTransaction copy : keyed) {
+      String key = Objects.requireNonNull(copy.parentTransaction());
+      if (!processedMessages.record(key, copy.transactionId())) {
+        throw new ConflictException(
+            ErrorCode.TXN_DUPLICATE_REFERENCE,
+            "stream message for %s has already been processed".formatted(key));
+      }
+    }
+
     List<CoalescingRepository.BalanceUpdate> updates = balances.updates();
-    if (coalescing.updateBalances(updates).size() != updates.size()) {
-      throw new ConflictException(
-          ErrorCode.GEN_CONFLICT,
-          "Optimistic locking failure: a balance of the coalesced batch was updated by another"
-              + " transaction");
+    // D-107: the database floor per debited balance is the most permissive floor of its debits,
+    // which the in-memory checks above already held every intermediate state to.
+    balanceWrites.declareFloors(balances.floors());
+    try {
+      if (coalescing.updateBalances(updates).size() != updates.size()) {
+        throw new ConflictException(
+            ErrorCode.GEN_CONFLICT,
+            "Optimistic locking failure: a balance of the coalesced batch was updated by another"
+                + " transaction");
+      }
+    } catch (DataIntegrityViolationException e) {
+      if (Constraints.violates(e, TransactionWriter.BAL_AVAILABLE_FLOOR)) {
+        throw FundsCheck.floorViolated(BigInteger.ZERO);
+      }
+      throw e;
     }
 
     List<TransactionEntity> rows = new ArrayList<>();
@@ -395,6 +428,7 @@ public class QueuedBatchWriter {
     private final Set<String> changed = new HashSet<>();
     private final Map<String, BigInteger> pendingDebit = new HashMap<>();
     private final Map<String, BigInteger> settledDebit = new HashMap<>();
+    private final Map<String, @Nullable BigInteger> floors = new HashMap<>();
     private final QueuedDebits queuedDebits;
 
     Balances(List<BalanceEntity> rows, QueuedDebits queuedDebits) {
@@ -427,6 +461,8 @@ public class QueuedBatchWriter {
           t.overdraftLimit(),
           t.precision());
       amounts.put(t.source(), from.debit(t.preciseAmount(), t.inflight()));
+      lowerFloor(
+          t.source(), FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision()));
       amounts.put(
           t.destination(),
           Objects.requireNonNull(amounts.get(t.destination()))
@@ -483,6 +519,23 @@ public class QueuedBatchWriter {
             ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId));
       }
       return b;
+    }
+
+    private void lowerFloor(String balanceId, @Nullable BigInteger floor) {
+      if (!floors.containsKey(balanceId)) {
+        floors.put(balanceId, floor);
+        return;
+      }
+      BigInteger current = floors.get(balanceId);
+      if (current == null) {
+        return;
+      }
+      floors.put(balanceId, floor == null ? null : current.min(floor));
+    }
+
+    /** The floor of every debited balance (null: none), for {@code declareFloors} (D-107). */
+    Map<String, @Nullable BigInteger> floors() {
+      return floors;
     }
 
     /** The version-checked writes of every changed balance, in balance id order. */

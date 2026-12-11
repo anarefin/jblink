@@ -21,7 +21,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * {@code POST /transactions/{id}/reverse} (jledger 06, D-24). Shares the refund machinery: the
+ * {@code POST /transactions/{id}/reverse} (jledger 06, D-106). Shares the refund machinery: the
  * target is resolved as a refund unit ({@link RefundTargets}), and the work runs under the same
  * lock {@code refund:{tenant}:{txnId}}, held across the "not yet reversed or refunded" check and
  * the commit, so a transaction is corrected once whichever endpoint is called. The tenant-scoped

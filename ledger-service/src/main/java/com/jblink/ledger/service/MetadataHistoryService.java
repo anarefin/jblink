@@ -4,8 +4,8 @@ import com.jblink.ledger.service.model.MetadataChange;
 import java.util.List;
 
 /**
- * {@code GET /{ledgers|balances|transactions}/{id}/metadata/history} (jledger 06, Q4, D-25): every
- * {@code meta_data} change of an entity of the bound tenant, oldest first.
+ * {@code GET /{ledgers|balances|transactions}/{id}/metadata/history} (jledger 06, Q4, D-106b):
+ * every {@code meta_data} change of an entity of the bound tenant, oldest first.
  */
 public interface MetadataHistoryService {
 

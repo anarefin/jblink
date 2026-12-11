@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One entry of {@code GET /{ledgers|balances|transactions}/{id}/metadata/history} (jledger 06,
- * D-25).
+ * D-106b).
  *
  * @param id the history entry's id; entries are listed in this order, oldest first
  * @param entityType {@code ledger}, {@code balance} or {@code transaction}

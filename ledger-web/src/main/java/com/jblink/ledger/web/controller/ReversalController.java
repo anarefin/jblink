@@ -13,8 +13,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /transactions/{id}/reverse} (jledger 06, Q4, D-24): the linked reversal of an APPLIED
- * transaction, the only way to correct committed money. No body. Scope: {@code transactions:write}.
+ * {@code POST /transactions/{id}/reverse} (jledger 06, Q4, D-106): the linked reversal of an
+ * APPLIED transaction, the only way to correct committed money. No body. Scope: {@code
+ * transactions:write}.
  */
 @RestController
 public class ReversalController {

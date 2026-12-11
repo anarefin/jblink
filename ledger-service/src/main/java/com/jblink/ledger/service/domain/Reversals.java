@@ -12,8 +12,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Linked reversal rules (jledger 06, Q4, D-24): committed money is never edited, so a correction is
- * a new transaction that moves the same amount back. A reversal is linked to its original by the
+ * Linked reversal rules (jledger 06, Q4, D-106): committed money is never edited, so a correction
+ * is a new transaction that moves the same amount back. A reversal is linked to its original by the
  * server-set {@code parent_transaction} column and the reference {@code <original>_reversal}; its
  * {@code meta_data.reversal_of} names the original for readers, but is never used for matching.
  */

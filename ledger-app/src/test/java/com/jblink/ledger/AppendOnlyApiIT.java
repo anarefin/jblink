@@ -27,9 +27,9 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Jledger ticket 06 over HTTP: linked reversals ({@code POST /transactions/{id}/reverse}, D-24) and
- * the metadata history ({@code GET /{ledgers|balances|transactions}/{id}/metadata/history}, D-25).
- * Amounts are at precision 100.
+ * Jledger ticket 06 over HTTP: linked reversals ({@code POST /transactions/{id}/reverse}, D-106)
+ * and the metadata history ({@code GET /{ledgers|balances|transactions}/{id}/metadata/history},
+ * D-106b). Amounts are at precision 100.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
