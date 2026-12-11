@@ -27,7 +27,7 @@ public class TenantRepository {
   public static final String GENERAL_LEDGER_NAME = "General Ledger";
 
   private static final String COLUMNS =
-      "tenant_id, name, status, master_key_hash, settings, created_at";
+      "tenant_id, name, status, master_key_hash, settings, created_at, timezone";
 
   private static final TypeReference<Map<String, Object>> SETTINGS = new TypeReference<>() {};
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -39,13 +39,14 @@ public class TenantRepository {
   }
 
   public void insert(TenantRow tenant) {
-    jdbc.sql("INSERT INTO ledger.tenants (" + COLUMNS + ")" + " VALUES (?, ?, ?, ?, ?::jsonb, ?)")
+    jdbc.sql("INSERT INTO ledger.tenants (" + COLUMNS + ")" + " VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)")
         .param(tenant.tenantId())
         .param(tenant.name())
         .param(tenant.status())
         .param(tenant.masterKeyHash())
         .param(JSON.writeValueAsString(tenant.settings()))
         .param(OffsetDateTime.ofInstant(tenant.createdAt(), ZoneOffset.UTC))
+        .param(tenant.timezone())
         .update();
   }
 
@@ -88,9 +89,12 @@ public class TenantRepository {
 
   /** Writes the mutable columns; returns the number of rows changed. */
   public int update(TenantRow tenant) {
-    return jdbc.sql("UPDATE ledger.tenants SET status = ?, settings = ?::jsonb WHERE tenant_id = ?")
+    return jdbc.sql(
+            "UPDATE ledger.tenants SET status = ?, settings = ?::jsonb, timezone = ?"
+                + " WHERE tenant_id = ?")
         .param(tenant.status())
         .param(JSON.writeValueAsString(tenant.settings()))
+        .param(tenant.timezone())
         .param(tenant.tenantId())
         .update();
   }
@@ -119,6 +123,7 @@ public class TenantRepository {
         rs.getString("status"),
         rs.getString("master_key_hash"),
         JSON.readValue(rs.getString("settings"), SETTINGS),
-        createdAt.toInstant());
+        createdAt.toInstant(),
+        rs.getString("timezone"));
   }
 }

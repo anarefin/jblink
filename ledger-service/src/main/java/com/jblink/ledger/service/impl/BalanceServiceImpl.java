@@ -103,13 +103,14 @@ public class BalanceServiceImpl implements BalanceService {
       throw e;
     }
     LedgerMetrics.counter(meters, CREATED_METRIC).increment();
-    ledgerEvents.balanceCreated(saved.getBalanceId());
+    Balance created = toModel(saved);
+    ledgerEvents.balanceCreated(created);
     AuditLog.event("balance_created")
         .with("tenant_id", tenant)
         .with("balance_id", saved.getBalanceId())
         .with(LEDGER_ID, GeneralLedgerIds.toPublic(saved.getLedgerId()))
         .info();
-    return toModel(saved);
+    return created;
   }
 
   @Override

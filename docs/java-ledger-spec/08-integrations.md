@@ -1,7 +1,7 @@
 # 08: Integrations and Secondary Features
 
 ## 1. Ledger events
-Webhooks were removed by jledger ticket 03 (D-103.1). Since jledger ticket 10 (D-110.1) the writers hand the events below to `LedgerEventSink`, whose implementation `LedgerEventLog` appends each one to the immutable `ledger_events` log (02 §2.17) just before the change's DB transaction commits, with the tenant's next gap-free `seq`. Nothing is sent over HTTP: consumers read `GET /events?after=<seq>&limit=&type=` (05, scope `events:read`) by cursor; see `docs/events.md`. A transaction event's `payload.data` is the transaction as committed. Ticket 11 finishes the snapshot payloads of the other families.
+Webhooks were removed by jledger ticket 03 (D-103.1). Since jledger ticket 10 (D-110.1) the writers hand the events below to `LedgerEventSink`, whose implementation `LedgerEventLog` appends each one to the immutable `ledger_events` log (02 §2.17) just before the change's DB transaction commits, with the tenant's next gap-free `seq`. Nothing is sent over HTTP: consumers read `GET /events?after=<seq>&limit=&type=` (05, scope `events:read`) by cursor; see `docs/events.md`. A transaction event's `payload.data` is the transaction as committed. Since jledger ticket 11 (D-111.1) every family carries its aggregate as committed in `payload.data` (inflight commit and void children, REJECTED copies from the single and coalesced paths, ledgers, balances, bulk batches, monitors); `docs/events.md` lists each type with an example payload. Bulk events are written in their own transaction once the batch finishes (D-111.2). The outbox carries internal work only (`ENQUEUE`, `MONITOR_EVAL`, `INFLIGHT_TIMER`), guarded by `OutboxEventTypeTest`.
 - **Event catalogue:**
 
 | Event | Trigger | Source |

@@ -8,6 +8,9 @@ import type { FeatureSpec } from './types';
 const DEFAULT_TENANT_WARNING =
   'Never do this to the tenant named "default". The console runs on its master key, so suspending or rotating it breaks every page until the database is reset.';
 
+const TIMEZONE_HELP =
+  'The tenant\'s local timezone, as an IANA zone ID such as Asia/Dhaka, Asia/Kolkata or Europe/London. It decides where the tenant\'s day starts and ends for the daily jobs (end-of-day balance snapshots and the self-reconciliation check). It does not change any timestamp in the API: those stay in UTC. Leave it empty for Asia/Dhaka.';
+
 export const admin: FeatureSpec = {
   slug: 'admin',
   title: 'Platform admin',
@@ -17,6 +20,8 @@ export const admin: FeatureSpec = {
   intro: `These are the operator's tools. They are not used by a tenant's app; they are used by whoever runs the Jblink installation. Each **tenant** is a fully isolated set of books with its own ledgers, balances, keys and hash chain. Here you create tenants, suspend them, rotate their master keys, and prove their transaction history has not been tampered with. (The old backup routes are removed; back up with your PostgreSQL tooling instead.)
 
 Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by \`LEDGER_SECURITY_PLATFORM_ADMIN_KEY\` on the server, and the console sends it when the credential is "Platform key". A tenant master key or API key is refused with **403 \`AUTH_INSUFFICIENT_PERMISSIONS\`**, and a wrong platform key with **401 \`AUTH_INVALID_API_KEY\`**.
+
+Every tenant also has a **timezone** (default **Asia/Dhaka**). Jblink's daily jobs, such as end-of-day balance snapshots, use it to decide when the tenant's day ends. All timestamps in requests and answers stay in UTC.
 
 **Careful:** the console itself runs as the tenant named **"default"**. Create a fresh tenant here and practise suspend and rotate on that one. Never use them on "default".`,
   diagram: `X-Platform-Key ──► /admin/tenants             create · list · get · suspend · rotate key
@@ -39,9 +44,13 @@ Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by
       details: 'The answer has `master_key` in the form `mk_<tenant_id>_<secret>`. Only a hash is stored, so save it now. If you lose it, use **Rotate master key**.',
       credential: 'platform',
       successStatus: 201,
-      tips: ['A missing name is 400 GEN_VALIDATION_ERROR.'],
+      tips: [
+        'A missing name is 400 GEN_VALIDATION_ERROR.',
+        'A timezone that is not an IANA zone ID (for example "+06:00", "UTC+6" or a typo) is 400 TENANT_INVALID_TIMEZONE.',
+      ],
       fields: [
         { name: 'name', label: 'Name', in: 'body', kind: 'text', required: true, help: 'The tenant\'s display name, e.g. the customer company. Up to 255 characters.', example: 'Acme {{run}}' },
+        { name: 'timezone', label: 'Timezone', in: 'body', kind: 'text', help: TIMEZONE_HELP, example: 'Asia/Dhaka', placeholder: 'Asia/Dhaka' },
         { name: 'master_key', label: 'Master key secret', in: 'body', kind: 'text', help: 'Choose the secret part yourself. Leave it empty and a strong one is generated, which is usually what you want.', advanced: true },
         { name: 'settings', label: 'Settings', in: 'body', kind: 'json', help: 'Per-tenant settings, e.g. a request rate limit {"rate_limit": {"rps": 50, "burst": 100}}.', example: { rate_limit: { rps: 50, burst: 100 } }, advanced: true },
       ],
@@ -51,7 +60,7 @@ Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by
       title: 'List tenants',
       method: 'GET',
       path: '/admin/tenants',
-      summary: 'Lists tenants with their status, settings and creation time, with paging.',
+      summary: 'Lists tenants with their status, timezone, settings and creation time, with paging.',
       credential: 'platform',
       successStatus: 200,
       tips: ['Try it with the master key to see 403 AUTH_INSUFFICIENT_PERMISSIONS: tenant keys are refused on /admin.'],
@@ -78,13 +87,17 @@ Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by
       title: 'Suspend / update a tenant',
       method: 'PATCH',
       path: '/admin/tenants/{id}',
-      summary: 'Changes a tenant\'s status (ACTIVE or SUSPENDED) or settings. Fields you leave out stay as they are.',
+      summary: 'Changes a tenant\'s status (ACTIVE or SUSPENDED), timezone or settings. Fields you leave out stay as they are.',
       details:
         'A **SUSPENDED** tenant\'s keys stop working at once: every call answers 403 `TENANT_SUSPENDED`. Set it back to ACTIVE to undo. Jblink no longer has tenant webhook settings: `webhook_url`, `webhook_secret` and `webhook_headers` are ignored if sent.',
       credential: 'platform',
       successStatus: 200,
       destructive: true,
-      tips: [DEFAULT_TENANT_WARNING, 'Any status other than ACTIVE or SUSPENDED is 400 GEN_VALIDATION_ERROR.'],
+      tips: [
+        DEFAULT_TENANT_WARNING,
+        'Any status other than ACTIVE or SUSPENDED is 400 GEN_VALIDATION_ERROR.',
+        'Changing only the timezone is safe: it moves the tenant\'s day boundary for the next daily job, nothing else. A bad zone is 400 TENANT_INVALID_TIMEZONE.',
+      ],
       fields: [
         { name: 'id', label: 'Tenant', in: 'path', kind: 'ref', ref: 'tenant', required: true, help: 'Which tenant to change. Use one you created here, NOT "default".', example: '{{new_tenant_id}}' },
         {
@@ -99,6 +112,7 @@ Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by
             { value: 'SUSPENDED', label: 'SUSPENDED' },
           ],
         },
+        { name: 'timezone', label: 'Timezone', in: 'body', kind: 'text', help: TIMEZONE_HELP + ' Leave it empty to keep the current one.', example: 'Asia/Kolkata', placeholder: 'Asia/Dhaka' },
         { name: 'settings', label: 'Settings', in: 'body', kind: 'json', help: 'Replaces the tenant settings.', advanced: true },
       ],
     },
@@ -139,6 +153,7 @@ Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by
       { key: 'tenant_id', label: 'Id' },
       { key: 'name', label: 'Name' },
       { key: 'status', label: 'Status' },
+      { key: 'timezone', label: 'Timezone' },
       { key: 'created_at', label: 'Created' },
     ],
     emptyText: 'No tenants visible. Check that the platform key is configured (LEDGER_SECURITY_PLATFORM_ADMIN_KEY).',

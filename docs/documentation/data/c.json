@@ -2255,6 +2255,13 @@
         "description": "Display name, up to 255 characters. Leading and trailing spaces are trimmed."
       },
       {
+        "name": "timezone",
+        "type": "string",
+        "required": false,
+        "default": "Asia/Dhaka",
+        "description": "The tenant's IANA zone ID, for example `Asia/Dhaka`, `Asia/Kolkata` or `Europe/London`. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary. Offsets such as `+06:00` are refused with 400 `TENANT_INVALID_TIMEZONE`."
+      },
+      {
         "name": "master_key",
         "type": "string",
         "required": false,
@@ -2339,6 +2346,12 @@
           "type": "string (date-time)",
           "required": true,
           "description": "When the tenant was created."
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "required": true,
+          "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
         }
       ]
     },
@@ -2353,7 +2366,8 @@
               "rps": 50,
               "burst": 100
             }
-          }
+          },
+          "timezone": "Asia/Dhaka"
         }
       },
       "responses": [
@@ -2364,7 +2378,8 @@
             "name": "Docs tenant c",
             "status": "ACTIVE",
             "master_key": "mk_tnt_01a25d90-2b50-7912-8626-b64f083d813e_<secret>",
-            "created_at": "2026-12-10T01:27:39.170654Z"
+            "created_at": "2026-12-10T01:27:39.170654Z",
+            "timezone": "Asia/Dhaka"
           }
         },
         {
@@ -2392,6 +2407,11 @@
         "status": 400,
         "code": "GEN_MALFORMED_REQUEST",
         "when": "The body is not valid JSON."
+      },
+      {
+        "status": 400,
+        "code": "TENANT_INVALID_TIMEZONE",
+        "when": "`timezone` is not an IANA zone ID (for example `+06:00`, `UTC+6` or a misspelt region)."
       },
       {
         "status": 401,
@@ -2497,6 +2517,12 @@
               "type": "string (date-time)",
               "required": true,
               "description": "When the tenant was created."
+            },
+            {
+              "name": "timezone",
+              "type": "string",
+              "required": true,
+              "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
             }
           ]
         }
@@ -2522,7 +2548,8 @@
                   "burst": 100
                 }
               },
-              "created_at": "2026-12-10T01:27:39.170654Z"
+              "created_at": "2026-12-10T01:27:39.170654Z",
+              "timezone": "Asia/Dhaka"
             },
             {
               "tenant_id": "tnt_01a25903-64d2-77bb-b809-c38f5096e9b5",
@@ -2534,7 +2561,8 @@
                   "burst": 100
                 }
               },
-              "created_at": "2026-12-09T04:15:24.428614Z"
+              "created_at": "2026-12-09T04:15:24.428614Z",
+              "timezone": "Asia/Dhaka"
             }
           ]
         },
@@ -2660,6 +2688,12 @@
           "type": "string (date-time)",
           "required": true,
           "description": "When the tenant was created."
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "required": true,
+          "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
         }
       ]
     },
@@ -2682,7 +2716,8 @@
                 "burst": 100
               }
             },
-            "created_at": "2026-12-10T01:27:39.170654Z"
+            "created_at": "2026-12-10T01:27:39.170654Z",
+            "timezone": "Asia/Dhaka"
           }
         },
         {
@@ -2737,7 +2772,7 @@
     "title": "Update a tenant",
     "method": "PATCH",
     "path": "/admin/tenants/{id}",
-    "summary": "Suspend or reactivate a tenant, or change its settings.",
+    "summary": "Suspend or reactivate a tenant, or change its timezone or settings.",
     "description": "Changes only the fields you send; absent fields stay as they are. Suspending a tenant makes every request with its credentials fail with 403 `TENANT_SUSPENDED` until it is set back to `ACTIVE`.",
     "auth": "platform",
     "scope": null,
@@ -2760,6 +2795,12 @@
           "SUSPENDED"
         ],
         "description": "New status."
+      },
+      {
+        "name": "timezone",
+        "type": "string",
+        "required": false,
+        "description": "A new IANA zone ID, for example `Asia/Kolkata`. Moves the tenant's day boundary for the next daily job. Offsets such as `+06:00` are refused with 400 `TENANT_INVALID_TIMEZONE`."
       },
       {
         "name": "settings",
@@ -2839,6 +2880,12 @@
           "type": "string (date-time)",
           "required": true,
           "description": "When the tenant was created."
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "required": true,
+          "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
         }
       ]
     },
@@ -2871,7 +2918,8 @@
               },
               "enable_queued_checks": true
             },
-            "created_at": "2026-12-10T01:27:39.170654Z"
+            "created_at": "2026-12-10T01:27:39.170654Z",
+            "timezone": "Asia/Dhaka"
           }
         },
         {
@@ -2905,6 +2953,11 @@
         "status": 400,
         "code": "GEN_VALIDATION_ERROR",
         "when": "`status` is not `ACTIVE` or `SUSPENDED`."
+      },
+      {
+        "status": 400,
+        "code": "TENANT_INVALID_TIMEZONE",
+        "when": "`timezone` is not an IANA zone ID (for example `+06:00`, `UTC+6` or a misspelt region)."
       },
       {
         "status": 404,

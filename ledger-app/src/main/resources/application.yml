@@ -35,7 +35,11 @@ ledger:
       limit: 20
       period: 1m
   tenancy:
-    # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
+    # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up,
+    # named bootstrap.name (JBLINK_DEFAULT_TENANT_NAME, default "default") in bootstrap.timezone
+    # (JBLINK_DEFAULT_TENANT_TIMEZONE, an IANA zone ID, default Asia/Dhaka; jledger 09).
+    # Redisson's pool is sized by ledger.redis.pool.size / min-idle / idle-timeout
+    # (JBLINK_REDIS_POOL_SIZE, _MIN_IDLE_CONNS, _CONN_MAX_IDLE_TIME); unset keeps Redisson's.
     master-key-bcrypt-cost: 10
     # 07 §3: a tenant whose QUEUED rows without a child reach this gets 503 QUEUE_BACKPRESSURE for
     # further queued requests (0 = off).
@@ -182,6 +186,16 @@ ledger:
     scheduled-grace: 2m
     sweep-batch-size: 100
     reenqueue-cooldown: 10m
+  # Jledger 15 (D-115.2): the shard rebalancer, leader-elected on worker instances
+  # (ledger:lock:job:shard-rebalancer). Every interval it levels each hot balance whose shard skew
+  # ((max - min) / mean of the shards' funds) is at least skew-threshold, with one zero-sum
+  # internal.rebalance.* transfer; gauge ledger.balance.shard.skew shows the skew per hot balance.
+  hot-balances:
+    rebalance:
+      enabled: true
+      interval: 30s
+      skew-threshold: 0.5
+      batch-size: 100
   # 03 §12, 02 §2.9 (ticket 31): daily balance snapshots on worker instances, @Scheduled by cron
   # (UTC) and ShedLock-guarded in Redis (ledger:lock:shedlock:balance-snapshots), so one node runs
   # it. Each tenant's balances are snapshotted batch-size at a time, at most one per balance per UTC

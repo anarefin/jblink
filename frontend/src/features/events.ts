@@ -12,7 +12,7 @@ export const events: FeatureSpec = {
   group: 'Operations',
   icon: 'Radio',
   tagline: 'Read everything that happened, in order, by polling with a cursor.',
-  intro: `Jblink keeps an **event log**: every change it makes leaves one event, such as \`transaction.applied\` when money moves, \`ledger.created\` or \`balance.created\`. The event is written in the **same database transaction** as the change, so an event exists if and only if the change happened. A failed or rolled-back posting leaves no event. Events never change and are never deleted. Their \`payload\` is a snapshot taken at that moment: for a transaction event, \`payload.data\` is the transaction exactly as it was saved, even if its metadata is updated later.
+  intro: `Jblink keeps an **event log**: every change it makes leaves one event, such as \`transaction.applied\` when money moves, \`ledger.created\` or \`balance.created\`. The event is written in the **same database transaction** as the change, so an event exists if and only if the change happened. A failed or rolled-back posting leaves no event. Events never change and are never deleted. Their \`payload\` is a snapshot taken at that moment: \`payload.data\` is the transaction, ledger, balance, bulk batch or monitor exactly as it was saved, even if its metadata is updated later.
 
 Jblink does not push events to you (there are no webhooks). **You pull them**: call \`GET /events?after=<cursor>\` and Jblink answers with the events that came after your cursor, oldest first, plus a \`next_cursor\`.
 
@@ -72,8 +72,13 @@ cursor = 23 ──► GET /events?after=23 ──► [] (nothing new), next_curs
             { value: 'transaction.applied', label: 'transaction.applied', help: 'Money moved.' },
             { value: 'transaction.queued', label: 'transaction.queued', help: 'A transaction was accepted for the queue.' },
             { value: 'transaction.inflight', label: 'transaction.inflight', help: 'A hold was placed.' },
+            { value: 'transaction.void', label: 'transaction.void', help: 'A hold was voided (released).' },
+            { value: 'transaction.rejected', label: 'transaction.rejected', help: 'The queue worker refused a queued transaction.' },
             { value: 'ledger.created', label: 'ledger.created' },
             { value: 'balance.created', label: 'balance.created' },
+            { value: 'bulk_transaction.applied', label: 'bulk_transaction.applied', help: 'An async bulk batch finished.' },
+            { value: 'bulk_transaction.failed', label: 'bulk_transaction.failed', help: 'An async or atomic bulk batch failed.' },
+            { value: 'balance.monitor', label: 'balance.monitor', help: 'A balance monitor fired.' },
           ],
           example: 'transaction.applied',
           advanced: true,

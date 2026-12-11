@@ -73,6 +73,7 @@
 | JBLINK_MONITORING_DSN | `management.otlp.metrics.export.url` / `management.opentelemetry.tracing.export.otlp.endpoint` | — |
 | *(new)* | `ledger.outbox.poll-interval` (1s), `.batch-size` (100), `.lease` (30s), `.max-attempts` (5), `.retention` (7d) | |
 | *(new)* | `ledger.recovery.interval` (30m), `.stuck-threshold` (2h), `.batch-size` (100), `.max-attempts` (3) Ticket 17 adds `.enabled` (true), `.minimum-threshold` (2m), `.sweep-interval` (1m), `.scheduled-grace` (2m), `.sweep-batch-size` (100), `.reenqueue-cooldown` (10m) and `ledger.outbox.lag-threshold` (5m, readiness `outboxLag`) | |
+| *(new)* | `ledger.hot-balances.rebalance.enabled` (true), `.interval` (30s), `.skew-threshold` (0.5), `.batch-size` (100): the leader-elected shard rebalancer on worker instances (jledger 15, D-115.2) | |
 | *(new)* | `ledger.tenancy.max-pending-per-tenant` (0 = off), `ledger.security.jwt.tenant-claim` (`ledger.tenant_id`) | |
 
 ## 2. Observability
@@ -101,6 +102,7 @@
 | `ledger.transaction.idempotent_replay.total` | counter | outcome=replayed\|mismatch (D-13) |
 | `ledger.outbox.pending`, `ledger.outbox.failed.total`, `ledger.outbox.lag` | gauge / counter / timer | event_type |
 | `ledger.chain.backlog`, `.head_seq`, `.lag_seconds` | gauge | tenant |
+| `ledger.balance.shard.skew` | gauge | balance_id, tenant (hot balances only; `(max - min) / mean` of shard funds as the rebalancer last saw it; jledger 15, D-115.2) |
 
   The tenant tag is limited by `ledger.metrics.tenant-tag-enabled`, default false, to avoid a cardinality explosion.
 - **Health:** Actuator `/actuator/health`, with liveness and readiness groups. Readiness includes `db`, `redis` and `outboxLag`. `/health` is aliased to it and returns `{"status":"UP"}`, or 503 `DOWN` if the database is unreachable (`cmd/server.go:180-202`).

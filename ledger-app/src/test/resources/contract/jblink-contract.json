@@ -810,7 +810,8 @@
       "properties": {
         "master_key": "string",
         "name": "string",
-        "settings": "map<any>"
+        "settings": "map<any>",
+        "timezone": "string"
       },
       "required": [
         "name"
@@ -822,14 +823,16 @@
         "master_key": "string",
         "name": "string",
         "status": "string",
-        "tenant_id": "string"
+        "tenant_id": "string",
+        "timezone": "string"
       },
       "required": [
         "created_at",
         "master_key",
         "name",
         "status",
-        "tenant_id"
+        "tenant_id",
+        "timezone"
       ]
     },
     "Criterion": {
@@ -1235,14 +1238,16 @@
         "name": "string",
         "settings": "map<any>",
         "status": "string",
-        "tenant_id": "string"
+        "tenant_id": "string",
+        "timezone": "string"
       },
       "required": [
         "created_at",
         "name",
         "settings",
         "status",
-        "tenant_id"
+        "tenant_id",
+        "timezone"
       ]
     },
     "TransactionPreviewResponse": {
@@ -1342,7 +1347,8 @@
     "UpdateTenantRequest": {
       "properties": {
         "settings": "map<any>",
-        "status": "string"
+        "status": "string",
+        "timezone": "string"
       },
       "required": []
     },

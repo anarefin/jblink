@@ -56,6 +56,10 @@ public enum ErrorCode {
   BAL_MONITOR_NOT_FOUND(404),
   BAL_INVALID_TIMESTAMP(400),
   BAL_VALIDATION_ERROR(400),
+  /** New (jledger 15, D-115.1): {@code POST /balances/{id}/shard} on a balance already hot. */
+  BAL_ALREADY_HOT(409),
+  /** New (jledger 15, D-115.1): {@code POST /balances/{id}/shard} while funds are inflight. */
+  BAL_HAS_INFLIGHT(409),
   LGR_NOT_FOUND(404),
   LGR_DUPLICATE(409),
   RECON_NOT_FOUND(404),
@@ -75,7 +79,9 @@ public enum ErrorCode {
   /** New: platform admin API only. */
   TENANT_NOT_FOUND(404),
   /** New: any call by a suspended tenant. */
-  TENANT_SUSPENDED(403);
+  TENANT_SUSPENDED(403),
+  /** Jledger 09: a tenant {@code timezone} that is not an IANA zone ID (platform admin API). */
+  TENANT_INVALID_TIMEZONE(400);
 
   /**
    * Jblink's pre-catalogue generic codes (06 §2). They are accepted as input only and are never

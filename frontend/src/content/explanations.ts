@@ -317,4 +317,22 @@ export const SCENARIO_WHY: Record<string, string> = {
     'The key belongs to seed-user, not someone-else. For the master key the backend answers 404 APIKEY_NOT_FOUND rather than 403, so key ids cannot be probed across owners.',
   'NEG 401 AUTH_INVALID_API_KEY revoked key is rejected':
     'The revoked key is still sent, but a revoked key is treated like an unknown one: 401 AUTH_INVALID_API_KEY. This proves revocation takes effect.',
+
+  // ── 22 Events (jledger ticket 11) ────────────────────────────────────────────────────────
+  'Inflight: hold 5.00':
+    'Creates a hold (an INFLIGHT transaction) of 5.00 into the events balance, so the next step has something to void.',
+  'Inflight: void the hold':
+    'Voids the hold. Jblink writes a new VOID child transaction that points back at the hold, and records a transaction.void event in the same database transaction.',
+  'Poll transaction.void':
+    'Reads the event feed for transaction.void and finds the one for this hold. Its payload.data is the VOID child exactly as it was saved, so you never need a second call to see what happened.',
+  'Rejection: queue a transfer the balance cannot fund':
+    'Queues a transfer far bigger than the balance. A queued transfer is accepted at once (201 QUEUED); the funds check happens later in the queue worker, which will reject it.',
+  'Poll transaction.rejected':
+    'Waits for the worker, then finds the transaction.rejected event. payload.data is the REJECTED <ref>_q copy, including meta_data.jblink_rejection_reason, which says why it was refused.',
+  'Monitor: watch the balance above 1.00':
+    'Creates an edge monitor that fires when the balance is above 1.00. Monitors are checked after each write to the balance, not when they are created.',
+  'Monitor: credit the balance (sync)':
+    'A small write to the balance. After it commits, Jblink evaluates the monitor; the balance is above 1.00, so the monitor fires.',
+  'Poll balance.monitor':
+    'Waits for the monitor evaluation, then finds the balance.monitor event. payload.data holds the monitor and the balance snapshot that triggered it (never the callback URL).',
 };

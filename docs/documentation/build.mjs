@@ -83,6 +83,8 @@ const ERRORS = [
   ['BAL_MONITOR_NOT_FOUND', 404, 'No such balance monitor.'],
   ['BAL_INVALID_TIMESTAMP', 400, '`timestamp` is missing or not RFC 3339.'],
   ['BAL_VALIDATION_ERROR', 400, 'A balance field failed validation.'],
+  ['BAL_ALREADY_HOT', 409, 'POST /balances/{id}/shard: the balance is already hot.'],
+  ['BAL_HAS_INFLIGHT', 409, 'POST /balances/{id}/shard: the balance holds inflight funds.'],
   ['LGR_NOT_FOUND', 404, 'No such ledger.'],
   ['LGR_DUPLICATE', 409, 'A ledger with these unique values already exists.'],
   ['RECON_NOT_FOUND', 404, 'No such reconciliation.'],
@@ -101,6 +103,7 @@ const ERRORS = [
   ['QUEUE_BACKPRESSURE', 503, 'The transaction queue is under pressure; back off and retry with the same reference.'],
   ['TENANT_NOT_FOUND', 404, 'No such tenant (operators only).'],
   ['TENANT_SUSPENDED', 403, 'The tenant is suspended.'],
+  ['TENANT_INVALID_TIMEZONE', 400, 'The tenant `timezone` is not an IANA zone ID such as `Asia/Dhaka` (operators only).'],
 ];
 // check against ErrorCode.java
 if (repo) {

@@ -2219,6 +2219,55 @@
     }
    }
   },
+  "/balances/{id}/shard": {
+   "post": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "shard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShardBalanceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/balances/indicator/{indicator}/currency/{currency}": {
    "get": {
     "tags": [
@@ -3557,6 +3606,13 @@
      "ledger_id"
     ]
    },
+   "ShardBalanceRequest": {
+    "properties": {
+     "shard_count": {
+      "type": "number"
+     }
+    }
+   },
    "Hot": {
     "properties": {
      "shard_count": {
@@ -3807,6 +3863,9 @@
      "settings": {
       "type": "object",
       "additionalProperties": {}
+     },
+     "timezone": {
+      "type": "string"
      }
     },
     "required": [
@@ -3830,6 +3889,9 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "timezone": {
+      "type": "string"
      }
     },
     "required": [
@@ -3837,7 +3899,8 @@
      "master_key",
      "name",
      "status",
-     "tenant_id"
+     "tenant_id",
+     "timezone"
     ]
    },
    "MasterKeyResponse": {
@@ -3859,6 +3922,9 @@
      "settings": {
       "type": "object",
       "additionalProperties": {}
+     },
+     "timezone": {
+      "type": "string"
      }
     }
    },
@@ -3880,6 +3946,9 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "timezone": {
+      "type": "string"
      }
     },
     "required": [
@@ -3887,7 +3956,8 @@
      "name",
      "settings",
      "status",
-     "tenant_id"
+     "tenant_id",
+     "timezone"
     ]
    },
    "MetadataChangeResponse": {

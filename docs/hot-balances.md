@@ -1,6 +1,7 @@
 # Hot balances (sharded credits and debits)
 
-Jledger ticket 14, D-114 (spec Q12, Phase 4 items 1-3 and 7).
+Jledger tickets 14 (D-114; spec Q12, Phase 4 items 1-3 and 7) and 15 (D-115.1, D-115.2; Phase 4
+items 3-4).
 
 A **hot balance** is a balance that many postings hit at the same moment: a fee pool, a big
 merchant, a settlement account. An ordinary balance is one row, and every posting locks it, so
@@ -20,7 +21,63 @@ POST /balances
   message under `errors.hot`: `hot.shard_count must be one of 8, 16, 32, 64`.
 - The response carries `shard_count`. An ordinary balance has no `shard_count` field.
 - `shard_count` is immutable: trigger `balances_guard_shard_count` (V114.1) refuses any change once
-  it is set. Turning an existing balance hot is ticket 15.
+  it is set. An existing balance can be turned hot once, see below.
+
+## Turning an existing balance hot (ticket 15, D-115.1)
+
+```http
+POST /balances/{id}/shard
+{ "shard_count": 16 }
+```
+
+- Tenant admin only: the master key, or a token with role `tenant_admin`. An API key (or a scoped
+  token) gets **403 `AUTH_INSUFFICIENT_PERMISSIONS`**, whatever its scopes.
+- `shard_count` as for `POST /balances` (8, 16, 32, 64; absent = 32; anything else 400
+  `BAL_VALIDATION_ERROR`). The answer is 200 with the balance, now showing `shard_count`.
+- **409 `BAL_HAS_INFLIGHT`** while the balance holds inflight funds: commit or void them first.
+  **409 `BAL_ALREADY_HOT`** if it is hot already. **404 `BAL_NOT_FOUND`** for an unknown id.
+- The aggregate is unchanged: `balance`, `credit_balance` and `debit_balance` read the same before
+  and after. One UPDATE sets `shard_count` and zeroes the row; trigger `balances_create_shards`
+  (V115.1) creates the shards with exactly the row's old amounts, the available amount spread
+  evenly (an overdrawn balance keeps its overdraft on shard 0). The append-only guard lets only
+  that UPDATE lower the row's totals, and only without inflight funds.
+- Locks: the conversion takes the same Redis key every posting to the (not yet hot) balance takes
+  (`HotBalanceLocks`, ordinary balance key) and the row lock, and bumps the row's version, so a
+  posting that loaded the balance before is refused by its version check (retryable
+  `GEN_CONFLICT`) and one that loads it after writes the shards. It then drops this instance's
+  cached shard count (`HotBalanceLocks.forget`). Another instance may still pick the ordinary key
+  for a while; that only serializes its postings, Postgres remains the guard.
+
+## The shard rebalancer (ticket 15, D-115.2)
+
+Credits land wherever the hash sends them and debits drain whichever shard they hit, so shard
+funds drift apart and debits fall to the slow path more often. A leader-elected job
+(`ledger:lock:job:shard-rebalancer`, worker instances only) levels them:
+
+- Every `ledger.hot-balances.rebalance.interval` (30s) the instance holding the job lock reads each
+  tenant's hot balances. **Skew** = `(max - min) / mean` of the shards' available amounts (0 when
+  level or when the aggregate is at or below 0). At or above `skew-threshold` (0.5) the balance
+  is levelled. `enabled: false` turns the job off.
+- A rebalance takes the balance's `HotBalanceLocks` key, declares the zero floor (ticket 07), locks
+  every shard in shard order and moves funds from shards above the mean to shards below it (the
+  remainder one minor unit at a time on the lowest shards). A donor never goes below its target,
+  so no shard goes below 0. Each shard write is version-checked.
+- Each rebalance is **one internal zero-sum transfer**: source and destination are the hot balance,
+  reference `internal.rebalance.<transaction id>`, amount = the funds moved, description
+  `internal shard rebalance`, `meta_data` `{"internal": "rebalance", "shard_moves": {"<shard>":
+  "<signed minor units>"}}`. The balance does not change; `credit_balance` and `debit_balance`
+  each rise by the amount moved, as for any self-transfer, so balance-at-time replays stay exact.
+  `src_ne_dst` admits a same-balance row only with that reference (V115.1); the API still refuses
+  same-balance transactions.
+- **Audit trail**: the row is journalled (`transaction_journal`), sealed into the tenant's hash
+  chain and emitted to `ledger_events` (`transaction.applied`), like any posting.
+- **Listings**: `GET /transactions` and `POST /transactions/filter` leave rebalance transfers out,
+  unless a `reference` filter's value starts with `internal.rebalance.`, for example
+  `GET /transactions?reference_like=internal.rebalance.%` or `{"field": "reference", "operator":
+  "like", "value": "internal.rebalance.%"}`. `GET /transactions/{id}` and
+  `/transactions/reference/{ref}` always find them.
+- **Metric**: gauge `ledger.balance.shard.skew{balance_id}` (plus `tenant` when tenant tags are
+  on), the skew as the rebalancer last saw it, for ticket 18's dashboards.
 
 ## What callers see
 
@@ -100,11 +157,11 @@ BAL-1..3 checks as balances, under the same RLS.
 - Monitor evaluation (`MONITOR_EVAL`) of a hot balance carries the aggregate as the writer saw it;
   concurrent postings may evaluate against the same `version`, so the dedup key also names the
   transaction.
-- Shard skew is not rebalanced yet: that is ticket 15's rebalancer. A skewed hot balance still works,
-  its debits just take the slow path more often.
+- Between rebalancer runs a skewed hot balance still works; its debits just take the slow path
+  more often.
 - The invariant checker of ticket 08 does not exist yet; the hot-balance property tests
   (`ShardAllocationTest`, `HotBalanceIT`) check the same invariants (aggregate = sum of postings,
   floor never breached across shards).
 
 Try it: Postman folder 21 creates a hot balance, posts 20 credits in parallel and reads the
-aggregate.
+aggregate, then converts an ordinary balance with `POST /balances/{id}/shard`.
