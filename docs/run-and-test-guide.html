@@ -204,6 +204,12 @@ docker compose --profile monitoring up -d
 
 # metrics scrape
 curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics</code></pre></li>
+  <li><strong>Events on Kafka (optional, <code>cdc</code> profile)</strong>: Debezium streams every event-log row to the Kafka topic <code>jblink.events</code> (key = tenant ID, header <code>id</code> = <code>event_id</code>). The topic holds every tenant's events, so consumers filter on <code>tenant_id</code> and dedupe on <code>event_id</code>. Details in <code>docs/cdc.md</code>.
+<pre><code>docker compose --profile cdc up -d --build
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 --topic jblink.events --from-beginning \
+  --property print.key=true --property print.headers=true
+docker compose --profile cdc down -v   # stop and delete its data</code></pre></li>
   <li><strong>Stop or reset</strong>:
 <pre><code>docker compose down       # keep data
 docker compose down -v    # delete volumes (fresh DB, new default tenant id)</code></pre></li>
