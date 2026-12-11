@@ -49,6 +49,7 @@ General ledger (general_ledger_id)
     'queue',
     'balance-history',
     'snapshot',
+    'hot-balance',
     'meta-data',
     'filter',
   ],
@@ -70,6 +71,7 @@ General ledger (general_ledger_id)
         'Fund lineage is removed: sending track_fund_lineage or allocation_strategy answers 400 BAL_VALIDATION_ERROR.',
         'Identities are removed: sending identity_id answers 400 BAL_VALIDATION_ERROR. Keep customer details in your own product.',
         'An unknown ledger id answers 400 GEN_BAD_REQUEST.',
+        'Hot with a shard_count other than 8, 16, 32 or 64 answers 400 BAL_VALIDATION_ERROR; a hot balance shows shard_count in the answer.',
       ],
       fields: [
         {
@@ -106,6 +108,15 @@ General ledger (general_ledger_id)
           kind: 'json',
           help: 'Any extra JSON to keep with the balance, such as your own customer id. The console uses meta_data.owner to label balances in dropdowns. Do not put personal data (PII) here: your product owns PII.',
           example: { owner: 'alice {{run}}' },
+        },
+        {
+          name: 'hot',
+          label: 'Hot (sharded)',
+          in: 'body',
+          kind: 'json',
+          help: 'Only for balances that many transactions hit at the same moment, such as a fee pool or a merchant. Send {"shard_count": 32} (8, 16, 32 or 64; {} also means 32) and the amounts are spread over that many hidden shards, so postings do not wait for each other. You still see one total; overdraft is checked on that total. Leave empty for a normal balance. The count cannot change later.',
+          placeholder: '{"shard_count": 32}',
+          advanced: true,
         },
         {
           name: 'indicator',

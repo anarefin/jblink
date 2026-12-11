@@ -12,7 +12,9 @@ import org.jspecify.annotations.Nullable;
  * and {@code ledger}. Blnk's {@code identity_id} is gone with identities (D-105.1). {@code
  * precision} is this service's addition (D-15), shown once fixed. The {@code queued_*} sums (01
  * §3.2) are present only when {@code with_queued=true} asked for them. An unset {@code
- * inflight_expires_at} is omitted (Q17, D-number in 00-index §4).
+ * inflight_expires_at} is omitted (Q17, D-number in 00-index §4). {@code shard_count} is shown only
+ * for a hot balance (jledger 14, D-114); its amounts are the aggregate across shards, and the
+ * shards themselves are never shown.
  */
 public record BalanceResponse(
     BigInteger balance,
@@ -32,4 +34,5 @@ public record BalanceResponse(
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable LedgerResponse ledger,
     Instant createdAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant inflightExpiresAt,
-    Map<String, Object> metaData) {}
+    Map<String, Object> metaData,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer shardCount) {}

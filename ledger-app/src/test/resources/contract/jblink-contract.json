@@ -631,6 +631,7 @@
         "precision": "integer:int64",
         "queued_credit_balance": "integer",
         "queued_debit_balance": "integer",
+        "shard_count": "integer:int32",
         "version": "integer:int64"
       },
       "required": [
@@ -776,6 +777,7 @@
     "CreateBalanceRequest": {
       "properties": {
         "currency": "string",
+        "hot": "#Hot",
         "indicator": "string",
         "ledger_id": "string",
         "meta_data": "map<any>",
@@ -914,6 +916,12 @@
       "required": [
         "status"
       ]
+    },
+    "Hot": {
+      "properties": {
+        "shard_count": "number"
+      },
+      "required": []
     },
     "InflightUpdateRequest": {
       "properties": {

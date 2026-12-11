@@ -25,7 +25,7 @@ public class BalanceSnapshotRepository {
   static final String TAKE_BATCH =
       """
       WITH batch AS (
-        SELECT b.* FROM ledger.balances b WHERE b.id > :after ORDER BY b.id LIMIT :limit
+        SELECT b.* FROM ledger.balances_aggregate b WHERE b.id > :after ORDER BY b.id LIMIT :limit
       ),
       written AS (
         INSERT INTO ledger.balance_snapshots

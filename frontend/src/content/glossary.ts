@@ -207,6 +207,13 @@ export const GLOSSARY: Term[] = [
     example: '"source": "bln_employer", "destination": "@clearing-2026-12", "amount": 300  →  bulk: "@clearing-2026-12" → each employee',
   },
   {
+    id: 'hot-balance',
+    term: 'Hot balance (sharded)',
+    short: 'A balance that takes thousands of postings at once, such as a fee pool or a merchant, because its amounts are split over 8, 16, 32 or 64 hidden shards.',
+    long: 'Create it with `POST /balances` and `"hot": {"shard_count": 32}` (or `"hot": {}` for 32). A credit goes to shard `hash(transaction id) % shard_count`; a debit tries that shard, then the next one, and if neither holds enough it locks every shard in order and takes the money from all of them. So two postings to different shards never wait for each other. You never see the shards: every read (get, list, filter, history, snapshots) shows one total, and insufficient funds or an overdraft limit is checked against that total. `shard_count` is fixed once set; any other value is refused with 400 `BAL_VALIDATION_ERROR`. See `docs/hot-balances.md` and Postman folder 21.',
+    example: '{ "ledger_id": "ldg_…", "currency": "USD", "hot": { "shard_count": 32 } }',
+  },
+  {
     id: 'fx-paired-legs',
     term: 'FX paired legs',
     short: 'A usage pattern for currency conversion: two single-currency legs in one atomic bulk, through the position balances `@fx-USD` and `@fx-BDT`.',

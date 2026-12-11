@@ -3491,12 +3491,22 @@
      "meta_data": {
       "type": "object",
       "additionalProperties": {}
+     },
+     "hot": {
+      "$ref": "#/components/schemas/Hot"
      }
     },
     "required": [
      "currency",
      "ledger_id"
     ]
+   },
+   "Hot": {
+    "properties": {
+     "shard_count": {
+      "type": "number"
+     }
+    }
    },
    "BalanceResponse": {
     "properties": {
@@ -3558,6 +3568,10 @@
      "meta_data": {
       "type": "object",
       "additionalProperties": {}
+     },
+     "shard_count": {
+      "type": "integer",
+      "format": "int32"
      }
     },
     "required": [

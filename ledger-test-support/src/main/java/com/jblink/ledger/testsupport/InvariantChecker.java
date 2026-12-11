@@ -1,0 +1,293 @@
+package com.jblink.ledger.testsupport;
+
+import java.math.BigInteger;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The ledger's core invariants for one tenant (jledger 08, spec Phase 2 items 4 and 5), read from
+ * the shared {@link LedgerContainers} database as the superuser:
+ *
+ * <ol>
+ *   <li>Σ {@code balance} and Σ {@code inflight_balance} per currency are 0 (money is only moved,
+ *       never created). Valid for same-currency postings, which is all a tenant under test makes.
+ *   <li>No balance's available amount ({@code balance - inflight_debit_balance}) is below its
+ *       floor: 0 unless declared with {@link #floor} or {@link #unlimited}.
+ *   <li>Each stored balance equals a recomputation from its transactions: credit and debit from the
+ *       APPLIED rows; inflight credit and debit from the INFLIGHT rows minus their APPLIED (commit)
+ *       and VOID children.
+ *   <li>The hash chain verifies, through the check given to {@link #chain} (the chain service lives
+ *       above this module).
+ * </ol>
+ *
+ * <p>Run it once the system has settled (queues drained, nothing in flight).
+ */
+public final class InvariantChecker {
+
+  private final String tenantId;
+  private final Map<String, BigInteger> floors = new HashMap<>();
+  private final Set<String> unlimited = new HashSet<>();
+  private @Nullable Supplier<Optional<String>> chain;
+
+  private InvariantChecker(String tenantId) {
+    this.tenantId = tenantId;
+  }
+
+  public static InvariantChecker forTenant(String tenantId) {
+    return new InvariantChecker(tenantId);
+  }
+
+  /** The lowest available amount {@code balanceId} may reach, in minor units (e.g. -500). */
+  public InvariantChecker floor(String balanceId, BigInteger floor) {
+    floors.put(balanceId, floor);
+    unlimited.remove(balanceId);
+    return this;
+  }
+
+  /** {@code balanceId} has no floor (a funding balance posted with allow_overdraft). */
+  public InvariantChecker unlimited(String balanceId) {
+    unlimited.add(balanceId);
+    floors.remove(balanceId);
+    return this;
+  }
+
+  /** Runs {@code check} as the chain invariant: empty when the chain verifies, else the reason. */
+  public InvariantChecker chain(Supplier<Optional<String>> check) {
+    this.chain = check;
+    return this;
+  }
+
+  /** Throws an {@link AssertionError} listing every violation, if any. */
+  public void assertHolds() {
+    List<String> violations = violations();
+    if (!violations.isEmpty()) {
+      throw new AssertionError(
+          "ledger invariants violated for tenant "
+              + tenantId
+              + ":\n  "
+              + String.join("\n  ", violations));
+    }
+  }
+
+  /** Every violated invariant, one line each; empty when all hold. */
+  public List<String> violations() {
+    List<Row> balances;
+    List<Txn> txns;
+    try (Connection c = LedgerContainers.superuserConnection()) {
+      c.setAutoCommit(false);
+      c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+      balances = balances(c);
+      txns = transactions(c);
+      c.commit();
+    } catch (SQLException e) {
+      throw new IllegalStateException("could not read the ledger of tenant " + tenantId, e);
+    }
+    List<String> violations = new ArrayList<>();
+    sums(balances, violations);
+    floors(balances, violations);
+    recomputation(balances, txns, violations);
+    if (chain != null) {
+      chain.get().ifPresent(reason -> violations.add("hash chain does not verify: " + reason));
+    }
+    return violations;
+  }
+
+  private static void sums(List<Row> balances, List<String> violations) {
+    Map<String, BigInteger[]> perCurrency = new TreeMap<>();
+    for (Row b : balances) {
+      BigInteger[] s =
+          perCurrency.computeIfAbsent(
+              b.currency, k -> new BigInteger[] {BigInteger.ZERO, BigInteger.ZERO});
+      s[0] = s[0].add(b.balance);
+      s[1] = s[1].add(b.inflightCredit.subtract(b.inflightDebit));
+    }
+    perCurrency.forEach((currency, s) -> {
+      if (s[0].signum() != 0) {
+        violations.add("sum of balance in " + currency + " is " + s[0] + ", not 0");
+      }
+      if (s[1].signum() != 0) {
+        violations.add("sum of inflight_balance in " + currency + " is " + s[1] + ", not 0");
+      }
+    });
+  }
+
+  private void floors(List<Row> balances, List<String> violations) {
+    for (Row b : balances) {
+      if (unlimited.contains(b.id)) {
+        continue;
+      }
+      BigInteger floor = floors.getOrDefault(b.id, BigInteger.ZERO);
+      BigInteger available = b.balance.subtract(b.inflightDebit);
+      if (available.compareTo(floor) < 0) {
+        violations.add(
+            "balance %s available %s is below its floor %s".formatted(b.id, available, floor));
+      }
+    }
+  }
+
+  private static void recomputation(List<Row> balances, List<Txn> txns, List<String> violations) {
+    Set<String> inflightRows = new HashSet<>();
+    for (Txn t : txns) {
+      if (t.status.equals("INFLIGHT")) {
+        inflightRows.add(t.id);
+      }
+    }
+    Map<String, Recomputed> byBalance = new HashMap<>();
+    for (Txn t : txns) {
+      boolean settles = t.parent != null && inflightRows.contains(t.parent);
+      switch (t.status) {
+        case "APPLIED" -> {
+          side(byBalance, t.source).debit = side(byBalance, t.source).debit.add(t.amount);
+          side(byBalance, t.destination).credit =
+              side(byBalance, t.destination).credit.add(t.amount);
+          if (settles) {
+            release(byBalance, t);
+          }
+        }
+        case "INFLIGHT" -> {
+          Recomputed src = side(byBalance, t.source);
+          src.inflightDebit = src.inflightDebit.add(t.amount);
+          Recomputed dst = side(byBalance, t.destination);
+          dst.inflightCredit = dst.inflightCredit.add(t.amount);
+        }
+        case "VOID" -> {
+          if (settles) {
+            release(byBalance, t);
+          }
+        }
+        default -> {
+          // QUEUED, SCHEDULED and REJECTED rows move no money.
+        }
+      }
+    }
+    for (Row b : balances) {
+      Recomputed r = byBalance.getOrDefault(b.id, new Recomputed());
+      compare(violations, b.id, "credit_balance", b.credit, r.credit);
+      compare(violations, b.id, "debit_balance", b.debit, r.debit);
+      compare(violations, b.id, "inflight_credit_balance", b.inflightCredit, r.inflightCredit);
+      compare(violations, b.id, "inflight_debit_balance", b.inflightDebit, r.inflightDebit);
+    }
+  }
+
+  private static void release(Map<String, Recomputed> byBalance, Txn t) {
+    Recomputed src = side(byBalance, t.source);
+    src.inflightDebit = src.inflightDebit.subtract(t.amount);
+    Recomputed dst = side(byBalance, t.destination);
+    dst.inflightCredit = dst.inflightCredit.subtract(t.amount);
+  }
+
+  private static Recomputed side(Map<String, Recomputed> byBalance, String balanceId) {
+    return byBalance.computeIfAbsent(balanceId, k -> new Recomputed());
+  }
+
+  private static void compare(
+      List<String> violations, String id, String column, BigInteger stored, BigInteger recomputed) {
+    if (stored.compareTo(recomputed) != 0) {
+      violations.add(
+          "balance %s %s is %s but its transactions give %s"
+              .formatted(id, column, stored, recomputed));
+    }
+  }
+
+  /** Each balance's aggregate: its own row plus, for a hot balance, its shards (ticket 14). */
+  private List<Row> balances(Connection c) throws SQLException {
+    List<Row> rows = new ArrayList<>();
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "SELECT b.balance_id, b.currency,"
+                + " b.balance + COALESCE(s.balance, 0),"
+                + " b.credit_balance + COALESCE(s.credit_balance, 0),"
+                + " b.debit_balance + COALESCE(s.debit_balance, 0),"
+                + " b.inflight_credit_balance + COALESCE(s.inflight_credit_balance, 0),"
+                + " b.inflight_debit_balance + COALESCE(s.inflight_debit_balance, 0)"
+                + " FROM ledger.balances b LEFT JOIN ("
+                + "   SELECT balance_id, sum(balance) AS balance,"
+                + "     sum(credit_balance) AS credit_balance, sum(debit_balance) AS debit_balance,"
+                + "     sum(inflight_credit_balance) AS inflight_credit_balance,"
+                + "     sum(inflight_debit_balance) AS inflight_debit_balance"
+                + "   FROM ledger.balance_shards WHERE tenant_id = ? GROUP BY balance_id"
+                + " ) s ON s.balance_id = b.balance_id"
+                + " WHERE b.tenant_id = ?")) {
+      ps.setString(1, tenantId);
+      ps.setString(2, tenantId);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          rows.add(
+              new Row(
+                  rs.getString(1),
+                  rs.getString(2),
+                  integer(rs, 3),
+                  integer(rs, 4),
+                  integer(rs, 5),
+                  integer(rs, 6),
+                  integer(rs, 7)));
+        }
+      }
+    }
+    return rows;
+  }
+
+  private List<Txn> transactions(Connection c) throws SQLException {
+    List<Txn> rows = new ArrayList<>();
+    try (PreparedStatement ps =
+        c.prepareStatement(
+            "SELECT transaction_id, parent_transaction, source, destination, precise_amount, status"
+                + " FROM ledger.transactions WHERE tenant_id = ? AND source IS NOT NULL"
+                + " AND destination IS NOT NULL ORDER BY id")) {
+      ps.setString(1, tenantId);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          rows.add(
+              new Txn(
+                  rs.getString(1),
+                  rs.getString(2),
+                  rs.getString(3),
+                  rs.getString(4),
+                  integer(rs, 5),
+                  rs.getString(6)));
+        }
+      }
+    }
+    return rows;
+  }
+
+  private static BigInteger integer(ResultSet rs, int column) throws SQLException {
+    return rs.getBigDecimal(column).toBigIntegerExact();
+  }
+
+  private record Row(
+      String id,
+      String currency,
+      BigInteger balance,
+      BigInteger credit,
+      BigInteger debit,
+      BigInteger inflightCredit,
+      BigInteger inflightDebit) {}
+
+  private record Txn(
+      String id,
+      @Nullable String parent,
+      String source,
+      String destination,
+      BigInteger amount,
+      String status) {}
+
+  private static final class Recomputed {
+    BigInteger credit = BigInteger.ZERO;
+    BigInteger debit = BigInteger.ZERO;
+    BigInteger inflightCredit = BigInteger.ZERO;
+    BigInteger inflightDebit = BigInteger.ZERO;
+  }
+}

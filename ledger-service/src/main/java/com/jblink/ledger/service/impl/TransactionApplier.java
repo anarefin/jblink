@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.service.config.TransactionProperties;
-import com.jblink.ledger.service.domain.BalanceLockKeys;
 import com.jblink.ledger.service.lock.BalanceLocker;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Transaction;
@@ -49,12 +48,15 @@ public class TransactionApplier {
   private final TransactionWriter writer;
   private final TransactionProperties properties;
   private final MeterRegistry meters;
+  private final HotBalanceLocks lockKeys;
 
   public TransactionApplier(
       BalanceLocker locker,
       TransactionWriter writer,
       TransactionProperties properties,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      HotBalanceLocks lockKeys) {
+    this.lockKeys = lockKeys;
     this.locker = locker;
     this.writer = writer;
     this.properties = properties;
@@ -77,7 +79,9 @@ public class TransactionApplier {
    */
   public Transaction apply(
       String tenantId, PreparedTransaction t, Path path, byte @Nullable [] requestFingerprint) {
-    List<String> keys = BalanceLockKeys.of(tenantId, List.of(t.source(), t.destination()));
+    // Jledger 14 (D-114): a hot balance is locked per shard, ordinary ones per balance.
+    List<String> keys =
+        lockKeys.keys(tenantId, t.transactionId(), List.of(t.source(), t.destination()));
     long started = System.nanoTime();
     BalanceLocker.Held held;
     try {
