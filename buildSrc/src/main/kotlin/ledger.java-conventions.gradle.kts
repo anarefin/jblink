@@ -54,7 +54,13 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform {
         includeEngines("junit-jupiter", "jqwik", "archunit")
         // 10 §5 long-running tests are @Tag("slow"): only `slowTest` runs them, never `check`.
-        if (name == "slowTest") includeTags("slow") else excludeTags("slow")
+        // Jledger 08 property and chaos suites are @Tag("invariant") / @Tag("chaos"): only the
+        // CI profile task `invariantTest` runs them.
+        when (name) {
+            "slowTest" -> includeTags("slow")
+            "invariantTest" -> includeTags("invariant", "chaos")
+            else -> excludeTags("slow", "invariant", "chaos")
+        }
     }
     jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off")
     maxHeapSize = "1g"
@@ -83,6 +89,17 @@ tasks.register<Test>("slowTest") {
     val test = sourceSets.named("test").get()
     testClassesDirs = test.output.classesDirs
     classpath = test.runtimeClasspath
+}
+
+tasks.register<Test>("invariantTest") {
+    description = "Jledger 08 CI profile: invariant property tests and chaos tests (Docker); not part of check."
+    group = "verification"
+    val test = sourceSets.named("test").get()
+    testClassesDirs = test.output.classesDirs
+    classpath = test.runtimeClasspath
+    failOnNoDiscoveredTests = false
+    // Containers are shared per JVM; one fork keeps the suite inside its time budget.
+    maxParallelForks = 1
 }
 
 tasks.named("check") { dependsOn(tasks.named("jacocoTestCoverageVerification")) }

@@ -14,7 +14,6 @@ import com.jblink.ledger.persistence.repository.ReconciliationRepository;
 import com.jblink.ledger.service.MatchingRuleService;
 import com.jblink.ledger.service.ReconciliationService;
 import com.jblink.ledger.service.config.ReconciliationProperties;
-import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.InstantExternalRecord;
 import com.jblink.ledger.service.model.MatchingRule;
 import com.jblink.ledger.service.model.Reconciliation;
