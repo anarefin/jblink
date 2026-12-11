@@ -2,7 +2,7 @@
 // ledger.java-conventions plugin in buildSrc.
 //
 //   ./gradlew apiTestStack apiTest                 # start docker compose, then run every folder
-//   ./gradlew apiTest -PapiFolder=07,15            # selected folders (+ the folders they depend on)
+//   ./gradlew apiTest -PapiFolder=07,16            # selected folders (+ the folders they depend on)
 //   ./gradlew apiTest -PapiBaseUrl=http://host:5001 -PapiEnv=path/to/env.json -PapiMaxMs=5000
 //
 // Not part of `check`: the suite needs a running stack. Reports: build/reports/newman/.

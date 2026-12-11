@@ -1,15 +1,12 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.util.RedisKeys;
-import com.jblink.ledger.persistence.repository.BalanceShardRepository;
 import com.jblink.ledger.service.domain.ShardAllocation;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The Redis lock keys of a transaction's balances (04 §2, CG-1) with hot balances locked per shard
@@ -28,14 +25,11 @@ public class HotBalanceLocks {
 
   static final int MAX_CACHED = 100_000;
 
-  private final BalanceShardRepository shards;
-  private final TransactionTemplate readOnly;
+  private final HotBalanceShardCounts counts;
   private final Map<String, Optional<Integer>> shardCounts = new ConcurrentHashMap<>();
 
-  public HotBalanceLocks(BalanceShardRepository shards, PlatformTransactionManager transactions) {
-    this.shards = shards;
-    this.readOnly = new TransactionTemplate(transactions);
-    this.readOnly.setReadOnly(true);
+  HotBalanceLocks(HotBalanceShardCounts counts) {
+    this.counts = counts;
   }
 
   /** The sorted lock keys for a transaction {@code transactionId} between {@code balanceIds}. */
@@ -73,8 +67,7 @@ public class HotBalanceLocks {
     if (cached != null) {
       return cached;
     }
-    Optional<Integer> loaded =
-        Optional.ofNullable(readOnly.execute(s -> shards.shardCount(balanceId)));
+    Optional<Integer> loaded = counts.load(balanceId);
     if (shardCounts.size() >= MAX_CACHED) {
       shardCounts.clear();
     }

@@ -136,7 +136,7 @@ export function RichText({ text, className }: { text: string; className?: string
                 {part.slice(1, part.indexOf(']('))}
               </a>
             ) : part.startsWith('`') ? (
-              <code key={j} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">
+              <code key={j} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] break-words">
                 {part.slice(1, -1)}
               </code>
             ) : part.startsWith('**') ? (
