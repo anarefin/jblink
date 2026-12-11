@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.common.util.Money;
-import com.jblink.ledger.service.domain.Lineage;
 import com.jblink.ledger.service.domain.ServerOwnedFlags;
 import com.jblink.ledger.service.domain.TransactionHash;
 import com.jblink.ledger.service.model.NewTransaction;
@@ -40,8 +39,6 @@ public class TransactionPreparer {
    *     given (AM-3, AM-7; the web layer refuses these first)
    */
   public PreparedTransaction prepare(NewTransaction request, TransactionStatus status) {
-    // Ticket 37: a provider name becomes part of references and indicators.
-    Lineage.checkProvider(request.metaData());
     long precision = Money.normalizePrecision(request.precision());
     BigInteger preciseAmount = preciseAmount(request, precision);
     // Jblink hashes the amount as sent, before deriving it from precise_amount.

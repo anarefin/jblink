@@ -6,7 +6,7 @@
     "method": "POST",
     "path": "/ledgers",
     "summary": "Create a ledger to group related balances.",
-    "description": "Creates a named ledger in your tenant. Ledgers are containers that group balances, for example one ledger per product line. Emits the `ledger.created` webhook. Every tenant also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
+    "description": "Creates a named ledger in your tenant. Ledgers are containers that group balances, for example one ledger per product line. Every tenant also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
     "auth": "tenant",
     "scope": "ledgers:write",
     "path_params": [],
@@ -124,8 +124,7 @@
       "get-ledger",
       "create-balance",
       "update-metadata",
-      "core-concepts",
-      "webhooks"
+      "core-concepts"
     ]
   },
   {
@@ -737,7 +736,7 @@
     "method": "POST",
     "path": "/balances",
     "summary": "Create a balance in a ledger to hold value in one currency.",
-    "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision; Set `indicator` only on General Ledger balances to give them an `@alias`. Emits the `balance.created` webhook.",
+    "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision. Set `indicator` only on General Ledger balances to give them an `@alias`.",
     "auth": "tenant",
     "scope": "balances:write",
     "path_params": [],
@@ -759,7 +758,7 @@
         "name": "identity_id",
         "type": "string",
         "required": false,
-        "description": "Identity that owns the balance. Must exist in your tenant. Required when `track_fund_lineage` is `true`."
+        "description": "Identity that owns the balance. Must exist in your tenant."
       },
       {
         "name": "precision",
@@ -774,29 +773,16 @@
         "description": "Alias for a General Ledger balance, such as `@Settlement`. Must start with `@` and contain no whitespace. Allowed only when `ledger_id` is `general_ledger_id`; unique per tenant and currency."
       },
       {
-        "name": "track_fund_lineage",
-        "type": "boolean",
-        "required": false,
-        "default": "false",
-        "description": "Track which funding provider's money sits in this balance. Requires `identity_id`."
-      },
-      {
-        "name": "allocation_strategy",
-        "type": "string",
-        "required": false,
-        "default": "FIFO",
-        "enum": [
-          "FIFO",
-          "LIFO",
-          "PROPORTIONAL"
-        ],
-        "description": "How debits are allocated across funding providers when lineage is tracked. Case-insensitive."
-      },
-      {
         "name": "meta_data",
         "type": "object",
         "required": false,
         "description": "Your custom key-value data."
+      },
+      {
+        "name": "hot",
+        "type": "object",
+        "required": false,
+        "description": "Make this a hot balance for many concurrent postings (fee pool, merchant): `{\"shard_count\": n}` with n one of 8, 16, 32, 64, or `{}` for 32. Postings are spread over that many hidden shards; reads and the overdraft check use the total. Any other value is rejected with 400 `BAL_VALIDATION_ERROR` under `errors.hot`. Cannot be changed later."
       }
     ],
     "response": {
@@ -900,21 +886,10 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
+          "name": "shard_count",
+          "type": "integer",
           "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -951,24 +926,20 @@
             "created_at": "2026-12-10T01:25:52.145352Z",
             "meta_data": {
               "purpose": "main wallet"
-            },
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            }
           }
         },
         {
           "status": 400,
           "body": {
             "errors": {
-              "allocation_strategy": "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL",
-              "identity_id": "identity_id is required when track_fund_lineage is enabled"
+              "track_fund_lineage": "unknown parameter: fund lineage was removed"
             },
             "error_detail": {
               "code": "BAL_VALIDATION_ERROR",
-              "message": "allocation_strategy: allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL; identity_id: identity_id is required when track_fund_lineage is enabled.",
+              "message": "track_fund_lineage: unknown parameter: fund lineage was removed.",
               "details": {
-                "allocation_strategy": "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL",
-                "identity_id": "identity_id is required when track_fund_lineage is enabled"
+                "track_fund_lineage": "unknown parameter: fund lineage was removed"
               }
             }
           }
@@ -990,7 +961,7 @@
       {
         "status": 400,
         "code": "BAL_VALIDATION_ERROR",
-        "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, unknown `allocation_strategy`, or `track_fund_lineage` without `identity_id`. Field messages are in `errors`."
+        "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, or a removed fund-lineage field (`track_fund_lineage` or `allocation_strategy`) was sent. Field messages are in `errors`."
       },
       {
         "status": 400,
@@ -1210,21 +1181,10 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
+          "name": "shard_count",
+          "type": "integer",
           "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -1264,9 +1224,7 @@
             "created_at": "2026-12-10T01:25:52.145352Z",
             "meta_data": {
               "purpose": "main wallet"
-            },
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            }
           }
         },
         {
@@ -1434,21 +1392,10 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
+          "name": "shard_count",
+          "type": "integer",
           "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -1476,9 +1423,7 @@
             "currency": "USD",
             "precision": 100,
             "created_at": "2026-12-10T01:25:52.297012Z",
-            "meta_data": {},
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            "meta_data": {}
           }
         },
         {
@@ -1771,21 +1716,10 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
+          "name": "shard_count",
+          "type": "integer",
           "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -1814,10 +1748,8 @@
               "precision": 100,
               "created_at": "2026-12-10T01:25:52.220458Z",
               "meta_data": {
-                "purpose": "lineage wallet"
-              },
-              "track_fund_lineage": true,
-              "allocation_strategy": "FIFO"
+                "purpose": "savings wallet"
+              }
             }
           ]
         },
@@ -2075,21 +2007,10 @@
               "description": "Your custom key-value data. `{}` when none was set."
             },
             {
-              "name": "track_fund_lineage",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-            },
-            {
-              "name": "allocation_strategy",
-              "type": "string",
+              "name": "shard_count",
+              "type": "integer",
               "required": false,
-              "enum": [
-                "FIFO",
-                "LIFO",
-                "PROPORTIONAL"
-              ],
-              "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
             }
           ]
         },
@@ -2145,9 +2066,7 @@
                 "created_at": "2026-12-10T01:25:52.145352Z",
                 "meta_data": {
                   "purpose": "main wallet"
-                },
-                "track_fund_lineage": false,
-                "allocation_strategy": "FIFO"
+                }
               }
             ],
             "total_count": 2
@@ -2432,168 +2351,13 @@
     ]
   },
   {
-    "group": "Balances",
-    "slug": "get-balance-lineage",
-    "title": "Get balance lineage",
-    "method": "GET",
-    "path": "/balances/{id}/lineage",
-    "summary": "See which funding providers' money sits in a balance.",
-    "description": "For a balance created with `track_fund_lineage: true`, returns how much of its money came from each funding provider, and how much of each is still available. Providers are taken from `meta_data.JBLINK_LINEAGE_PROVIDER` on the transactions that credit the balance; lineage is processed asynchronously, so it can lag a transaction by a moment.",
-    "auth": "tenant",
-    "scope": "balances:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The balance id (`bln_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the lineage breakdown.",
-      "fields": [
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "The balance id."
-        },
-        {
-          "name": "total_with_lineage",
-          "type": "integer",
-          "required": true,
-          "description": "Sum of `available` across providers, in minor units."
-        },
-        {
-          "name": "aggregate_balance_id",
-          "type": "string",
-          "required": true,
-          "description": "Internal aggregate balance that collects this identity's lineage. `\"\"` when no funds have been tracked yet."
-        },
-        {
-          "name": "providers",
-          "type": "array<object>",
-          "required": true,
-          "description": "One entry per funding provider. Empty when no funds have been tracked yet.",
-          "children": [
-            {
-              "name": "provider",
-              "type": "string",
-              "required": true,
-              "description": "Provider name, from `JBLINK_LINEAGE_PROVIDER`."
-            },
-            {
-              "name": "amount",
-              "type": "integer",
-              "required": true,
-              "description": "Total received from this provider, in minor units."
-            },
-            {
-              "name": "available",
-              "type": "integer",
-              "required": true,
-              "description": "Amount from this provider still in the balance: `amount - spent`."
-            },
-            {
-              "name": "spent",
-              "type": "integer",
-              "required": true,
-              "description": "Amount from this provider already debited out, in minor units."
-            },
-            {
-              "name": "shadow_balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Internal shadow balance that tracks this provider's funds."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/balances/bln_01a25d8e-89dd-7980-8624-af374fb27180/lineage",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "balance_id": "bln_01a25d8e-89dd-7980-8624-af374fb27180",
-            "total_with_lineage": 80000,
-            "aggregate_balance_id": "bln_01a25d8e-b1b4-7366-85f9-bdbe0763ac92",
-            "providers": [
-              {
-                "provider": "stripe",
-                "amount": 50000,
-                "available": 50000,
-                "spent": 0,
-                "shadow_balance_id": "bln_01a25d8e-b1ad-7445-a47e-3134518271d6"
-              },
-              {
-                "provider": "wise",
-                "amount": 30000,
-                "available": 30000,
-                "spent": 0,
-                "shadow_balance_id": "bln_01a25d8e-b200-72e9-bd15-f975e46233aa"
-              }
-            ]
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 does not have fund lineage tracking enabled",
-            "error_detail": {
-              "code": "GEN_BAD_REQUEST",
-              "message": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 does not have fund lineage tracking enabled",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_BAD_REQUEST",
-        "when": "The balance was not created with `track_fund_lineage: true`."
-      },
-      {
-        "status": 404,
-        "code": "BAL_NOT_FOUND",
-        "when": "No balance with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Debits from a tracked balance are allocated across providers by the balance's `allocation_strategy` (`FIFO`, `LIFO` or `PROPORTIONAL`)."
-      }
-    ],
-    "related": [
-      "create-balance",
-      "record-transaction",
-      "get-transaction"
-    ]
-  },
-  {
     "group": "Balance monitors",
     "slug": "create-monitor",
     "title": "Create balance monitor",
     "method": "POST",
     "path": "/balance-monitors",
     "summary": "Get notified when a balance crosses a threshold.",
-    "description": "Creates a rule that compares one field of a balance with a threshold after every change to that balance. When it fires, Jblink sends the `balance.monitor` webhook to your tenant's webhook URL with the monitor and the balance that triggered it.",
+    "description": "Creates a rule that compares one field of a balance with a threshold after every change to that balance. When it fires, the monitor records its condition state (`condition_state`). Jblink no longer sends webhooks (jledger ticket 03).",
     "auth": "tenant",
     "scope": "balance-monitors:write",
     "path_params": [],
@@ -2675,7 +2439,7 @@
         "name": "call_back_url",
         "type": "string",
         "required": false,
-        "description": "Stored with the monitor but never returned. Notifications are delivered to your tenant webhook URL."
+        "description": "Stored with the monitor but never returned. Jblink no longer sends webhooks (jledger ticket 03)."
       }
     ],
     "response": {
@@ -2879,7 +2643,6 @@
     "related": [
       "get-monitor",
       "update-monitor",
-      "webhooks",
       "get-balance"
     ]
   },
@@ -3667,7 +3430,7 @@
     "method": "POST",
     "path": "/identities",
     "summary": "Create a person or organization that balances and accounts can belong to.",
-    "description": "Creates an identity. Every field is optional, so you can describe an individual (names, date of birth) or an organization (`organization_name`). Emits the `identity.created` webhook.",
+    "description": "Creates an identity. Every field is optional, so you can describe an individual (names, date of birth) or an organization (`organization_name`).",
     "auth": "tenant",
     "scope": "identities:write",
     "path_params": [],
@@ -5786,7 +5549,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic`, the queued-parent marker and the lineage keys; on identities `tokenized_fields`."
+        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic` and the queued-parent marker; on identities `tokenized_fields`."
       },
       {
         "type": "note",
@@ -5801,7 +5564,6 @@
       "update-ledger",
       "update-identity",
       "get-transaction",
-      "webhooks",
       "ledger-metadata-history"
     ]
   },

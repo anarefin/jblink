@@ -85,7 +85,7 @@ final class LedgerScenario {
   String balance() {
     return as(() ->
             balances.create(
-                new NewBalance(ledger, CURRENCY, null, PRECISION, null, false, "FIFO", Map.of())))
+                new NewBalance(ledger, CURRENCY, null, PRECISION, null, Map.of(), null)))
         .balanceId();
   }
 

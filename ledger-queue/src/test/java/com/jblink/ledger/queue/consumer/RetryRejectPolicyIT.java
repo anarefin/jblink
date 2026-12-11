@@ -219,8 +219,7 @@ class RetryRejectPolicyIT {
   // yet is retried, and is applied once the funds arrive.
   @Test
   void aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive() {
-    tenants.update(
-        tenant, new TenantPatch(null, null, null, null, Map.of("insufficient_fund_retries", true)));
+    tenants.update(tenant, new TenantPatch(null, Map.of("insufficient_fund_retries", true)));
     start(retrySettings(50));
     String src = balance();
     String dst = balance();
@@ -451,9 +450,7 @@ class RetryRejectPolicyIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

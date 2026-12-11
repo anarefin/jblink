@@ -1,7 +1,7 @@
 // Runs the Jblink Postman collection with Newman.
 //
 //   node run.mjs                         # every folder, in order
-//   node run.mjs --folder 07,15          # those folders plus the folders they depend on
+//   node run.mjs --folder 07,16          # those folders plus the folders they depend on
 //   node run.mjs --base-url http://host:5001 --env path/to/env.json --max-ms 5000
 //
 // Waits for /actuator/health/readiness first (docker compose's ledger service has no

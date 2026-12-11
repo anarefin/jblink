@@ -147,22 +147,6 @@
   },
   {
     "method": "GET",
-    "path": "/backup",
-    "summary": "",
-    "tag": "backup-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/backup-s3",
-    "summary": "",
-    "tag": "backup-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
     "path": "/balance-monitors",
     "summary": "",
     "tag": "balance-monitor-controller",
@@ -332,20 +316,6 @@
   },
   {
     "method": "GET",
-    "path": "/balances/{id}/lineage",
-    "summary": "",
-    "tag": "lineage-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
     "path": "/balances/{id}/metadata/history",
     "summary": "",
     "tag": "metadata-history-controller",
@@ -402,70 +372,6 @@
     "tag": "root-controller",
     "params": [],
     "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/hooks",
-    "summary": "",
-    "tag": "hooks-controller",
-    "params": [
-      {
-        "name": "type",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/hooks",
-    "summary": "",
-    "tag": "hooks-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "DELETE",
-    "path": "/hooks/{id}",
-    "summary": "",
-    "tag": "hooks-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/hooks/{id}",
-    "summary": "",
-    "tag": "hooks-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "PUT",
-    "path": "/hooks/{id}",
-    "summary": "",
-    "tag": "hooks-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": true
   },
   {
     "method": "GET",
@@ -819,20 +725,6 @@
     "path": "/transactions/{id}",
     "summary": "",
     "tag": "transaction-query-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/transactions/{id}/lineage",
-    "summary": "",
-    "tag": "lineage-controller",
     "params": [
       {
         "name": "id",

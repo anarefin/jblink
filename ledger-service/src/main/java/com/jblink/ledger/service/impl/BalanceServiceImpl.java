@@ -99,9 +99,9 @@ public class BalanceServiceImpl implements BalanceService {
     entity.setIdentityId(balance.identityId());
     entity.setIndicator(balance.indicator());
     entity.setPrecision(balance.precision());
-    entity.setTrackFundLineage(balance.trackFundLineage());
-    entity.setAllocationStrategy(balance.allocationStrategy());
     entity.setMetaData(balance.metaData());
+    // Jledger 14 (D-114): the V114.1 trigger creates the shard rows with the balance.
+    entity.setShardCount(balance.shardCount());
     BalanceEntity saved;
     try {
       saved = balances.saveAndFlush(entity);
@@ -198,11 +198,10 @@ public class BalanceServiceImpl implements BalanceService {
         e.getInflightCreditBalance(),
         e.getInflightDebitBalance(),
         e.getVersion(),
-        e.isTrackFundLineage(),
-        e.getAllocationStrategy(),
         e.getInflightExpiresAt(),
         Objects.requireNonNull(e.getCreatedAt(), "created_at"),
         e.getMetaData(),
-        null);
+        null,
+        e.getShardCount());
   }
 }

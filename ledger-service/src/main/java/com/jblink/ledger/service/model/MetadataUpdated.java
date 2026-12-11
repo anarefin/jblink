@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Published inside the transaction of each metadata update (05 §9). Tickets 26 (webhook {@code
+ * Published inside the transaction of each metadata update (05 §9). Tickets 26 (ledger event {@code
  * <entity>.metadata.updated}) and 33 (index refresh) listen after commit.
  *
  * @param entity {@code ledger}, {@code balance} or {@code transaction}, as in the event name

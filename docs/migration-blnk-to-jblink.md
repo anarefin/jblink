@@ -15,8 +15,6 @@ Every release also lists its changes in [CHANGELOG.md](../CHANGELOG.md).
 | Blnk | Jblink | Where |
 |---|---|---|
 | `X-Blnk-Key: <secret>` | `X-Jblink-Key: mk_<tenant_id>_<secret>` for the tenant master key, or an API key | Request header |
-| `X-Blnk-Signature` | `X-Jblink-Signature` (same HMAC algorithm) | Webhook delivery header |
-| `X-Blnk-Timestamp` | `X-Jblink-Timestamp` | Webhook delivery header |
 | `meta_data.BLNK_GENERATED_BY` | `meta_data.JBLINK_GENERATED_BY` | Stamped on records created with an API key or a JWT |
 | `BLNK_*` environment variables | `JBLINK_*`, for example `BLNK_SERVER_SECRET_KEY` → `JBLINK_SERVER_SECRET_KEY`, `BLNK_DATA_SOURCE_DNS` → `JBLINK_DATA_SOURCE_DNS`, `BLNK_REDIS_DNS` → `JBLINK_REDIS_DNS` | Deployment |
 | `blnk.json` config file | `application.yml` with Spring profiles, overridden by `JBLINK_*` variables | Deployment |
@@ -31,6 +29,10 @@ Each removal ticket adds one row here.
 |---|---|---|
 | Typesense search (D-104.1) | `POST /search/:collection`, `POST /multi-search`, `POST`/`GET /search/reindex`, `BLNK_TYPESENSE_*` settings, the `typesense` service | `GET /<resource>?<field>_<op>=…` and `POST /<resource>/filter` on ledgers, balances, transactions and identities. Index the event stream in your own search engine if you need full text |
 | Accounts (D-104.2) | `POST /accounts`, `GET /accounts`, `GET /accounts/:id`, `POST /accounts/filter`, `GET /mocked-account`, `account_number_generation` | Keep bank-account details in the balance's `meta_data` (for example `bank_name`, `account_number`) and filter on them |
+| Backup API (D-102.1) | `GET /backup`, `GET /backup-s3`; `BLNK_BACKUP_DIR`, S3 / AWS settings | Back up with your database platform: managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator |
+| Fund lineage (D-102.2) | `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage`; `track_fund_lineage` and `allocation_strategy` on `POST /balances`; `meta_data.BLNK_LINEAGE_PROVIDER` | Track funding sources in your product, for example one balance per provider or your own `meta_data` keys. Sending either balance field now fails with 400 `BAL_VALIDATION_ERROR` |
+| Webhooks (D-103.1) | Tenant webhook URL and secret; `X-Blnk-Signature` deliveries | Poll the resource, for example `GET /transactions/reference/<reference>_q` for a queued transaction. The `ledger_events` pull feed (jledger ticket 10) will replace push delivery. `webhook_url`, `webhook_secret` and `webhook_headers` sent to `/admin/tenants` are ignored (unknown JSON body fields are ignored, as in Blnk) and no longer returned |
+| Hooks (D-103.2) | `POST/GET/PUT/DELETE /hooks`, the `hooks` API-key scope | None. Run checks before you call Jblink. `/hooks` answers 404 `GEN_NOT_FOUND`, and an API key scope naming `hooks` is refused |
 
 ## Kept drift
 

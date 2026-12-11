@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jblink API Reference</title>
-<meta name="claude:search" content="Developer reference for the Jblink double-entry ledger HTTP API. Browse guides on authentication, errors, pagination, idempotency and webhooks, then every endpoint with parameters, response fields and request examples in cURL, Node.js, Python and Java. Laid out like a modern API docs portal with a grouped sidebar, method badges and a sticky code panel.">
+<meta name="claude:search" content="Developer reference for the Jblink double-entry ledger HTTP API. Browse guides on authentication, errors, pagination and idempotency, then every endpoint with parameters, response fields and request examples in cURL, Node.js, Python and Java. Laid out like a modern API docs portal with a grouped sidebar, method badges and a sticky code panel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -171,7 +171,6 @@ pre.blk .copy{position:absolute;right:8px;top:8px;background:#1a2132;border-colo
   <a class="card" href="#core-concepts">Core concepts<span>Ledgers, balances, precision and the transaction lifecycle.</span></a>
   <a class="card" href="#record-transaction">Record a transaction<span>The endpoint you will call most.</span></a>
   <a class="card" href="#errors">Errors<span>Envelope shape and every error code.</span></a>
-  <a class="card" href="#webhooks">Webhooks<span>Events, signatures and delivery.</span></a>
   <a class="card" href="#recipes">Integration recipes<span>Hold then commit, payouts, fees, retries.</span></a>
 </div>
 <h2 id="base-url">Base URL and conventions</h2>
@@ -233,7 +232,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td>Master key</td><td><code>X-Jblink-Key: mk_&lt;tenant_id&gt;_&lt;secret&gt;</code></td><td>Everything in the tenant. Issued by your Jblink operator when the tenant is created.</td></tr>
 <tr><td>API key</td><td><code>X-Jblink-Key: &lt;key&gt;</code></td><td>Only its scopes. Created with <a href="#create-api-key">Create API key</a>; can expire and be revoked.</td></tr>
 <tr><td>Bearer JWT</td><td><code>Authorization: Bearer &lt;jwt&gt;</code></td><td>Available when your operator connects an identity provider. Scopes come from the token.</td></tr>
-<tr><td>Platform key</td><td><code>X-Platform-Key: &lt;key&gt;</code></td><td>Operators only: tenant administration, chain verification, backups.</td></tr>
+<tr><td>Platform key</td><td><code>X-Platform-Key: &lt;key&gt;</code></td><td>Operators only: tenant administration and chain verification.</td></tr>
 </tbody></table></div>
 <pre class="blk" data-lang="bash">curl "$JBLINK_URL/ledgers" -H "X-Jblink-Key: $JBLINK_KEY"</pre>
 <div class="call tip"><b>Use the master key to mint keys, not to run your services</b>Give each service its own API key with the narrowest scopes it needs and an expiry date. A leaked scoped key can be revoked without rotating the tenant's master key.</div>
@@ -258,9 +257,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><code>identities</code></td><td><code>/identities</code></td></tr>
 <tr><td><code>metadata</code></td><td><code>/{id}/metadata</code></td></tr>
 <tr><td><code>reconciliation</code></td><td><code>/reconciliation</code></td></tr>
-<tr><td><code>hooks</code></td><td><code>/hooks</code></td></tr>
 <tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
-<tr><td><code>backup</code></td><td>Reserved for operator backups</td></tr>
 </tbody></table></div>
 <p>The action comes from the HTTP method:</p>
 <div class="tbl"><table>
@@ -270,7 +267,6 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <ul>
 <li><code>POST /{ledgers,balances,identities,transactions}/filter</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
 <li>Detokenizing identity fields needs <code>identities:write</code>, even on <code>GET</code>, because it reveals personal data.</li>
-<li><code>/hooks</code> needs the master key, a <code>tenant_admin</code> JWT or a <code>hooks:*</code> scope.</li>
 <li>Some endpoints touch more than one resource. Each endpoint page lists these extra scopes.</li>
 <li>An API key cannot create a key with broader scopes than its own, or one that outlives it.</li>
 </ul>
@@ -286,7 +282,6 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td class="n st s4">401</td><td><code>AUTH_INVALID_BEARER_TOKEN</code></td><td>JWT signature, issuer, audience or expiry check failed.</td></tr>
 <tr><td class="n st s4">401</td><td><code>AUTH_MISSING_PRINCIPAL</code></td><td>The credential resolves to no tenant, for example a platform key on a tenant route.</td></tr>
 <tr><td class="n st s4">403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>The key lacks the scope; the message names it, e.g. <code>Insufficient permissions for transactions:write</code>.</td></tr>
-<tr><td class="n st s4">403</td><td><code>AUTH_MASTER_KEY_REQUIRED</code></td><td>Hooks management without master-level access.</td></tr>
 <tr><td class="n st s4">403</td><td><code>AUTH_UNKNOWN_RESOURCE</code></td><td>The path maps to no known resource, or is not in canonical form.</td></tr>
 <tr><td class="n st s4">403</td><td><code>TENANT_SUSPENDED</code></td><td>Your operator suspended the tenant.</td></tr>
 <tr><td class="n st s4">429</td><td><code>GEN_RATE_LIMITED</code></td><td>More than 20 failed authentications from your address in a minute. Fix the credential, then wait.</td></tr>
@@ -305,9 +300,8 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger, optionally owned by an identity.</td></tr>
 <tr><td><a href="#record-transaction">Transaction</a></td><td><code>txn_</code></td><td>An immutable movement of an amount from a source balance to a destination balance.</td></tr>
 <tr><td><a href="#create-identity">Identity</a></td><td><code>idt_</code></td><td>A person or organisation that owns balances. Personal fields can be tokenized.</td></tr>
-<tr><td><a href="#create-monitor">Balance monitor</a></td><td><code>mon_</code></td><td>A condition on a balance that sends a webhook when it becomes true.</td></tr>
+<tr><td><a href="#create-monitor">Balance monitor</a></td><td><code>mon_</code></td><td>A condition on a balance; it records its condition state when it becomes true.</td></tr>
 <tr><td><a href="#bulk-transactions">Bulk batch</a></td><td><code>bulk_</code></td><td>A group of transactions submitted together.</td></tr>
-<tr><td><a href="#create-hook">Hook</a></td><td><code>hook_</code></td><td>Your URL called before or after each transaction. Not the same as a webhook.</td></tr>
 <tr><td><a href="#create-api-key">API key</a></td><td><code>api_key_</code></td><td>A scoped credential.</td></tr>
 <tr><td><a href="#start-reconciliation">Reconciliation</a></td><td><code>recon_</code>, <code>rule_</code>, <code>upload_</code></td><td>A matching run of external records against ledger transactions.</td></tr>
 </tbody></table></div>
@@ -361,7 +355,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td>Synchronous</td><td><code>skip_queue: true</code></td><td><code>201</code>, status <code>APPLIED</code>, or an error</td><td>Before the response</td></tr>
 <tr><td>Synchronous hold</td><td><code>skip_queue: true, inflight: true</code></td><td><code>201</code>, status <code>INFLIGHT</code></td><td>Reserved now, committed or voided later</td></tr>
 </tbody></table></div>
-<p>Use synchronous calls when a person is waiting for a definite answer. Use the queued default for high volume and for transactions that hit busy shared balances such as fee accounts. For queued transactions, learn the outcome from <a href="#webhooks">webhooks</a> or by reading <code>GET /transactions/reference/&lt;reference&gt;_q</code>.</p>
+<p>Use synchronous calls when a person is waiting for a definite answer. Use the queued default for high volume and for transactions that hit busy shared balances such as fee accounts. For queued transactions, learn the outcome by polling <code>GET /transactions/reference/&lt;reference&gt;_q</code>.</p>
 <h2 id="metadata">Metadata</h2>
 <p>Most objects accept <code>meta_data</code>, a free-form JSON object for your own keys (order IDs, customer IDs). Keys starting with <code>JBLINK_</code> are reserved for the ledger. Update metadata later with <a href="#update-metadata"><code>POST /{id}/metadata</code></a>.</p>
 </template>
@@ -388,7 +382,6 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
     "details": null
   }
 }</pre>
-<div class="call note"><b>Two endpoint families use a different shape</b><a href="#create-hook">Hooks</a> return the detail at the top level (<code>{"code", "message", "details", "error_detail"}</code>) and the operator <a href="#backup">backup</a> endpoints nest it under <code>error</code>. <code>error_detail</code> is present in every shape, so read the code from there.</div>
 <h2 id="status">Status codes</h2>
 <div class="tbl"><table>
 <thead><tr><th class="n">Status</th><th>Meaning</th><th>Retry?</th></tr></thead>
@@ -539,115 +532,6 @@ async function recordWithRetry(body, attempts = 4) {
 </tbody></table></div>
 </template>
 
-<template id="g-webhooks" data-title="Webhooks" data-sum="Event catalogue, payloads, signature verification and delivery.">
-<p class="eyebrow">Get started</p>
-<h1>Webhooks</h1>
-<p class="lead">Jblink sends a signed HTTP POST to your endpoint when transactions settle, balances are created, monitors fire and metadata changes. Webhooks are the main way to learn the final status of queued transactions.</p>
-<h2 id="setup">Set up</h2>
-<p>Each tenant has one webhook URL, a signing secret and optional extra headers. Your Jblink operator sets them on the tenant (<a href="#update-tenant">Update tenant</a>); send them the URL and agree a secret.</p>
-<h2 id="payload">Payload</h2>
-<pre class="blk" data-lang="http">POST /webhooks/ledger HTTP/1.1
-Content-Type: application/json
-X-Jblink-Timestamp: 1796789707
-X-Jblink-Signature: 5f2b9c…e41a
-
-{
-  "event": "transaction.applied",
-  "data": {
-    "transaction_id": "txn_01a25903-…",
-    "reference": "p2p-0001_q",
-    "parent_transaction": "txn_01a25902-…",
-    "amount": 125.5,
-    "precise_amount": 12550,
-    "precision": 100,
-    "currency": "USD",
-    "source": "bln_…",
-    "destination": "bln_…",
-    "status": "APPLIED",
-    "meta_data": { "order_id": "ord_123" },
-    "created_at": "2026-12-09T04:15:10.924007Z"
-  }
-}</pre>
-<p><code>data</code> is the object the event is about, in the same shape the API returns: a transaction, balance, ledger, identity, or for monitors the monitor and the balance that triggered it.</p>
-<h2 id="events">Events</h2>
-<div class="tbl"><table>
-<thead><tr><th>Event</th><th>Sent when</th></tr></thead>
-<tbody>
-<tr><td><code>transaction.queued</code>, <code>transaction.scheduled</code></td><td>A transaction is accepted on the queued path.</td></tr>
-<tr><td><code>transaction.applied</code></td><td>Money moved. The final state for most transactions.</td></tr>
-<tr><td><code>transaction.inflight</code></td><td>Funds are on hold.</td></tr>
-<tr><td><code>transaction.void</code></td><td>A hold was released.</td></tr>
-<tr><td><code>transaction.rejected</code></td><td>A queued transaction was refused; the reason is in <code>data.meta_data.jblink_rejection_reason</code>.</td></tr>
-<tr><td><code>transaction.unknown</code></td><td>Fallback for an unexpected status.</td></tr>
-<tr><td><code>bulk_transaction.applied</code>, <code>.inflight</code>, <code>.failed</code></td><td>An async bulk batch finished.</td></tr>
-<tr><td><code>balance.created</code></td><td>A balance was created, including indicator balances created automatically.</td></tr>
-<tr><td><code>balance.monitor</code></td><td>A <a href="#create-monitor">balance monitor</a> condition fired.</td></tr>
-<tr><td><code>ledger.created</code>, <code>identity.created</code></td><td>The object was created.</td></tr>
-<tr><td><code>ledger.metadata.updated</code>, <code>balance.metadata.updated</code>, <code>identity.metadata.updated</code>, <code>transaction.metadata.updated</code></td><td>Metadata changed through <a href="#update-metadata">Update metadata</a>.</td></tr>
-</tbody></table></div>
-<h2 id="verify">Verify the signature</h2>
-<p><code>X-Jblink-Signature</code> is the lowercase hex HMAC-SHA256 of <code>&lt;X-Jblink-Timestamp&gt;.&lt;raw body&gt;</code> using your secret. Compute it over the raw bytes before parsing JSON, compare in constant time, and reject timestamps older than five minutes.</p>
-<div class="lang-switch" data-group="verify">
-<pre class="blk" data-lang="javascript" data-title="Node.js (Express)">import crypto from "node:crypto";
-import express from "express";
-
-const app = express();
-app.post("/webhooks/ledger", express.raw({ type: "application/json" }), (req, res) =&gt; {
-  const ts = req.get("X-Jblink-Timestamp");
-  const sig = req.get("X-Jblink-Signature") ?? "";
-  const expected = crypto.createHmac("sha256", process.env.JBLINK_WEBHOOK_SECRET)
-    .update(`${ts}.${req.body}`).digest("hex");
-  const fresh = Math.abs(Date.now() / 1000 - Number(ts)) &lt; 300;
-  if (!fresh || sig.length !== expected.length ||
-      !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-    return res.sendStatus(401);
-  }
-  const { event, data } = JSON.parse(req.body);
-  // enqueue for processing, dedupe on event + data.transaction_id
-  res.sendStatus(200);
-});</pre>
-<pre class="blk" data-lang="python" data-title="Python (Flask)">import hmac, hashlib, os, time
-from flask import Flask, request, abort
-
-app = Flask(__name__)
-SECRET = os.environ["JBLINK_WEBHOOK_SECRET"].encode()
-
-@app.post("/webhooks/ledger")
-def ledger_webhook():
-    ts = request.headers.get("X-Jblink-Timestamp", "0")
-    sig = request.headers.get("X-Jblink-Signature", "")
-    expected = hmac.new(SECRET, f"{ts}.".encode() + request.get_data(), hashlib.sha256).hexdigest()
-    if abs(time.time() - int(ts)) &gt; 300 or not hmac.compare_digest(sig, expected):
-        abort(401)
-    event = request.get_json()
-    # enqueue for processing, dedupe on event + data.transaction_id
-    return "", 200</pre>
-<pre class="blk" data-lang="java" data-title="Java">import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
-
-static boolean verify(String secret, String timestamp, byte[] rawBody, String signature) throws Exception {
-  if (Math.abs(System.currentTimeMillis() / 1000 - Long.parseLong(timestamp)) &gt; 300) return false;
-  Mac mac = Mac.getInstance("HmacSHA256");
-  mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-  mac.update((timestamp + ".").getBytes(StandardCharsets.UTF_8));
-  String expected = HexFormat.of().formatHex(mac.doFinal(rawBody));
-  return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
-                               signature.getBytes(StandardCharsets.UTF_8));
-}</pre>
-</div>
-<h2 id="delivery">Delivery</h2>
-<ul>
-<li>Answer with any <code>2xx</code> within 30 seconds (connection timeout 5 s). Do the work asynchronously.</li>
-<li>Anything else is retried with exponential backoff, from 1 second up to 1 hour, for 10 attempts.</li>
-<li>Delivery is <b>at least once</b> and ordering is best effort. Deduplicate on <code>event</code> + <code>data.transaction_id</code> (or the object's ID), and never assume <code>applied</code> arrives after <code>queued</code>.</li>
-<li>Match a queued transaction's events to your records with <code>data.reference</code> (strip the <code>_q</code> suffix) or your own <code>meta_data</code>.</li>
-</ul>
-<div class="call note"><b>Webhooks and hooks are different</b>Webhooks are tenant-wide event notifications. <a href="#create-hook">Hooks</a> are URLs you register to be called before or after each transaction with the transaction payload. They use the same signature headers plus <code>X-Hook-ID</code> and <code>X-Hook-Type</code>, and they never block or change a transaction.</div>
-</template>
-
 <template id="g-recipes" data-title="Integration recipes" data-sum="Patterns for payments, payouts, fees and final status.">
 <p class="eyebrow">Get started</p>
 <h1>Integration recipes</h1>
@@ -660,7 +544,7 @@ static boolean verify(String secret, String timestamp, byte[] rawBody, String si
 <tr><td>Cash-out, payout to a bank</td><td>Synchronous hold, then commit or void</td><td>Funds must stay reserved until the other side confirms.</td></tr>
 <tr><td>Card or bank top-up</td><td>Queued, triggered by the rail's confirmation</td><td>The result already arrives asynchronously.</td></tr>
 <tr><td>Fees, commission, tax</td><td>Queued, or a split with sharded fee balances</td><td>Fee balances are hot; nobody waits on these legs.</td></tr>
-<tr><td>Salaries and mass payouts</td><td><code>POST /transactions/bulk</code> with <code>run_async: true</code></td><td>High volume; one webhook per batch.</td></tr>
+<tr><td>Salaries and mass payouts</td><td><code>POST /transactions/bulk</code> with <code>run_async: true</code></td><td>High volume; poll the items by reference.</td></tr>
 <tr><td>Settlement and end-of-day postings</td><td>Queued or bulk</td><td>Back-office work.</td></tr>
 </tbody></table></div>
 <h2 id="hold-commit">Hold, then commit</h2>
@@ -682,8 +566,7 @@ static boolean verify(String secret, String timestamp, byte[] rawBody, String si
 <h2 id="final-status">Final status of a queued transaction</h2>
 <p>A queued request returns the <code>QUEUED</code> parent, which never changes. The outcome is a separate row with reference <code>&lt;reference&gt;_q</code>.</p>
 <ol>
-<li><b>Webhooks first:</b> handle <code>transaction.applied</code>, <code>.inflight</code>, <code>.rejected</code> and <code>.void</code>.</li>
-<li><b>Poll as a fallback:</b> <code>GET /transactions/reference/&lt;reference&gt;_q</code>. A <code>404</code> means not processed yet; back off from 200 ms doubling to 5 s.</li>
+<li><b>Poll:</b> Jblink no longer sends webhooks. <code>GET /transactions/reference/&lt;reference&gt;_q</code>. A <code>404</code> means not processed yet; back off from 200 ms doubling to 5 s.</li>
 <li><b>Recover:</b> if a transaction stays queued longer than expected, call <a href="#recover-queued-transactions"><code>POST /transactions/recover</code></a> and alert.</li>
 </ol>
 <h2 id="fees">Fees and hot balances</h2>
@@ -714,8 +597,8 @@ static boolean verify(String secret, String timestamp, byte[] rawBody, String si
 {
 const ENDPOINTS = JSON.parse(document.getElementById('ep-data').textContent);
 const ERRORS = __ERRORS__;
-const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','webhooks','recipes'];
-const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Identities','Metadata','Reconciliation','Hooks','API keys','System','Platform administration'];
+const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','recipes'];
+const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Identities','Metadata','Reconciliation','API keys','System','Platform administration'];
 const LANGS = [['curl','cURL'],['node','Node.js'],['python','Python'],['java','Java']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -926,11 +809,6 @@ function decorateBlocks(root) {
     pre.dataset.raw = raw;
     pre.insertAdjacentHTML('afterbegin', '<button class="copy" data-copy="blk">Copy</button>');
   }
-  for (const box of root.querySelectorAll('.lang-switch')) {
-    const pres = [...box.querySelectorAll('pre')];
-    box.insertAdjacentHTML('afterbegin', `<div class="cb" style="border-radius:10px 10px 0 0;border-bottom:0"><div class="cbh"><span class="ttl">Verify a webhook</span><div class="lt">${pres.map((p, i) => `<button data-sw="${i}" class="${i ? '' : 'on'}">${esc(p.dataset.title)}</button>`).join('')}</div></div></div>`);
-    pres.forEach((p, i) => { p.style.marginTop = 0; p.style.borderRadius = '0 0 10px 10px'; p.hidden = !!i; });
-  }
 }
 
 /* ---------- events ---------- */
@@ -938,7 +816,6 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.lang) { lang = b.dataset.lang; store.lang = lang; save(); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); paintReq(); }
   else if (b.dataset.res != null) { for (const x of b.parentNode.children) x.classList.toggle('on', x === b); paintRes(+b.dataset.res); }
-  else if (b.dataset.sw != null) { const box = b.closest('.lang-switch'); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); box.querySelectorAll('pre').forEach((p, i) => p.hidden = i !== +b.dataset.sw); }
   else if (b.dataset.copy || b.dataset.copyText != null) {
     let text = b.dataset.copyText;
     if (b.dataset.copy === 'req') text = genCode(curEp, lang);

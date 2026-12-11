@@ -39,9 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
  * balance.go:79-172, 396-577} and {@code database/balance.go:1106-1520}.
  *
  * <p>Evaluation differs from Jblink in one way that 08 §3 asks for: the edge CAS and the {@code
- * balance.monitor} outbox row commit in one database transaction, so there is no "release the state
- * if the webhook could not be queued" step. A failure rolls both back and the {@code MONITOR_EVAL}
- * event is retried.
+ * balance.monitor} event commit in one database transaction, so there is no "release the state if
+ * the webhook could not be queued" step (jledger ticket 03 removed webhooks). A failure rolls both
+ * back and the {@code MONITOR_EVAL} event is retried.
  */
 @Service
 @Transactional

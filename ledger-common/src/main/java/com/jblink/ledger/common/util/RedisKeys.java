@@ -23,6 +23,14 @@ public final class RedisKeys {
     return tenant(tenantId, "lock:balance:" + balanceId);
   }
 
+  /**
+   * One shard of a hot balance (jledger 14, D-114): postings to different shards of one balance do
+   * not wait on each other.
+   */
+  public static String balanceShardLock(String tenantId, String balanceId, int shardNo) {
+    return balanceLock(tenantId, balanceId) + ":shard:" + shardNo;
+  }
+
   /** Serializes the refunds of one QUEUED original and its {@code _q} copy (ticket 22). */
   public static String refundLock(String tenantId, String transactionId) {
     return tenant(tenantId, "lock:refund:" + transactionId);
@@ -36,14 +44,6 @@ public final class RedisKeys {
   /** Serializes an atomic batch's queued items and its rollback (ticket 23). */
   public static String atomicBatchLock(String tenantId, String batchId) {
     return tenant(tenantId, "lock:atomic-batch:" + batchId);
-  }
-
-  /**
-   * Serializes the lineage work on one identity's shadow and aggregate balances (ticket 37; Jblink
-   * {@code acquireLineageLocks}).
-   */
-  public static String lineageLock(String tenantId, String identityId) {
-    return tenant(tenantId, "lock:lineage:" + identityId);
   }
 
   // ---------------------------------------------------------------- marks and state
@@ -103,11 +103,6 @@ public final class RedisKeys {
     return tenant(tenantId, "monitors:" + balanceId);
   }
 
-  /** The cached active hooks of one type (ticket 27, 08 §2); {@code type} is the hook type. */
-  public static String activeHooks(String tenantId, String type) {
-    return tenant(tenantId, "hooks:active:" + type);
-  }
-
   /** The lease of the worker processing one reconciliation run (08 §5.4, ticket 36). */
   public static String reconciliationLock(String tenantId, String reconciliationId) {
     return tenant(tenantId, "lock:reconciliation:" + reconciliationId);
@@ -130,30 +125,5 @@ public final class RedisKeys {
 
     // ------------------------------------------------ queues of tickets 26-40 (entries name their
     // tenant, ruling 9)
-
-    /** The webhook delivery stream ({@code JBLINK_QUEUE_WEBHOOK}; ticket 26). */
-    public static String webhookStream() {
-      return ROOT + "q:webhook";
-    }
-
-    /** The backoff ZSET of failed webhook deliveries waiting for their next attempt. */
-    public static String webhookDelayed() {
-      return ROOT + "q:webhook-delayed";
-    }
-
-    /** Webhook deliveries that failed their last attempt. */
-    public static String webhookDeadLetters() {
-      return ROOT + "q:webhook:dlq";
-    }
-
-    /** The hook call stream; pre- and post-transaction calls share it (ticket 27). */
-    public static String hookStream() {
-      return ROOT + "q:hook";
-    }
-
-    /** The backoff ZSET of failed hook calls waiting for their next attempt. */
-    public static String hookDelayed() {
-      return ROOT + "q:hook-delayed";
-    }
   }
 }

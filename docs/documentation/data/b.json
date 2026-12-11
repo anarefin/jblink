@@ -575,7 +575,7 @@
       },
       {
         "type": "tip",
-        "text": "Queued is the default. The 201 returns the `QUEUED` transfer, which stays `QUEUED`. Get the outcome from the `transaction.applied`, `transaction.inflight` or `transaction.rejected` webhook, or poll `GET /transactions/reference/{reference}_q` (404 means not processed yet)."
+        "text": "Queued is the default. The 201 returns the `QUEUED` transfer, which stays `QUEUED`. To get the outcome, poll `GET /transactions/reference/{reference}_q` (404 means not processed yet)."
       },
       {
         "type": "warning",
@@ -597,7 +597,6 @@
       "commit-or-void-inflight",
       "refund-transaction",
       "idempotency",
-      "webhooks",
       "create-balance"
     ]
   },
@@ -2079,8 +2078,7 @@
     ],
     "related": [
       "get-transaction-by-reference",
-      "list-transactions",
-      "get-transaction-lineage"
+      "list-transactions"
     ]
   },
   {
@@ -2384,7 +2382,7 @@
     "callouts": [
       {
         "type": "tip",
-        "text": "Polling is the fallback; prefer webhooks. If you poll `{reference}_q`, back off exponentially (for example 200 ms doubling up to 5 s) and stop at a timeout you choose. A rejected copy carries its reason in `meta_data.jblink_rejection_reason`."
+        "text": "This is how you learn the outcome of a queued transaction. Jblink no longer sends webhooks (jledger ticket 03). Poll `{reference}_q` with exponential back-off (for example 200 ms doubling up to 5 s) and stop at a timeout you choose. A rejected copy carries its reason in `meta_data.jblink_rejection_reason`."
       },
       {
         "type": "note",
@@ -2394,7 +2392,6 @@
     "related": [
       "record-transaction",
       "get-transaction",
-      "webhooks",
       "recover-queued-transactions"
     ]
   },
@@ -3258,374 +3255,12 @@
   },
   {
     "group": "Transactions",
-    "slug": "get-transaction-lineage",
-    "title": "Get transaction lineage",
-    "method": "GET",
-    "path": "/transactions/{id}/lineage",
-    "summary": "See which funding providers' money a transaction moved.",
-    "description": "For balances with fund lineage tracking, returns how a debit was allocated across funding providers and the shadow transactions that recorded it. A transaction that touches no tracked balance returns an empty `shadow_transactions` list and no `fund_allocation`.",
-    "auth": "tenant",
-    "scope": "transactions:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The transaction ID (`txn_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the transaction's lineage.",
-      "fields": [
-        {
-          "name": "transaction_id",
-          "type": "string",
-          "required": false,
-          "description": "The transaction ID requested."
-        },
-        {
-          "name": "fund_allocation",
-          "type": "array<object>",
-          "required": false,
-          "description": "How a debit from a tracked balance was split across providers. Omitted when none was recorded.",
-          "children": [
-            {
-              "name": "provider",
-              "type": "string",
-              "required": false,
-              "description": "Funding provider name, from the credit's `meta_data.JBLINK_LINEAGE_PROVIDER`."
-            },
-            {
-              "name": "amount",
-              "type": "integer",
-              "required": false,
-              "description": "Amount taken from this provider, in minor units."
-            }
-          ]
-        },
-        {
-          "name": "shadow_transactions",
-          "type": "array<object>",
-          "required": false,
-          "description": "Shadow transactions recorded for this transaction (references `<ref>_shadow_<provider>`, `<ref>_release_<provider>` or `<ref>_receive_<provider>`). Each is a Transaction object; `meta_data._shadow_for` names this transaction.",
-          "children": [
-            {
-              "name": "precise_amount",
-              "type": "integer",
-              "required": false,
-              "description": "The amount in minor units (`amount` x `precision`). Omitted only when empty."
-            },
-            {
-              "name": "amount",
-              "type": "number",
-              "required": false,
-              "description": "The amount in major units, computed exactly as `precise_amount / precision`. Always present."
-            },
-            {
-              "name": "amount_string",
-              "type": "string",
-              "required": false,
-              "description": "`amount` as an exact decimal string, such as `\"25.5\"`. Use it instead of `amount` when your JSON parser would round large numbers."
-            },
-            {
-              "name": "precision",
-              "type": "integer",
-              "required": false,
-              "description": "Scale factor between `amount` and `precise_amount`, for example `100` for cents."
-            },
-            {
-              "name": "overdraft_limit",
-              "type": "number",
-              "required": false,
-              "description": "Overdraft limit in major units that applied to this transaction. `0` when none."
-            },
-            {
-              "name": "transaction_id",
-              "type": "string",
-              "required": false,
-              "description": "Unique ID, prefixed `txn_`."
-            },
-            {
-              "name": "parent_transaction",
-              "type": "string",
-              "required": false,
-              "description": "ID of the row this one derives from: the transfer for a queue copy or leg, the hold for a commit or void, the original for a refund, or the batch ID (`bulk_...`) for a bulk item. `\"\"` when none."
-            },
-            {
-              "name": "source",
-              "type": "string",
-              "required": false,
-              "description": "Balance ID that is debited. Indicators are returned resolved to their balance ID. Omitted on the response of a transfer whose sources are split."
-            },
-            {
-              "name": "destination",
-              "type": "string",
-              "required": false,
-              "description": "Balance ID that is credited. Omitted on the response of a transfer whose destinations are split."
-            },
-            {
-              "name": "reference",
-              "type": "string",
-              "required": false,
-              "description": "Your reference. Derived rows carry suffixed references: `<ref>_q` for the queue copy, `<ref>_<n>` for split legs, `<transaction_id>_refund` for refunds."
-            },
-            {
-              "name": "currency",
-              "type": "string",
-              "required": false,
-              "description": "Currency code."
-            },
-            {
-              "name": "description",
-              "type": "string",
-              "required": false,
-              "description": "Description. Omitted when empty."
-            },
-            {
-              "name": "status",
-              "type": "string",
-              "required": false,
-              "enum": [
-                "QUEUED",
-                "SCHEDULED",
-                "APPLIED",
-                "INFLIGHT",
-                "VOID",
-                "REJECTED"
-              ],
-              "description": "Lifecycle status of this row."
-            },
-            {
-              "name": "hash",
-              "type": "string",
-              "required": false,
-              "description": "SHA-256 hash of the request's amount, reference, currency, source and destination as sent."
-            },
-            {
-              "name": "allow_overdraft",
-              "type": "boolean",
-              "required": false,
-              "description": "Whether the source was allowed to go negative."
-            },
-            {
-              "name": "inflight",
-              "type": "boolean",
-              "required": false,
-              "description": "Whether this transaction is (or was recorded as) a hold."
-            },
-            {
-              "name": "skip_queue",
-              "type": "boolean",
-              "required": false,
-              "description": "`true` on the response of a synchronous request. Reads of stored rows return `false`."
-            },
-            {
-              "name": "atomic",
-              "type": "boolean",
-              "required": false,
-              "description": "Whether the transaction was part of an atomic split or batch."
-            },
-            {
-              "name": "sources",
-              "type": "array<object>",
-              "required": false,
-              "description": "Split sources as sent, each with the ID of its leg. Present only on the response that recorded a split.",
-              "children": [
-                {
-                  "name": "identifier",
-                  "type": "string",
-                  "required": false,
-                  "description": "The balance ID or indicator, as sent."
-                },
-                {
-                  "name": "distribution",
-                  "type": "string",
-                  "required": false,
-                  "description": "The `distribution` value as sent; `\"\"` when only `precise_distribution` was sent."
-                },
-                {
-                  "name": "precise_distribution",
-                  "type": "string",
-                  "required": false,
-                  "description": "The `precise_distribution` value as sent. Omitted when not sent."
-                },
-                {
-                  "name": "transaction_id",
-                  "type": "string",
-                  "required": false,
-                  "description": "ID of the leg created for this entry. `\"\"` when the entry received no leg, for example a zero share on a synchronous split."
-                }
-              ]
-            },
-            {
-              "name": "destinations",
-              "type": "array<object>",
-              "required": false,
-              "description": "Split destinations as sent, each with the ID of its leg. Present only on the response that recorded a split.",
-              "children": [
-                {
-                  "name": "identifier",
-                  "type": "string",
-                  "required": false,
-                  "description": "The balance ID or indicator, as sent."
-                },
-                {
-                  "name": "distribution",
-                  "type": "string",
-                  "required": false,
-                  "description": "The `distribution` value as sent; `\"\"` when only `precise_distribution` was sent."
-                },
-                {
-                  "name": "precise_distribution",
-                  "type": "string",
-                  "required": false,
-                  "description": "The `precise_distribution` value as sent. Omitted when not sent."
-                },
-                {
-                  "name": "transaction_id",
-                  "type": "string",
-                  "required": false,
-                  "description": "ID of the leg created for this entry. `\"\"` when the entry received no leg, for example a zero share on a synchronous split."
-                }
-              ]
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When the row was created (UTC)."
-            },
-            {
-              "name": "effective_date",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "The business date the movement counts on, for historical balances. Defaults to `created_at`."
-            },
-            {
-              "name": "scheduled_for",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When a scheduled transaction is due. Omitted when not set."
-            },
-            {
-              "name": "inflight_expiry_date",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When an uncommitted hold is voided automatically. Omitted when not set."
-            },
-            {
-              "name": "inflight_commit_date",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When an uncommitted hold is committed automatically. Omitted when not set."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": false,
-              "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/transactions/txn_01a25d8f-baa4-773d-9919-7015df62d3fb/lineage",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "transaction_id": "txn_01a25d8f-baa4-773d-9919-7015df62d3fb",
-            "fund_allocation": [
-              {
-                "amount": 3000,
-                "provider": "cardco"
-              }
-            ],
-            "shadow_transactions": [
-              {
-                "precise_amount": 3000,
-                "amount": 30,
-                "amount_string": "30",
-                "precision": 100,
-                "overdraft_limit": 0,
-                "transaction_id": "txn_01a25d8f-bab3-7e7f-8dc5-10202bcc613e",
-                "parent_transaction": "",
-                "source": "bln_01a25d8f-ae57-7602-9964-76830a7b0fc4",
-                "destination": "bln_01a25d8f-ae54-7f57-b462-cdd49b80aa27",
-                "reference": "spend-docs-b-4002_release_cardco",
-                "currency": "USD",
-                "description": "Release cardco funds",
-                "status": "APPLIED",
-                "hash": "f88371b2d6826e3862ee0563df44471238e04f04bb3297132d3e26644e7c8eae",
-                "allow_overdraft": false,
-                "inflight": false,
-                "skip_queue": false,
-                "atomic": false,
-                "created_at": "2026-12-10T01:27:10.259483Z",
-                "effective_date": "2026-12-10T01:27:10.259483Z",
-                "meta_data": {
-                  "_provider": "cardco",
-                  "_allocation": "FIFO",
-                  "_shadow_for": "txn_01a25d8f-baa4-773d-9919-7015df62d3fb",
-                  "_lineage_type": "release",
-                  "_main_balance": "bln_01a25d8f-9b98-70b9-abe8-4fb22bd5f9fa"
-                }
-              }
-            ]
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "Transaction with ID 'txn_00000000-0000-0000-0000-000000000000' not found",
-            "error_detail": {
-              "code": "TXN_NOT_FOUND",
-              "message": "Transaction with ID 'txn_00000000-0000-0000-0000-000000000000' not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "TXN_NOT_FOUND",
-        "when": "No transaction with this ID exists for your tenant."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Lineage is recorded asynchronously, shortly after the transaction is applied. Query it a few seconds later if `fund_allocation` is missing."
-      },
-      {
-        "type": "tip",
-        "text": "Tag credits into a tracked balance with `meta_data.JBLINK_LINEAGE_PROVIDER` (letters, digits, `_` or `-`, up to 64 characters). Debits are allocated across providers by the balance's `allocation_strategy` (FIFO, LIFO or PROPORTIONAL)."
-      }
-    ],
-    "related": [
-      "get-balance-lineage",
-      "create-balance",
-      "get-transaction"
-    ]
-  },
-  {
-    "group": "Transactions",
     "slug": "bulk-transactions",
     "title": "Record transactions in bulk",
     "method": "POST",
     "path": "/transactions/bulk",
     "summary": "Record up to 10,000 transactions in one request.",
-    "description": "Each item is a Record a transaction body. The batch size is checked first, then every item is validated in order; if any item is invalid nothing is written. Items are then processed serially, in order, under one batch ID (`bulk_...`) that becomes each item's `parent_transaction`; each item also gets `meta_data.sequence` (1-based). With `run_async: true` the request returns 202 at once and the outcome arrives by webhook.",
+    "description": "Each item is a Record a transaction body. The batch size is checked first, then every item is validated in order; if any item is invalid nothing is written. Items are then processed serially, in order, under one batch ID (`bulk_...`) that becomes each item's `parent_transaction`; each item also gets `meta_data.sequence` (1-based). With `run_async: true` the request returns 202 at once; read the items back by reference to learn the outcome.",
     "auth": "tenant",
     "scope": "transactions:write",
     "path_params": [],
@@ -3656,7 +3291,7 @@
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Return 202 immediately and process in the background. The result is delivered as a `bulk_transaction.applied`, `bulk_transaction.inflight` or `bulk_transaction.failed` webhook."
+        "description": "Return 202 immediately and process in the background. Jblink no longer sends webhooks (jledger ticket 03). Read the items back by reference to learn the outcome."
       },
       {
         "name": "skip_queue",
@@ -3833,7 +3468,7 @@
       },
       {
         "type": "tip",
-        "text": "For salary runs and other large disbursements, use `run_async: true` and handle the `bulk_transaction.*` webhook."
+        "text": "For salary runs and other large disbursements, use `run_async: true` and poll the items by reference."
       },
       {
         "type": "note",
@@ -3844,7 +3479,6 @@
       "record-transaction",
       "bulk-commit-inflight",
       "bulk-void-inflight",
-      "webhooks",
       "dry-run-transaction"
     ]
   },
@@ -4679,8 +4313,7 @@
     ],
     "related": [
       "get-transaction-by-reference",
-      "record-transaction",
-      "webhooks"
+      "record-transaction"
     ]
   },
   {

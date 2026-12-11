@@ -147,7 +147,7 @@ class OutboxRelayIT {
     assertThat(dispatcher.deliveredKeys).containsOnlyOnce("k-retry");
   }
 
-  // Item 14: an event that must wait (a lineage event behind an older one of its balance) is due
+  // Item 14: an event that must wait (behind an older event of its aggregate) is due
   // again later but spends no attempt, so waiting never parks it.
   @Test
   void aDeferredEventWaitsWithoutSpendingAnAttempt() {
@@ -354,7 +354,7 @@ class OutboxRelayIT {
 
     assertThat(meters.get(OutboxRelay.PENDING_METRIC).tag("event_type", "ENQUEUE").gauge().value())
         .isGreaterThanOrEqualTo(1);
-    assertThat(meters.get(OutboxRelay.PENDING_METRIC).tag("event_type", "WEBHOOK").gauge())
+    assertThat(meters.get(OutboxRelay.PENDING_METRIC).tag("event_type", "MONITOR_EVAL").gauge())
         .isNotNull();
   }
 

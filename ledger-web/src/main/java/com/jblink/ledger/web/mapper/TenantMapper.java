@@ -20,18 +20,12 @@ public final class TenantMapper {
     return new NewTenant(
         request.name().trim(),
         request.masterKey(),
-        request.webhookUrl(),
-        request.webhookSecret(),
-        request.webhookHeaders() == null ? Map.of() : request.webhookHeaders(),
         request.settings() == null ? Map.of() : request.settings());
   }
 
   public static TenantPatch toModel(UpdateTenantRequest request) {
     return new TenantPatch(
         request.status() == null ? null : TenantStatus.valueOf(request.status()),
-        request.webhookUrl(),
-        request.webhookSecret(),
-        request.webhookHeaders(),
         request.settings());
   }
 
@@ -40,9 +34,6 @@ public final class TenantMapper {
         tenant.tenantId(),
         tenant.name(),
         tenant.status().name(),
-        tenant.webhookUrl(),
-        tenant.webhookSecretSet(),
-        tenant.webhookHeaders(),
         tenant.settings(),
         tenant.createdAt());
   }

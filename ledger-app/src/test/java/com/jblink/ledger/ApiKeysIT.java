@@ -211,7 +211,7 @@ class ApiKeysIT {
         withKey("not-a-real-key-at-all").get("/ledgers").then(), 401, "AUTH_INVALID_API_KEY");
     assertError(withKey(readOnly).get("/api-keys").then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
     assertError(withKey(readOnly).get("/unknown").then(), 403, "AUTH_UNKNOWN_RESOURCE");
-    assertError(withKey(readOnly).get("/hooks").then(), 403, "AUTH_MASTER_KEY_REQUIRED");
+    assertError(withKey(readOnly).get("/hooks").then(), 403, "AUTH_UNKNOWN_RESOURCE");
   }
 
   // Security review: tenant suspension applies to API keys, cached or not (07 §1)

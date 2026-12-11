@@ -11,6 +11,9 @@ Usage patterns built on existing endpoints, each with a runnable Postman scenari
 - [FX paired legs](docs/fx-paired-legs.md): a currency conversion as an atomic bulk of two
   single-currency legs through `@fx-<CCY>` position balances. The engine does no conversion.
 
+[Hot balances](docs/hot-balances.md): `POST /balances` with `hot: {shard_count}` for fee pools and
+merchants that take many postings at once (Postman folder 21).
+
 ## Run it on a laptop
 
 Step-by-step guide with a seeding Postman collection for every endpoint:
@@ -37,7 +40,7 @@ What starts (`docker-compose.yaml`):
 |---|---|
 | `postgres` | PostgreSQL 18.7. On first start, `ops/postgres/init/01-ledger-owner.sh` creates the `ledger_owner` role |
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
-| `minio` | S3-compatible object store. `GET /backup-s3` (platform admin) streams `pg_dump` output to bucket `ledger-backups`, created on first use; `GET /backup` writes to the `ledger-backups` volume. Console on :9001 |
+| `minio` | S3-compatible object store, kept for the planned bulk export (the backup API is removed). Console on :9001 |
 | `frontend` | Test console UI on :3001, only under the `ui` profile (see below) |
 | `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. With `LEDGER_MIGRATE_ON_STARTUP=true` it applies the Flyway migrations as `ledger_owner` at start-up, then serves as `ledger_app` |
 
@@ -176,7 +179,6 @@ uses those two to set the passwords of the roles it creates.
   same report to the platform admin.
 - `ledger.security.secure=false` (`JBLINK_SERVER_SECURE`) opens the tenant API only under profile
   `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
-- Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).
 - Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
   never with keys or secrets.
 - **Bearer JWT** (07 §4.2): set `spring.security.oauth2.resourceserver.jwt.issuer-uri` (and

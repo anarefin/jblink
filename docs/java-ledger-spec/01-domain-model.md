@@ -5,7 +5,7 @@
 | Rule | Detail |
 |---|---|
 | ID-1 | Public IDs have the form `<prefix>_<uuid>`. Jblink uses UUIDv4 (`model/model.go:54`). This service **SHOULD** use **UUIDv7**, which sorts by time and indexes better. Clients MUST treat IDs as opaque strings, so the format stays compatible |
-| ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity), `acc` (account), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `api_key` (API key), `hook`, `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
+| ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity), `acc` (account), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `api_key` (API key), `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
 | ID-3 | The system ledger has the fixed ID `general_ledger_id`. It is seeded per tenant (see 02 §3) |
 | ID-4 | The metadata endpoint finds the entity type from the ID prefix: `txn_`/`bulk_` → transactions, `ldg_` → ledgers, `bln_` → balances, `idt_` → identities (`metadata.go:71`) |
 | ID-5 | Each table also has an internal surrogate key `id BIGINT GENERATED ALWAYS AS IDENTITY`. It is never exposed, but it defines **apply order** for balance replay and the hash chain |
@@ -57,8 +57,6 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 | `inflight_credit_balance`, `inflight_debit_balance` | integer | Held amounts |
 | `queued_debit_balance`, `queued_credit_balance` | integer | **Computed** on read with `with_queued=true`. Not stored |
 | `version` | long | Optimistic-lock counter, starts at 1 |
-| `track_fund_lineage` | bool | When true, `identity_id` is required |
-| `allocation_strategy` | enum | `FIFO` (default), `LIFO`, `PROPORTIONAL`. Uppercased on input |
 | `inflight_expires_at` | timestamp | Informational |
 | `created_at`, `meta_data` | | |
 | `identity`, `ledger` | object | Embedded when `include[]=identity\|ledger` is sent |
@@ -131,8 +129,8 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 ### 3.8 ApiKey (`model/api_key.go`)
 `api_key_id` (`api_key_`), `key` (the plaintext, returned **only at creation**), `name`, `owner_id`, `scopes[]`, `expires_at`, `created_at`, `last_used_at`, `is_revoked`, `revoked_at`.
 
-### 3.9 Hook (`internal/hooks/`)
-`id` (`hook_`), `name`, `url`, `type` (`PRE_TRANSACTION` or `POST_TRANSACTION`), `active`, `timeout` (seconds, default 30), `retry_count` (default 3, max 10), `created_at`, `last_run`, `last_success`.
+### 3.9 Hook
+Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink has no hooks.
 
 ### 3.10 Reconciliation (`model/reconciliation_model.go`)
 - **Reconciliation:** `reconciliation_id`, `upload_id`, `status` (`started`, `in_progress`, `completed` or `failed`), `matched_transactions`, `unmatched_transactions`, `is_dry_run`, `started_at`, `completed_at`.
@@ -140,9 +138,8 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 - **MatchingRule:** `rule_id`, `name`, `description`, `criteria[]`. Each criterion is `{field, operator, value, pattern, allowable_drift}`.
 - **Match:** `external_transaction_id`, `internal_transaction_id`, `reconciliation_id`, `amount`, `date`.
 
-### 3.11 Lineage (`model/lineage.go`)
-- **LineageMapping:** `balance_id`, `provider`, `shadow_balance_id`, `aggregate_balance_id`, `identity_id`, `created_at`.
-- Lineage outbox entries: see 08 §6.
+### 3.11 Lineage
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink.
 
 ## 4. Java modelling conventions
 - Model entities as Java `record`s (immutable) wherever possible. The domain `Balance` is a mutable aggregate inside one unit of work only, with `apply(Transaction)`, `commitInflight(...)` and `voidInflight(...)` methods that enforce BAL-1 to BAL-3.

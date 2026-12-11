@@ -8,8 +8,8 @@
   3. The tenant master key: `X-Jblink-Key` may carry `<tenant_id>.<secret>`, or a separate `X-Tenant-Id` header together with a master secret. **Decided (A-14): `mk_<tenant_id>_<secret>`**, routed without a lookup and verified against `tenants.master_key_hash`.
 - There is no default tenant. Requests that resolve no tenant → 401 `AUTH_MISSING_PRINCIPAL`.
 - A suspended tenant → 403 `TENANT_SUSPENDED`.
-- **Tenant admin API (new, non-Jblink):** `POST /admin/tenants` `{name, master_key?, webhook_url?, webhook_secret?, webhook_headers?, settings?}` → 201 `{tenant_id, name, status, master_key (plaintext, only here), created_at}`; `GET /admin/tenants`; `GET /admin/tenants/{id}`; `PATCH /admin/tenants/{id}` `{status?, webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `POST /admin/tenants/{id}/rotate-master-key` → 200 `{master_key}`. Unknown tenant → 404 `TENANT_NOT_FOUND`.
-- **Platform admin:** a JWT carrying role `platform_admin`, or the bootstrap platform key `ledger.security.platform-admin-key` sent as `X-Platform-Key` (local profile convenience). Only this role can use the tenant-management API (`/admin/tenants`, a **new** non-Jblink path) and the backup endpoints. It runs with the `ledger_admin` DB role.
+- **Tenant admin API (new, non-Jblink):** `POST /admin/tenants` `{name, master_key?, settings?}` → 201 `{tenant_id, name, status, master_key (plaintext, only here), created_at}`; `GET /admin/tenants`; `GET /admin/tenants/{id}`; `PATCH /admin/tenants/{id}` `{status?, settings?}`; `POST /admin/tenants/{id}/rotate-master-key` → 200 `{master_key}`. Unknown tenant → 404 `TENANT_NOT_FOUND`.
+- **Platform admin:** a JWT carrying role `platform_admin`, or the bootstrap platform key `ledger.security.platform-admin-key` sent as `X-Platform-Key` (local profile convenience). Only this role can use the tenant-management API (`/admin/tenants`, a **new** non-Jblink path). (The backup endpoints it also used are removed, D-102.1.) It runs with the `ledger_admin` DB role.
 
 ## 2. Propagating the tenant to the database (RLS)
 - `TenantContext` is a `ScopedValue<String>` (Java 25). The auth filter binds it once per request, and every queue consumer and outbox handler binds it once per task.
@@ -21,7 +21,6 @@
 | Store | Isolation |
 |---|---|
 | Redis keys | Every key is prefixed `ledger:{tenantId}:` or embeds `{tenantId}`. Locks, caches, queues (payload carries `tenant_id`), hot-pair state and atomic-batch markers are all covered |
-| Webhooks | URL, headers and secret are configured per tenant |
 | Rate limits | Buckets are keyed per tenant and per API key |
 | Queue fairness | Partition queues are shared, but a per-tenant enqueue quota (`ledger.tenancy.max-pending-per-tenant`) stops a noisy tenant from starving the others |
 
@@ -64,13 +63,13 @@ Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
 ## 5. Authorization (scope model)
 Port of `api/middleware/scope.go`.
 - A scope is `resource:action`.
-  - **Resources:** `ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata, backup, *` (`accounts` and `search` removed by jledger ticket 04).
+  - **Resources:** `ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata, *` (`accounts` and `search` removed by jledger ticket 04, `backup` by ticket 02, `hooks` by ticket 03).
   - **Actions:** `read, write, delete, *`.
 - **Mapping a request to a resource:** the first path segment, with these special cases: `refund-transaction` → transactions, `balances-snapshots` → balances, `/{id}/metadata` → metadata. An unknown segment → `AUTH_UNKNOWN_RESOURCE`.
 - **Mapping a request to an action:** GET and HEAD → read; POST, PUT and PATCH → write; DELETE → delete.
   - **Exceptions:** `POST /*/filter` needs only read.
 - **Implementation:** a custom `AuthorizationManager<RequestAuthorizationContext>` that evaluates these rules. Scopes become `GrantedAuthority` values. Do not scatter `@PreAuthorize` annotations; one central table keeps parity with Jblink.
-- **Hooks:** need the master key, `tenant_admin`, or the `hooks:*` scope. Otherwise → `AUTH_MASTER_KEY_REQUIRED`.
+- **Hooks:** removed by jledger ticket 03 (D-103.2). `hooks` is no longer a resource, so an API key on `/hooks` gets `AUTH_UNKNOWN_RESOURCE`.
 - **Deliberate deviations from Jblink (user ruling of 2026-11-28: security over parity).** Jblink checks only the route's own resource; an API key here also needs the scope of every other resource a request touches. These are checked by the controller (`web.controller.ResourceScopes`, `:write` also grants `:read`; the master key and JWT callers pass), refused with 403 `AUTH_INSUFFICIENT_PERMISSIONS` before anything is stored:
   - `PUT /balances/{id}/identity`: `identities:read` besides `balances:write`.
   - Both detokenize routes need `identities:write` (§8).
@@ -103,17 +102,15 @@ Port of `internal/tokenization/tokenization.go`.
 - *As built (ticket 29, security review; kept as a deliberate deviation by the user ruling of 2026-11-28, security over parity):* both detokenize routes (`GET /identities/{id}/detokenize/{field}` and `POST /identities/{id}/detokenize`) need `identities:write` or the master key, because they return plaintext (§5 maps a GET to read; this is the one exception). The format-preserving mask departs from Jblink in two ways: every code point that is a letter or digit (`Character.isLetterOrDigit`, not only ASCII) is masked, upper-case letters to `A-Z`, other letters to `a-z`, digits to `0-9`; and the HMAC key is `HKDF-SHA256(data key, info "jblink-ledger/fpt-hmac/v1")` instead of the AES key. Visible parts therefore differ from Jblink's for the same key.
 
 ## 9. Webhook signing
-Port of `webhooks.go:76-129`, with D-11.
-- Headers: `X-Jblink-Signature = hex(HMAC_SHA256(tenant.webhook_secret, timestamp + "." + body))` and `X-Jblink-Timestamp = <unix seconds>`, plus the tenant's custom headers.
-- Hooks also send `X-Hook-ID` and `X-Hook-Type`.
+Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink sends no webhooks, so it signs nothing.
 
 ## 10. SSRF protection (reconciliation URL upload)
 - The host must match `ledger.reconciliation.upload-domain-whitelist`. An empty list denies everything.
 - The check is repeated on every redirect.
 - Hosts that resolve to private, loopback or link-local addresses are rejected.
 - Timeout `upload-url-timeout` (30 s).
-- As built (ticket 35, `integration.net`): `OutboundUrlGuard` checks the URL and resolves the host once; `PinnedHttpClient` connects only to the approved addresses (Host header, SNI and certificate check keep the URL's host), so DNS rebinding cannot move the connection. `AddressPolicy.PUBLIC_ONLY` also refuses 192.0.0.0/24, 198.18.0.0/15 and 240.0.0.0/4; for IPv6 it is deny-by-default (global unicast 2000::/3 only, minus 2001::/23, 2001:db8::/32, 2002::/16 and 3fff::/20) and judges the IPv4 inside ::ffff:0:0/96 and 64:ff9b::/96 by the IPv4 rules. One deadline bounds connect, TLS, response head and body; the head is capped at 5 interim responses and 16 KiB. Webhook and hook URLs are meant to reuse these.
+- As built (ticket 35, `integration.net`): `OutboundUrlGuard` checks the URL and resolves the host once; `PinnedHttpClient` connects only to the approved addresses (Host header, SNI and certificate check keep the URL's host), so DNS rebinding cannot move the connection. `AddressPolicy.PUBLIC_ONLY` also refuses 192.0.0.0/24, 198.18.0.0/15 and 240.0.0.0/4; for IPv6 it is deny-by-default (global unicast 2000::/3 only, minus 2001::/23, 2001:db8::/32, 2002::/16 and 3fff::/20) and judges the IPv4 inside ::ffff:0:0/96 and 64:ff9b::/96 by the IPv4 rules. One deadline bounds connect, TLS, response head and body; the head is capped at 5 interim responses and 16 KiB.
 
 ## 11. Secrets and audit
-- Secrets (master KEK, DB, Redis, webhook secrets) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.
-- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for auth failures, key create and revoke, hook changes, detokenize calls, tenant admin actions and backups.
+- Secrets (master KEK, DB, Redis) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.
+- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for auth failures, key create and revoke, detokenize calls, tenant admin actions.

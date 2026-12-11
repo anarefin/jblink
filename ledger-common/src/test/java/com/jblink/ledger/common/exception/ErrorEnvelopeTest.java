@@ -41,33 +41,6 @@ class ErrorEnvelopeTest {
   }
 
   @Test
-  void respondBareApiErrorShape() {
-    Map<String, Object> body =
-        ErrorEnvelope.bare(ErrorCode.HOOK_INVALID, "invalid hook data", null);
-
-    assertThat(body.keySet()).containsExactly("code", "message", "details", "error_detail");
-    // Legacy codes are never emitted: the historical top-level code is the canonical one.
-    assertThat(body)
-        .containsEntry("code", "HOOK_INVALID")
-        .containsEntry("message", "invalid hook data");
-    assertThat(detail(body)).containsEntry("code", "HOOK_INVALID");
-  }
-
-  @Test
-  void respondNestedApiErrorShape() {
-    Map<String, Object> body =
-        ErrorEnvelope.nested(ErrorCode.ADMIN_BACKUP_FAILED, "Failed to backup database", null);
-
-    assertThat(body.keySet()).containsExactly("error", "error_detail");
-    @SuppressWarnings("unchecked")
-    Map<String, Object> legacy = (Map<String, Object>) body.get("error");
-    assertThat(legacy)
-        .containsEntry("code", "ADMIN_BACKUP_FAILED")
-        .containsEntry("message", "Failed to backup database");
-    assertThat(detail(body)).containsEntry("code", "ADMIN_BACKUP_FAILED");
-  }
-
-  @Test
   void ofExceptionUsesItsCodeMessageAndDetails() {
     Map<String, Object> body = ErrorEnvelope.of(new IdempotencyMismatchException("txn_1", "ref_1"));
 

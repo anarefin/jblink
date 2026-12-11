@@ -24,11 +24,9 @@ public final class Scopes {
           "identities",
           "transactions",
           "balance-monitors",
-          "hooks",
           "api-keys",
           "reconciliation",
-          "metadata",
-          "backup");
+          "metadata");
 
   public static final Set<String> ACTIONS = Set.of(READ, WRITE, DELETE);
 

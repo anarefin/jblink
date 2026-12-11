@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,14 +59,15 @@ class InvariantCheckerIT {
   String world;
   String alice;
   String bob;
+  String ledger;
 
   @BeforeEach
   void tenantWithActivity() {
     tenant = tenants.create(NewTenant.named("invariants", null)).tenant().tenantId();
-    String ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
-    world = balance(ledger);
-    alice = balance(ledger);
-    bob = balance(ledger);
+    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+    world = balance(ledger, null);
+    alice = balance(ledger, null);
+    bob = balance(ledger, null);
     as(() ->
         transactions.record(
             TransactionServiceIT.txn("100", world, alice).allowOverdraft().build()));
@@ -98,6 +100,24 @@ class InvariantCheckerIT {
   void aTenantWrittenThroughTheServicesHoldsEveryInvariant() {
     assertThat(checker().violations()).isEmpty();
     checker().assertHolds();
+  }
+
+  // Ticket 14: a hot balance's amounts live in its shards; the checker reads the aggregate.
+  @Test
+  void aHotBalanceIsCheckedOnItsAggregateOverTheShards() throws SQLException {
+    String hot = balance(ledger, 8);
+    as(() -> transactions.record(TransactionServiceIT.txn("40", alice, hot).build()));
+    as(() -> transactions.record(TransactionServiceIT.txn("15", hot, bob).build()));
+    as(() -> transactions.record(TransactionServiceIT.txn("5", hot, bob).inflight().build()));
+
+    assertThat(checker().violations()).isEmpty();
+
+    tamper(
+        "UPDATE ledger.balance_shards SET credit_balance = credit_balance + 3,"
+            + " balance = balance + 3 WHERE balance_id = ? AND shard_no = 0",
+        hot);
+    assertThat(checker().violations())
+        .anySatisfy(v -> assertThat(v).contains(hot).contains("credit_balance"));
   }
 
   @Test
@@ -172,10 +192,9 @@ class InvariantCheckerIT {
     }
   }
 
-  private String balance(String ledger) {
+  private String balance(String ledger, @Nullable Integer shardCount) {
     return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+            balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of(), shardCount)))
         .balanceId();
   }
 

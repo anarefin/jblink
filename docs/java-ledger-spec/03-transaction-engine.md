@@ -11,9 +11,8 @@ A transaction request moves `precise_amount` from a **source** balance to a **de
 | Inflight commit | caller reference, or `ref_<uuid>`, or `<leg>_commit_<actionId>` | inflight transaction | APPLIED |
 | Inflight void | as above, with `void` | inflight transaction | VOID |
 | Refund | `<original_txn_id>_refund` | original | (normal lifecycle) |
-| Lineage shadow | `<ref>_shadow_<provider>`, `<ref>_release_<provider>`, `<ref>_receive_<provider>` | — | APPLIED or INFLIGHT |
 
-Sources: `transaction_queue.go:415-460`, `transaction_inflight.go:641-645`, `transaction_refunds.go:200-240`, `lineage_credit.go:154`, `lineage_debit.go:117-121`.
+Sources: `transaction_queue.go:415-460`, `transaction_inflight.go:641-645`, `transaction_refunds.go:200-240`.
 
 > **Reporting rule:** balance replays, statements and reconciliation MUST count only `status='APPLIED'` rows (plus INFLIGHT rows for inflight views). QUEUED parents are intent records and MUST NOT be summed.
 
@@ -52,7 +51,7 @@ Main code: `transaction_queue.go:69-204`.
    - In the **same DB transaction**, insert an `outbox_events` row of type `ENQUEUE` (04 §3.2). It is published to Redisson after commit. This replaces Jblink's best-effort enqueue at `transaction_queue.go:198-202`.
    - If `scheduled_for` is set, delivery is delayed until that time.
    - Respond **201** with the original row (status QUEUED or SCHEDULED).
-   - Emit webhook `transaction.queued` or `transaction.scheduled`.
+   - Emit the ledger event `transaction.queued` or `transaction.scheduled` (to `LedgerEventSink`, a no-op until jledger ticket 10).
 7. **Splits** (§5): each leg is persisted as its own QUEUED row with reference `<ref>_<n>` and gets its own `_q` copy (`transaction_queue.go:339-360, 456-460`).
 8. **Inflight timers:** `inflight_expiry_date` schedules an auto-void, and `inflight_commit_date` schedules an auto-commit (`transaction_queue.go:110-123`).
 
@@ -68,7 +67,7 @@ A client that times out cannot tell whether the transaction was recorded. Jblink
 - **Stored** in `transactions.request_fingerprint` (02 §2.7) on the row that carries the client's reference: the QUEUED or SCHEDULED parent on the queued path, the final row on the sync path. Queue copies, legs and other derived rows leave it null.
 - **Flow:** before persisting anything (after validation, before step 3), look up `(tenant, reference)`.
   - Not found → continue normally.
-  - Found, fingerprint matches → respond **200** with the stored row **as it is now**, transformed exactly like a normal response (05 §6.2), with header `Idempotent-Replayed: true`. The QUEUED parent is returned as it stands; the client finds the final status as described in 11 §6. Write no rows, no outbox events and no webhooks.
+  - Found, fingerprint matches → respond **200** with the stored row **as it is now**, transformed exactly like a normal response (05 §6.2), with header `Idempotent-Replayed: true`. The QUEUED parent is returned as it stands; the client finds the final status as described in 11 §6. Write no rows, no outbox events and no ledger events.
   - Found, fingerprint differs, or the stored fingerprint is null (a row from before the migration) → 409 `TXN_IDEMPOTENCY_MISMATCH` with `error_detail: {transaction_id, reference}`.
 - **Race:** two concurrent requests with the same reference can both pass the lookup. The insert into `uq_txn_reference` decides the winner. The loser catches the unique violation (06 §2), re-reads the row and applies the match or mismatch rule above. On the sync path the loser has done no balance update yet, because the reference is validated under the lock before balances are written (§4 step 4).
 - **Failed requests are not stored.** A sync request rejected by validation, the funds check or a lock timeout (423) persists no row, so a retry with the same reference **runs again**. This is the intended behaviour: the client retries until it gets a definite answer.
@@ -86,7 +85,7 @@ Port of `transaction_execution.go:523-682`.
 
 1. Resolve indicators to balance IDs.
 2. **Acquire the distributed multi-lock** on `{source, destination}`, sorted lexicographically (04 §2).
-3. Enqueue **pre-transaction hooks** to run asynchronously (D-12).
+3. (Pre-transaction hooks were removed by jledger ticket 03, D-31.)
 4. **Validate the reference:** if `(tenant, reference)` exists → `DuplicateReferenceException`. A worker treats this as already processed and acknowledges the task.
 5. **Load both balances** inside the lock. If `enable_queued_checks` is on, also compute queued debits (§9).
 6. **Currency check (D-1):** `txn.currency` must equal `source.currency` and `destination.currency`, otherwise `TXN_VALIDATION_ERROR` ("currency mismatch").
@@ -99,7 +98,7 @@ Port of `transaction_execution.go:523-682`.
 9. **One DB transaction (default READ COMMITTED):**
    - `UPDATE balances … SET …, version = version + 1 WHERE balance_id = ? AND version = ?` for each balance. If 0 rows are affected → `OptimisticLockException` (409 `GEN_CONFLICT`) (`database/balance.go:876-910`). `currency` is never in the SET clause.
    - `INSERT` the transaction row with its final status.
-   - `INSERT` the outbox rows: `WEBHOOK transaction.<status>`, `INDEX` (the transaction plus both balances), `HOOK` (post-transaction), `MONITOR_EVAL` (per balance), and `LINEAGE` when either balance has `track_fund_lineage`.
+   - `INSERT` the outbox rows: `MONITOR_EVAL` (per balance). The `transaction.<status>` event goes to `LedgerEventSink` in the same transaction (a no-op until jledger ticket 10; ticket 03 removed the `WEBHOOK` and `HOOK` rows).
 10. Release the lock.
 11. **Zero amount:** a zero-amount split leg on the direct path is dropped silently and not persisted (`transaction_execution.go:503`). A zero-amount transaction that reaches the queue is REJECTED.
 
@@ -245,7 +244,7 @@ Port of `transaction_bulk.go`.
 - Items: sync items through the sync applier, queued items as QUEUED rows with their own ENQUEUE event, both without a request fingerprint; `parent_transaction` = the batch id, `meta_data.sequence = i+1`. Queued items pass the 04 §7 admission check (once up front, and again per item).
 - Atomic marks (ruling 9): `ledger:{tenant}:atomic-batch:{batch}` (failed) and `ledger:{tenant}:atomic-batch-rolled-back:{batch}`, TTL `ledger.bulk.mark-ttl` (7d); lock `ledger:{tenant}:lock:atomic-batch:{batch}`. Every item of an atomic batch, sync or queued, lands under the batch lock and is refused once the batch is marked failed; the request also re-checks the mark after its last item. A rollback marks first (retried; if the mark still cannot be saved the applied items are reversed anyway and the failure says the rollback is incomplete), then refunds APPLIED items and voids INFLIGHT ones (void reference `<item>_void_<batch>`) under the batch lock. A worker rejection of an atomic item marks the batch before the REJECTED row is written, then rolls the batch back once and writes `bulk_transaction.failed`. Recovery (ticket 17) rejects the stuck rows of a failed batch (`AtomicBatchCheck`).
 - Failure body: `{error, batch_id, error_detail: {code, message, details: {batch_id}}}` with the failing item's code (Jblink). Messages follow Jblink's `batchFailureMessage`; a mixed batch says `N applied transaction(s) ... refunded and M inflight transaction(s) voided`.
-- Async: virtual threads, at most `ledger.bulk.async-max-concurrent` (100) per node, else 429 `GEN_RATE_LIMITED` with `Retry-After: 1`. The outcome is a `WEBHOOK` outbox row, aggregate `bulk`/batch id, dedup `bulk_transaction.<status>:<batch>`, payload `{event, batch_id, status, timestamp, transaction_count | error}`. A batch gets exactly one outcome event. A sync-only or non-atomic async batch reports when its request finishes (for a non-atomic queued batch, "applied" means every item was queued, as in Jblink). A queued atomic async batch is tracked (Jblink `trackQueuedAtomicBatch`): `ledger:{tenant}:atomic-batch-progress:{batch}` holds its size and recorded-item count and `ledger:{tenant}:atomic-batch-pending:{batch}` its queued rows not yet landed; each queued row is registered before it is enqueued, each sync item after it applied. The worker (or recovery) landing the last row, or the request itself when its last item was sync, reports `bulk_transaction.applied` (or `.inflight`) once, under `ledger:{tenant}:atomic-batch-reported:{batch}`, and never for a batch marked failed; a rejection reports `bulk_transaction.failed` instead.
+- Async: virtual threads, at most `ledger.bulk.async-max-concurrent` (100) per node, else 429 `GEN_RATE_LIMITED` with `Retry-After: 1`. The outcome is a ledger event (`LedgerEventSink`, a no-op until jledger ticket 10; it was a `WEBHOOK` outbox row before ticket 03), aggregate `bulk`/batch id, dedup `bulk_transaction.<status>:<batch>`, payload `{event, batch_id, status, timestamp, transaction_count | error}`. A batch gets exactly one outcome event. A sync-only or non-atomic async batch reports when its request finishes (for a non-atomic queued batch, "applied" means every item was queued, as in Jblink). A queued atomic async batch is tracked (Jblink `trackQueuedAtomicBatch`): `ledger:{tenant}:atomic-batch-progress:{batch}` holds its size and recorded-item count and `ledger:{tenant}:atomic-batch-pending:{batch}` its queued rows not yet landed; each queued row is registered before it is enqueued, each sync item after it applied. The worker (or recovery) landing the last row, or the request itself when its last item was sync, reports `bulk_transaction.applied` (or `.inflight`) once, under `ledger:{tenant}:atomic-batch-reported:{batch}`, and never for a batch marked failed; a rejection reports `bulk_transaction.failed` instead.
 - Atomic split (03 §5): a sync split with `atomic: true` refunds (or voids) its applied legs before the failing leg's error is returned.
 
 ## 12. Historical balance (`GET /balances/{id}/at`)
@@ -290,7 +289,7 @@ Port of `chain_worker.go` and `model/chain.go:53`.
 
 ## 14. Rejection
 Port of `transaction_rejection.go:34`.
-- A rejected queue copy is inserted with `status=REJECTED` and `meta_data.jblink_rejection_reason=<message>`. Webhook `transaction.rejected` is emitted.
+- A rejected queue copy is inserted with `status=REJECTED` and `meta_data.jblink_rejection_reason=<message>`. The ledger event `transaction.rejected` is emitted to `LedgerEventSink`.
 - Balances are unchanged.
 
 ## 15. Transaction metadata updates

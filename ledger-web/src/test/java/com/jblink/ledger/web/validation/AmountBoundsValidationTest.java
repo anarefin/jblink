@@ -80,12 +80,48 @@ class AmountBoundsValidationTest {
         ErrorCode.TXN_VALIDATION_ERROR);
   }
 
+  // Jledger 14 (D-114): a hot shard count is judged after the same magnitude guard.
+  @Test
+  void aHotShardCountOutsideTheWindowOrTheAllowedSetIsInvalidQuickly() {
+    for (String count : new String[] {"1e999999999", "1e-999999999", "7", "32.5", "-8"}) {
+      CreateBalanceRequest balance =
+          new CreateBalanceRequest(
+              "ldg_1",
+              "USD",
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              new CreateBalanceRequest.Hot(new BigDecimal(count)));
+      Set<ConstraintViolation<CreateBalanceRequest>> violations =
+          assertTimeoutPreemptively(QUICK, () -> validator.validate(balance));
+      assertThat(violations).extracting(v -> v.getPropertyPath().toString()).containsExactly("hot");
+    }
+    for (String count : new String[] {"8", "16.0", "32", "64"}) {
+      assertThat(
+              validator.validate(
+                  new CreateBalanceRequest(
+                      "ldg_1",
+                      "USD",
+                      null,
+                      null,
+                      null,
+                      null,
+                      null,
+                      null,
+                      new CreateBalanceRequest.Hot(new BigDecimal(count)))))
+          .isEmpty();
+    }
+  }
+
   @Test
   void aBalancePrecisionOutsideTheWindowIsInvalidQuickly() {
     for (String precision : new String[] {"1e999999999", "1e-999999999", "-1e999999999"}) {
       CreateBalanceRequest balance =
           new CreateBalanceRequest(
-              "ldg_1", "USD", null, new BigDecimal(precision), null, null, null, null);
+              "ldg_1", "USD", null, new BigDecimal(precision), null, null, null, null, null);
       Set<ConstraintViolation<CreateBalanceRequest>> violations =
           assertTimeoutPreemptively(QUICK, () -> validator.validate(balance));
       assertThat(violations)

@@ -151,8 +151,7 @@ class BalanceMonitorServiceIT {
                 foreignTenant,
                 () ->
                     balances.create(
-                        new NewBalance(
-                            foreignLedger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+                        new NewBalance(foreignLedger, "USD", null, 100L, null, Map.of())))
             .balanceId();
 
     for (String balance : List.of("bln_missing", foreign)) {
@@ -614,20 +613,15 @@ class BalanceMonitorServiceIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 
+  /** The {@code balance.monitor} events of {@code m} (jledger ticket 03: ledger events). */
   private List<Map<String, Object>> alerts(BalanceMonitor m) {
-    return rows(
-            "SELECT payload::text FROM ledger.outbox_events WHERE tenant_id = ?"
-                + " AND event_type = 'WEBHOOK' AND payload->>'event' = 'balance.monitor'"
-                + " AND aggregate_id = ? ORDER BY id",
-            m.monitorId())
-        .stream()
-        .map(p -> JSON.readValue(p, MAP))
+    return RecordingLedgerEventSink.of(m.monitorId()).stream()
+        .filter(e -> e.event().equals("balance.monitor"))
+        .map(e -> JSON.readValue(JSON.writeValueAsString(e.payload()), MAP))
         .toList();
   }
 

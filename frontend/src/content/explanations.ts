@@ -104,8 +104,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Create balance: Alice USD':
     'Creates an empty USD balance with precision 100 (cents) in the seed ledger. It starts at zero: money only arrives through transactions.',
   'Create balance: Bob USD': 'A second USD balance (Bob), so the scenarios can move money between two wallets.',
-  'Create balance: lineage-tracked':
-    'A balance with track_fund_lineage and allocation_strategy FIFO, linked to Jane. Lineage needs an identity_id, and FIFO means the oldest provider\'s money is spent first.',
   'Create balance: @cash_{{run}} (general ledger)':
     'Indicator balances (@name) may only live in the general ledger, so ledger_id is general_ledger_id. Afterwards the balance can be used as "@cash_…" instead of its bln_ id.',
   'Get balance (include ledger, with queued)':
@@ -216,17 +214,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 400 TXN_BULK_EMPTY bulk with no transactions': 'A bulk request with an empty transactions list has nothing to record: 400 TXN_BULK_EMPTY.',
   'NEG 404 TXN_NOT_FOUND refund unknown transaction': 'You can only refund a transaction that exists, so a random id is 404 TXN_NOT_FOUND.',
 
-  // ── 09 Fund lineage ──────────────────────────────────────────────────────────────────────
-  'Credit lineage balance (provider stripe)':
-    'Funds the lineage-tracked balance with $300 and tags the money\'s origin with meta_data.JBLINK_LINEAGE_PROVIDER = "stripe".',
-  'Debit lineage balance':
-    'Spends $120 from the lineage balance. Jblink records which provider that money came from (stripe, by FIFO).',
-  'Balance lineage':
-    'Shows per provider how much came in, how much was spent and what is left: stripe 30000 in, 12000 spent, 18000 remaining (minor units).',
-  'Transaction lineage': 'For the $120 debit, shows how it was allocated across providers: all of it to stripe.',
-  'NEG 404 BAL_NOT_FOUND lineage of unknown balance': 'Lineage is read from a balance, and this one does not exist: 404 BAL_NOT_FOUND.',
-  'NEG 404 TXN_NOT_FOUND lineage of unknown transaction': 'No such transaction exists, so there is no allocation to show: 404 TXN_NOT_FOUND.',
-
   // ── 10 Balance history & snapshots ───────────────────────────────────────────────────────
   'Balance now':
     'Reads Alice\'s current balance. The test checks the core ledger rule: balance = credit_balance − debit_balance.',
@@ -295,22 +282,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 400 APIKEY_INVALID create key with unknown scope':
     'Scopes must be resource:action with a known resource. "nope" is not one, so the key is refused with 400 APIKEY_INVALID "invalid scope: nope:read".',
 
-  // ── 15 Hooks ─────────────────────────────────────────────────────────────────────────────
-  'Create hook (inactive)':
-    'Registers a PRE_TRANSACTION callback with timeout and retries. It is created with active: false so it never actually calls example.com during the tests.',
-  'Get hook': 'Reads the hook back by its hook_ id.',
-  'Update hook':
-    'PUT replaces the whole hook definition: new url, type POST_TRANSACTION, timeout 15 and retry_count 2.',
-  'List hooks by type': 'Lists hooks filtered by type=POST_TRANSACTION, which now includes the updated hook.',
-  'NEG 400 HOOK_INVALID create hook without name':
-    'A hook must have a name. Hook errors use the "bare" envelope, with code and message at the top level: 400 HOOK_INVALID "name is required".',
-  'NEG 400 HOOK_INVALID create hook with relative url':
-    'Jblink must be able to call the hook, so url must be an absolute http(s) URL of a public host. "not-a-url" is refused with 400 HOOK_INVALID.',
-  'NEG 400 HOOK_INVALID create hook with unreadable body':
-    'The body "garbage" is not JSON. Hook endpoints report even an unreadable body as 400 HOOK_INVALID, not GEN_MALFORMED_REQUEST.',
-  'NEG 404 HOOK_NOT_FOUND get unknown hook': 'The hook_ id was never created, so the answer is 404 HOOK_NOT_FOUND.',
-  'NEG 404 HOOK_NOT_FOUND update unknown hook': 'You cannot update a hook that does not exist: 404 HOOK_NOT_FOUND.',
-
   // ── 16 Reconciliation ────────────────────────────────────────────────────────────────────
   'Create matching rule':
     'Defines when an external record matches a ledger transaction: amount equal within 1% drift, and reference exactly equal. It gets a rule_ id with 2 criteria.',
@@ -342,10 +313,10 @@ export const SCENARIO_WHY: Record<string, string> = {
 
   // ── 18 Platform admin ────────────────────────────────────────────────────────────────────
   'Create tenant':
-    'The platform admin creates a new isolated tenant with webhook settings and a custom rate limit (50 rps, burst 100). Its master key is shown once in this response, and the tenant starts ACTIVE.',
+    'The platform admin creates a new isolated tenant with a custom rate limit (50 rps, burst 100). Its master key is shown once in this response, and the tenant starts ACTIVE.',
   'List tenants': 'Lists tenants page by page. The new tenant is included.',
   'Get tenant':
-    'Reads the tenant back. The webhook secret is stored encrypted and is never returned.',
+    'Reads the tenant back. It has no webhook settings, because Jblink no longer sends webhooks.',
   'Suspend tenant':
     'PATCH status SUSPENDED switches the tenant off. From now on its master key and API keys get 403 TENANT_SUSPENDED.',
   'Rotate master key':
@@ -354,9 +325,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'Replays every tenant\'s tamper-evident transaction hash chain and reports verified per tenant. On a stack where chain sealing is disabled (the default), chains are empty and verify trivially.',
   'NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused':
     'A tenant master key is all-powerful inside its tenant but has no platform rights. /admin needs X-Platform-Key, so the answer is 403 AUTH_INSUFFICIENT_PERMISSIONS.',
-  'Backup to disk': 'The platform admin triggers a pg_dump of the database to local disk. It answers "backup successful".',
-  'Backup to S3 (MinIO)':
-    'Same backup, uploaded to S3-compatible storage (MinIO in the local stack). It answers "backup successful".',
   'NEG 401 AUTH_MISSING_API_KEY admin without credential':
     'The admin API also requires a credential. With none, the answer is 401 AUTH_MISSING_API_KEY.',
   'NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key':
@@ -375,8 +343,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Delete monitor': 'Deletes the balance monitor created earlier and answers with a message.',
   'NEG 404 BAL_MONITOR_NOT_FOUND delete monitor again':
     'The monitor is already gone, so a second delete answers 404 BAL_MONITOR_NOT_FOUND. Deletes here are not silently idempotent.',
-  'Delete hook': 'Deletes the hook created earlier.',
-  'NEG 404 HOOK_NOT_FOUND delete hook again': 'The hook was already deleted, so deleting it again is 404 HOOK_NOT_FOUND.',
   'Delete matching rule': 'Deletes the reconciliation matching rule created earlier.',
   'NEG 404 RECON_RULE_NOT_FOUND delete rule again': 'The rule was already deleted, so a second delete is 404 RECON_RULE_NOT_FOUND.',
   'NEG 409 GEN_CONFLICT delete identity in use is refused':

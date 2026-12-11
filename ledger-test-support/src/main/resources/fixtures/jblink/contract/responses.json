@@ -30,8 +30,7 @@
       "currency": "USD",
       "precision": 100,
       "created_at": "2026-01-02T03:04:05Z",
-      "meta_data": {},
-      "track_fund_lineage": false
+      "meta_data": {}
     }
   },
   {
@@ -128,18 +127,6 @@
     "body": {
       "error": "ledger not found",
       "error_detail": {"code": "LGR_NOT_FOUND", "message": "ledger not found", "details": null}
-    }
-  },
-  {
-    "name": "hook-error",
-    "source": "Jblink api/hooks_test.go TestRegisterHook (invalid); 06 §1 bare form",
-    "operation": "POST /hooks",
-    "status": "default",
-    "body": {
-      "code": "HOOK_INVALID",
-      "message": "invalid hook data",
-      "details": null,
-      "error_detail": {"code": "HOOK_INVALID", "message": "invalid hook data", "details": null}
     }
   }
 ]

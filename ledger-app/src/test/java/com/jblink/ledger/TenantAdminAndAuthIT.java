@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -67,12 +69,13 @@ class TenantAdminAndAuthIT {
         .then()
         .statusCode(200)
         .body("tenant_id", equalTo(id))
-        .body("webhook_url", equalTo("https://example.test/hook"))
-        .body("webhook_secret_set", equalTo(true))
-        .body("webhook_headers.X-Env", equalTo("it"))
         .body("settings.enable_queued_checks", equalTo(true))
         .body("master_key", nullValue())
-        .body("webhook_secret", nullValue());
+        // jledger ticket 03 (D-103.1): webhook settings are gone; sent ones are ignored.
+        .body("$", not(hasKey("webhook_url")))
+        .body("$", not(hasKey("webhook_secret")))
+        .body("$", not(hasKey("webhook_secret_set")))
+        .body("$", not(hasKey("webhook_headers")));
 
     asAdmin().get("/admin/tenants?limit=100").then().statusCode(200).body("tenant_id", hasItem(id));
   }
@@ -104,7 +107,7 @@ class TenantAdminAndAuthIT {
         .then()
         .statusCode(200)
         .body("status", equalTo("SUSPENDED"))
-        .body("webhook_url", equalTo("https://example.test/v2"));
+        .body("$", not(hasKey("webhook_url")));
 
     assertError(withKey(t[1]).get("/test-probe/tenant").then(), 403, "TENANT_SUSPENDED");
 
@@ -124,6 +127,23 @@ class TenantAdminAndAuthIT {
             .then(),
         400,
         "GEN_VALIDATION_ERROR");
+  }
+
+  @Test
+  void everyHooksRouteIsGone() {
+    String[] t = createTenant();
+
+    assertError(withKey(t[1]).get("/hooks").then(), 404, "GEN_NOT_FOUND");
+    assertError(
+        withKey(t[1]).contentType(ContentType.JSON).body(Map.of()).post("/hooks").then(),
+        404,
+        "GEN_NOT_FOUND");
+    assertError(withKey(t[1]).get("/hooks/hook_1").then(), 404, "GEN_NOT_FOUND");
+    assertError(
+        withKey(t[1]).contentType(ContentType.JSON).body(Map.of()).put("/hooks/hook_1").then(),
+        404,
+        "GEN_NOT_FOUND");
+    assertError(withKey(t[1]).delete("/hooks/hook_1").then(), 404, "GEN_NOT_FOUND");
   }
 
   @Test

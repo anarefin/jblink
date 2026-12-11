@@ -14,8 +14,8 @@ import org.springframework.validation.annotation.Validated;
  * @param projectName {@code ledger.project-name} ({@code JBLINK_PROJECT_NAME})
  * @param command the CLI command to run instead of serving (09 §5): {@code migrate}, or {@code
  *     create-tenant --name=<name> [--master-key-out=<file>]}, or {@code verify-chain
- *     [--tenant=<id>]}; {@code null} to start the API and workers. {@code reindex} was removed
- *     with search (jledger ticket 04) and is refused at start-up
+ *     [--tenant=<id>]}; {@code null} to start the API and workers. {@code reindex} was removed with
+ *     search (jledger ticket 04) and is refused at start-up
  * @param migrateOnStartup {@code ledger.migrate-on-startup} ({@code LEDGER_MIGRATE_ON_STARTUP}):
  *     apply the Flyway migrations (as {@code spring.flyway.user}) before serving, instead of a
  *     separate {@code --ledger.command=migrate} job; off by default

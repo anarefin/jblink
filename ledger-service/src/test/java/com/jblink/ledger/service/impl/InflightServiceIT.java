@@ -332,7 +332,7 @@ class InflightServiceIT {
     assertBalances(-3000, -7000, 3000, 7000);
   }
 
-  // Each commit and void writes its webhook and monitor outbox rows in its own transaction, and
+  // Each commit and void writes its event and monitor outbox rows in its own transaction, and
   // counts ledger.inflight.commit.total / .void.total (09 §2).
   @Test
   void commitsAndVoidsWriteTheirOutboxRowsAndAreCounted() {
@@ -344,9 +344,9 @@ class InflightServiceIT {
     Transaction voided = now(hold.transactionId(), InflightAction.VOID, null, null);
 
     assertThat(outbox(committed.transactionId()))
-        .containsExactlyInAnyOrder("WEBHOOK:transaction.applied", "MONITOR_EVAL", "MONITOR_EVAL");
+        .containsExactlyInAnyOrder("EVENT:transaction.applied", "MONITOR_EVAL", "MONITOR_EVAL");
     assertThat(outbox(voided.transactionId()))
-        .containsExactlyInAnyOrder("WEBHOOK:transaction.void", "MONITOR_EVAL", "MONITOR_EVAL");
+        .containsExactlyInAnyOrder("EVENT:transaction.void", "MONITOR_EVAL", "MONITOR_EVAL");
     assertThat(count(InflightServiceImpl.COMMIT_METRIC)).isEqualTo(commits + 1);
     assertThat(count(InflightServiceImpl.VOID_METRIC)).isEqualTo(voids + 1);
   }
@@ -678,9 +678,7 @@ class InflightServiceIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, null, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, null, Map.of())))
         .balanceId();
   }
 
@@ -696,12 +694,16 @@ class InflightServiceIT {
         parentId);
   }
 
-  /** The outbox rows of a child: {@code WEBHOOK:<event>} or the event type. */
+  /** The outbox rows of a child by type, and its ledger events as {@code EVENT:<event>}. */
   private static List<String> outbox(String childId) {
-    return query(
-        "SELECT event_type || COALESCE(':' || (payload->>'event'), '') FROM ledger.outbox_events"
-            + " WHERE payload->>'transaction_id' = ?",
-        childId);
+    List<String> rows =
+        new ArrayList<>(
+            query(
+                "SELECT event_type FROM ledger.outbox_events"
+                    + " WHERE payload->>'transaction_id' = ?",
+                childId));
+    RecordingLedgerEventSink.ofTransaction(childId).forEach(e -> rows.add("EVENT:" + e));
+    return rows;
   }
 
   private static List<String> query(String sql, String arg) {

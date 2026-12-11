@@ -137,7 +137,7 @@ class InflightTimerServiceIT {
   }
 
   // TestProcessInflightCommitAndExpiry (expiry half): the remainder is voided as a manual void
-  // does, with its webhook row, and counted.
+  // does, with its event, and counted.
   @Test
   void anExpiryVoidsTheHold() {
     double voids = count(InflightServiceImpl.VOID_METRIC);
@@ -152,7 +152,7 @@ class InflightTimerServiceIT {
     assertThat(child.preciseAmount()).isEqualTo(BigInteger.valueOf(10_000));
     assertBalances(0, 0, 0, 0);
     assertThat(outbox(child.transactionId()))
-        .containsExactlyInAnyOrder("WEBHOOK:transaction.void", "MONITOR_EVAL", "MONITOR_EVAL");
+        .containsExactlyInAnyOrder("EVENT:transaction.void", "MONITOR_EVAL", "MONITOR_EVAL");
     assertThat(count(InflightServiceImpl.VOID_METRIC)).isEqualTo(voids + 1);
     assertThat(count(InflightServiceImpl.TIMER_METRIC, "result", "applied")).isGreaterThan(0);
   }
@@ -424,9 +424,7 @@ class InflightTimerServiceIT {
   }
 
   private String balance(String ledger) {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, null, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, null, Map.of())))
         .balanceId();
   }
 
@@ -453,10 +451,14 @@ class InflightTimerServiceIT {
   }
 
   private static List<String> outbox(String childId) {
-    return query(
-        "SELECT event_type || COALESCE(':' || (payload->>'event'), '') FROM ledger.outbox_events"
-            + " WHERE payload->>'transaction_id' = ?",
-        childId);
+    List<String> rows =
+        new ArrayList<>(
+            query(
+                "SELECT event_type FROM ledger.outbox_events"
+                    + " WHERE payload->>'transaction_id' = ?",
+                childId));
+    RecordingLedgerEventSink.ofTransaction(childId).forEach(e -> rows.add("EVENT:" + e));
+    return rows;
   }
 
   private static List<String> query(String sql, String arg) {

@@ -237,9 +237,7 @@ class QueuedTransactionProcessorIT {
   void aQueuedSplitStoresAllItsLegsOrNone() {
     String usd = balance();
     String eur =
-        as(() ->
-                balances.create(
-                    new NewBalance(ledger, "EUR", null, 100L, null, false, "FIFO", Map.of())))
+        as(() -> balances.create(new NewBalance(ledger, "EUR", null, 100L, null, Map.of())))
             .balanceId();
     String dst = balance();
     String reference = "split_atomic_" + System.nanoTime();
@@ -318,9 +316,7 @@ class QueuedTransactionProcessorIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

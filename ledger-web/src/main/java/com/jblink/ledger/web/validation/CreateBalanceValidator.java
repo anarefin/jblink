@@ -1,12 +1,11 @@
 package com.jblink.ledger.web.validation;
 
 import com.jblink.ledger.common.util.Money;
+import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import java.math.BigDecimal;
-import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -21,7 +20,11 @@ public class CreateBalanceValidator
   /** The general ledger's public id (02 §2.2). */
   public static final String GENERAL_LEDGER_ID = "general_ledger_id";
 
-  public static final Set<String> ALLOCATION_STRATEGIES = Set.of("FIFO", "LIFO", "PROPORTIONAL");
+  /** The message for a removed balance field (D-16, D-102.2). */
+  static final String UNKNOWN_PARAMETER = "unknown parameter: fund lineage was removed";
+
+  /** The documented 400 for a bad {@code hot.shard_count} (D-114). */
+  public static final String SHARD_COUNT_MESSAGE = "hot.shard_count must be one of 8, 16, 32, 64";
 
   private static final Pattern INDICATOR = Pattern.compile("^@\\S+$");
   private static final BigDecimal MAX_PRECISION = BigDecimal.valueOf(Long.MAX_VALUE);
@@ -58,28 +61,36 @@ public class CreateBalanceValidator
       }
     }
 
-    String strategy = normalizeStrategy(request.allocationStrategy());
-    if (strategy != null && !ALLOCATION_STRATEGIES.contains(strategy)) {
-      valid =
-          reject(
-              context,
-              "allocationStrategy",
-              "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL");
+    // D-102.2: fund lineage is removed, so its fields are unknown parameters (D-16).
+    if (request.trackFundLineage() != null) {
+      valid = reject(context, "trackFundLineage", UNKNOWN_PARAMETER);
+    }
+    if (request.allocationStrategy() != null) {
+      valid = reject(context, "allocationStrategy", UNKNOWN_PARAMETER);
     }
 
-    if (Boolean.TRUE.equals(request.trackFundLineage())
-        && trimToNull(request.identityId()) == null) {
-      valid =
-          reject(
-              context, "identityId", "identity_id is required when track_fund_lineage is enabled");
+    CreateBalanceRequest.Hot hot = request.hot();
+    if (hot != null && hot.shardCount() != null && shardCount(hot.shardCount()) == null) {
+      valid = reject(context, "hot", SHARD_COUNT_MESSAGE);
     }
     return valid;
   }
 
-  /** Trimmed and uppercased, or {@code null} when absent or blank (then FIFO applies). */
-  public static @Nullable String normalizeStrategy(@Nullable String strategy) {
-    String trimmed = trimToNull(strategy);
-    return trimmed == null ? null : trimmed.toUpperCase(Locale.ROOT);
+  /**
+   * {@code shardCount} as one of {@link NewBalance#SHARD_COUNTS}, or {@code null} when it is not
+   * one of them (judged after the {@link Money#isBounded} magnitude guard).
+   */
+  public static @Nullable Integer shardCount(BigDecimal shardCount) {
+    if (!Money.isBounded(shardCount) || shardCount.stripTrailingZeros().scale() > 0) {
+      return null;
+    }
+    BigDecimal whole = shardCount.stripTrailingZeros();
+    for (int allowed : NewBalance.SHARD_COUNTS) {
+      if (whole.compareTo(BigDecimal.valueOf(allowed)) == 0) {
+        return allowed;
+      }
+    }
+    return null;
   }
 
   public static @Nullable String trimToNull(@Nullable String value) {

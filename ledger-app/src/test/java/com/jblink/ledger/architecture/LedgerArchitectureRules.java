@@ -198,7 +198,7 @@ final class LedgerArchitectureRules {
 
   /**
    * 06 §2 / 00-architecture: failures are translated by one {@code @RestControllerAdvice}, {@code
-   * web.advice.LedgerExceptionHandler}; per-endpoint shapes (hooks, backup) are chosen there.
+   * web.advice.LedgerExceptionHandler}.
    */
   ArchRule singleErrorAdvice() {
     return com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes()

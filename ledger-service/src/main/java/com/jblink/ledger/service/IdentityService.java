@@ -23,7 +23,9 @@ public interface IdentityService {
     FORMAT_PRESERVING
   }
 
-  /** Creates an identity {@code idt_<uuidv7>} and writes the {@code identity.created} webhook. */
+  /**
+   * Creates an identity {@code idt_<uuidv7>} and emits the {@code identity.created} ledger event.
+   */
   Identity create(IdentityFields fields);
 
   /**

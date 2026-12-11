@@ -136,7 +136,7 @@ class AdminVerifyChainIT {
           String ledger = ledgers.create(new NewLedger("chain", Map.of())).ledgerId();
           String balance =
               balances
-                  .create(new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of()))
+                  .create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()))
                   .balanceId();
           for (int i = 0; i < rows; i++) {
             ids.add(

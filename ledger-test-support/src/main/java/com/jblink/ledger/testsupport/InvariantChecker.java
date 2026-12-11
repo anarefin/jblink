@@ -201,14 +201,27 @@ public final class InvariantChecker {
     }
   }
 
+  /** Each balance's aggregate: its own row plus, for a hot balance, its shards (ticket 14). */
   private List<Row> balances(Connection c) throws SQLException {
     List<Row> rows = new ArrayList<>();
     try (PreparedStatement ps =
         c.prepareStatement(
-            "SELECT balance_id, currency, balance, credit_balance, debit_balance,"
-                + " inflight_credit_balance, inflight_debit_balance"
-                + " FROM ledger.balances WHERE tenant_id = ?")) {
+            "SELECT b.balance_id, b.currency,"
+                + " b.balance + COALESCE(s.balance, 0),"
+                + " b.credit_balance + COALESCE(s.credit_balance, 0),"
+                + " b.debit_balance + COALESCE(s.debit_balance, 0),"
+                + " b.inflight_credit_balance + COALESCE(s.inflight_credit_balance, 0),"
+                + " b.inflight_debit_balance + COALESCE(s.inflight_debit_balance, 0)"
+                + " FROM ledger.balances b LEFT JOIN ("
+                + "   SELECT balance_id, sum(balance) AS balance,"
+                + "     sum(credit_balance) AS credit_balance, sum(debit_balance) AS debit_balance,"
+                + "     sum(inflight_credit_balance) AS inflight_credit_balance,"
+                + "     sum(inflight_debit_balance) AS inflight_debit_balance"
+                + "   FROM ledger.balance_shards WHERE tenant_id = ? GROUP BY balance_id"
+                + " ) s ON s.balance_id = b.balance_id"
+                + " WHERE b.tenant_id = ?")) {
       ps.setString(1, tenantId);
+      ps.setString(2, tenantId);
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
           rows.add(

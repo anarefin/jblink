@@ -96,8 +96,6 @@ class ResponseDatesJsonTest {
         BigInteger.ZERO,
         BigInteger.ZERO,
         1,
-        false,
-        "FIFO",
         inflightExpiresAt,
         CREATED,
         Map.of(),

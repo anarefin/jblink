@@ -163,7 +163,7 @@ class JwtAuthIT {
     "POST, /ledgers/filter, ledgers:read",
     "DELETE, /ledgers/ldg_1, ledgers:read",
     "DELETE, /ledgers/ldg_1, ledgers:*",
-    "GET, /hooks, hooks:read",
+    "GET, /balance-monitors, ledgers:read",
     "GET, /unknown-thing, *:*",
     "POST, /ledgers/f%69lter, ledgers:read",
   })
@@ -215,8 +215,8 @@ class JwtAuthIT {
         createKey(bearer(admin), null, List.of("ledgers:read")), 400, "APIKEY_OWNER_REQUIRED");
     createKey(bearer(admin), "owner_t", List.of("*:*")).statusCode(201);
     bearer(admin).get("/api-keys?owner=owner_t").then().statusCode(200);
-    // Every resource, even hooks (07 §5).
-    assertThat(bearer(admin).get("/hooks").statusCode()).isNotIn(401, 403);
+    // Every resource (07 §5).
+    assertThat(bearer(admin).get("/balance-monitors").statusCode()).isNotIn(401, 403);
   }
 
   @Test

@@ -93,11 +93,7 @@ abstract class CoalescingSupport {
 
   void tenant(Map<String, Object> settings) {
     siblingPolicy.leaveQueued = false;
-    tenant =
-        tenants
-            .create(new NewTenant("coalesce", null, null, null, Map.of(), settings))
-            .tenant()
-            .tenantId();
+    tenant = tenants.create(new NewTenant("coalesce", null, settings)).tenant().tenantId();
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
   }
 
@@ -155,9 +151,7 @@ abstract class CoalescingSupport {
   }
 
   String balance(String currency) {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, currency, null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, currency, null, 100L, null, Map.of())))
         .balanceId();
   }
 

@@ -12,9 +12,7 @@ import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.persistence.repository.InflightRepository;
-import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
-import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.InflightSettlement;
@@ -22,7 +20,6 @@ import com.jblink.ledger.service.domain.ServerOwnedFlags;
 import com.jblink.ledger.service.domain.TransactionHash;
 import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.service.model.Transaction;
-import com.jblink.ledger.service.outbox.OutboxEventType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Clock;
@@ -42,8 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
  * the leg's action lock and both balance locks (IF-3, IF-4, IF-5, CG-1). Inside it re-checks
  * everything the request was validated against: an earlier child under the same reference
  * (replayed, IF-8), the leg still INFLIGHT and not voided, and the remainder; then moves the
- * amounts with the version-checked update, inserts the APPLIED or VOID child, and writes its {@code
- * WEBHOOK} and {@code MONITOR_EVAL} outbox rows (delivered by tickets 26 and 28).
+ * amounts with the version-checked update, inserts the APPLIED or VOID child, emits its {@code
+ * transaction.<status>} event to the {@link LedgerEventSink} (jledger ticket 03) and writes its
+ * {@code MONITOR_EVAL} outbox rows (ticket 28).
  */
 @Service
 @Transactional
@@ -58,29 +56,29 @@ public class InflightActionWriter {
   private final InflightRepository inflight;
   private final BalanceRepository balances;
   private final BalanceWriteRepository balanceWrites;
-  private final OutboxEventRepository outbox;
-  private final OutboxProperties outboxProperties;
+  private final LedgerEventSink sink;
   private final IdGenerator ids;
   private final Clock clock;
   private final LedgerEvents ledgerEvents;
+  private final HotBalanceWriter hotBalances;
 
-  public InflightActionWriter(
+  InflightActionWriter(
       TransactionRepository transactions,
       InflightRepository inflight,
       BalanceRepository balances,
       BalanceWriteRepository balanceWrites,
-      OutboxEventRepository outbox,
-      OutboxProperties outboxProperties,
+      LedgerEventSink sink,
       IdGenerator ids,
       Clock clock,
-      LedgerEvents ledgerEvents) {
+      LedgerEvents ledgerEvents,
+      HotBalanceWriter hotBalances) {
+    this.hotBalances = hotBalances;
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.inflight = inflight;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
-    this.outbox = outbox;
-    this.outboxProperties = outboxProperties;
+    this.sink = sink;
     this.ids = ids;
     this.clock = clock;
   }
@@ -157,7 +155,7 @@ public class InflightActionWriter {
     List<Write> writes = List.of(new Write(source, src), new Write(destination, dst));
     writes.stream()
         .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
-        .forEach(InflightActionWriter.this::update);
+        .forEach(w -> update(w, leg.transactionId()));
 
     PreparedTransaction child =
         child(leg, action, x, childReference == null ? ids.next("ref") : childReference);
@@ -183,17 +181,6 @@ public class InflightActionWriter {
                 BalanceSnapshot.of(
                     w.balance().getBalanceId(), w.balance().getVersion() + 1, w.amounts()))
             .toList());
-    // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
-    ledgerEvents.postTransactionHooks(List.of(child));
-    // Ticket 38: the leg's lineage shadows follow this commit or void (08 §6).
-    ledgerEvents.shadowWork(
-        leg,
-        child,
-        action == InflightAction.COMMIT,
-        x,
-        action == InflightAction.VOID || remaining.subtract(x).signum() <= 0,
-        source,
-        destination);
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 
@@ -240,25 +227,29 @@ public class InflightActionWriter {
    */
   private void events(PreparedTransaction child, InflightAction action) {
     String event = action == InflightAction.COMMIT ? "transaction.applied" : "transaction.void";
-    Map<String, Object> webhook = new LinkedHashMap<>();
-    webhook.put("event", event);
-    webhook.put("transaction_id", child.transactionId());
-    // Ordered per hold, so a hold's commits and void are delivered in the order they happened.
-    outbox.insert(
-        OutboxEventType.WEBHOOK.name(),
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("event", event);
+    payload.put("transaction_id", child.transactionId());
+    // Ordered per hold, so a hold's commits and void are reported in the order they happened.
+    sink.emit(
+        event,
         AGGREGATE_TRANSACTION,
         child.parentTransaction() == null ? child.transactionId() : child.parentTransaction(),
         child.transactionId(),
-        webhook,
-        outboxProperties.maxAttempts());
+        payload);
   }
 
   private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
 
-  private void update(Write w) {
+  private void update(Write w, String routingId) {
     BalanceEntity b = w.balance();
     int rows;
     try {
+      if (HotBalanceWriter.isHot(b)) {
+        // Jledger 14 (D-114): the hold's amounts are moved on whichever shards hold them.
+        hotBalances.write(b, amounts(b), w.amounts(), routingId, null);
+        return;
+      }
       // A commit or void never lowers available, so no floor is declared (D-107): the database
       // refuses one that would, and that surfaces as insufficient funds rather than a 500.
       rows =

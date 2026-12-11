@@ -52,7 +52,7 @@ class ScopeMatrixApiTest {
   static final String MASTER = "mk_tnt_scope_secret";
   static final String KEY_ID = "api_key_probe";
 
-  /** Every resource reached through its own first path segment (hooks are covered separately). */
+  /** Every resource reached through its own first path segment. */
   static final List<String> RESOURCES =
       List.of(
           "ledgers",
@@ -62,8 +62,7 @@ class ScopeMatrixApiTest {
           "balance-monitors",
           "api-keys",
           "reconciliation",
-          "metadata",
-          "backup");
+          "metadata");
 
   static final Map<String, String> ACTIONS =
       Map.of(
@@ -89,9 +88,6 @@ class ScopeMatrixApiTest {
                 TENANT,
                 "scope",
                 com.jblink.ledger.service.model.TenantStatus.ACTIVE,
-                null,
-                false,
-                Map.of(),
                 Map.of(),
                 Instant.now()));
     given(apiKeys.verify(anyString()))
@@ -179,8 +175,6 @@ class ScopeMatrixApiTest {
     "POST, /ledgers/metad%61ta, ledgers:write, AUTH_INSUFFICIENT_PERMISSIONS",
     "POST, /l%65dgers, ledgers:read, AUTH_INSUFFICIENT_PERMISSIONS",
     "DELETE, /tr%61nsactions/txn_1, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
-    "GET, /h%6Foks, hooks:read, AUTH_MASTER_KEY_REQUIRED",
-    "POST, /%68ooks/hk_1, hooks:write, AUTH_MASTER_KEY_REQUIRED",
   })
   void percentEncodedPathsAreJudgedAsTheDecodedRoute(
       String method, String rawPath, String scope, ErrorCode code) {
@@ -224,17 +218,6 @@ class ScopeMatrixApiTest {
         call("GET", "/unknown", "key:*:*"),
         ErrorCode.AUTH_UNKNOWN_RESOURCE,
         "Unknown resource type");
-  }
-
-  @Test
-  void hooksNeedTheMasterKeyOrAHooksWildcardScope() {
-    assertDenied(
-        call("GET", "/hooks", "key:hooks:read,hooks:write,hooks:delete"),
-        ErrorCode.AUTH_MASTER_KEY_REQUIRED,
-        null);
-    assertThat(call("POST", "/hooks", "key:hooks:*")).hasStatusOk();
-    assertThat(call("DELETE", "/hooks/hk_1", "key:*:*")).hasStatusOk();
-    assertThat(call("PUT", "/hooks/hk_1", MASTER)).hasStatusOk();
   }
 
   @Test

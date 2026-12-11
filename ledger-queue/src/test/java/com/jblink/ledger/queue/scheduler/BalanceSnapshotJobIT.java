@@ -81,8 +81,7 @@ class BalanceSnapshotJobIT {
             for (int i = 0; i < 3; i++) {
               ids.add(
                   balances
-                      .create(
-                          new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of()))
+                      .create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()))
                       .balanceId());
             }
             return null;

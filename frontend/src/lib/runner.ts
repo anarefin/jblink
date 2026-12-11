@@ -195,18 +195,14 @@ export const SEED_STEPS: { name: string; why: string }[] = [
   { name: 'Create identity (organization)', why: 'Acme Corp — a business customer.' },
   { name: 'Create balance: Alice USD', why: "Alice's USD wallet." },
   { name: 'Create balance: Bob USD', why: "Bob's USD wallet." },
-  { name: 'Create balance: lineage-tracked', why: 'A balance that remembers where each dollar came from.' },
   { name: 'Create balance: @cash_{{run}} (general ledger)', why: 'A named (indicator) balance in the general ledger.' },
   { name: 'Fund Alice from @World (sync)', why: 'Give Alice 1,000.00 USD from the outside world.' },
   { name: 'Create hold 1 (200.00)', why: 'Reserve 200.00 from Alice for Bob — a hold you can commit or void on the Holds page.' },
   { name: 'Create hold 2 (30.00)', why: 'A second hold, for trying bulk commit.' },
   { name: 'Create hold 3 (20.00)', why: 'A third hold, for trying bulk void.' },
   { name: 'Refundable payment @World -> Bob', why: 'A payment we can refund later.' },
-  { name: 'Credit lineage balance (provider stripe)', why: 'Money with a known origin (stripe).' },
-  { name: 'Debit lineage balance', why: 'Spend some of it, so lineage shows which source paid.' },
   { name: 'Create monitor', why: 'Watch Alice — notify when her balance crosses a threshold.' },
   { name: 'Create read-only key', why: 'An API key that can only read ledgers/balances (to test 403s).' },
-  { name: 'Create hook (inactive)', why: 'A webhook definition (inactive, so it never fires).' },
   { name: 'Create matching rule', why: 'A reconciliation rule: match on amount + reference.' },
 ];
 

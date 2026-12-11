@@ -167,7 +167,6 @@ class OpenApiPublishingIT {
       assertThat(names(schema("ErrorDetail").path("properties")))
           .contains("code", "message", "details");
       assertThat(errorRef("post", "/ledgers")).endsWith("/ErrorResponse");
-      assertThat(errorRef("post", "/hooks")).endsWith("/BareErrorResponse");
     }
 
     // 07 §1: the platform-admin surface is not Jblink's.

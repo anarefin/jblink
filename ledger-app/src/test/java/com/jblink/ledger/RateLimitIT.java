@@ -211,8 +211,7 @@ class RateLimitIT {
   }
 
   private CreatedTenant tenant(Map<String, Object> settings) {
-    return tenants.create(
-        new NewTenant("rl-" + UUID.randomUUID(), null, null, null, Map.of(), settings));
+    return tenants.create(new NewTenant("rl-" + UUID.randomUUID(), null, settings));
   }
 
   private static String tenantAdmin(CreatedTenant t, String subject) {

@@ -1,6 +1,6 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.service.domain.WebhookEvents;
+import com.jblink.ledger.service.domain.LedgerEventNames;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -16,17 +16,20 @@ class IdentityEvents {
 
   static final String IDENTITY_AGGREGATE = "identity";
 
-  private final OutboxWrites writes;
+  private final LedgerEventSink sink;
 
-  IdentityEvents(OutboxWrites writes) {
-    this.writes = writes;
+  IdentityEvents(LedgerEventSink sink) {
+    this.sink = sink;
   }
 
-  long created(String identityId) {
-    Map<String, Object> payload = OutboxWrites.payload(WebhookEvents.IDENTITY_CREATED);
+  void created(String identityId) {
+    Map<String, Object> payload = OutboxWrites.payload(LedgerEventNames.IDENTITY_CREATED);
     payload.put("identity_id", identityId);
-    return writes.publish(
-        writes.webhook(
-            WebhookEvents.IDENTITY_CREATED, IDENTITY_AGGREGATE, identityId, payload, identityId));
+    sink.emit(
+        LedgerEventNames.IDENTITY_CREATED,
+        IDENTITY_AGGREGATE,
+        identityId,
+        LedgerEventNames.IDENTITY_CREATED + ":" + identityId,
+        payload);
   }
 }

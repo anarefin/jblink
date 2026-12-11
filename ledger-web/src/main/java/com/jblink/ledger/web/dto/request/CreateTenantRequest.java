@@ -13,9 +13,6 @@ import org.jspecify.annotations.Nullable;
 public record CreateTenantRequest(
     @NotBlank @Size(max = 255) String name,
     @Nullable String masterKey,
-    @Nullable String webhookUrl,
-    @Nullable String webhookSecret,
-    @Nullable Map<String, String> webhookHeaders,
     @Nullable Map<String, Object> settings) {
 
   @Override

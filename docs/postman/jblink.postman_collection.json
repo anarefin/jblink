@@ -66,10 +66,6 @@
       "value": ""
     },
     {
-      "key": "bal_lineage",
-      "value": ""
-    },
-    {
       "key": "bal_cash",
       "value": ""
     },
@@ -102,10 +98,6 @@
       "value": ""
     },
     {
-      "key": "txn_lineage_out",
-      "value": ""
-    },
-    {
       "key": "monitor_id",
       "value": ""
     },
@@ -115,10 +107,6 @@
     },
     {
       "key": "api_key_id",
-      "value": ""
-    },
-    {
-      "key": "hook_id",
       "value": ""
     },
     {
@@ -196,6 +184,18 @@
     {
       "key": "unknown",
       "value": "01a22565-59ce-718a-98dc-a5996f66ebba"
+    },
+    {
+      "key": "hot_ledger",
+      "value": ""
+    },
+    {
+      "key": "hot_fees",
+      "value": ""
+    },
+    {
+      "key": "hot_parallel_ok",
+      "value": ""
     }
   ],
   "event": [
@@ -235,9 +235,7 @@
           "    pm.expect(body.error_detail.message).to.be.a('string');",
           "    pm.expect(body.error_detail).to.have.property('details');",
           "  });",
-          "  if (body && reqPath.startsWith('/hooks') && neg[1] !== '401') {",
-          "    pm.test('[shared] bare hook envelope (06 §1)', () => pm.expect(body).to.include.keys('code', 'message', 'details'));",
-          "  } else if (body) {",
+          "  if (body) {",
           "    pm.test(\"[shared] standard envelope has 'error' or 'errors'\", () => pm.expect(Object.keys(body)).to.include.oneOf(['error', 'errors']));",
           "  }",
           "  if (neg[2]) pm.test(`[shared] error code ${neg[2]}`, () => pm.expect(body && body.error_detail && body.error_detail.code).to.eql(neg[2]));",
@@ -1365,45 +1363,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"bob\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Create balance: lineage-tracked",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);",
-                  "{",
-                  "  const b = pm.response.json();",
-                  "  pm.test('lineage on, FIFO', () => { pm.expect(b.track_fund_lineage).to.eql(true); pm.expect(b.allocation_strategy).to.eql('FIFO'); });",
-                  "  pm.test('linked identity', () => pm.expect(b.identity_id).to.eql(pm.collectionVariables.get('identity_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/balances",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"identity_id\": \"{{identity_id}}\",\n  \"track_fund_lineage\": true,\n  \"allocation_strategy\": \"FIFO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3149,141 +3108,6 @@
       ]
     },
     {
-      "name": "09 Fund lineage",
-      "item": [
-        {
-          "name": "Credit lineage balance (provider stripe)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "{",
-                  "  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"JBLINK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Debit lineage balance",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('txn_lineage_out', pm.response.json().transaction_id);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 120.0,\n  \"reference\": \"seed-lineage-out-{{run}}\",\n  \"description\": \"Spend\",\n  \"source\": \"{{bal_lineage}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"skip_queue\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Balance lineage",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('stripe provider: 30000 in, 12000 spent, 18000 left', () => { const b = pm.response.json(); const p = b.providers.find(x => x.provider === 'stripe'); pm.expect(p.amount).to.eql(30000); pm.expect(p.spent).to.eql(12000); pm.expect(p.available).to.eql(18000); pm.expect(b.total_with_lineage).to.eql(18000); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances/{{bal_lineage}}/lineage"
-          }
-        },
-        {
-          "name": "Transaction lineage",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('allocated to stripe', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_lineage_out')); pm.expect(b.fund_allocation).to.deep.include({ amount: 12000, provider: 'stripe' }); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/transactions/{{txn_lineage_out}}/lineage"
-          }
-        },
-        {
-          "name": "NEG 404 BAL_NOT_FOUND lineage of unknown balance",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances/bln_{{unknown}}/lineage"
-          }
-        },
-        {
-          "name": "NEG 404 TXN_NOT_FOUND lineage of unknown transaction",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/transactions/txn_{{unknown}}/lineage"
-          }
-        }
-      ]
-    },
-    {
       "name": "10 Balance history & snapshots",
       "item": [
         {
@@ -4278,225 +4102,6 @@
       ]
     },
     {
-      "name": "15 Hooks",
-      "item": [
-        {
-          "name": "Create hook (inactive)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('hook_id', pm.response.json().id);",
-                  "{",
-                  "  pm.test('hook_ id, inactive', () => { const b = pm.response.json(); pm.expect(b.id).to.match(/^hook_/); pm.expect(b.active).to.eql(false); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/pre\",\n  \"type\": \"PRE_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 10,\n  \"retry_count\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Get hook",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('same hook', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('hook_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/hooks/{{hook_id}}"
-          }
-        },
-        {
-          "name": "Update hook",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('updated fields', () => { const b = pm.response.json(); pm.expect(b.type).to.eql('POST_TRANSACTION'); pm.expect(b.timeout).to.eql(15); pm.expect(b.retry_count).to.eql(2); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks/{{hook_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/post\",\n  \"type\": \"POST_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 15,\n  \"retry_count\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "List hooks by type",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('only POST_TRANSACTION', () => pm.response.json().forEach(h => pm.expect(h.type).to.eql('POST_TRANSACTION')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/hooks?type=POST_TRANSACTION"
-          }
-        },
-        {
-          "name": "NEG 400 HOOK_INVALID create hook without name",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 HOOK_INVALID create hook with relative url",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"url\": \"not-a-url\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 HOOK_INVALID create hook with unreadable body",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "garbage",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 HOOK_NOT_FOUND get unknown hook",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/hooks/hook_{{unknown}}"
-          }
-        },
-        {
-          "name": "NEG 404 HOOK_NOT_FOUND update unknown hook",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks/hook_{{unknown}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"ghost\",\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ],
-      "description": "Hook URLs must resolve to a public address: localhost and private IPs are refused."
-    },
-    {
       "name": "16 Reconciliation",
       "item": [
         {
@@ -4924,7 +4529,7 @@
             "url": "{{base_url}}/admin/tenants",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"webhook_url\": \"https://example.com/webhooks/ledger\",\n  \"webhook_secret\": \"whsec_dev_only\",\n  \"webhook_headers\": {\n    \"X-Env\": \"local\"\n  },\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
+              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4975,7 +4580,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('secret stored, not shown', () => pm.expect(pm.response.json().webhook_secret_set).to.eql(true));"
+                  "pm.test('no webhook settings (jledger ticket 03)', () => pm.expect(pm.response.json()).to.not.have.any.keys('webhook_url', 'webhook_secret_set', 'webhook_headers'));"
                 ]
               }
             }
@@ -5111,66 +4716,6 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/admin/tenants"
-          }
-        },
-        {
-          "name": "Backup to disk",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/backup",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Backup to S3 (MinIO)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/backup-s3",
-            "auth": {
-              "type": "noauth"
-            }
           }
         },
         {
@@ -5360,36 +4905,6 @@
             "method": "DELETE",
             "header": [],
             "url": "{{base_url}}/balance-monitors/{{monitor_id}}"
-          }
-        },
-        {
-          "name": "Delete hook",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('hook deleted successfully'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/hooks/{{hook_id}}"
-          }
-        },
-        {
-          "name": "NEG 404 HOOK_NOT_FOUND delete hook again",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/hooks/{{hook_id}}"
           }
         },
         {
@@ -6519,6 +6034,309 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/balances/indicator/@fx-USD/currency/USD"
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 Hot balances",
+      "description": "Hot balances (jledger 14, D-114): POST /balances with hot: {shard_count} spreads postings over 8/16/32/64 shards. Credits go to shard hash(txn_id) % n; a debit tries that shard, the next, then all shards in order. Reads and the overdraft check always use the aggregate. See docs/hot-balances.md.",
+      "item": [
+        {
+          "name": "Create hot-balances ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('hot_ledger', pm.response.json().ledger_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hot balances {{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create hot balance (8 shards)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('shard_count is 8', () => pm.expect(b.shard_count).to.eql(8));",
+                  "pm.test('starts empty', () => pm.expect(b.balance).to.eql(0));",
+                  "pm.test('shards are never exposed', () => pm.expect(b).to.not.have.property('shards'));",
+                  "pm.collectionVariables.set('hot_fees', b.balance_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"hot\": {\n    \"shard_count\": 8\n  },\n  \"meta_data\": {\n    \"purpose\": \"fee pool\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create hot balance (default 32 shards)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('hot: {} means 32 shards', () => pm.expect(pm.response.json().shard_count).to.eql(32));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 BAL_VALIDATION_ERROR hot shard_count outside 8/16/32/64",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('errors.hot names the field', () => pm.expect(pm.response.json().errors).to.have.property('hot'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {\n    \"shard_count\": 7\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Post concurrent credits to the hot balance",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 19 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 20 x 2.50.",
+                  "// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.",
+                  "pm.collectionVariables.set('hot_parallel_ok', '0');",
+                  "for (let i = 0; i < 19; i++) {",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.replaceIn('{{base_url}}/transactions'),",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ amount: 2.5, precision: 100, currency: 'USD',",
+                  "      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',",
+                  "      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }",
+                  "  }, (err, res) => {",
+                  "    if (!err && res.code === 201) {",
+                  "      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));",
+                  "    }",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('all 19 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(19));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2.5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get hot balance (one aggregate across shards)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('balance is the sum of the 20 credits', () => pm.expect(b.balance).to.eql(5000));",
+                  "pm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));",
+                  "pm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{hot_fees}}"
+          }
+        },
+        {
+          "name": "Debit the hot balance across shards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('applied', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 40,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_payout_{{run}}\",\n  \"description\": \"payout larger than any one shard\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS overdraft is checked on the aggregate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 10.01,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_over_{{run}}\",\n  \"description\": \"one cent more than the aggregate holds\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get hot balance after the payout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('balance is 50.00 - 40.00', () => pm.expect(pm.response.json().balance).to.eql(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{hot_fees}}"
           }
         }
       ]

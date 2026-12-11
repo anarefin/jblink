@@ -23,7 +23,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -143,9 +142,6 @@ public class SecurityConfiguration {
               .requestMatchers("/error")
               .permitAll()
               .requestMatchers("/admin", "/admin/**")
-              .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
-          // 05 §12, 07 §1: backups are platform-admin only; tenant master keys are refused too.
-          auth.requestMatchers(TenantBindingFilter.BACKUP_PATHS.toArray(String[]::new))
               .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
           if (secure) {
             auth.anyRequest().access(new ScopeAuthorizationManager());

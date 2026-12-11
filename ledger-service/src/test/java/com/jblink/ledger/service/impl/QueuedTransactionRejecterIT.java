@@ -23,18 +23,12 @@ import com.jblink.ledger.service.model.TransactionTask;
 import com.jblink.ledger.service.outbox.OutboxDispatcher;
 import com.jblink.ledger.service.outbox.OutboxEvent;
 import com.jblink.ledger.service.outbox.OutboxEventType;
-import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigInteger;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -51,8 +45,8 @@ import org.springframework.context.annotation.Import;
 /**
  * Rejection of a queued transaction (03 §14, 04 §3.4; Jblink {@code RejectTransaction}): one DB
  * transaction inserts the REJECTED queue copy {@code <ref>_q} carrying {@code
- * meta_data.jblink_rejection_reason} and the {@code WEBHOOK transaction.rejected} outbox row, and
- * neither balance changes.
+ * meta_data.jblink_rejection_reason} and its {@code transaction.rejected} ledger event, and neither
+ * balance changes.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
@@ -110,7 +104,7 @@ class QueuedTransactionRejecterIT {
   // TestRejectTransaction_QueuesPostTransactionHook: the REJECTED copy carries the reason, its
   // transaction.rejected event is queued with it, and the destination is not credited.
   @Test
-  void aRejectedTaskWritesTheRejectedCopyAndItsWebhookAndLeavesBothBalancesUnchanged() {
+  void aRejectedTaskWritesTheRejectedCopyAndItsEventAndLeavesBothBalancesUnchanged() {
     String src = balance();
     String dst = balance();
     Transaction parent = queue("75", src, dst);
@@ -140,12 +134,11 @@ class QueuedTransactionRejecterIT {
     }
     assertThat(webhooks(copy.transactionId()))
         .singleElement()
-        .satisfies(row -> {
-          assertThat(row.get("aggregate_type")).isEqualTo("transaction");
-          assertThat(row.get("payload")).contains("\"event\": \"transaction.rejected\"");
-          assertThat(row.get("payload"))
-              .contains("\"transaction_id\": \"" + copy.transactionId() + "\"");
-          assertThat(row.get("status")).isEqualTo("pending");
+        .satisfies(e -> {
+          assertThat(e.aggregateType()).isEqualTo("transaction");
+          assertThat(e.event()).isEqualTo("transaction.rejected");
+          assertThat(e.payload()).containsEntry("transaction_id", copy.transactionId());
+          assertThat(e.tenantId()).isEqualTo(tenant);
         });
     assertThat(
             meters
@@ -189,28 +182,9 @@ class QueuedTransactionRejecterIT {
     assertThat(outcome.kind()).isEqualTo(RejectionOutcome.Kind.NOT_REJECTABLE);
   }
 
-  private List<Map<String, String>> webhooks(String transactionId) {
-    String sql =
-        "SELECT aggregate_type, payload::text, status FROM ledger.outbox_events"
-            + " WHERE tenant_id = ? AND event_type = 'WEBHOOK' AND aggregate_id = ?";
-    try (Connection c = LedgerContainers.superuserConnection();
-        PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
-      ps.setString(2, transactionId);
-      List<Map<String, String>> rows = new ArrayList<>();
-      try (ResultSet rs = ps.executeQuery()) {
-        while (rs.next()) {
-          rows.add(
-              Map.of(
-                  "aggregate_type", rs.getString(1),
-                  "payload", rs.getString(2),
-                  "status", rs.getString(3)));
-        }
-      }
-      return rows;
-    } catch (SQLException e) {
-      throw new IllegalStateException(e);
-    }
+  /** The {@code transaction.rejected} events emitted for {@code transactionId} (ticket 03). */
+  private static List<RecordingLedgerEventSink.Event> webhooks(String transactionId) {
+    return RecordingLedgerEventSink.of(transactionId);
   }
 
   private TransactionTask taskFor(String parentId) {
@@ -237,9 +211,7 @@ class QueuedTransactionRejecterIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

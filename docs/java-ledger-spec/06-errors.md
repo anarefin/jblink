@@ -9,8 +9,6 @@ Standard form:
   "error_detail": { "code": "TXN_INSUFFICIENT_FUNDS", "message": "<human message>", "details": null } }
 ```
 - **Legacy validation key:** when a transaction, ledger or balance request fails validation, the top-level key is `"errors"` instead of `"error"`, and its value is the list or map of validation messages. `error_detail` is still present.
-- **Hook endpoints** use the bare form `{ "code", "message", "details", "error_detail" }`.
-- **Backup endpoints** use `{ "error": {code,message,details}, "error_detail": {…} }`.
 - Never leak internal messages. A `GEN_INTERNAL` error always has the message `"internal server error"`, and the cause is logged together with the request ID.
 
 ## 2. Java design (replaces message-substring classification, D-3)
@@ -21,7 +19,7 @@ public sealed abstract class LedgerException extends RuntimeException
   public Object details() { return null; }
 }
 public enum ErrorCode {
-  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., ADMIN_BACKUP_FAILED(500);
+  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., TENANT_SUSPENDED(403);
   final int status;
 }
 ```
@@ -62,7 +60,6 @@ Port of `internal/apierror/codes.go:140-240`.
 | AUTH_METRICS_TOKEN_REQUIRED | 401 | `/metrics` was called without a token |
 | AUTH_INSUFFICIENT_PERMISSIONS | 403 | The scope does not allow the resource and action |
 | AUTH_UNKNOWN_RESOURCE | 403 | The path maps to no known resource |
-| AUTH_MASTER_KEY_REQUIRED | 403 | A hook endpoint was called without master or tenant-admin rights |
 | AUTH_CROSS_OWNER_ACCESS | 403 | An API key tried to manage another owner's keys |
 | AUTH_SCOPE_ESCALATION | 403 | A key tried to grant scopes it does not hold |
 | AUTH_METRICS_DISABLED | 403 | Secure mode is on and no metrics token is configured |
@@ -113,11 +110,7 @@ Port of `internal/apierror/codes.go:140-240`.
 | META_ENTITY_NOT_FOUND | 404 | |
 | META_UNSUPPORTED_ENTITY | 400 | |
 | META_INVALID_ENTITY_ID | 400 | |
-| HOOK_NOT_FOUND | 404 | |
-| HOOK_INVALID | 400 | |
-| HOOK_OPERATION_FAILED | 500 | |
 | QUEUE_BACKPRESSURE | 503 | |
-| ADMIN_BACKUP_FAILED | 500 | |
 | TENANT_NOT_FOUND *(new)* | 404 | Platform admin API only |
 | TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
 
