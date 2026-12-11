@@ -5,9 +5,9 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Consumer-side dedupe for the stream worker (jledger 07, D-107; V107.1 {@code
- * processed_messages}). The worker records a message's key in the same database transaction as the
- * posting it caused, so the key exists exactly when the posting committed. Tenant-scoped by RLS;
- * {@code tenant_id} defaults from {@code app.tenant_id}.
+ * processed_messages}). The worker records a message's key in the same database transaction as
+ * the posting it caused, so the key exists exactly when the posting committed. Tenant-scoped by
+ * RLS; {@code tenant_id} defaults from {@code app.tenant_id}.
  */
 @Repository
 public class ProcessedMessageRepository {
