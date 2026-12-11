@@ -14,9 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>A thin facade: each event family has its own bean, so a change to one never touches the others
  * ({@link TransactionEvents} events of transactions, ledgers, balances and metadata; {@link
- * MonitorEvents} monitor evaluations and alerts; {@link IdentityEvents}). The ledger's own events
- * go to the {@link LedgerEventSink} (jledger ticket 03 removed their {@code WEBHOOK} outbox rows);
- * internal work stays on the outbox.
+ * MonitorEvents} monitor evaluations and alerts). The ledger's own events go to the {@link
+ * LedgerEventSink} (jledger ticket 03 removed their {@code WEBHOOK} outbox rows); internal work
+ * stays on the outbox.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -27,12 +27,10 @@ public class LedgerEvents {
 
   private final TransactionEvents transactions;
   private final MonitorEvents monitors;
-  private final IdentityEvents identities;
 
-  LedgerEvents(TransactionEvents transactions, MonitorEvents monitors, IdentityEvents identities) {
+  LedgerEvents(TransactionEvents transactions, MonitorEvents monitors) {
     this.transactions = transactions;
     this.monitors = monitors;
-    this.identities = identities;
   }
 
   /**
@@ -56,11 +54,6 @@ public class LedgerEvents {
   /** {@code ledger.created}. */
   public void ledgerCreated(String ledgerId) {
     transactions.ledgerCreated(ledgerId);
-  }
-
-  /** {@code identity.created} (ticket 29). */
-  public void identityCreated(String identityId) {
-    identities.created(identityId);
   }
 
   /** See {@link MonitorEvents#evaluations}. */

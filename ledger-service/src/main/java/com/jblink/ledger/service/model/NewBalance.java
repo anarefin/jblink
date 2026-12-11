@@ -17,7 +17,6 @@ import org.jspecify.annotations.Nullable;
 public record NewBalance(
     String ledgerId,
     String currency,
-    @Nullable String identityId,
     @Nullable Long precision,
     @Nullable String indicator,
     Map<String, Object> metaData,
@@ -43,15 +42,14 @@ public record NewBalance(
   public NewBalance(
       String ledgerId,
       String currency,
-      @Nullable String identityId,
       @Nullable Long precision,
       @Nullable String indicator,
       Map<String, Object> metaData) {
-    this(ledgerId, currency, identityId, precision, indicator, metaData, null);
+    this(ledgerId, currency, precision, indicator, metaData, null);
   }
 
   /** This balance as a hot one with {@code count} shards. */
   public NewBalance hot(int count) {
-    return new NewBalance(ledgerId, currency, identityId, precision, indicator, metaData, count);
+    return new NewBalance(ledgerId, currency, precision, indicator, metaData, count);
   }
 }

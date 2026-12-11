@@ -57,7 +57,6 @@ class ScopeMatrixApiTest {
       List.of(
           "ledgers",
           "balances",
-          "identities",
           "transactions",
           "balance-monitors",
           "api-keys",
@@ -143,7 +142,6 @@ class ScopeMatrixApiTest {
   @CsvSource({
     "/ledgers/filter, ledgers:read, 200",
     "/balances/filter, balances:read, 200",
-    "/identities/filter, identities:read, 200",
     "/transactions/filter, transactions:read, 200",
     "/transactions/filter, transactions:write, 200",
     "/transactions, transactions:read, 403",

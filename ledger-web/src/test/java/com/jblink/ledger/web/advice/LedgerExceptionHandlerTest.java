@@ -162,15 +162,15 @@ class LedgerExceptionHandlerTest {
   void entityValidationWithoutTheLegacyKeyUsesError() {
     assertThat(
             mvc.post()
-                .uri("/probe/identities")
+                .uri("/probe/entities")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}")
                 .with(user("u")))
         .hasStatus(400)
         .bodyJson()
         .isLenientlyEqualTo(
-            "{\"error\":\"first_name: must not be blank.\","
-                + "\"error_detail\":{\"code\":\"IDT_VALIDATION_ERROR\"}}");
+            "{\"error\":\"label: must not be blank.\","
+                + "\"error_detail\":{\"code\":\"BAL_VALIDATION_ERROR\"}}");
   }
 
   @Test

@@ -151,7 +151,7 @@ abstract class CoalescingSupport {
   }
 
   String balance(String currency) {
-    return as(() -> balances.create(new NewBalance(ledger, currency, null, 100L, null, Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, currency, 100L, null, Map.of())))
         .balanceId();
   }
 

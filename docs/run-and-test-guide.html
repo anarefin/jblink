@@ -123,7 +123,6 @@
   <a href="#api-00">Health &amp; public</a>
 <a href="#api-01">Bootstrap: default tenant &amp; master key</a>
 <a href="#api-02">Ledgers</a>
-<a href="#api-03">Identities</a>
 <a href="#api-04">Balances</a>
 <a href="#api-05">Transactions</a>
 <a href="#api-06">Transaction queries</a>
@@ -235,14 +234,12 @@ export LEDGER_DB_ADMIN_PASSWORD=ledger_admin_dev</code></pre></li>
 <pre><code>export SPRING_PROFILES_ACTIVE=api,worker,local            # "local" = plain-text logs instead of ECS JSON
 export LEDGER_SECURITY_PLATFORM_ADMIN_KEY=ledger_platform_dev_key
 export JBLINK_SERVER_SECRET_KEY=ledger_default_tenant_dev_key
-export LEDGER_TENANCY_AT_REST_ENCRYPTION_KEY=bGVkZ2VyLWxhcHRvcC1vbmx5LWRldi1rZXktMzJieXQ=
 export JBLINK_METRICS_BEARER_TOKEN=ledger_metrics_dev_token
 
 # optional extras
 export JBLINK_BACKUP_DIR=$PWD/build/backups                 # GET /backup (needs pg_dump 18 on PATH)
 export JBLINK_S3_ENDPOINT=http://localhost:9000 JBLINK_S3_BUCKET_NAME=ledger-backups JBLINK_S3_REGION=us-east-1 \
        JBLINK_AWS_ACCESS_KEY_ID=ledger JBLINK_AWS_SECRET_ACCESS_KEY=ledger_minio_dev LEDGER_BACKUP_S3_CREATE_BUCKET=true
-export JBLINK_TOKENIZATION_SECRET=$(openssl rand -base64 32) # enables identity PII tokenization
 
 java -jar ledger-app/build/libs/ledger.jar
 # or, with the same environment:
@@ -352,8 +349,6 @@ collection-level script asserts their status, error envelope and code. Details, 
 <div class="tablewrap"><table>
   <tr><th>Object</th><th>Variable</th><th>Details</th></tr>
   <tr><td>Ledger "Seed Ledger &lt;run&gt; (renamed)"</td><td><code>ledger_id</code></td><td><code>meta_data: {env: local, seed: true, region: us}</code></td></tr>
-  <tr><td>Identity Jane Doe (individual)</td><td><code>identity_id</code></td><td>Email, phone, dob 1990-05-01, tier gold. Linked to Alice and the lineage balance.</td></tr>
-  <tr><td>Identity Acme Corp (organization)</td><td><code>identity_org_id</code></td><td>A second identity type</td></tr>
   <tr><td>Balance Alice, USD, precision 100</td><td><code>bal_alice</code></td><td>Funded 1000.00 from <code>@World</code>. Ends around <strong>735.00</strong> after transfers, a split, holds and bulk.</td></tr>
   <tr><td>Balance Bob, USD, precision 100</td><td><code>bal_bob</code></td><td>Receives the transfers, bulk, refund leg and lineage spend</td></tr>
   <tr><td>Lineage balance (FIFO, tracks providers)</td><td><code>bal_lineage</code></td><td>300.00 in from provider <code>stripe</code>, 120.00 spent, 180.00 available</td></tr>
@@ -388,7 +383,7 @@ curl command.</p>
 <div class="card">
 <ul>
   <li><strong>JSON naming:</strong> snake_case everywhere. Timestamps are RFC 3339 UTC; an unset time is left out of the response.</li>
-  <li><strong>Ids:</strong> <code>ldg_</code>, <code>bln_</code>, <code>idt_</code>, <code>txn_</code>, <code>bulk_</code>, <code>mon_</code>,
+  <li><strong>Ids:</strong> <code>ldg_</code>, <code>bln_</code>, <code>txn_</code>, <code>bulk_</code>, <code>mon_</code>,
     <code>hook_</code>, <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, <code>api_key_</code>, <code>tnt_</code>, each followed by a UUIDv7.</li>
   <li><strong>Money:</strong> balances and <code>precise_amount</code> are integers in minor units. <code>amount</code> is major units × <code>precision</code>.</li>
   <li><strong>Transaction statuses:</strong> <code>QUEUED</code>, <code>SCHEDULED</code>, <code>APPLIED</code>, <code>INFLIGHT</code>, <code>VOID</code>, <code>REJECTED</code>.</li>
@@ -536,153 +531,13 @@ JSON</code></pre></div>
         </details>
     </section>
 
-    <section id="api-03" class="area">
-      <h3><span class="num">03</span> Identities</h3>
-      <p>Identities are the people or organisations behind balances. Every field is optional; <code>dob</code>
-      takes <code>YYYY-MM-DD</code>. PII tokenization needs a tenant key: without
-      <code>JBLINK_TOKENIZATION_SECRET</code> (32 bytes, or base64 of 32 bytes) the tokenize calls answer
-      <span class="code">403 IDT_TOKENIZATION_DISABLED</span>, which the collection accepts. Detokenize needs
-      <code>identities:write</code>, even the GET.</p>
-      
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/identities</code>
-            <span class="n">Create identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/identities&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
-{
-  &quot;identity_type&quot;: &quot;individual&quot;,
-  &quot;first_name&quot;: &quot;Jane&quot;,
-  &quot;last_name&quot;: &quot;Doe&quot;,
-  &quot;email_address&quot;: &quot;jane.doe@example.com&quot;,
-  &quot;phone_number&quot;: &quot;+15550100&quot;,
-  &quot;gender&quot;: &quot;female&quot;,
-  &quot;nationality&quot;: &quot;US&quot;,
-  &quot;dob&quot;: &quot;1990-05-01&quot;,
-  &quot;country&quot;: &quot;US&quot;,
-  &quot;city&quot;: &quot;Austin&quot;,
-  &quot;meta_data&quot;: {
-    &quot;customer_tier&quot;: &quot;gold&quot;
-  }
-}
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export IDENTITY_ID=$(echo &quot;$RESP&quot; | jq -r .identity_id)</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/identities</code>
-            <span class="n">Create identity (organization)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/identities&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
-{
-  &quot;identity_type&quot;: &quot;organization&quot;,
-  &quot;organization_name&quot;: &quot;Acme Corp ${RUN}&quot;,
-  &quot;category&quot;: &quot;merchant&quot;,
-  &quot;email_address&quot;: &quot;ops@acme.example&quot;
-}
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export IDENTITY_ORG_ID=$(echo &quot;$RESP&quot; | jq -r .identity_id)</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/identities/{{identity_id}}</code>
-            <span class="n">Get identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>Jane</span></p><pre><code>curl -s -X GET &quot;${BASE}/identities/${IDENTITY_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m put">PUT</span><code class="p">/identities/{{identity_id}}</code>
-            <span class="n">Update identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>message</span></p><pre><code>curl -s -X PUT &quot;${BASE}/identities/${IDENTITY_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;phone_number&quot;: &quot;+15550199&quot;
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/identities?limit=20</code>
-            <span class="n">List identities</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/identities?limit=20&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/identities/filter</code>
-            <span class="n">Filter identities</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/identities/filter&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;filters&quot;: [
-    {
-      &quot;field&quot;: &quot;first_name&quot;,
-      &quot;operator&quot;: &quot;eq&quot;,
-      &quot;value&quot;: &quot;Jane&quot;
-    }
-  ],
-  &quot;limit&quot;: 5
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/identities/{{identity_id}}/tokenized-fields</code>
-            <span class="n">Tokenized fields</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/identities/${IDENTITY_ID}/tokenized-fields&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/identities/{{identity_id}}/tokenize/email_address?mode=format_preserving</code>
-            <span class="n">Tokenize one field</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">403</span></span></summary>
-          <div class="epb"><p>403 IDT_TOKENIZATION_DISABLED unless JBLINK_TOKENIZATION_SECRET is set.</p><pre><code>curl -s -X POST &quot;${BASE}/identities/${IDENTITY_ID}/tokenize/email_address?mode=format_preserving&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/identities/{{identity_id}}/tokenize?mode=standard</code>
-            <span class="n">Tokenize fields</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">403</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/identities/${IDENTITY_ID}/tokenize?mode=standard&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;fields&quot;: [
-    &quot;first_name&quot;
-  ]
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/identities/{{identity_id}}/detokenize/email_address</code>
-            <span class="n">Detokenize one field</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">400</span></span></summary>
-          <div class="epb"><p>400 IDT_FIELD_NOT_TOKENIZED when tokenization is off (nothing was tokenized).</p><pre><code>curl -s -X GET &quot;${BASE}/identities/${IDENTITY_ID}/detokenize/email_address&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/identities/{{identity_id}}/detokenize</code>
-            <span class="n">Detokenize all</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/identities/${IDENTITY_ID}/detokenize&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;fields&quot;: []
-}
-JSON</code></pre></div>
-        </details>
-    </section>
 
     <section id="api-04" class="area">
       <h3><span class="num">04</span> Balances</h3>
       <p><code>precision</code> is the minor-unit factor (100 = cents). <code>indicator</code> (e.g. <code>@cash</code>) is only
       allowed with <code>ledger_id: general_ledger_id</code>; the pair (indicator, currency) is unique.
-      <code>track_fund_lineage</code> requires <code>identity_id</code>. Balance amounts in responses are
+      Balances carry no <code>identity_id</code>: identities were removed (jledger ticket 05, D-105.1), so keep
+      personal data in your product, never in <code>meta_data</code> (Q8). Balance amounts in responses are
       <strong>minor units</strong>.</p>
       
         <details class="ep">
@@ -736,7 +591,6 @@ export BAL_BOB=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
   &quot;ledger_id&quot;: &quot;${LEDGER_ID}&quot;,
   &quot;currency&quot;: &quot;USD&quot;,
   &quot;precision&quot;: 100,
-  &quot;identity_id&quot;: &quot;${IDENTITY_ID}&quot;,
   &quot;track_fund_lineage&quot;: true,
   &quot;allocation_strategy&quot;: &quot;FIFO&quot;
 }
@@ -774,18 +628,6 @@ export BAL_CASH=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
             <span class="n">Get balance by indicator</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>same balance</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/indicator/@cash_${RUN}/currency/USD&quot; \
   -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m put">PUT</span><code class="p">/balances/{{bal_alice}}/identity</code>
-            <span class="n">Link balance to identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/balances/${BAL_ALICE}/identity&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;identity_id&quot;: &quot;${IDENTITY_ID}&quot;
-}
-JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances?ledger_id_eq={{ledger_id}}&amp;limit=10</code>
@@ -1506,8 +1348,9 @@ JSON</code></pre></div>
     <section id="api-13" class="area">
       <h3><span class="num">13</span> Metadata</h3>
       <p><code>POST /&lt;entity_id&gt;/metadata</code> <strong>merges</strong> into the existing metadata of a
-      <code>txn_</code>, <code>ldg_</code>, <code>bln_</code> or <code>idt_</code> entity. Server-owned keys (overdraft and inflight flags,
-      lineage keys, <code>tokenized_fields</code>) are stripped.</p>
+      <code>txn_</code>, <code>ldg_</code> or <code>bln_</code> entity (<code>idt_</code> went with identities, D-105.1). No PII in
+      <code>meta_data</code> (Q8): products own personal data. Server-owned keys (overdraft and inflight flags,
+      lineage keys) are stripped.</p>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/{{bal_alice}}/metadata</code>
@@ -1548,20 +1391,6 @@ JSON</code></pre></div>
 {
   &quot;meta_data&quot;: {
     &quot;region&quot;: &quot;us&quot;
-  }
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/{{identity_id}}/metadata</code>
-            <span class="n">Merge metadata on identity</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/${IDENTITY_ID}/metadata&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;meta_data&quot;: {
-    &quot;segment&quot;: &quot;retail&quot;
   }
 }
 JSON</code></pre></div>
@@ -1941,12 +1770,6 @@ JSON</code></pre></div>
   -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
-          <summary><span class="m del">DELETE</span><code class="p">/identities/{{identity_id}}</code>
-            <span class="n">Delete identity in use is refused</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">409</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/identities/${IDENTITY_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
           <summary><span class="m del">DELETE</span><code class="p">/api-keys/{{api_key_id}}?owner=seed-user</code>
             <span class="n">Revoke API key</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">204</span></span></summary>
           <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/api-keys/${API_KEY_ID}?owner=seed-user&quot; \
@@ -1972,7 +1795,7 @@ which adds a field map:</p>
   <tr><th>Status</th><th>Typical codes</th><th>Meaning</th></tr>
   <tr><td>400</td><td><code>GEN_VALIDATION_ERROR</code>, <code>GEN_MALFORMED_REQUEST</code>, <code>GEN_BAD_REQUEST</code>, <code>TXN_INSUFFICIENT_FUNDS</code></td><td>Bad input</td></tr>
   <tr><td>401</td><td><code>AUTH_MISSING_API_KEY</code>, <code>AUTH_INVALID_API_KEY</code>, <code>AUTH_EXPIRED_API_KEY</code></td><td>No or bad credential</td></tr>
-  <tr><td>403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code>, <code>AUTH_SCOPE_ESCALATION</code>, <code>IDT_TOKENIZATION_DISABLED</code></td><td>Credential lacks the scope, or the feature is off</td></tr>
+  <tr><td>403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code>, <code>AUTH_SCOPE_ESCALATION</code></td><td>Credential lacks the scope, or the feature is off</td></tr>
   <tr><td>404</td><td><code>GEN_NOT_FOUND</code>, <code>LGR_NOT_FOUND</code>, <code>BAL_NOT_FOUND</code>…</td><td>Unknown id (also unknown method on a known path)</td></tr>
   <tr><td>409</td><td><code>GEN_CONFLICT</code>, <code>TXN_ALREADY_REFUNDED</code>, <code>TXN_IDEMPOTENCY_MISMATCH</code></td><td>State conflict</td></tr>
   <tr><td>423</td><td><code>GEN_RESOURCE_LOCKED</code> (+ <code>Retry-After</code>)</td><td>Balance lock timeout on a sync transaction; retry</td></tr>

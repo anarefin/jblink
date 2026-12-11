@@ -138,7 +138,7 @@ GRANT EXECUTE ON FUNCTION ledger.shard_sum(TEXT, INTEGER) TO ledger_app;
 -- same expressions per column. security_invoker keeps RLS in force for the caller.
 CREATE VIEW ledger.balances_aggregate WITH (security_invoker = true) AS
 SELECT
-  b.id, b.tenant_id, b.balance_id, b.ledger_id, b.identity_id, b.indicator, b.currency,
+  b.id, b.tenant_id, b.balance_id, b.ledger_id, b.indicator, b.currency,
   b.precision,
   CASE WHEN b.shard_count IS NULL THEN b.balance
        ELSE b.balance + ledger.shard_sum(b.balance_id, 1) END AS balance,

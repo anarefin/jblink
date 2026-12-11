@@ -31,8 +31,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   GEN_BAD_REQUEST: {
     status: 400,
-    why: 'The request is well-formed but points at something that cannot be used. For example, a balance was created in a ledger_id or with an identity_id your tenant does not have.',
-    fix: 'Use an id you created yourself. Copy a real ldg_ or idt_ id from the Ledgers or Identities page (or "My test data"), or use general_ledger_id.',
+    why: 'The request is well-formed but points at something that cannot be used. For example, a balance was created in a ledger_id your tenant does not have.',
+    fix: 'Use an id you created yourself. Copy a real ldg_ id from the Ledgers page (or "My test data"), or use general_ledger_id.',
   },
   GEN_NOT_FOUND: {
     status: 404,
@@ -41,8 +41,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   GEN_CONFLICT: {
     status: 409,
-    why: 'The action clashes with the current state. Typical cases: deleting an identity that balances still use, a balance changing under a concurrent write, a hold that already has a pending action queued, or a refund that applied only to some legs.',
-    fix: 'Read the message. For an identity, unlink or delete what uses it first. For concurrency cases, wait a moment and retry the same request.',
+    why: 'The action clashes with the current state. Typical cases: a balance changing under a concurrent write, a hold that already has a pending action queued, or a refund that applied only to some legs.',
+    fix: 'Read the message. For concurrency cases, wait a moment and retry the same request.',
   },
   GEN_RESOURCE_LOCKED: {
     status: 423,
@@ -137,7 +137,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   APIKEY_INVALID: {
     status: 400,
-    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata or *) and action (read, write, delete or *), or expires_at is in the past.',
+    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata or *) and action (read, write, delete or *), or expires_at is in the past.',
     fix: 'Fix the scope list, for example ["ledgers:read", "balances:write"], and set expires_at to a future RFC 3339 time.',
   },
 
@@ -267,43 +267,6 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     fix: 'If you see this, the backend version differs from this console. Try a different name.',
   },
 
-  // ── Identities ───────────────────────────────────────────────────────────────────────────
-  IDT_NOT_FOUND: {
-    status: 404,
-    why: 'No identity with this idt_ id exists in your tenant. Endpoints that link a balance to an identity answer this too.',
-    fix: 'Copy an id from the Identities page or "My test data".',
-  },
-  IDT_VALIDATION_ERROR: {
-    status: 400,
-    why: 'An identity field is invalid. Most often dob is neither a date (YYYY-MM-DD) nor an RFC 3339 timestamp.',
-    fix: 'Send "dob": "1990-05-01" (or "1990-05-01T00:00:00Z").',
-  },
-  IDT_FIELD_NOT_TOKENIZABLE: {
-    status: 400,
-    why: 'Only certain personal fields (such as first_name, last_name, email_address, phone_number, street, post_code) can be tokenized. The field you named is not one of them, or does not exist.',
-    fix: 'Use one of the tokenizable field names, for example email_address.',
-  },
-  IDT_FIELD_NOT_TOKENIZED: {
-    status: 400,
-    why: 'You asked to detokenize a field that is stored as plain text, so there is nothing to reverse.',
-    fix: 'Tokenize the field first (POST /identities/{id}/tokenize/{field}). On this stack tokenization may be disabled, so this answer is expected.',
-  },
-  IDT_FIELD_NOT_FOUND: {
-    status: 400,
-    why: 'Reserved for a field the identity does not have. The current backend reports unknown fields as IDT_FIELD_NOT_TOKENIZABLE instead.',
-    fix: 'Check the field name against the identity\'s JSON.',
-  },
-  IDT_FIELD_ALREADY_TOKENIZED: {
-    status: 409,
-    why: 'The field is already tokenized, so it cannot be tokenized again.',
-    fix: 'Nothing to do. Check GET /identities/{id}/tokenized-fields, or detokenize first if you want to repeat the test.',
-  },
-  IDT_TOKENIZATION_DISABLED: {
-    status: 403,
-    why: 'Tokenization needs an encryption key, and none is configured (JBLINK_TOKENIZATION_SECRET is unset), so every tokenize call is refused.',
-    fix: 'Expected on a default local stack. To enable it, set JBLINK_TOKENIZATION_SECRET (32 bytes or base64 of 32) in the backend environment and restart.',
-  },
-
   // ── Reconciliation ───────────────────────────────────────────────────────────────────────
   RECON_NOT_FOUND: {
     status: 404,
@@ -359,13 +322,13 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Metadata ─────────────────────────────────────────────────────────────────────────────
   META_ENTITY_NOT_FOUND: {
     status: 404,
-    why: 'The id has a supported prefix (txn_, ldg_, bln_, idt_) but no such record exists in your tenant.',
+    why: 'The id has a supported prefix (txn_, ldg_, bln_) but no such record exists in your tenant.',
     fix: 'Copy a real id from "My test data" and call POST /{id}/metadata again.',
   },
   META_UNSUPPORTED_ENTITY: {
     status: 400,
-    why: 'Metadata can be merged only on transactions (txn_), ledgers (ldg_), balances (bln_) and identities (idt_). The id prefix you used is not one of them.',
-    fix: 'Use an id starting with txn_, ldg_, bln_ or idt_.',
+    why: 'Metadata can be merged only on transactions (txn_), ledgers (ldg_) and balances (bln_). The id prefix you used is not one of them (identities, idt_, were removed).',
+    fix: 'Use an id starting with txn_, ldg_ or bln_.',
   },
   META_INVALID_ENTITY_ID: {
     status: 400,

@@ -122,7 +122,7 @@ class HotBalanceQueuedIT extends CoalescingSupport {
 
   private String hotFunded(String amount) {
     String id =
-        as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()).hot(8)))
+        as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of()).hot(8)))
             .balanceId();
     as(() -> transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build()));
     return id;

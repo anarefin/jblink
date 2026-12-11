@@ -7,7 +7,6 @@
 export type EntityKind =
   | 'ledger'
   | 'balance'
-  | 'identity'
   | 'transaction'
   | 'monitor'
   | 'rule'
@@ -20,7 +19,6 @@ export type EntityKind =
 export const ENTITY_PREFIX: Record<EntityKind, string> = {
   ledger: 'ldg_',
   balance: 'bln_',
-  identity: 'idt_',
   transaction: 'txn_',
   monitor: 'mon_',
   rule: 'rule_',
@@ -34,7 +32,6 @@ export const ENTITY_PREFIX: Record<EntityKind, string> = {
 export const ENTITY_LABEL: Record<EntityKind, string> = {
   ledger: 'Ledger',
   balance: 'Balance',
-  identity: 'Identity',
   transaction: 'Transaction',
   monitor: 'Balance monitor',
   rule: 'Matching rule',
@@ -61,7 +58,6 @@ export function kindOf(id: string): EntityKind | undefined {
 
 function labelFor(o: Record<string, unknown>, kind: EntityKind, id: string): string {
   const s = (k: string) => (typeof o[k] === 'string' && o[k] ? (o[k] as string) : undefined);
-  const person = [s('first_name'), s('last_name')].filter(Boolean).join(' ');
   const meta = (o.meta_data ?? {}) as Record<string, unknown>;
   const owner = typeof meta.owner === 'string' ? meta.owner : undefined;
   switch (kind) {
@@ -71,8 +67,6 @@ function labelFor(o: Record<string, unknown>, kind: EntityKind, id: string): str
       const amt = o.amount ?? '';
       return `${s('reference') ?? id} · ${amt} ${s('currency') ?? ''} · ${s('status') ?? ''}`.trim();
     }
-    case 'identity':
-      return person || s('organization_name') || id;
     default:
       return s('name') ?? s('description') ?? s('reference') ?? id;
   }
@@ -88,7 +82,6 @@ const PRIMARY_ID_FIELDS = [
   'rule_id',
   'api_key_id',
   'balance_id',
-  'identity_id',
   'batch_id',
   'ledger_id',
   'tenant_id',

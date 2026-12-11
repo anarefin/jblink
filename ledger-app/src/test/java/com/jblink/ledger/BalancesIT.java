@@ -85,7 +85,6 @@ class BalancesIT {
             .body("inflight_credit_balance", equalTo(0))
             .body("inflight_debit_balance", equalTo(0))
             .body("version", equalTo(1))
-            .body("identity_id", equalTo(""))
             .body("meta_data.k", equalTo("v"))
             .body("created_at", matchesPattern(".*Z"));
     assertThat(Instant.parse(created.extract().<String>path("created_at"))).isAfter(before);
@@ -102,7 +101,7 @@ class BalancesIT {
         .body("$", not(hasKey("queued_debit_balance")))
         .body("$", not(hasKey("queued_credit_balance")))
         .body("$", not(hasKey("precision")))
-        .body("$", hasKey("identity_id"))
+        .body("$", not(hasKey("identity_id")))
         .body("$", not(hasKey("inflight_expires_at")))
         .body("meta_data", equalTo(Map.of()));
   }
@@ -219,12 +218,12 @@ class BalancesIT {
         .body("indicator", equalTo("@trimmed"));
   }
 
-  // Ticket 29: an identity the tenant does not have is refused like an unknown ledger.
+  // D-105.1: identities are removed, so identity_id is an unknown parameter (D-16).
   @Test
-  void anUnknownIdentityIsRefused() {
+  void identityIdIsAnUnknownParameter() {
     create(Map.of("ledger_id", ledger, "currency", "EUR", "identity_id", "idt_123"))
         .statusCode(400)
-        .body("error_detail.code", equalTo("GEN_BAD_REQUEST"));
+        .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"));
   }
 
   // api TestGetBalance, TestGetBalanceWithIncludes; database TestGetBalanceByID_Success/_NotFound
@@ -486,118 +485,6 @@ class BalancesIT {
             () -> superuser("UPDATE ledger.balances SET currency = 'EUR' WHERE balance_id = ?", id))
         .hasMessageContaining("currency");
     as(master).get("/balances/" + id).then().body("currency", equalTo("USD"));
-  }
-
-  // api TestUpdateBalanceIdentity (05 §3, item 19): valid update, missing identity_id, invalid
-  // JSON, unknown identity, unknown balance.
-  @Test
-  void putIdentityLinksTheBalanceToAnIdentity() {
-    String balance = createdId(Map.of("ledger_id", ledger, "currency", "USD"));
-    String identity = newIdentity(master);
-
-    json(master)
-        .body(Map.of("identity_id", identity))
-        .put("/balances/" + balance + "/identity")
-        .then()
-        .statusCode(200)
-        .body("message", equalTo("Balance identity updated successfully"));
-    as(master).get("/balances/" + balance).then().body("identity_id", equalTo(identity));
-
-    assertError(
-        json(master).body(Map.of()).put("/balances/" + balance + "/identity").then(),
-        400,
-        "GEN_VALIDATION_ERROR");
-    assertError(
-        json(master)
-            .body(Map.of("identity_id", " "))
-            .put("/balances/" + balance + "/identity")
-            .then(),
-        400,
-        "GEN_VALIDATION_ERROR");
-    assertError(
-        json(master).body("{bad").put("/balances/" + balance + "/identity").then(),
-        400,
-        "GEN_MALFORMED_REQUEST");
-    assertError(
-        json(master)
-            .body(Map.of("identity_id", "idt_nonexistent"))
-            .put("/balances/" + balance + "/identity")
-            .then(),
-        404,
-        "IDT_NOT_FOUND");
-    assertError(
-        json(master)
-            .body(Map.of("identity_id", identity))
-            .put("/balances/bln_nonexistent/identity")
-            .then(),
-        404,
-        "BAL_NOT_FOUND");
-  }
-
-  // 07 §3 and the item 15 ruling: another tenant's identity is unknown, and an API key needs
-  // balances:write plus identities:read to link one.
-  @Test
-  void putIdentityIsTenantScopedAndNeedsIdentitiesRead() {
-    String balance = createdId(Map.of("ledger_id", ledger, "currency", "USD"));
-    String foreign = newIdentity(newTenant());
-    assertError(
-        json(master)
-            .body(Map.of("identity_id", foreign))
-            .put("/balances/" + balance + "/identity")
-            .then(),
-        404,
-        "IDT_NOT_FOUND");
-
-    String identity = newIdentity(master);
-    assertError(
-        json(apiKey(List.of("balances:write")))
-            .body(Map.of("identity_id", identity))
-            .put("/balances/" + balance + "/identity")
-            .then(),
-        403,
-        "AUTH_INSUFFICIENT_PERMISSIONS");
-    assertError(
-        json(apiKey(List.of("identities:read", "balances:read")))
-            .body(Map.of("identity_id", identity))
-            .put("/balances/" + balance + "/identity")
-            .then(),
-        403,
-        "AUTH_INSUFFICIENT_PERMISSIONS");
-    as(master).get("/balances/" + balance).then().body("identity_id", equalTo(""));
-    json(apiKey(List.of("balances:write", "identities:read")))
-        .body(Map.of("identity_id", identity))
-        .put("/balances/" + balance + "/identity")
-        .then()
-        .statusCode(200);
-  }
-
-  private String newIdentity(String key) {
-    return json(key)
-        .body(Map.of("first_name", "Ada", "last_name", "Obi"))
-        .post("/identities")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("identity_id");
-  }
-
-  private String apiKey(List<String> scopes) {
-    return json(master)
-        .body(
-            Map.of(
-                "name",
-                "balances-it",
-                "owner",
-                "owner_balances",
-                "scopes",
-                scopes,
-                "expires_at",
-                Instant.now().plusSeconds(86_400).toString()))
-        .post("/api-keys")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("key");
   }
 
   private RequestSpecification json(String key) {

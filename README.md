@@ -124,7 +124,7 @@ docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :300
   (`management.tracing.export.otlp.enabled`) exports them over OTLP/HTTP to `JBLINK_MONITORING_DSN`
   (a base URL; `/v1/traces` is appended).
 - Outside profile `local`, logs are ECS JSON with the MDC keys `request_id`, `tenant_id`,
-  `principal`, `trace_id` and `span_id`. Never log credentials, PII or identity request bodies.
+  `principal`, `trace_id` and `span_id`. Never log credentials or PII. Jblink stores no people (D-105.1): products own PII and keep it out of `meta_data`.
 
 The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
 The Postgres, Redis and MinIO ports are bound to loopback (`127.0.0.1`) only, and only

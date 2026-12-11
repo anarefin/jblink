@@ -21,7 +21,6 @@ public final class Scopes {
       Set.of(
           "ledgers",
           "balances",
-          "identities",
           "transactions",
           "balance-monitors",
           "api-keys",

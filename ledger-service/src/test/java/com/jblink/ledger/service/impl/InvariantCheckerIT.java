@@ -193,8 +193,8 @@ class InvariantCheckerIT {
   }
 
   private String balance(String ledger, @Nullable Integer shardCount) {
-    return as(() ->
-            balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of(), shardCount)))
+    return as(
+            () -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of(), shardCount)))
         .balanceId();
   }
 

@@ -141,8 +141,8 @@ class OpenApiPublishingIT {
       JsonNode balance = schema("BalanceResponse");
       assertThat(ApiContract.type(balance.path("properties").path("balance"))).isEqualTo("integer");
       assertThat(values(balance.path("required")))
-          .contains("identity_id", "balance", "ledger_id")
-          .doesNotContain("indicator", "allocation_strategy");
+          .contains("balance", "ledger_id")
+          .doesNotContain("indicator", "allocation_strategy", "identity_id");
     }
 
     // 05 API-6, API-7, 06 §1.

@@ -87,7 +87,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapBackpressure(environment, mapped);
     mapReconciliationUpload(environment, mapped);
     mapReconciliationRun(environment, mapped);
-    mapTokenization(environment, mapped);
     mapHashChain(environment, mapped);
     if (mapped.isEmpty()) {
       return;
@@ -126,18 +125,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
       if (value != null && !value.isBlank()) {
         mapped.put(e.getValue(), goDurationExact(e.getKey(), value.trim()).toMillis() + "ms");
       }
-    }
-  }
-
-  /**
-   * Ruling 7, 09 §1.1: {@code JBLINK_TOKENIZATION_SECRET} is the {@code local} key provider's
-   * 32-byte master key. It is not trimmed: Jblink uses the bytes as given.
-   */
-  private static void mapTokenization(
-      ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    String secret = environment.getProperty("JBLINK_TOKENIZATION_SECRET");
-    if (secret != null && !secret.isBlank()) {
-      mapped.put("ledger.tokenization.local-secret", secret);
     }
   }
 

@@ -79,8 +79,7 @@ export function ScenarioDashboard() {
         )}
         <p className="flex gap-1.5 text-xs text-muted-foreground">
           <Info className="size-3.5 shrink-0" />
-          Runs folders in order so earlier folders create the data later ones need. Tokenization scenarios accept 403 when no
-          tokenization key is configured.
+          Runs folders in order so earlier folders create the data later ones need.
         </p>
       </div>
 

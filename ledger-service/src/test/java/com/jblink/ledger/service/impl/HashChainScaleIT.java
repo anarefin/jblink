@@ -78,7 +78,7 @@ class HashChainScaleIT {
   }
 
   private String balance(String ledger) {
-    return balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())).balanceId();
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 
   private static void insertRows(String tenant, String source, String destination)

@@ -18,15 +18,6 @@
         "200": "map<any>"
       }
     },
-    "DELETE /identities/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "map<string>"
-      }
-    },
     "DELETE /reconciliation/matching-rules/{id}": {
       "success": [
         "200"
@@ -161,42 +152,6 @@
       ],
       "responses": {
         "200": "#HealthResponse"
-      }
-    },
-    "GET /identities": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "array<#IdentityResponse>"
-      }
-    },
-    "GET /identities/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "#IdentityResponse"
-      }
-    },
-    "GET /identities/{id}/detokenize/{field}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "map<string>"
-      }
-    },
-    "GET /identities/{id}/tokenized-fields": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "map<array<string>>"
       }
     },
     "GET /ledgers": {
@@ -350,55 +305,6 @@
       "request": "#FilterRequest",
       "responses": {
         "200": "object"
-      }
-    },
-    "POST /identities": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "#IdentityRequest",
-      "responses": {
-        "201": "#IdentityResponse"
-      }
-    },
-    "POST /identities/filter": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#FilterRequest",
-      "responses": {
-        "200": "object"
-      }
-    },
-    "POST /identities/{id}/detokenize": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#IdentityFieldsRequest",
-      "responses": {
-        "200": "map<map<string>>"
-      }
-    },
-    "POST /identities/{id}/tokenize": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#IdentityFieldsRequest",
-      "responses": {
-        "200": "map<string>"
-      }
-    },
-    "POST /identities/{id}/tokenize/{field}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "map<string>"
       }
     },
     "POST /ledgers": {
@@ -567,26 +473,6 @@
         "200": "map<any>"
       }
     },
-    "PUT /balances/{id}/identity": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#UpdateBalanceIdentityRequest",
-      "responses": {
-        "200": "map<string>"
-      }
-    },
-    "PUT /identities/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#IdentityRequest",
-      "responses": {
-        "200": "map<string>"
-      }
-    },
     "PUT /ledgers/{id}": {
       "success": [
         "200"
@@ -734,7 +620,6 @@
         "credit_balance": "integer",
         "currency": "string",
         "debit_balance": "integer",
-        "identity_id": "string",
         "indicator": "string",
         "inflight_balance": "integer",
         "inflight_credit_balance": "integer",
@@ -746,6 +631,7 @@
         "precision": "integer:int64",
         "queued_credit_balance": "integer",
         "queued_debit_balance": "integer",
+        "shard_count": "integer:int32",
         "version": "integer:int64"
       },
       "required": [
@@ -755,7 +641,6 @@
         "credit_balance",
         "currency",
         "debit_balance",
-        "identity_id",
         "inflight_balance",
         "inflight_credit_balance",
         "inflight_debit_balance",
@@ -892,7 +777,7 @@
     "CreateBalanceRequest": {
       "properties": {
         "currency": "string",
-        "identity_id": "string",
+        "hot": "#Hot",
         "indicator": "string",
         "ledger_id": "string",
         "meta_data": "map<any>",
@@ -1032,76 +917,11 @@
         "status"
       ]
     },
-    "IdentityFieldsRequest": {
+    "Hot": {
       "properties": {
-        "fields": "array<string>"
+        "shard_count": "number"
       },
       "required": []
-    },
-    "IdentityRequest": {
-      "properties": {
-        "category": "string",
-        "city": "string",
-        "country": "string",
-        "dob": "string",
-        "email_address": "string",
-        "first_name": "string",
-        "gender": "string",
-        "identity_type": "string",
-        "last_name": "string",
-        "meta_data": "map<any>",
-        "nationality": "string",
-        "organization_name": "string",
-        "other_names": "string",
-        "phone_number": "string",
-        "post_code": "string",
-        "state": "string",
-        "street": "string"
-      },
-      "required": []
-    },
-    "IdentityResponse": {
-      "properties": {
-        "category": "string",
-        "city": "string",
-        "country": "string",
-        "created_at": "string:date-time",
-        "dob": "string:date-time",
-        "email_address": "string",
-        "first_name": "string",
-        "gender": "string",
-        "identity_id": "string",
-        "identity_type": "string",
-        "last_name": "string",
-        "meta_data": "map<any>",
-        "nationality": "string",
-        "organization_name": "string",
-        "other_names": "string",
-        "phone_number": "string",
-        "post_code": "string",
-        "state": "string",
-        "street": "string"
-      },
-      "required": [
-        "category",
-        "city",
-        "country",
-        "created_at",
-        "email_address",
-        "first_name",
-        "gender",
-        "identity_id",
-        "identity_type",
-        "last_name",
-        "meta_data",
-        "nationality",
-        "organization_name",
-        "other_names",
-        "phone_number",
-        "post_code",
-        "state",
-        "street"
-      ]
     },
     "InflightUpdateRequest": {
       "properties": {
@@ -1463,12 +1283,6 @@
         "status",
         "transaction_id"
       ]
-    },
-    "UpdateBalanceIdentityRequest": {
-      "properties": {
-        "identity_id": "string"
-      },
-      "required": []
     },
     "UpdateLedgerRequest": {
       "properties": {

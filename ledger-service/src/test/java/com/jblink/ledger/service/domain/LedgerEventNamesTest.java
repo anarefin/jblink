@@ -35,7 +35,6 @@ class LedgerEventNamesTest {
     assertThat(LedgerEventNames.metadataUpdated("balance")).isEqualTo("balance.metadata.updated");
     assertThat(LedgerEventNames.metadataUpdated("transaction"))
         .isEqualTo("transaction.metadata.updated");
-    assertThat(LedgerEventNames.metadataUpdated("identity")).isEqualTo("identity.metadata.updated");
   }
 
   @Test

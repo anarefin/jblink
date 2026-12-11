@@ -13,7 +13,7 @@
   },
   {
     "name": "balance-created",
-    "source": "Jblink api/balance_api_test.go TestCreateBalance; identity_id is \"\" when unset (05 API-5)",
+    "source": "Jblink api/balance_api_test.go TestCreateBalance; Blnk's identity_id is gone (D-105.1)",
     "operation": "POST /balances",
     "status": "201",
     "body": {
@@ -25,7 +25,6 @@
       "debit_balance": 0,
       "inflight_debit_balance": 0,
       "ledger_id": "ldg_0193f1a2-7b3c-7def-8a12-3456789abcde",
-      "identity_id": "",
       "balance_id": "bln_0193f1a2-7b3c-7def-8a12-3456789abcdf",
       "currency": "USD",
       "precision": 100,
