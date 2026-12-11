@@ -33,7 +33,7 @@ class MonitorEvents {
   /**
    * One {@code MONITOR_EVAL} row per balance a commit wrote, carrying its amounts and {@code
    * version} as of that write, so the relay evaluates its monitors against exactly that balance.
-   * The dedup key {@code <balance>:<version>} names the write.
+   * The dedup key {@code <balance>:<version>[:<transaction>]} names the write.
    */
   List<Long> evaluations(@Nullable String transactionId, List<BalanceSnapshot> balances) {
     if (balances.isEmpty()) {
@@ -50,7 +50,12 @@ class MonitorEvents {
               OutboxEventType.MONITOR_EVAL,
               MONITOR_AGGREGATE,
               b.balanceId(),
-              b.balanceId() + ":" + b.version(),
+              // Jledger 14 (D-114): concurrent writes to a hot balance's shards can see one
+              // aggregate version, so the writing transaction is part of the key.
+              b.balanceId()
+                  + ":"
+                  + b.version()
+                  + (transactionId == null ? "" : ":" + transactionId),
               payload));
     }
     return writes.publish(written);

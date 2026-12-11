@@ -33,7 +33,19 @@ public final class BalanceMapper {
         CreateBalanceValidator.trimToNull(request.indicator()),
         Boolean.TRUE.equals(request.trackFundLineage()),
         strategy == null ? DEFAULT_STRATEGY : strategy,
-        metaData == null ? Map.of() : metaData);
+        metaData == null ? Map.of() : metaData,
+        shardCount(request.hot()));
+  }
+
+  /** {@code hot} absent: not hot; {@code hot: {}}: the default 32 shards (D-114). */
+  private static @Nullable Integer shardCount(CreateBalanceRequest.@Nullable Hot hot) {
+    if (hot == null) {
+      return null;
+    }
+    BigDecimal count = hot.shardCount();
+    return count == null
+        ? NewBalance.DEFAULT_SHARD_COUNT
+        : Objects.requireNonNull(CreateBalanceValidator.shardCount(count), "validated");
   }
 
   public static BalanceResponse toResponse(Balance b) {
@@ -65,7 +77,8 @@ public final class BalanceMapper {
         b.inflightExpiresAt(),
         b.metaData(),
         b.trackFundLineage(),
-        b.allocationStrategy());
+        b.allocationStrategy(),
+        b.shardCount());
   }
 
   private static @Nullable Long precision(@Nullable BigDecimal precision) {

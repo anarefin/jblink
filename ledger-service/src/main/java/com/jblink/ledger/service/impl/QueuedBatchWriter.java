@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -118,6 +119,7 @@ public class QueuedBatchWriter {
   private final LedgerEvents ledgerEvents;
   private final BalanceWriteRepository balanceWrites;
   private final ProcessedMessageRepository processedMessages;
+  private final HotBalanceWriter hotBalances;
 
   public QueuedBatchWriter(
       TransactionRepository transactions,
@@ -132,7 +134,9 @@ public class QueuedBatchWriter {
       SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents,
       BalanceWriteRepository balanceWrites,
-      ProcessedMessageRepository processedMessages) {
+      ProcessedMessageRepository processedMessages,
+      HotBalanceWriter hotBalances) {
+    this.hotBalances = hotBalances;
     this.ledgerEvents = ledgerEvents;
     this.balanceWrites = balanceWrites;
     this.processedMessages = processedMessages;
@@ -239,6 +243,8 @@ public class QueuedBatchWriter {
     // which the in-memory checks above already held every intermediate state to.
     balanceWrites.declareFloors(balances.floors());
     try {
+      // Jledger 14 (D-114): hot balances go to their shards; the rest are version-checked rows.
+      balances.writeHot(hotBalances, leaderCopy.transactionId());
       if (coalescing.updateBalances(updates).size() != updates.size()) {
         throw new ConflictException(
             ErrorCode.GEN_CONFLICT,
@@ -461,7 +467,8 @@ public class QueuedBatchWriter {
           t.overdraftLimit(),
           t.precision());
       amounts.put(t.source(), from.debit(t.preciseAmount(), t.inflight()));
-      lowerFloor(t.source(), FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision()));
+      lowerFloor(
+          t.source(), FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision()));
       amounts.put(
           t.destination(),
           Objects.requireNonNull(amounts.get(t.destination()))
@@ -537,11 +544,29 @@ public class QueuedBatchWriter {
       return floors;
     }
 
-    /** The version-checked writes of every changed balance, in balance id order. */
+    /** Writes every changed hot balance to its shards, in balance id order (D-114). */
+    void writeHot(HotBalanceWriter writer, String routingId) {
+      for (String id : new TreeSet<>(changed)) {
+        BalanceEntity b = Objects.requireNonNull(loaded.get(id));
+        if (HotBalanceWriter.isHot(b)) {
+          writer.write(
+              b,
+              HotBalanceWriter.amounts(b),
+              Objects.requireNonNull(amounts.get(id)),
+              routingId,
+              b.getPrecision() == null ? fixedPrecision.get(id) : null);
+        }
+      }
+    }
+
+    /** The version-checked writes of every changed balance that is not hot, in balance id order. */
     List<CoalescingRepository.BalanceUpdate> updates() {
       Map<String, CoalescingRepository.BalanceUpdate> updates = new TreeMap<>();
       for (String id : changed) {
         BalanceEntity b = Objects.requireNonNull(loaded.get(id));
+        if (HotBalanceWriter.isHot(b)) {
+          continue;
+        }
         BalanceAmounts a = Objects.requireNonNull(amounts.get(id));
         updates.put(
             id,

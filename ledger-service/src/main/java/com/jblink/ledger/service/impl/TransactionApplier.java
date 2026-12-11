@@ -4,7 +4,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.service.PreTransactionHooks;
 import com.jblink.ledger.service.config.TransactionProperties;
-import com.jblink.ledger.service.domain.BalanceLockKeys;
 import com.jblink.ledger.service.lock.BalanceLocker;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Transaction;
@@ -51,13 +50,16 @@ public class TransactionApplier {
   private final TransactionProperties properties;
   private final MeterRegistry meters;
   private final PreTransactionHooks preHooks;
+  private final HotBalanceLocks lockKeys;
 
   public TransactionApplier(
       BalanceLocker locker,
       TransactionWriter writer,
       TransactionProperties properties,
       ObjectProvider<MeterRegistry> meters,
-      PreTransactionHooks preHooks) {
+      PreTransactionHooks preHooks,
+      HotBalanceLocks lockKeys) {
+    this.lockKeys = lockKeys;
     this.preHooks = preHooks;
     this.locker = locker;
     this.writer = writer;
@@ -84,7 +86,9 @@ public class TransactionApplier {
     // Ticket 27 (03 §4 step 3, D-12): pre-transaction hooks are queued, never awaited.
     preHooks.beforeExecution(
         tenantId, TransactionRows.toModel(TransactionRows.toEntity(t), t.skipQueue()));
-    List<String> keys = BalanceLockKeys.of(tenantId, List.of(t.source(), t.destination()));
+    // Jledger 14 (D-114): a hot balance is locked per shard, ordinary ones per balance.
+    List<String> keys =
+        lockKeys.keys(tenantId, t.transactionId(), List.of(t.source(), t.destination()));
     long started = System.nanoTime();
     BalanceLocker.Held held;
     try {

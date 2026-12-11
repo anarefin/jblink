@@ -23,6 +23,14 @@ public final class RedisKeys {
     return tenant(tenantId, "lock:balance:" + balanceId);
   }
 
+  /**
+   * One shard of a hot balance (jledger 14, D-114): postings to different shards of one balance do
+   * not wait on each other.
+   */
+  public static String balanceShardLock(String tenantId, String balanceId, int shardNo) {
+    return balanceLock(tenantId, balanceId) + ":shard:" + shardNo;
+  }
+
   /** Serializes the refunds of one QUEUED original and its {@code _q} copy (ticket 22). */
   public static String refundLock(String tenantId, String transactionId) {
     return tenant(tenantId, "lock:refund:" + transactionId);

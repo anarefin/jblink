@@ -797,6 +797,12 @@
         "type": "object",
         "required": false,
         "description": "Your custom key-value data."
+      },
+      {
+        "name": "hot",
+        "type": "object",
+        "required": false,
+        "description": "Make this a hot balance for many concurrent postings (fee pool, merchant): `{\"shard_count\": n}` with n one of 8, 16, 32, 64, or `{}` for 32. Postings are spread over that many hidden shards; reads and the overdraft check use the total. Any other value is rejected with 400 `BAL_VALIDATION_ERROR` under `errors.hot`. Cannot be changed later."
       }
     ],
     "response": {
@@ -915,6 +921,12 @@
             "PROPORTIONAL"
           ],
           "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "required": false,
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -1225,6 +1237,12 @@
             "PROPORTIONAL"
           ],
           "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "required": false,
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -1449,6 +1467,12 @@
             "PROPORTIONAL"
           ],
           "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "required": false,
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -1786,6 +1810,12 @@
             "PROPORTIONAL"
           ],
           "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "required": false,
+          "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
         }
       ]
     },
@@ -2090,6 +2120,12 @@
                 "PROPORTIONAL"
               ],
               "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+            },
+            {
+              "name": "shard_count",
+              "type": "integer",
+              "required": false,
+              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
             }
           ]
         },
@@ -5931,6 +5967,12 @@
                 "PROPORTIONAL"
               ],
               "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+            },
+            {
+              "name": "shard_count",
+              "type": "integer",
+              "required": false,
+              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
             }
           ]
         },
@@ -6420,6 +6462,12 @@
                 "PROPORTIONAL"
               ],
               "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+            },
+            {
+              "name": "shard_count",
+              "type": "integer",
+              "required": false,
+              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
             }
           ]
         },
@@ -6918,6 +6966,12 @@
                 "PROPORTIONAL"
               ],
               "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+            },
+            {
+              "name": "shard_count",
+              "type": "integer",
+              "required": false,
+              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
             }
           ]
         },
@@ -7436,6 +7490,12 @@
                     "PROPORTIONAL"
                   ],
                   "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
+                },
+                {
+                  "name": "shard_count",
+                  "type": "integer",
+                  "required": false,
+                  "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
                 }
               ]
             },

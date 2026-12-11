@@ -53,6 +53,7 @@ public class TransactionWriter {
   private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
   private final ProcessedMessageRepository processedMessages;
+  private final HotBalanceWriter hotBalances;
 
   public TransactionWriter(
       TransactionRepository transactions,
@@ -62,7 +63,9 @@ public class TransactionWriter {
       InflightTimerRecorder inflightTimers,
       SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents,
-      ProcessedMessageRepository processedMessages) {
+      ProcessedMessageRepository processedMessages,
+      HotBalanceWriter hotBalances) {
+    this.hotBalances = hotBalances;
     this.ledgerEvents = ledgerEvents;
     this.processedMessages = processedMessages;
     this.transactions = transactions;
@@ -118,7 +121,8 @@ public class TransactionWriter {
     BalanceAmounts debited = amounts(source).debit(t.preciseAmount(), t.inflight());
     BalanceAmounts credited = amounts(destination).credit(t.preciseAmount(), t.inflight());
     // D-107: the database refuses the debit below this floor even if the check above was wrong.
-    @Nullable BigInteger floor = FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision());
+    @Nullable BigInteger floor =
+        FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision());
     Map<String, @Nullable BigInteger> floors = new HashMap<>();
     floors.put(source.getBalanceId(), floor);
     balanceWrites.declareFloors(floors);
@@ -126,7 +130,7 @@ public class TransactionWriter {
     try {
       List.of(new Write(source, debited), new Write(destination, credited)).stream()
           .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
-          .forEach(w -> update(w, t.precision()));
+          .forEach(w -> update(w, t.precision(), t.transactionId()));
     } catch (DataIntegrityViolationException e) {
       if (Constraints.violates(e, BAL_AVAILABLE_FLOOR)) {
         throw FundsCheck.floorViolated(floor);
@@ -165,8 +169,14 @@ public class TransactionWriter {
 
   private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
 
-  private void update(Write w, long precision) {
+  private void update(Write w, long precision, String transactionId) {
     BalanceEntity b = w.balance();
+    if (HotBalanceWriter.isHot(b)) {
+      // Jledger 14 (D-114): a hot balance is written to its shards, not its row.
+      hotBalances.write(
+          b, amounts(b), w.amounts(), transactionId, b.getPrecision() == null ? precision : null);
+      return;
+    }
     int rows =
         balanceWrites.updateAmounts(
             b.getBalanceId(),

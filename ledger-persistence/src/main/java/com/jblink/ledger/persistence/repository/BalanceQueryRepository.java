@@ -18,7 +18,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class BalanceQueryRepository {
 
-  private static final String TABLE = "ledger.balances";
+  /** Hot balances read as their aggregate across shards (jledger 14, D-114). */
+  private static final String TABLE = "ledger.balances_aggregate";
 
   private final EntityManager entityManager;
 

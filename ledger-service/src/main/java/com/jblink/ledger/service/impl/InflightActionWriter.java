@@ -64,6 +64,7 @@ public class InflightActionWriter {
   private final Clock clock;
   private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
+  private final HotBalanceWriter hotBalances;
 
   public InflightActionWriter(
       TransactionRepository transactions,
@@ -75,7 +76,9 @@ public class InflightActionWriter {
       IdGenerator ids,
       Clock clock,
       SearchIndexEvents searchIndex,
-      LedgerEvents ledgerEvents) {
+      LedgerEvents ledgerEvents,
+      HotBalanceWriter hotBalances) {
+    this.hotBalances = hotBalances;
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.inflight = inflight;
@@ -160,7 +163,7 @@ public class InflightActionWriter {
     List<Write> writes = List.of(new Write(source, src), new Write(destination, dst));
     writes.stream()
         .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
-        .forEach(InflightActionWriter.this::update);
+        .forEach(w -> update(w, leg.transactionId()));
 
     PreparedTransaction child =
         child(leg, action, x, childReference == null ? ids.next("ref") : childReference);
@@ -259,10 +262,15 @@ public class InflightActionWriter {
 
   private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
 
-  private void update(Write w) {
+  private void update(Write w, String routingId) {
     BalanceEntity b = w.balance();
     int rows;
     try {
+      if (HotBalanceWriter.isHot(b)) {
+        // Jledger 14 (D-114): the hold's amounts are moved on whichever shards hold them.
+        hotBalances.write(b, amounts(b), w.amounts(), routingId, null);
+        return;
+      }
       // A commit or void never lowers available, so no floor is declared (D-107): the database
       // refuses one that would, and that surfaces as insufficient funds rather than a 500.
       rows =

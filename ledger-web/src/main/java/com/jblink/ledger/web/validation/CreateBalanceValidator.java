@@ -1,6 +1,7 @@
 package com.jblink.ledger.web.validation;
 
 import com.jblink.ledger.common.util.Money;
+import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -22,6 +23,9 @@ public class CreateBalanceValidator
   public static final String GENERAL_LEDGER_ID = "general_ledger_id";
 
   public static final Set<String> ALLOCATION_STRATEGIES = Set.of("FIFO", "LIFO", "PROPORTIONAL");
+
+  /** The documented 400 for a bad {@code hot.shard_count} (D-114). */
+  public static final String SHARD_COUNT_MESSAGE = "hot.shard_count must be one of 8, 16, 32, 64";
 
   private static final Pattern INDICATOR = Pattern.compile("^@\\S+$");
   private static final BigDecimal MAX_PRECISION = BigDecimal.valueOf(Long.MAX_VALUE);
@@ -67,6 +71,11 @@ public class CreateBalanceValidator
               "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL");
     }
 
+    CreateBalanceRequest.Hot hot = request.hot();
+    if (hot != null && hot.shardCount() != null && shardCount(hot.shardCount()) == null) {
+      valid = reject(context, "hot", SHARD_COUNT_MESSAGE);
+    }
+
     if (Boolean.TRUE.equals(request.trackFundLineage())
         && trimToNull(request.identityId()) == null) {
       valid =
@@ -74,6 +83,23 @@ public class CreateBalanceValidator
               context, "identityId", "identity_id is required when track_fund_lineage is enabled");
     }
     return valid;
+  }
+
+  /**
+   * {@code shardCount} as one of {@link NewBalance#SHARD_COUNTS}, or {@code null} when it is not
+   * one of them (judged after the {@link Money#isBounded} magnitude guard).
+   */
+  public static @Nullable Integer shardCount(BigDecimal shardCount) {
+    if (!Money.isBounded(shardCount) || shardCount.stripTrailingZeros().scale() > 0) {
+      return null;
+    }
+    BigDecimal whole = shardCount.stripTrailingZeros();
+    for (int allowed : NewBalance.SHARD_COUNTS) {
+      if (whole.compareTo(BigDecimal.valueOf(allowed)) == 0) {
+        return allowed;
+      }
+    }
+    return null;
   }
 
   /** Trimmed and uppercased, or {@code null} when absent or blank (then FIFO applies). */

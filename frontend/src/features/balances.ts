@@ -53,6 +53,7 @@ General ledger (general_ledger_id)
     'snapshot',
     'lineage',
     'allocation-strategy',
+    'hot-balance',
     'meta-data',
     'filter',
   ],
@@ -73,6 +74,7 @@ General ledger (general_ledger_id)
         'Indicator is only allowed when the ledger is general_ledger_id, and must start with @ (e.g. @cash).',
         'Track fund lineage needs an Identity, otherwise 400 BAL_VALIDATION_ERROR.',
         'An unknown ledger id answers 400 GEN_BAD_REQUEST.',
+        'Hot with a shard_count other than 8, 16, 32 or 64 answers 400 BAL_VALIDATION_ERROR; a hot balance shows shard_count in the answer.',
       ],
       fields: [
         {
@@ -109,6 +111,15 @@ General ledger (general_ledger_id)
           kind: 'json',
           help: 'Any extra JSON to keep with the balance, such as the owner’s name. The console uses meta_data.owner to label balances in dropdowns.',
           example: { owner: 'alice {{run}}' },
+        },
+        {
+          name: 'hot',
+          label: 'Hot (sharded)',
+          in: 'body',
+          kind: 'json',
+          help: 'Only for balances that many transactions hit at the same moment, such as a fee pool or a merchant. Send {"shard_count": 32} (8, 16, 32 or 64; {} also means 32) and the amounts are spread over that many hidden shards, so postings do not wait for each other. You still see one total; overdraft is checked on that total. Leave empty for a normal balance. The count cannot change later.',
+          placeholder: '{"shard_count": 32}',
+          advanced: true,
         },
         {
           name: 'identity_id',
