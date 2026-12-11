@@ -59,6 +59,11 @@ public class SelfReconciliationServiceImpl implements SelfReconciliationService 
     this.sink = sink;
     this.clock = clock;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
+    // Registered at zero (jledger 18, D-118.2): Prometheus then sees the first drift as an
+    // increase of an existing series, which the SelfReconDrift alert needs.
+    this.meters.counter(DRIFT_METRIC);
+    this.meters.counter(RUNS_METRIC, "outcome", "clean");
+    this.meters.counter(RUNS_METRIC, "outcome", "drift");
   }
 
   @Override

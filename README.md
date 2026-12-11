@@ -115,8 +115,16 @@ In other environments, set `SPRING_DATA_REDIS_SENTINEL_MASTER` (the name the Sen
 curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics  # Prometheus scrape
 curl localhost:5001/actuator/health/readiness   # db, redis, outboxLag
 JBLINK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d  # Jaeger UI on :16686
-docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :3000
+docker compose --profile monitoring up -d       # Prometheus :9090, Alertmanager :9093, Grafana :3000
 ```
+
+- Monitoring (jledger 18): Grafana provisions the *Jblink ledger health* dashboard
+  (`ops/grafana/dashboards`): TPS, p99 (sync and queued end to end), queue lag, DLQ size, outbox and
+  CDC lag, lock contention, shard skew, self-recon drift, chain verify and EOD integrity. Prometheus
+  evaluates `ops/prometheus/alerts.yml` (tested by `alerts.test.yml` with `promtool test rules`) and
+  sends alerts to Alertmanager, which posts them to the `alert-log` demo receiver
+  (`docker compose logs -f alert-log`). The laptop demo (traffic, dashboards, an alert, EOD, export
+  to MinIO) is in docs/run-and-test-guide.html, "Operability demo".
 
 - `/metrics` (alias of `/actuator/prometheus`) needs `ledger.security.metrics-bearer-token`
   (`JBLINK_METRICS_BEARER_TOKEN`). Without one, secure mode answers 403 `AUTH_METRICS_DISABLED`.

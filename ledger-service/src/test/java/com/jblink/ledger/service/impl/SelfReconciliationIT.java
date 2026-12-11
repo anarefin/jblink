@@ -203,6 +203,28 @@ class SelfReconciliationIT {
         .containsEntry("scheduled_for", fire.toString());
   }
 
+  // Jledger 18 (D-118.2): the drift counter and both run outcomes exist from start-up, at zero
+  // before any run, so the SelfReconDrift alert sees the first drift as an increase.
+  @Test
+  void theDriftAndRunSeriesExistBeforeAnyRun() {
+    assertThat(untagged(meters.find(SelfReconciliationServiceImpl.DRIFT_METRIC).counters()))
+        .isTrue();
+    for (String outcome : List.of("clean", "drift")) {
+      assertThat(
+              untagged(
+                  meters
+                      .find(SelfReconciliationServiceImpl.RUNS_METRIC)
+                      .tag("outcome", outcome)
+                      .counters()))
+          .isTrue();
+    }
+  }
+
+  /** One of {@code counters} has no tenant tag: registered at start-up, outside any tenant. */
+  private static boolean untagged(java.util.Collection<Counter> counters) {
+    return counters.stream().anyMatch(c -> c.getId().getTag("tenant") == null);
+  }
+
   private double driftCount() {
     Counter c =
         meters.find(SelfReconciliationServiceImpl.DRIFT_METRIC).tag("tenant", tenant).counter();

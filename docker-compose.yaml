@@ -9,7 +9,11 @@
 #   --profile tracing     Jaeger (OTLP on :4318, UI on http://localhost:16686). Set
 #                         JBLINK_ENABLE_OBSERVABILITY=true so the app exports its spans to it.
 #   --profile monitoring  Prometheus (http://localhost:9090), scraping /metrics with the metrics
-#                         bearer token, and Grafana (http://localhost:3000, admin / admin).
+#                         bearer token and evaluating ops/prometheus/alerts.yml; Alertmanager
+#                         (http://localhost:9093), which sends every alert to the alert-log
+#                         webhook receiver (`docker compose logs -f alert-log`); and Grafana
+#                         (http://localhost:3000, admin / admin) with the dashboards of
+#                         ops/grafana/dashboards (jledger 18). Demo: docs/run-and-test-guide.html.
 #
 # Change data capture (jledger 13, D-113.1):
 #   --profile cdc         Kafka (KRaft, one node; localhost:29092) and Debezium Server, which streams
@@ -121,6 +125,12 @@ services:
       JBLINK_EXPORT_ACCESS_KEY: ${MINIO_ROOT_USER:-ledger}
       JBLINK_EXPORT_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
       JBLINK_EXPORT_AFTER_EOD: ${JBLINK_EXPORT_AFTER_EOD:-false}
+      # Jledger 18 demo knobs (six-field Spring cron, seconds first; "0 * * * * *" = every minute):
+      # the EOD close and the self-reconciliation. Empty self-recon cron keeps application.yml's.
+      LEDGER_SNAPSHOTS_CRON: ${LEDGER_SNAPSHOTS_CRON:-0 0 0 * * *}
+      JBLINK_SELF_RECON_CRON: ${JBLINK_SELF_RECON_CRON:-}
+      # The hash chain (and its scheduled verify behind the "Chain verify" panel); off by default.
+      JBLINK_TRANSACTION_HASHCHAIN_ENABLED: ${JBLINK_TRANSACTION_HASHCHAIN_ENABLED:-}
       # Slack, cloud DSN, built-in SSL and telemetry variables are dropped (D-109.2): set, they are
       # ignored with a start-up WARN.
     ports:
@@ -167,6 +177,8 @@ services:
         target: /etc/prometheus/prometheus.yml
       - source: prometheus-metrics-token
         target: /etc/prometheus/metrics-token
+      - source: prometheus-alerts
+        target: /etc/prometheus/alerts.yml
     volumes:
       - prometheus-data:/prometheus
     ports:
@@ -174,6 +186,28 @@ services:
     depends_on:
       ledger:
         condition: service_started
+      alertmanager:
+        condition: service_started
+
+  alertmanager:
+    image: prom/alertmanager:v0.29.0
+    profiles: ["monitoring"]
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    configs:
+      - source: alertmanager-config
+        target: /etc/alertmanager/alertmanager.yml
+    ports:
+      - "127.0.0.1:9093:9093"
+    depends_on:
+      - alert-log
+
+  # The demo receiver: prints every Alertmanager notification (JSON) to its log.
+  alert-log:
+    image: mendhak/http-https-echo:37
+    profiles: ["monitoring"]
+    environment:
+      HTTP_PORT: "8080"
+      LOG_IGNORE_PATH: /healthz
 
   grafana:
     image: grafana/grafana:12.2.1
@@ -183,6 +217,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
     volumes:
       - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
@@ -243,6 +278,10 @@ configs:
   # Prometheus cannot read environment variables, so the token is handed over as a file.
   prometheus-metrics-token:
     content: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+  prometheus-alerts:
+    file: ./ops/prometheus/alerts.yml
+  alertmanager-config:
+    file: ./ops/alertmanager/alertmanager.yml
 
 volumes:
   prometheus-data:

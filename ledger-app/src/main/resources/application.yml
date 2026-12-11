@@ -348,6 +348,19 @@ management:
           # Probes are anonymous: they see only the aggregate status, never component names.
           show-components: never
           show-details: never
+  # Jledger 18 (D-118.2): histogram buckets for the latency SLOs the dashboards and alerts read
+  # (p99 sync <= 150 ms, queued end-to-end <= 2 s), with a bucket exactly at each SLO.
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "[ledger.transaction.duration]": true
+        "[ledger.queue.end_to_end.duration]": true
+      slo:
+        "[ledger.transaction.duration]": 150ms
+        "[ledger.queue.end_to_end.duration]": 2s
+      maximum-expected-value:
+        "[ledger.transaction.duration]": 10s
+        "[ledger.queue.end_to_end.duration]": 60s
   # Spans are always created (trace_id / span_id in every request's logs, W3C propagation);
   # JBLINK_ENABLE_OBSERVABILITY turns on the OTLP export to JBLINK_MONITORING_DSN (09 §1.1, §2).
   tracing:

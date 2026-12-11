@@ -1,0 +1,13 @@
+# Grafana dashboards for `docker compose --profile monitoring` (jledger 18): every JSON file in
+# ops/grafana/dashboards (mounted at /etc/grafana/dashboards) appears in the "Jblink" folder.
+apiVersion: 1
+
+providers:
+  - name: jblink
+    folder: Jblink
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

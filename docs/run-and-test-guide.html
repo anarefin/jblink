@@ -213,6 +213,72 @@ docker compose --profile cdc down -v   # stop and delete its data</code></pre></
 docker compose down -v    # delete volumes (fresh DB, new default tenant id)</code></pre></li>
 </ol>
 
+<h3 id="ops-demo">Operability demo: dashboards, alerts, EOD and export (Phase 5 gate)</h3>
+<p>About 10 minutes on a laptop. It shows the whole operability story: traffic on the dashboards, an
+integrity alert routed through Alertmanager, an end-of-day run that passes its integrity check, and a
+CSV export in MinIO. Each step lists what you should see. Alert rules: <code>ops/prometheus/alerts.yml</code>
+(each has a summary and a runbook); dashboard: <code>ops/grafana/dashboards/jblink-ledger-health.json</code>.</p>
+<ol class="steps">
+  <li><strong>Start the stack with monitoring</strong>, with the EOD close and the self-reconciliation
+  every minute, the hash chain on, and an export after each passed EOD:
+<pre><code>LEDGER_SNAPSHOTS_CRON="0 * * * * *" JBLINK_SELF_RECON_CRON="0 * * * * *" \
+JBLINK_TRANSACTION_HASHCHAIN_ENABLED=true JBLINK_EXPORT_AFTER_EOD=true \
+  docker compose --profile monitoring up -d --build
+until curl -s localhost:5001/health | grep -q UP; do sleep 2; done</code></pre>
+  <em>Expected:</em> <code>docker compose ps</code> shows ledger, prometheus, alertmanager, alert-log and grafana Up.
+  http://localhost:9090/targets shows job <code>ledger</code> UP; http://localhost:9090/alerts lists 12 rules, all inactive.</li>
+  <li><strong>Create a demo tenant and post traffic</strong>:
+<pre><code>PK=ledger_platform_dev_key
+T=$(curl -s localhost:5001/admin/tenants -H "X-Platform-Key: $PK" -H 'Content-Type: application/json' \
+  -d '{"name":"ops-demo"}')
+MK=$(echo "$T" | jq -r .master_key); TENANT_ID=$(echo "$T" | jq -r .tenant_id)
+H=(-H "X-Jblink-Key: $MK" -H 'Content-Type: application/json')
+LEDGER=$(curl -s localhost:5001/ledgers "${H[@]}" -d '{"name":"demo"}' | jq -r .ledger_id)
+A=$(curl -s localhost:5001/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
+B=$(curl -s localhost:5001/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
+for i in $(seq 1 200); do
+  SKIP=$([ $((i % 2)) = 0 ] &amp;&amp; echo true || echo false)   # half synchronous, half queued
+  curl -s -o /dev/null localhost:5001/transactions "${H[@]}" -d "{\"amount\":1,\"precision\":100,\"currency\":\"USD\",
+    \"reference\":\"demo_${i}_$RANDOM\",\"source\":\"$A\",\"destination\":\"$B\",\"allow_overdraft\":true,\"skip_queue\":$SKIP}"
+done</code></pre>
+  <em>Expected:</em> every call answers 201; <code>GET /balances/$B</code> reaches <code>balance: 200</code> once the worker has applied the queued half.</li>
+  <li><strong>View the dashboards</strong>: http://localhost:3000 (admin / admin), folder <em>Jblink</em>, dashboard
+  <em>Jblink ledger health</em>.
+  <em>Expected:</em> <em>Transactions per second</em> shows the burst (APPLIED); <em>p99 latency</em> shows sync p99 under
+  the 150 ms line and the queued end-to-end p99; <em>Queue lag</em> drains back to 0; <em>DLQ size</em> is 0;
+  <em>Chain verify</em> is OK; <em>Self-recon drift</em> and <em>EOD integrity failures</em> are 0 (green). <em>CDC lag</em>
+  and <em>CDC slot</em> show "no data" unless the <code>cdc</code> profile runs too (then the slot shows STREAMING).</li>
+  <li><strong>Run EOD with an integrity pass</strong>: wait for the next full minute. The EOD job closes the demo
+  tenant's previous business day (its timezone, default <code>Asia/Dhaka</code>):
+<pre><code>curl -s "localhost:5001/events?type=ledger.eod.completed" -H "X-Jblink-Key: $MK" | jq '.events[0].payload'</code></pre>
+  <em>Expected:</em> <code>"passed": true</code>, <code>unbalanced_currencies: []</code> and <code>chain.verified: true</code>; the
+  dashboard's <em>Self-recon and EOD runs</em> panel shows an <code>EOD passed</code> point. A closed day never runs again.</li>
+  <li><strong>Export to MinIO</strong>: with <code>JBLINK_EXPORT_AFTER_EOD=true</code> the passed run already started an
+  export. Start one by hand as well:
+<pre><code>TODAY=$(date +%F)
+EXP=$(curl -s localhost:5001/admin/exports -H "X-Platform-Key: $PK" -H 'Content-Type: application/json' \
+  -d "{\"tenant\":\"$TENANT_ID\",\"from\":\"$TODAY\",\"to\":\"$TODAY\",\"kinds\":[\"transactions\",\"balance_snapshots\"]}" | jq -r .export_id)
+curl -s localhost:5001/admin/exports/$EXP -H "X-Platform-Key: $PK" | jq</code></pre>
+  <em>Expected:</em> status <code>done</code> (after <code>pending</code> / <code>running</code>) with an object key and row count per kind. The files are in the
+  MinIO console, http://localhost:9001 (ledger / ledger_minio_dev), bucket <code>jblink-exports</code>, under
+  <code>exports/&lt;tenant&gt;/&lt;export id&gt;/</code>.</li>
+  <li><strong>Trigger an alert: inject drift</strong>. Change a stored balance behind the ledger's back, as the
+  database superuser (never do this outside a demo):
+<pre><code>docker compose exec postgres psql -U postgres -d ledger -c \
+  "UPDATE ledger.balances SET credit_balance = credit_balance + 700, balance = balance + 700 WHERE balance_id = '$A'"</code></pre>
+  Within about a minute the self-reconciliation (every minute) finds the drift.
+  <em>Expected:</em> <code>GET /events?type=ledger.self_recon.drift</code> names <code>$A</code> with stored and recomputed
+  amounts; the <em>Self-recon drift (24h)</em> stat turns red; http://localhost:9090/alerts shows
+  <code>SelfReconDrift</code> firing (critical) within one rule evaluation (15 s); http://localhost:9093 lists it, and
+  <code>docker compose logs alert-log</code> prints the webhook notification with its summary and runbook.
+  (The drift also makes the next day's EOD fail its integrity check, which fires <code>EodIntegrityFailed</code>. That is
+  why the EOD step comes first.)</li>
+  <li><strong>Clean up</strong>: <code>docker compose --profile monitoring down -v</code> (deletes the demo data).</li>
+</ol>
+<p>Rule tests: <code>docker run --rm -v "$PWD/ops/prometheus:/rules:ro" --entrypoint promtool prom/prometheus:v3.7.3 test rules /rules/alerts.test.yml</code>
+(also run by <code>PrometheusRulesIT</code>). <code>MonitoringMetricsIT</code> checks that every series the rules and the
+dashboard query is on <code>/metrics</code>.</p>
+
 <h2 id="local"><span class="step">4</span>Path B: run the app with a local JDK</h2>
 <p>This path runs the infrastructure in Docker and the app as a plain Java process, which suits debugging from an IDE.</p>
 <ol class="steps">
