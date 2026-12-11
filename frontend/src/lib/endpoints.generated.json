@@ -340,6 +340,20 @@
   },
   {
     "method": "POST",
+    "path": "/balances/{id}/shard",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
     "path": "/balances/filter",
     "summary": "",
     "tag": "balance-controller",

@@ -6040,7 +6040,7 @@
     },
     {
       "name": "21 Hot balances",
-      "description": "Hot balances (jledger 14, D-114): POST /balances with hot: {shard_count} spreads postings over 8/16/32/64 shards. Credits go to shard hash(txn_id) % n; a debit tries that shard, the next, then all shards in order. Reads and the overdraft check always use the aggregate. See docs/hot-balances.md.",
+      "description": "Hot balances (jledger 14, D-114): POST /balances with hot: {shard_count} spreads postings over 8/16/32/64 shards. Credits go to shard hash(txn_id) % n; a debit tries that shard, the next, then all shards in order. Reads and the overdraft check always use the aggregate. See docs/hot-balances.md. Ticket 15 (D-115.1, D-115.2): POST /balances/{id}/shard makes an existing balance hot (tenant admin; 409 BAL_ALREADY_HOT / BAL_HAS_INFLIGHT, 404 BAL_NOT_FOUND) with its amounts unchanged; the leader-elected rebalancer (worker profile) levels shards with internal.rebalance.* transfers, listed only with a reference filter.",
       "item": [
         {
           "name": "Create hot-balances ledger",
@@ -6337,6 +6337,335 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/balances/{{hot_fees}}"
+          }
+        },
+        {
+          "name": "Create balance to make hot later (hot_convert)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('ordinary: no shard_count', () => pm.expect(pm.response.json()).to.not.have.property('shard_count'));",
+                  "pm.collectionVariables.set('hot_convert', pm.response.json().balance_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fund hot_convert with 25.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 25,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_convert_fund_{{run}}\",\n  \"description\": \"funding before conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_convert}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Make the balance hot (POST /balances/{id}/shard)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('shard_count is 16', () => pm.expect(b.shard_count).to.eql(16));",
+                  "pm.test('amounts unchanged', () => { pm.expect(b.balance).to.eql(2500); pm.expect(b.credit_balance).to.eql(2500); });",
+                  "pm.test('shards are never exposed', () => pm.expect(b).to.not.have.property('shards'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/{{hot_convert}}/shard",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shard_count\": 16\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 409 BAL_ALREADY_HOT converting a hot balance again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('names the balance', () => pm.expect(pm.response.json().error).to.include(pm.collectionVariables.get('hot_convert')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/{{hot_convert}}/shard",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shard_count\": 32\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND converting an unknown balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('error envelope', () => pm.expect(pm.response.json()).to.have.property('error_detail'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/bln_missing_{{run}}/shard",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shard_count\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create balance to make hot later (hot_convert_held)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('ordinary: no shard_count', () => pm.expect(pm.response.json()).to.not.have.property('shard_count'));",
+                  "pm.collectionVariables.set('hot_convert_held', pm.response.json().balance_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fund hot_convert_held with 25.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 25,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_convert_held_fund_{{run}}\",\n  \"description\": \"funding before conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_convert_held}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Hold 5.00 on the balance (inflight)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('inflight', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_convert_hold_{{run}}\",\n  \"description\": \"hold blocks conversion\",\n  \"source\": \"{{hot_convert_held}}\",\n  \"destination\": \"@hot-hold-{{run}}\",\n  \"inflight\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 409 BAL_HAS_INFLIGHT converting a balance with a hold",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('still ordinary', () => pm.expect(pm.response.json().error).to.include('inflight'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/{{hot_convert_held}}/shard",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shard_count\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List rebalance transfers (hidden unless filtered for)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only internal same-balance transfers', () => pm.response.json().forEach(t => {",
+                  "  pm.expect(t.reference).to.match(/^internal\\.rebalance\\./);",
+                  "  pm.expect(t.source).to.eql(t.destination);",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/transactions?reference_like=internal.rebalance.%25&limit=100"
           }
         }
       ]

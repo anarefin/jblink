@@ -83,6 +83,8 @@ const ERRORS = [
   ['BAL_MONITOR_NOT_FOUND', 404, 'No such balance monitor.'],
   ['BAL_INVALID_TIMESTAMP', 400, '`timestamp` is missing or not RFC 3339.'],
   ['BAL_VALIDATION_ERROR', 400, 'A balance field failed validation.'],
+  ['BAL_ALREADY_HOT', 409, 'POST /balances/{id}/shard: the balance is already hot.'],
+  ['BAL_HAS_INFLIGHT', 409, 'POST /balances/{id}/shard: the balance holds inflight funds.'],
   ['LGR_NOT_FOUND', 404, 'No such ledger.'],
   ['LGR_DUPLICATE', 409, 'A ledger with this identity already exists.'],
   ['IDT_NOT_FOUND', 404, 'No such identity.'],

@@ -56,6 +56,10 @@ public enum ErrorCode {
   BAL_MONITOR_NOT_FOUND(404),
   BAL_INVALID_TIMESTAMP(400),
   BAL_VALIDATION_ERROR(400),
+  /** New (jledger 15, D-115.1): {@code POST /balances/{id}/shard} on a balance already hot. */
+  BAL_ALREADY_HOT(409),
+  /** New (jledger 15, D-115.1): {@code POST /balances/{id}/shard} while funds are inflight. */
+  BAL_HAS_INFLIGHT(409),
   LGR_NOT_FOUND(404),
   LGR_DUPLICATE(409),
   IDT_NOT_FOUND(404),

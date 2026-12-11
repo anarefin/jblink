@@ -3,18 +3,23 @@ package com.jblink.ledger.web.controller;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.service.BalanceService;
+import com.jblink.ledger.service.HotBalanceService;
 import com.jblink.ledger.service.QueuedAmountsService;
 import com.jblink.ledger.service.domain.Scopes;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.Caller;
+import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import com.jblink.ledger.web.dto.request.FilterRequest;
+import com.jblink.ledger.web.dto.request.ShardBalanceRequest;
 import com.jblink.ledger.web.dto.request.UpdateBalanceIdentityRequest;
 import com.jblink.ledger.web.dto.response.BalanceResponse;
 import com.jblink.ledger.web.mapper.BalanceMapper;
 import com.jblink.ledger.web.mapper.FilterMapper;
+import com.jblink.ledger.web.validation.CreateBalanceValidator;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -47,10 +52,13 @@ public class BalanceController {
 
   private final BalanceService balances;
   private final QueuedAmountsService queued;
+  private final HotBalanceService hotBalances;
 
-  public BalanceController(BalanceService balances, QueuedAmountsService queued) {
+  public BalanceController(
+      BalanceService balances, QueuedAmountsService queued, HotBalanceService hotBalances) {
     this.balances = balances;
     this.queued = queued;
+    this.hotBalances = hotBalances;
   }
 
   @ApiResponse(responseCode = "201", description = "Created")
@@ -120,5 +128,29 @@ public class BalanceController {
     ResourceScopes.require(caller, "identities", Scopes.READ);
     balances.updateIdentity(id, identityId);
     return ResponseEntity.ok(Map.of("message", IDENTITY_UPDATED));
+  }
+
+  /**
+   * Makes an existing balance hot (jledger 15, D-115.1): tenant admin only (the master key or a
+   * {@code tenant_admin} token; an API key gets 403 whatever its scopes). 409 {@code
+   * BAL_ALREADY_HOT} or {@code BAL_HAS_INFLIGHT}, 404 {@code BAL_NOT_FOUND}, 400 {@code
+   * BAL_VALIDATION_ERROR} for a bad {@code shard_count}.
+   */
+  @PostMapping("/{id}/shard")
+  public ResponseEntity<BalanceResponse> shard(
+      @PathVariable String id,
+      @RequestBody(required = false) @Nullable ShardBalanceRequest request,
+      @AuthenticationPrincipal(errorOnInvalidType = false) @Nullable Caller caller) {
+    ResourceScopes.requireAdmin(caller);
+    BigDecimal requested = request == null ? null : request.shardCount();
+    @Nullable Integer shardCount =
+        requested == null
+            ? Integer.valueOf(NewBalance.DEFAULT_SHARD_COUNT)
+            : CreateBalanceValidator.shardCount(requested);
+    if (shardCount == null) {
+      throw new ValidationException(
+          ErrorCode.BAL_VALIDATION_ERROR, CreateBalanceValidator.SHARD_COUNT_MESSAGE);
+    }
+    return ResponseEntity.ok(BalanceMapper.toResponse(hotBalances.convert(id, shardCount)));
   }
 }

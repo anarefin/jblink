@@ -450,6 +450,55 @@
     }
    }
   },
+  "/balances/{id}/shard": {
+   "post": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "shard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShardBalanceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/balance-monitors/{id}": {
    "get": {
     "tags": [
@@ -3606,6 +3655,13 @@
     "properties": {
      "identity_id": {
       "type": "string"
+     }
+    }
+   },
+   "ShardBalanceRequest": {
+    "properties": {
+     "shard_count": {
+      "type": "number"
      }
     }
    },

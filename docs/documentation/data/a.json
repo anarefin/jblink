@@ -1572,6 +1572,147 @@
   },
   {
     "group": "Balances",
+    "slug": "shard-balance",
+    "title": "Make a balance hot",
+    "method": "POST",
+    "path": "/balances/{id}/shard",
+    "summary": "Turn an existing balance into a hot (sharded) balance, keeping its amounts.",
+    "description": "Spreads the balance's amounts over `shard_count` hidden shards so that concurrent postings stop waiting for each other. The balance, credit and debit totals read the same before and after. Only the tenant admin (master key or a `tenant_admin` token) may call it, and only while the balance holds no inflight funds. Once hot, a background rebalancer keeps the shards level with internal `internal.rebalance.*` transfers that are hidden from transaction listings unless you filter for them. See `docs/hot-balances.md`.",
+    "auth": "tenant",
+    "scope": "tenant admin (master key) only",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "The balance id (`bln_...`)."
+      }
+    ],
+    "query_params": [],
+    "body": [
+      {
+        "name": "shard_count",
+        "type": "integer",
+        "required": false,
+        "description": "8, 16, 32 or 64. Absent (or an empty body) means 32. Fixed once set."
+      }
+    ],
+    "response": {
+      "status": 200,
+      "description": "Returns the balance, now with `shard_count`.",
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "string",
+          "required": true,
+          "description": "The balance id."
+        },
+        {
+          "name": "balance",
+          "type": "integer",
+          "required": true,
+          "description": "Unchanged by the conversion."
+        },
+        {
+          "name": "shard_count",
+          "type": "integer",
+          "required": true,
+          "description": "The number of shards."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/balances/bln_01a25d8e-8993-72f8-9375-67f73865db09/shard",
+        "query": "",
+        "body": {
+          "shard_count": 16
+        }
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
+            "ledger_id": "ldg_01a25d8e-7a10-7d4c-8f3e-2b7c45e1d0aa",
+            "currency": "USD",
+            "precision": 100,
+            "balance": 125000,
+            "credit_balance": 125000,
+            "debit_balance": 0,
+            "inflight_balance": 0,
+            "inflight_credit_balance": 0,
+            "inflight_debit_balance": 0,
+            "version": 4,
+            "shard_count": 16,
+            "created_at": "2026-12-11T09:00:00Z",
+            "meta_data": {}
+          }
+        },
+        {
+          "status": 409,
+          "body": {
+            "error": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 has inflight funds; commit or void them before making it hot",
+            "error_detail": {
+              "code": "BAL_HAS_INFLIGHT",
+              "message": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 has inflight funds; commit or void them before making it hot",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 403,
+          "body": {
+            "error": "Insufficient permissions: only the tenant admin (master key) may do this",
+            "error_detail": {
+              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+              "message": "Insufficient permissions: only the tenant admin (master key) may do this",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "BAL_VALIDATION_ERROR",
+        "when": "`shard_count` is not 8, 16, 32 or 64."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The caller is an API key (any scopes) rather than the tenant admin."
+      },
+      {
+        "status": 404,
+        "code": "BAL_NOT_FOUND",
+        "when": "The balance does not exist in your tenant."
+      },
+      {
+        "status": 409,
+        "code": "BAL_ALREADY_HOT",
+        "when": "The balance is already hot."
+      },
+      {
+        "status": 409,
+        "code": "BAL_HAS_INFLIGHT",
+        "when": "The balance holds inflight funds; commit or void them first."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "info",
+        "text": "Rebalance transfers (`internal.rebalance.*`, source = destination = the hot balance) move money between shards: the balance does not change, while `credit_balance` and `debit_balance` each rise by the amount moved. `GET /transactions` leaves them out unless you filter on it, e.g. `?reference_like=internal.rebalance.%`."
+      }
+    ],
+    "related": [
+      "create-balance",
+      "get-balance"
+    ]
+  },
+  {
+    "group": "Balances",
     "slug": "list-balances",
     "title": "List balances",
     "method": "GET",
