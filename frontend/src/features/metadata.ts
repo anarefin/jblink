@@ -2,7 +2,7 @@ import type { EndpointSpec, FeatureSpec, FieldSpec } from './types';
 import type { EntityKind } from '@/lib/entities';
 
 /**
- * Metadata: merge your own JSON into a ledger, balance, identity or transaction.
+ * Metadata: merge your own JSON into a ledger, balance or transaction.
  * Source of truth: ledger-web/.../controller/MetadataController.java,
  * dto/request/UpdateMetadataRequest.java, service/domain/MetadataEntities.java,
  * service/impl/MetadataServiceImpl.java.
@@ -117,7 +117,9 @@ export const metadata: FeatureSpec = {
   tagline: 'Attach your own JSON to any record.',
   intro: `**Metadata** (\`meta_data\`) is a free JSON object stored with a record. Jblink does not interpret it. Use it to keep your own information next to the money, such as a customer tier, an order number or the team that owns a ledger. You can then filter on it with paths like \`meta_data.tier\`.
 
-You usually set metadata when you create a record. This page changes it later. There is a single endpoint, \`POST /{id}/metadata\`, and Jblink works out the record type from the id prefix: \`ldg_\` ledger, \`bln_\` balance, \`idt_\` identity, \`txn_\` transaction.
+You usually set metadata when you create a record. This page changes it later. There is a single endpoint, \`POST /{id}/metadata\`, and Jblink works out the record type from the id prefix: \`ldg_\` ledger, \`bln_\` balance, \`txn_\` transaction.
+
+**No personal data.** Do not put PII (names, emails, phone numbers, addresses, national ids) in \`meta_data\`. Jblink stores no personal data; your product owns PII and can keep its own customer id here instead.
 
 The update is a **merge**: keys you send are added or overwritten, and every other key stays. The answer is the full metadata after the merge.
 
@@ -125,9 +127,9 @@ Every change is also kept in a **history** that can never be edited: read it for
   diagram: `before   {"owner": "alice"}
 send     {"tier": "gold"}
 after    {"owner": "alice", "tier": "gold"}`,
-  concepts: ['meta-data', 'metadata-history', 'ledger', 'balance', 'identity', 'transaction', 'filter'],
+  concepts: ['meta-data', 'metadata-history', 'ledger', 'balance', 'transaction', 'filter'],
   folders: ['13'],
-  related: ['balances', 'transactions', 'ledgers', 'identities'],
+  related: ['balances', 'transactions', 'ledgers'],
   endpoints: [
     forKind('balance', 'balance', 'balance', '{{bal_alice}}', { tier: 'gold', kyc: 'passed' }, [
       'An unknown balance answers 404 META_ENTITY_NOT_FOUND.',
@@ -137,9 +139,6 @@ after    {"owner": "alice", "tier": "gold"}`,
     ]),
     forKind('ledger', 'ledger', 'ledger', '{{ledger_id}}', { region: 'us' }, [
       'The general ledger id general_ledger_id is not accepted here; it answers 400 META_UNSUPPORTED_ENTITY.',
-    ]),
-    forKind('identity', 'identity', 'identity', '{{identity_id}}', { segment: 'retail' }, [
-      'The tokenized_fields key belongs to tokenization and is silently dropped from your patch.',
     ]),
     history('ledger-history', 'ledgers', 'ledger', 'ledger', '{{ledger_id}}'),
     history('balance-history', 'balances', 'balance', 'balance', '{{bal_alice}}'),
@@ -151,7 +150,7 @@ after    {"owner": "alice", "tier": "gold"}`,
       path: '/{entityId}/metadata',
       summary: 'The same call with a free-text id, for trying ids of other types or malformed ids.',
       details:
-        'Only `ldg_`, `bln_`, `idt_` and `txn_` ids are supported. Every other prefix answers 400 META_UNSUPPORTED_ENTITY; an id that is not `prefix_value` answers 400 META_INVALID_ENTITY_ID.',
+        'Only `ldg_`, `bln_` and `txn_` ids are supported (identities and `idt_` ids were removed). Every other prefix answers 400 META_UNSUPPORTED_ENTITY; an id that is not `prefix_value` answers 400 META_INVALID_ENTITY_ID.',
       successStatus: 200,
       tips: COMMON_TIPS,
       fields: [

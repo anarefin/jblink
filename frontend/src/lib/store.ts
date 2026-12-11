@@ -140,8 +140,6 @@ export function entitiesOf(entities: Record<string, Entity>, kind: Entity['kind'
 export const VAR_LABELS: Record<string, string> = {
   tenant_id: 'Default tenant',
   ledger_id: 'Seed ledger',
-  identity_id: 'Jane Doe (individual identity)',
-  identity_org_id: 'Acme Corp (organization identity)',
   bal_alice: 'Alice USD balance',
   bal_bob: 'Bob USD balance',
   bal_cash: '@cash balance (general ledger)',

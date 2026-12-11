@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Jblink Ledger: seed & test",
-    "description": "Newman API suite for Jblink. Runs top to bottom against a fresh `docker compose up`, or one API folder at a time via `./gradlew apiTest -PapiFolder=05` (see api-tests/README.md). Each run seeds a ledger, an identity, balances and transactions, chaining ids through collection variables. Requests named `NEG <status> [CODE] ...` are negative cases: the collection-level test script asserts their status, the error envelope and the error code from the name.",
+    "description": "Newman API suite for Jblink. Runs top to bottom against a fresh `docker compose up`, or one API folder at a time via `./gradlew apiTest -PapiFolder=05` (see api-tests/README.md). Each run seeds a ledger, balances and transactions, chaining ids through collection variables. Requests named `NEG <status> [CODE] ...` are negative cases: the collection-level test script asserts their status, the error envelope and the error code from the name.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -47,14 +47,6 @@
     },
     {
       "key": "ledger_id",
-      "value": ""
-    },
-    {
-      "key": "identity_id",
-      "value": ""
-    },
-    {
-      "key": "identity_org_id",
       "value": ""
     },
     {
@@ -331,7 +323,7 @@
                   "{",
                   "  const doc = pm.response.json();",
                   "  pm.test('OpenAPI 3.1', () => pm.expect(doc.openapi).to.match(/^3\\.1/));",
-                  "  pm.test('documents core paths', () => pm.expect(Object.keys(doc.paths)).to.include.members(['/ledgers', '/balances', '/transactions', '/identities']));",
+                  "  pm.test('documents core paths', () => pm.expect(Object.keys(doc.paths)).to.include.members(['/ledgers', '/balances', '/transactions']));",
                   "}"
                 ]
               }
@@ -494,6 +486,39 @@
             "method": "POST",
             "header": [],
             "url": "{{base_url}}/search/transactions"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND removed identities route",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/identities"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND removed detokenize route",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/identities/idt_{{unknown}}/detokenize"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND removed balance identity route",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/bln_{{unknown}}/identity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}"
+            }
           }
         },
         {
@@ -814,472 +839,6 @@
       ]
     },
     {
-      "name": "03 Identities",
-      "item": [
-        {
-          "name": "Create identity",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('identity_id', pm.response.json().identity_id);",
-                  "{",
-                  "  const b = pm.response.json();",
-                  "  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));",
-                  "  pm.test('echoes fields', () => { pm.expect(b.identity_type).to.eql('individual'); pm.expect(b.first_name).to.eql('Jane'); pm.expect(b.email_address).to.eql('jane.doe@example.com'); });",
-                  "  pm.test('dob as RFC 3339', () => pm.expect(b.dob).to.eql('1990-05-01T00:00:00Z'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"identity_type\": \"individual\",\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\",\n  \"email_address\": \"jane.doe@example.com\",\n  \"phone_number\": \"+15550100\",\n  \"gender\": \"female\",\n  \"nationality\": \"US\",\n  \"dob\": \"1990-05-01\",\n  \"country\": \"US\",\n  \"city\": \"Austin\",\n  \"meta_data\": {\n    \"customer_tier\": \"gold\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Create identity (organization)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('identity_org_id', pm.response.json().identity_id);",
-                  "{",
-                  "  const b = pm.response.json();",
-                  "  pm.test('idt_ id', () => pm.expect(b.identity_id).to.match(/^idt_/));",
-                  "  pm.test('organization', () => { pm.expect(b.identity_type).to.eql('organization'); pm.expect(b.category).to.eql('merchant'); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"identity_type\": \"organization\",\n  \"organization_name\": \"Acme Corp {{run}}\",\n  \"category\": \"merchant\",\n  \"email_address\": \"ops@acme.example\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Get identity",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Jane', () => pm.expect(pm.response.json().first_name).to.eql('Jane'));",
-                  "{",
-                  "  pm.test('same id', () => pm.expect(pm.response.json().identity_id).to.eql(pm.collectionVariables.get('identity_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities/{{identity_id}}"
-          }
-        },
-        {
-          "name": "Update identity",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Identity updated successfully'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/{{identity_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"phone_number\": \"+15550199\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "List identities",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('array of identities', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array'); a.forEach(i => pm.expect(i.identity_id).to.match(/^idt_/)); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities?limit=20"
-          }
-        },
-        {
-          "name": "Filter identities",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('every row matches first_name=Jane', () => { const a = pm.response.json(); pm.expect(a).to.be.an('array').that.is.not.empty; a.forEach(i => pm.expect(i.first_name).to.eql('Jane')); });",
-                  "  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(5));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/filter",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"first_name\",\n      \"operator\": \"eq\",\n      \"value\": \"Jane\"\n    }\n  ],\n  \"limit\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Tokenized fields",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('tokenized_fields array', () => pm.expect(pm.response.json().tokenized_fields).to.be.an('array'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities/{{identity_id}}/tokenized-fields"
-          }
-        },
-        {
-          "name": "Tokenize one field",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Tokenization needs a per-tenant key; docker compose ships without one.",
-                  "if (pm.response.code === 403) {",
-                  "  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));",
-                  "} else {",
-                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": "{{base_url}}/identities/{{identity_id}}/tokenize/email_address?mode=format_preserving",
-            "description": "403 IDT_TOKENIZATION_DISABLED unless JBLINK_TOKENIZATION_SECRET is set."
-          }
-        },
-        {
-          "name": "Tokenize fields",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 403) {",
-                  "  pm.test('disabled: IDT_TOKENIZATION_DISABLED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_TOKENIZATION_DISABLED'));",
-                  "} else {",
-                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/{{identity_id}}/tokenize?mode=standard",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fields\": [\n    \"first_name\"\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Detokenize one field",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Only tokenized when the tokenize calls above succeeded.",
-                  "if (pm.response.code === 400) {",
-                  "  pm.test('IDT_FIELD_NOT_TOKENIZED', () => pm.expect(pm.response.json().error_detail.code).to.eql('IDT_FIELD_NOT_TOKENIZED'));",
-                  "} else {",
-                  "  pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "  pm.test('plaintext back', () => pm.expect(JSON.stringify(pm.response.json())).to.include('jane.doe@example.com'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities/{{identity_id}}/detokenize/email_address",
-            "description": "400 IDT_FIELD_NOT_TOKENIZED when tokenization is off (nothing was tokenized)."
-          }
-        },
-        {
-          "name": "Detokenize all",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('fields object', () => pm.expect(pm.response.json().fields).to.be.an('object'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/{{identity_id}}/detokenize",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fields\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND get unknown identity",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities/idt_{{unknown}}"
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND update unknown identity",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/idt_{{unknown}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"phone_number\": \"+15550000\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/filter",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND tokenized fields of unknown identity",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities/idt_{{unknown}}/tokenized-fields"
-          }
-        },
-        {
-          "name": "NEG 400 IDT_FIELD_NOT_TOKENIZABLE tokenize unknown field",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": "{{base_url}}/identities/{{identity_id}}/tokenize/no_such_field"
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR tokenize with no fields",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/{{identity_id}}/tokenize",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fields\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND detokenize field of unknown identity",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/identities/idt_{{unknown}}/detokenize/email_address"
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND detokenize unknown identity",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/identities/idt_{{unknown}}/detokenize",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fields\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "04 Balances",
       "item": [
         {
@@ -1442,42 +1001,6 @@
           }
         },
         {
-          "name": "Link balance to identity",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('Balance identity updated successfully'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/balances/{{bal_alice}}/identity",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
           "name": "List balances",
           "event": [
             {
@@ -1594,50 +1117,6 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/balances/indicator/@no_such_{{run}}/currency/USD"
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND link balance to unknown identity",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/balances/{{bal_bob}}/identity",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 BAL_NOT_FOUND link unknown balance to identity",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/balances/bln_{{unknown}}/identity",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"identity_id\": \"{{identity_id}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
           }
         },
         {
@@ -3573,42 +3052,6 @@
           }
         },
         {
-          "name": "Merge metadata on identity",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('merged', () => pm.expect(pm.response.json().meta_data).to.include({ segment: 'retail', customer_tier: 'gold' }));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/{{identity_id}}/metadata",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"meta_data\": {\n    \"segment\": \"retail\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
           "name": "NEG 404 META_ENTITY_NOT_FOUND metadata on unknown balance",
           "request": {
             "method": "POST",
@@ -4923,31 +4366,6 @@
             "method": "DELETE",
             "header": [],
             "url": "{{base_url}}/reconciliation/matching-rules/{{rule_id}}"
-          }
-        },
-        {
-          "name": "NEG 409 GEN_CONFLICT delete identity in use is refused",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": []
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/identities/{{identity_id}}"
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND delete unknown identity",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/identities/idt_{{unknown}}"
           }
         },
         {

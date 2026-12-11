@@ -27,12 +27,13 @@ Each removal ticket adds one row here.
 
 | Feature | Blnk routes or settings | What to use instead |
 |---|---|---|
-| Typesense search (D-104.1) | `POST /search/:collection`, `POST /multi-search`, `POST`/`GET /search/reindex`, `BLNK_TYPESENSE_*` settings, the `typesense` service | `GET /<resource>?<field>_<op>=…` and `POST /<resource>/filter` on ledgers, balances, transactions and identities. Index the event stream in your own search engine if you need full text |
+| Typesense search (D-104.1) | `POST /search/:collection`, `POST /multi-search`, `POST`/`GET /search/reindex`, `BLNK_TYPESENSE_*` settings, the `typesense` service | `GET /<resource>?<field>_<op>=…` and `POST /<resource>/filter` on ledgers, balances and transactions. Index the event stream in your own search engine if you need full text |
 | Accounts (D-104.2) | `POST /accounts`, `GET /accounts`, `GET /accounts/:id`, `POST /accounts/filter`, `GET /mocked-account`, `account_number_generation` | Keep bank-account details in the balance's `meta_data` (for example `bank_name`, `account_number`) and filter on them |
 | Backup API (D-102.1) | `GET /backup`, `GET /backup-s3`; `BLNK_BACKUP_DIR`, S3 / AWS settings | Back up with your database platform: managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator |
 | Fund lineage (D-102.2) | `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage`; `track_fund_lineage` and `allocation_strategy` on `POST /balances`; `meta_data.BLNK_LINEAGE_PROVIDER` | Track funding sources in your product, for example one balance per provider or your own `meta_data` keys. Sending either balance field now fails with 400 `BAL_VALIDATION_ERROR` |
 | Webhooks (D-103.1) | Tenant webhook URL and secret; `X-Blnk-Signature` deliveries | Poll the resource, for example `GET /transactions/reference/<reference>_q` for a queued transaction. The `ledger_events` pull feed (jledger ticket 10) will replace push delivery. `webhook_url`, `webhook_secret` and `webhook_headers` sent to `/admin/tenants` are ignored (unknown JSON body fields are ignored, as in Blnk) and no longer returned |
 | Hooks (D-103.2) | `POST/GET/PUT/DELETE /hooks`, the `hooks` API-key scope | None. Run checks before you call Jblink. `/hooks` answers 404 `GEN_NOT_FOUND`, and an API key scope naming `hooks` is refused |
+| Identities, tokenization and KMS (D-105.1) | `POST/GET /identities`, `GET/PUT/DELETE /identities/:id`, `POST /identities/filter`, `GET /identities/:id/tokenized-fields`, `POST /identities/:id/tokenize[/:field]`, `GET /identities/:id/detokenize/:field`, `POST /identities/:id/detokenize`, `PUT /balances/:id/identity`; `identity_id` on balances; the `identities` scope; `BLNK_TOKENIZATION_SECRET` | Keep people and their personal data in your product and map them to Jblink balance IDs there. **Do not put PII in `meta_data`** (Q8): names, phone numbers, emails, national IDs and addresses stay in your product; `meta_data` holds only references such as your own customer ID. The routes answer 404 `GEN_NOT_FOUND`; `identity_id` on `POST /balances` fails with 400 `BAL_VALIDATION_ERROR` and is no longer returned; `idt_` IDs on `POST /{id}/metadata` get 400 `META_UNSUPPORTED_ENTITY` |
 
 ## Kept drift
 
@@ -45,8 +46,8 @@ Jblink keeps these differences from Blnk (jledger spec Q2). Update a client that
 | D-18 | Legacy `errors` key | One flat string; bulk items read `transactions[i]: msg` | A map of field to message, also copied into `error_detail.details`; bulk keys look like `transactions[i].<field>` |
 | D-19 | `error_detail.details` | Left out when empty | Always present, `null` when empty |
 | D-20 | Amount and distribution validation codes | `TXN_VALIDATION_ERROR` | `TXN_INVALID_AMOUNT` for a bad amount, `TXN_INVALID_DISTRIBUTION` for a bad split distribution |
-| D-21 | `bulk_…` IDs on `POST /{id}/metadata` | Treated as transactions | 400 `META_UNSUPPORTED_ENTITY`; only `txn`, `ldg`, `bln` and `idt` IDs are accepted |
-| D-22 | Detokenize scope | `GET …/detokenize/{field}` needs `identities:read` | Both detokenize routes need `identities:write`. This drift goes away when identities and tokenization are removed |
+| D-21 | `bulk_…` IDs on `POST /{id}/metadata` | Treated as transactions | 400 `META_UNSUPPORTED_ENTITY`; only `txn`, `ldg` and `bln` IDs are accepted (`idt` went with identities, D-105.1) |
+| D-22 | Detokenize scope | `GET …/detokenize/{field}` needs `identities:read` | Gone: identities and tokenization were removed (D-105.1), so there is no detokenize route |
 
 ## Other behaviour changes
 

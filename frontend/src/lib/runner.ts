@@ -191,8 +191,6 @@ export async function runFolders(
 export const SEED_STEPS: { name: string; why: string }[] = [
   { name: 'Find default tenant', why: 'Find your tenant so every call is scoped to it.' },
   { name: 'Create ledger', why: 'A ledger is a book that groups balances.' },
-  { name: 'Create identity', why: 'Jane Doe — a customer we can attach balances to.' },
-  { name: 'Create identity (organization)', why: 'Acme Corp — a business customer.' },
   { name: 'Create balance: Alice USD', why: "Alice's USD wallet." },
   { name: 'Create balance: Bob USD', why: "Bob's USD wallet." },
   { name: 'Create balance: @cash_{{run}} (general ledger)', why: 'A named (indicator) balance in the general ledger.' },

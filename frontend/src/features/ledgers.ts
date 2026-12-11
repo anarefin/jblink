@@ -105,7 +105,7 @@ Start here: create a ledger, then go to **Balances** and create a balance inside
       method: 'POST',
       path: '/ledgers/filter',
       summary: 'Searches ledgers with a list of filters, sorting and an optional total count.',
-      details: 'This body shape is shared by every `/filter` endpoint (balances, transactions, identities).',
+      details: 'This body shape is shared by every `/filter` endpoint (balances, transactions).',
       successStatus: 200,
       tips: ['An unknown field or operator is rejected with 400 GEN_VALIDATION_ERROR — try it with "Send anyway".'],
       fields: [

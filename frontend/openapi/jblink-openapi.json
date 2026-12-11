@@ -265,197 +265,12 @@
     }
    }
   },
-  "/identities/{id}": {
-   "get": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "get_1",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/IdentityResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "put": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "update_1",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/IdentityRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "delete": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "delete",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/balances/{id}/identity": {
-   "put": {
-    "tags": [
-     "balance-controller"
-    ],
-    "operationId": "updateIdentity",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/UpdateBalanceIdentityRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/balance-monitors/{id}": {
    "get": {
     "tags": [
      "balance-monitor-controller"
     ],
-    "operationId": "get_3",
+    "operationId": "get_1",
     "parameters": [
      {
       "name": "id",
@@ -493,7 +308,7 @@
     "tags": [
      "balance-monitor-controller"
     ],
-    "operationId": "update_3",
+    "operationId": "update_1",
     "parameters": [
      {
       "name": "id",
@@ -542,7 +357,7 @@
     "tags": [
      "balance-monitor-controller"
     ],
-    "operationId": "delete_2",
+    "operationId": "delete",
     "parameters": [
      {
       "name": "id",
@@ -583,7 +398,7 @@
     "tags": [
      "metadata-controller"
     ],
-    "operationId": "update_4",
+    "operationId": "update_2",
     "parameters": [
      {
       "name": "entityId",
@@ -679,6 +494,16 @@
      "required": true
     },
     "responses": {
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
      "200": {
       "description": "dry_run preview, or an idempotent replay (Idempotent-Replayed: true)",
       "content": {
@@ -696,8 +521,38 @@
        }
       }
      },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/{id}/reverse": {
+   "post": {
+    "tags": [
+     "reversal-controller"
+    ],
+    "operationId": "reverseTransaction",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
      "201": {
-      "description": "Recorded",
+      "description": "The reversal",
       "content": {
        "application/json": {
         "schema": {
@@ -910,16 +765,6 @@
      "required": true
     },
     "responses": {
-     "200": {
-      "description": "dry_run preview",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BulkPreviewResponse"
-        }
-       }
-      }
-     },
      "201": {
       "description": "Batch recorded",
       "content": {
@@ -936,6 +781,16 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/BulkAcceptedResponse"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkPreviewResponse"
         }
        }
       }
@@ -979,22 +834,22 @@
      }
     },
     "responses": {
-     "200": {
-      "description": "dry_run preview",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TransactionPreviewResponse"
-        }
-       }
-      }
-     },
      "201": {
       "description": "The refund",
       "content": {
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "dry_run preview",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionPreviewResponse"
         }
        }
       }
@@ -1099,7 +954,7 @@
     "tags": [
      "reconciliation-controller"
     ],
-    "operationId": "start_1",
+    "operationId": "start",
     "requestBody": {
      "content": {
       "application/json": {
@@ -1333,301 +1188,13 @@
     }
    }
   },
-  "/identities": {
-   "get": {
-    "tags": [
-     "identity-controller"
-    ],
-    "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
-    "operationId": "list_2",
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/IdentityResponse"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "create_1",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/IdentityRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
-      "description": "Created",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/IdentityResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/identities/{id}/tokenize": {
-   "post": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "tokenize",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "mode",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/IdentityFieldsRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/identities/{id}/tokenize/{field}": {
-   "post": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "tokenizeField",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "field",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "mode",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/identities/{id}/detokenize": {
-   "post": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "detokenize",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/IdentityFieldsRequest"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "object",
-          "additionalProperties": {
-           "type": "string"
-          }
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/identities/filter": {
-   "post": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "filter_2",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FilterRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/balances": {
    "get": {
     "tags": [
      "balance-controller"
     ],
     "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
-    "operationId": "list_4",
+    "operationId": "list_2",
     "parameters": [],
     "responses": {
      "200": {
@@ -1659,7 +1226,7 @@
     "tags": [
      "balance-controller"
     ],
-    "operationId": "create_3",
+    "operationId": "create_1",
     "requestBody": {
      "content": {
       "application/json": {
@@ -1699,7 +1266,7 @@
     "tags": [
      "balance-controller"
     ],
-    "operationId": "filter_3",
+    "operationId": "filter_2",
     "requestBody": {
      "content": {
       "application/json": {
@@ -1782,7 +1349,7 @@
     "tags": [
      "balance-monitor-controller"
     ],
-    "operationId": "list_5",
+    "operationId": "list_3",
     "responses": {
      "200": {
       "description": "OK",
@@ -1813,7 +1380,7 @@
     "tags": [
      "balance-monitor-controller"
     ],
-    "operationId": "create_4",
+    "operationId": "create_2",
     "requestBody": {
      "content": {
       "application/json": {
@@ -1853,7 +1420,7 @@
     "tags": [
      "api-key-controller"
     ],
-    "operationId": "list_6",
+    "operationId": "list_4",
     "parameters": [
      {
       "name": "owner",
@@ -1894,7 +1461,7 @@
     "tags": [
      "api-key-controller"
     ],
-    "operationId": "create_5",
+    "operationId": "create_3",
     "requestBody": {
      "content": {
       "application/json": {
@@ -1935,7 +1502,7 @@
      "admin-tenant-controller",
      "extension"
     ],
-    "operationId": "list_7",
+    "operationId": "list_5",
     "parameters": [
      {
       "name": "limit",
@@ -2000,7 +1567,7 @@
      "admin-tenant-controller",
      "extension"
     ],
-    "operationId": "create_6",
+    "operationId": "create_4",
     "requestBody": {
      "content": {
       "application/json": {
@@ -2098,7 +1665,7 @@
      "admin-tenant-controller",
      "extension"
     ],
-    "operationId": "get_4",
+    "operationId": "get_2",
     "parameters": [
      {
       "name": "id",
@@ -2145,7 +1712,7 @@
      "admin-tenant-controller",
      "extension"
     ],
-    "operationId": "update_5",
+    "operationId": "update_3",
     "parameters": [
      {
       "name": "id",
@@ -2203,7 +1770,7 @@
     "tags": [
      "transaction-query-controller"
     ],
-    "operationId": "get_5",
+    "operationId": "get_3",
     "parameters": [
      {
       "name": "id",
@@ -2221,6 +1788,65 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/TransactionResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/transactions/{id}/metadata/history": {
+   "get": {
+    "tags": [
+     "metadata-history-controller"
+    ],
+    "operationId": "transactionMetadataHistory",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MetadataChangeResponse"
+         }
         }
        }
       }
@@ -2283,7 +1909,7 @@
     "tags": [
      "reconciliation-controller"
     ],
-    "operationId": "get_6",
+    "operationId": "get_4",
     "parameters": [
      {
       "name": "id",
@@ -2318,17 +1944,33 @@
     }
    }
   },
-  "/identities/{id}/tokenized-fields": {
+  "/ledgers/{id}/metadata/history": {
    "get": {
     "tags": [
-     "identity-controller"
+     "metadata-history-controller"
     ],
-    "operationId": "tokenizedFields",
+    "operationId": "ledgerMetadataHistory",
     "parameters": [
      {
       "name": "id",
       "in": "path",
       "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
       "schema": {
        "type": "string"
       }
@@ -2340,63 +1982,9 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/identities/{id}/detokenize/{field}": {
-   "get": {
-    "tags": [
-     "identity-controller"
-    ],
-    "operationId": "detokenizeField",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "field",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MetadataChangeResponse"
          }
         }
        }
@@ -2451,7 +2039,7 @@
     "tags": [
      "balance-controller"
     ],
-    "operationId": "get_7",
+    "operationId": "get_5",
     "parameters": [
      {
       "name": "id",
@@ -2499,6 +2087,65 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/balances/{id}/metadata/history": {
+   "get": {
+    "tags": [
+     "metadata-history-controller"
+    ],
+    "operationId": "balanceMetadataHistory",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MetadataChangeResponse"
+         }
         }
        }
       }
@@ -2770,223 +2417,6 @@
     "responses": {
      "204": {
       "description": "Revoked"
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/transactions/{id}/reverse": {
-   "post": {
-    "tags": [
-     "reversal-controller"
-    ],
-    "operationId": "reverseTransaction",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "201": {
-      "description": "The reversal",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TransactionResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/transactions/{id}/metadata/history": {
-   "get": {
-    "tags": [
-     "metadata-history-controller"
-    ],
-    "operationId": "transactionMetadataHistory",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "offset",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/MetadataChangeResponse"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/ledgers/{id}/metadata/history": {
-   "get": {
-    "tags": [
-     "metadata-history-controller"
-    ],
-    "operationId": "ledgerMetadataHistory",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "offset",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/MetadataChangeResponse"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/balances/{id}/metadata/history": {
-   "get": {
-    "tags": [
-     "metadata-history-controller"
-    ],
-    "operationId": "balanceMetadataHistory",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "offset",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/MetadataChangeResponse"
-         }
-        }
-       }
-      }
      },
      "default": {
       "description": "Error (06 §1)",
@@ -3546,69 +2976,6 @@
      "name"
     ]
    },
-   "IdentityRequest": {
-    "properties": {
-     "identity_type": {
-      "type": "string"
-     },
-     "first_name": {
-      "type": "string"
-     },
-     "last_name": {
-      "type": "string"
-     },
-     "other_names": {
-      "type": "string"
-     },
-     "gender": {
-      "type": "string"
-     },
-     "email_address": {
-      "type": "string"
-     },
-     "phone_number": {
-      "type": "string"
-     },
-     "nationality": {
-      "type": "string"
-     },
-     "organization_name": {
-      "type": "string"
-     },
-     "category": {
-      "type": "string"
-     },
-     "street": {
-      "type": "string"
-     },
-     "country": {
-      "type": "string"
-     },
-     "state": {
-      "type": "string"
-     },
-     "post_code": {
-      "type": "string"
-     },
-     "city": {
-      "type": "string"
-     },
-     "dob": {
-      "type": "string"
-     },
-     "meta_data": {
-      "type": "object",
-      "additionalProperties": {}
-     }
-    }
-   },
-   "UpdateBalanceIdentityRequest": {
-    "properties": {
-     "identity_id": {
-      "type": "string"
-     }
-    }
-   },
    "UpdateMetadataRequest": {
     "properties": {
      "meta_data": {
@@ -4105,100 +3472,6 @@
      "name"
     ]
    },
-   "IdentityResponse": {
-    "properties": {
-     "identity_id": {
-      "type": "string"
-     },
-     "identity_type": {
-      "type": "string"
-     },
-     "organization_name": {
-      "type": "string"
-     },
-     "category": {
-      "type": "string"
-     },
-     "first_name": {
-      "type": "string"
-     },
-     "last_name": {
-      "type": "string"
-     },
-     "other_names": {
-      "type": "string"
-     },
-     "gender": {
-      "type": "string"
-     },
-     "email_address": {
-      "type": "string"
-     },
-     "phone_number": {
-      "type": "string"
-     },
-     "nationality": {
-      "type": "string"
-     },
-     "street": {
-      "type": "string"
-     },
-     "country": {
-      "type": "string"
-     },
-     "state": {
-      "type": "string"
-     },
-     "post_code": {
-      "type": "string"
-     },
-     "city": {
-      "type": "string"
-     },
-     "dob": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "meta_data": {
-      "type": "object",
-      "additionalProperties": {}
-     }
-    },
-    "required": [
-     "category",
-     "city",
-     "country",
-     "created_at",
-     "email_address",
-     "first_name",
-     "gender",
-     "identity_id",
-     "identity_type",
-     "last_name",
-     "meta_data",
-     "nationality",
-     "organization_name",
-     "other_names",
-     "phone_number",
-     "post_code",
-     "state",
-     "street"
-    ]
-   },
-   "IdentityFieldsRequest": {
-    "properties": {
-     "fields": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     }
-    }
-   },
    "CreateBalanceRequest": {
     "properties": {
      "ledger_id": {
@@ -4208,9 +3481,6 @@
      "currency": {
       "type": "string",
       "minLength": 1
-     },
-     "identity_id": {
-      "type": "string"
      },
      "precision": {
       "type": "number"
@@ -4261,9 +3531,6 @@
      "ledger_id": {
       "type": "string"
      },
-     "identity_id": {
-      "type": "string"
-     },
      "balance_id": {
       "type": "string"
      },
@@ -4300,7 +3567,6 @@
      "credit_balance",
      "currency",
      "debit_balance",
-     "identity_id",
      "inflight_balance",
      "inflight_credit_balance",
      "inflight_debit_balance",
@@ -4554,6 +3820,42 @@
      "tenant_id"
     ]
    },
+   "MetadataChangeResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "entity_type": {
+      "type": "string"
+     },
+     "entity_id": {
+      "type": "string"
+     },
+     "changed_by": {
+      "type": "string"
+     },
+     "changed_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "old_value": {
+      "type": "object"
+     },
+     "new_value": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "changed_at",
+     "changed_by",
+     "entity_id",
+     "entity_type",
+     "id",
+     "new_value",
+     "old_value"
+    ]
+   },
    "ReconciliationResponse": {
     "properties": {
      "reconciliation_id": {
@@ -4748,42 +4050,6 @@
     },
     "required": [
      "error_detail"
-    ]
-   },
-   "MetadataChangeResponse": {
-    "properties": {
-     "id": {
-      "type": "integer",
-      "format": "int64"
-     },
-     "entity_type": {
-      "type": "string"
-     },
-     "entity_id": {
-      "type": "string"
-     },
-     "changed_by": {
-      "type": "string"
-     },
-     "changed_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "old_value": {
-      "type": "object"
-     },
-     "new_value": {
-      "type": "object"
-     }
-    },
-    "required": [
-     "changed_at",
-     "changed_by",
-     "entity_id",
-     "entity_type",
-     "id",
-     "new_value",
-     "old_value"
     ]
    }
   },

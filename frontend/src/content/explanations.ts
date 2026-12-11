@@ -5,7 +5,7 @@
  * backend answers the way it does. Scenarios without an entry fall back to the error-code hint.
  *
  * Note: names are not unique across folders ("NEG 400 GEN_VALIDATION_ERROR filter on unknown
- * field" is used by ledgers, identities, balances and transactions), so that entry is
+ * field" is used by ledgers, balances and transactions), so that entry is
  * written to fit all of them.
  */
 export const SCENARIO_WHY: Record<string, string> = {
@@ -16,7 +16,7 @@ export const SCENARIO_WHY: Record<string, string> = {
   Readiness:
     'The Spring readiness probe tells a load balancer whether this instance is ready to take traffic. It is public and should say UP once start-up has finished.',
   'OpenAPI document':
-    'GET /v3/api-docs is the machine-readable OpenAPI 3.1 description of every route. The test checks that the core paths (/ledgers, /balances, /transactions, /identities) are documented.',
+    'GET /v3/api-docs is the machine-readable OpenAPI 3.1 description of every route. The test checks that the core paths (/ledgers, /balances, /transactions) are documented.',
   'Metrics (bearer token)':
     '/metrics serves Prometheus counters and is protected by its own bearer token, not by tenant keys. With the "Metrics bearer token" credential it answers 200 with plain-text metrics.',
   'NEG 401 AUTH_MISSING_API_KEY no credential':
@@ -37,6 +37,12 @@ export const SCENARIO_WHY: Record<string, string> = {
     'The mock account-number generator went with accounts (D-104.2), so /mocked-account answers 404 GEN_NOT_FOUND.',
   'NEG 404 GEN_NOT_FOUND removed search route':
     'Typesense search was removed (D-104.1), so /search/... answers 404 GEN_NOT_FOUND. Use POST /transactions/filter (and the other /filter endpoints) instead.',
+  'NEG 404 GEN_NOT_FOUND removed identities route':
+    'Identities were removed (D-105.1): Jblink stores no personal data, your product does. /identities is now an unknown route and answers 404 GEN_NOT_FOUND.',
+  'NEG 404 GEN_NOT_FOUND removed detokenize route':
+    'PII tokenization went with identities (D-105.1), so the tokenize and detokenize routes answer 404 GEN_NOT_FOUND.',
+  'NEG 404 GEN_NOT_FOUND removed balance identity route':
+    'Balances no longer link to an identity (D-105.1), so PUT /balances/{id}/identity answers 404 GEN_NOT_FOUND.',
   'NEG 400 GEN_VALIDATION_ERROR non-numeric limit':
     'limit must be a whole number between 1 and 100. "abc" cannot be parsed, so the list is refused with 400 GEN_VALIDATION_ERROR "Invalid limit value".',
 
@@ -65,41 +71,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 400 GEN_VALIDATION_ERROR filter with unknown operator':
     'Operators must be one of eq, ne, gt, gte, lt, lte, in, between, like, ilike, isnull or isnotnull. "bogus" is not, so the request is refused with 400 GEN_VALIDATION_ERROR.',
 
-  // ── 03 Identities ────────────────────────────────────────────────────────────────────────
-  'Create identity':
-    'Creates an individual (Jane Doe) with contact details and meta_data. The 201 has an idt_ id, and dob comes back as an RFC 3339 timestamp.',
-  'Create identity (organization)':
-    'Identities can also be organisations: identity_type "organization" with organization_name and category.',
-  'Get identity': 'Reads Jane back by id to prove the fields were stored.',
-  'Update identity':
-    'PUT changes just the phone number. Fields you leave out keep their values, and the response is a short message.',
-  'List identities': 'Lists identities with a limit and returns an array of identity objects.',
-  'Filter identities':
-    'Filters identities on first_name = Jane with limit 5. The test checks that every row matches and that the limit is honoured.',
-  'Tokenized fields':
-    'Shows which personal fields of this identity are currently stored as tokens. On a fresh identity the tokenized_fields array is empty.',
-  'Tokenize one field':
-    'Tries to replace email_address with a format-preserving token. On the default local stack no tokenization key is configured, so 403 IDT_TOKENIZATION_DISABLED is an accepted answer here.',
-  'Tokenize fields':
-    'Same as above for a list of fields (first_name) in standard mode. It answers 200 if tokenization is configured, else 403 IDT_TOKENIZATION_DISABLED.',
-  'Detokenize one field':
-    'Asks for the plain text of email_address. If the earlier tokenize calls were refused, the field was never tokenized and the answer is 400 IDT_FIELD_NOT_TOKENIZED. Otherwise the original email comes back.',
-  'Detokenize all':
-    'With an empty fields list, every tokenized field is detokenized. It returns a fields object, which is empty when nothing was tokenized.',
-  'NEG 404 IDT_NOT_FOUND get unknown identity': 'The idt_ id was never created, so the read answers 404 IDT_NOT_FOUND.',
-  'NEG 404 IDT_NOT_FOUND update unknown identity':
-    'Updating needs an existing identity. A random idt_ id gets 404 IDT_NOT_FOUND, and nothing is created.',
-  'NEG 404 IDT_NOT_FOUND tokenized fields of unknown identity':
-    'Tokenization endpoints first look the identity up. An unknown id is 404 IDT_NOT_FOUND.',
-  'NEG 400 IDT_FIELD_NOT_TOKENIZABLE tokenize unknown field':
-    'Only known personal fields can be tokenized. "no_such_field" is checked before the tokenization key, so you get 400 IDT_FIELD_NOT_TOKENIZABLE even when tokenization is disabled.',
-  'NEG 400 GEN_VALIDATION_ERROR tokenize with no fields':
-    'Tokenizing "no fields" makes no sense, so an empty fields list is refused with 400 GEN_VALIDATION_ERROR "at least one field must be specified".',
-  'NEG 404 IDT_NOT_FOUND detokenize field of unknown identity':
-    'The identity does not exist, so there is nothing to detokenize: 404 IDT_NOT_FOUND.',
-  'NEG 404 IDT_NOT_FOUND detokenize unknown identity':
-    'Same rule for the bulk detokenize route. An unknown idt_ id answers 404 IDT_NOT_FOUND.',
-
   // ── 04 Balances ──────────────────────────────────────────────────────────────────────────
   'Create balance: Alice USD':
     'Creates an empty USD balance with precision 100 (cents) in the seed ledger. It starts at zero: money only arrives through transactions.',
@@ -110,8 +81,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'include=ledger embeds the parent ledger in the response, and with_queued=true adds the totals of queued (not yet applied) transactions.',
   'Get balance by indicator':
     'Looks a balance up by indicator and currency instead of id. It returns the same @cash balance created above.',
-  'Link balance to identity':
-    'Attaches Alice\'s balance to the Jane identity. The balance itself does not change, only its identity_id.',
   'List balances':
     'Lists balances with a query-string filter (ledger_id_eq=…). Every returned row belongs to the seed ledger.',
   'Filter balances':
@@ -123,10 +92,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 404 BAL_NOT_FOUND get unknown balance': 'A random bln_ id was never created, so the lookup answers 404 BAL_NOT_FOUND.',
   'NEG 404 BAL_NOT_FOUND unknown indicator':
     'No balance named @no_such_… exists in USD. A plain GET never creates indicators (only transactions do), so the answer is 404 BAL_NOT_FOUND.',
-  'NEG 404 IDT_NOT_FOUND link balance to unknown identity':
-    'The balance exists, but the identity does not. The link is refused with 404 IDT_NOT_FOUND.',
-  'NEG 404 BAL_NOT_FOUND link unknown balance to identity':
-    'This time the identity is real but the balance is not, so the answer is 404 BAL_NOT_FOUND.',
   'NEG 400 GEN_VALIDATION_ERROR filter limit out of range':
     'A filter page may hold at most 100 rows. limit 1000 is refused with 400 GEN_VALIDATION_ERROR instead of being silently capped.',
 
@@ -252,11 +217,10 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Merge metadata on transaction':
     'Transactions are immutable, but their meta_data may still be enriched later. Here a "note" key is added.',
   'Merge metadata on ledger': 'The same merge endpoint works for ledgers (ldg_ ids).',
-  'Merge metadata on identity': 'The same merge endpoint works for identities (idt_ ids).',
   'NEG 404 META_ENTITY_NOT_FOUND metadata on unknown balance':
     'The id looks like a balance (bln_) but no such balance exists, so the answer is 404 META_ENTITY_NOT_FOUND.',
   'NEG 400 META_UNSUPPORTED_ENTITY metadata on unsupported id prefix':
-    'The endpoint picks the entity type from the id prefix, and only txn_, ldg_, bln_ and idt_ support metadata. "zzz_" is refused with 400 META_UNSUPPORTED_ENTITY.',
+    'The endpoint picks the entity type from the id prefix, and only txn_, ldg_ and bln_ support metadata. "zzz_" is refused with 400 META_UNSUPPORTED_ENTITY.',
   'NEG 400 GEN_MALFORMED_REQUEST metadata without meta_data':
     'The body must contain a meta_data object to merge. An empty body has nothing to merge, which this endpoint reports as 400 GEN_MALFORMED_REQUEST.',
 
@@ -345,9 +309,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'The monitor is already gone, so a second delete answers 404 BAL_MONITOR_NOT_FOUND. Deletes here are not silently idempotent.',
   'Delete matching rule': 'Deletes the reconciliation matching rule created earlier.',
   'NEG 404 RECON_RULE_NOT_FOUND delete rule again': 'The rule was already deleted, so a second delete is 404 RECON_RULE_NOT_FOUND.',
-  'NEG 409 GEN_CONFLICT delete identity in use is refused':
-    'Jane is still linked to balances. Deleting her would leave them pointing at nothing, so the delete is refused with 409 GEN_CONFLICT.',
-  'NEG 404 IDT_NOT_FOUND delete unknown identity': 'There is no identity with this id to delete: 404 IDT_NOT_FOUND.',
   'Revoke API key':
     'Revokes the read-only key for owner seed-user. The answer is 204 with no body, and the key stops working right away.',
   'Revoke again is idempotent':

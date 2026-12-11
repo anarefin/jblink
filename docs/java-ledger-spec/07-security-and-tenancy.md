@@ -63,16 +63,16 @@ Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
 ## 5. Authorization (scope model)
 Port of `api/middleware/scope.go`.
 - A scope is `resource:action`.
-  - **Resources:** `ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata, *` (`accounts` and `search` removed by jledger ticket 04, `backup` by ticket 02, `hooks` by ticket 03).
+  - **Resources:** `ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, *` (`accounts` and `search` removed by jledger ticket 04, `backup` by ticket 02, `hooks` by ticket 03, `identities` by ticket 05).
   - **Actions:** `read, write, delete, *`.
 - **Mapping a request to a resource:** the first path segment, with these special cases: `refund-transaction` → transactions, `balances-snapshots` → balances, `/{id}/metadata` → metadata. An unknown segment → `AUTH_UNKNOWN_RESOURCE`.
 - **Mapping a request to an action:** GET and HEAD → read; POST, PUT and PATCH → write; DELETE → delete.
   - **Exceptions:** `POST /*/filter` needs only read.
 - **Implementation:** a custom `AuthorizationManager<RequestAuthorizationContext>` that evaluates these rules. Scopes become `GrantedAuthority` values. Do not scatter `@PreAuthorize` annotations; one central table keeps parity with Jblink.
 - **Hooks:** removed by jledger ticket 03 (D-103.2). `hooks` is no longer a resource, so an API key on `/hooks` gets `AUTH_UNKNOWN_RESOURCE`.
+- **Identities:** removed by jledger ticket 05 (D-105.1). `identities` is no longer a resource, so an API key on `/identities/**` gets `AUTH_UNKNOWN_RESOURCE`, and the detokenize write rule is gone.
 - **Deliberate deviations from Jblink (user ruling of 2026-11-28: security over parity).** Jblink checks only the route's own resource; an API key here also needs the scope of every other resource a request touches. These are checked by the controller (`web.controller.ResourceScopes`, `:write` also grants `:read`; the master key and JWT callers pass), refused with 403 `AUTH_INSUFFICIENT_PERMISSIONS` before anything is stored:
-  - `PUT /balances/{id}/identity`: `identities:read` besides `balances:write`.
-  - Both detokenize routes need `identities:write` (§8).
+  - (`PUT /balances/{id}/identity` needed `identities:read`, and both detokenize routes `identities:write`; both went with identities, D-105.1.)
 
 ## 6. Transport and HTTP hardening
 - **TLS:** terminated at the ingress or load balancer in production. Jblink's built-in ACME (CertMagic) is replaced. Spring Boot SSL bundles MAY be used for direct TLS.
@@ -91,7 +91,9 @@ Port of `api/middleware/scope.go`.
 - Wrong token → 401 `AUTH_INVALID_BEARER_TOKEN`.
 - Secure mode with no token configured → 403 `AUTH_METRICS_DISABLED`.
 
-## 8. PII tokenization
+## 8. PII tokenization (removed)
+> **Removed by jledger ticket 05 (D-105.1, Q8).** Jblink stores no identities, so there is nothing to tokenize: the tokenize and detokenize routes answer 404 `GEN_NOT_FOUND`, the `local` and `aws-kms` key providers, `ledger.tokenization.*`, `JBLINK_TOKENIZATION_SECRET`, `AtRestCipher` and `ledger.tenancy.at-rest-encryption-key` are gone, and V105.1 drops `tenants.tokenization_key_ref`. Products own PII; no PII in `meta_data` (Q8): products own personal data; Jblink stores no identities. This section is kept as history.
+
 Port of `internal/tokenization/tokenization.go`.
 - **Algorithm:** AES-256-GCM with a 12-byte random nonce, output as base64(`nonce || ciphertext || tag`). Uses the JCA `Cipher.getInstance("AES/GCM/NoPadding")`.
 - **Format-preserving mode:** `FPT:<visible>:<std-token>`, where `visible` keeps a partial value as Jblink does, for example the last 4 digits of a phone number. Port the exact masking rules from `tokenization.go`.
@@ -112,5 +114,5 @@ Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink sends no webhooks, so it 
 - As built (ticket 35, `integration.net`): `OutboundUrlGuard` checks the URL and resolves the host once; `PinnedHttpClient` connects only to the approved addresses (Host header, SNI and certificate check keep the URL's host), so DNS rebinding cannot move the connection. `AddressPolicy.PUBLIC_ONLY` also refuses 192.0.0.0/24, 198.18.0.0/15 and 240.0.0.0/4; for IPv6 it is deny-by-default (global unicast 2000::/3 only, minus 2001::/23, 2001:db8::/32, 2002::/16 and 3fff::/20) and judges the IPv4 inside ::ffff:0:0/96 and 64:ff9b::/96 by the IPv4 rules. One deadline bounds connect, TLS, response head and body; the head is capped at 5 interim responses and 16 KiB.
 
 ## 11. Secrets and audit
-- Secrets (master KEK, DB, Redis) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.
-- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for auth failures, key create and revoke, detokenize calls, tenant admin actions.
+- Secrets (DB, Redis, master keys) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.
+- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for auth failures, key create and revoke, tenant admin actions (detokenize calls went with identities, D-105.1).
