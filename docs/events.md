@@ -71,8 +71,24 @@ Every event a Blnk webhook used to carry is in the log, under Blnk's name (jledg
 | `transaction.metadata.updated`, `balance.metadata.updated`, `ledger.metadata.updated` | the entity's / the entity | `POST /{id}/metadata` changed it | none: `payload.meta_data` is the merged metadata as stored |
 | `bulk_transaction.applied`, `bulk_transaction.inflight`, `bulk_transaction.failed` | `bulk` / the batch id | A `run_async` bulk batch finishes, or an atomic batch whose queued items have all landed or one of them was rejected. A synchronous batch answers in its response and writes no bulk event (as in Blnk) | the batch outcome and its items counted per status |
 | `balance.monitor` | `balance_monitor` / the monitor | A balance monitor fires, in the evaluation's transaction (after the balance write; evaluation runs through the outbox relay) | the monitor (never its `call_back_url`) and the balance snapshot that fired it |
+| `ledger.self_recon.completed`, `ledger.self_recon.drift` | `self_recon` / the run (`run_id`) | A self-reconciliation run (daily job or `POST /admin/self-recon/run`, jledger 12, D-112.1) found every balance matching its transactions, or found drift | none: the payload carries the counts and, for drift, the drifting balances (below) |
 
 Every payload is taken at commit and never changes afterwards. Amounts are exact: `precise_amount` and the balance fields are integers in minor units, `amount` a decimal. An unset date is left out. Each type is recorded once per change: a replayed write of the same event (same dedup key) is not recorded twice.
+
+Self-reconciliation payloads carry `run_id`, `trigger` (`scheduled` or `manual`), `scheduled_for`
+(scheduled runs only), `started_at`, `finished_at`, `balances_checked` and `drifting_balances`. A
+drift event adds `drifts` (at most 100 balances; `drifts_truncated` says whether more drifted), each
+`{balance_id, fields: {<column>: {stored, recomputed}}}` with amounts in minor units as strings. A
+scheduled fire is recorded at most once per tenant (dedup key on the fire time):
+
+```json
+{"event": "ledger.self_recon.drift", "run_id": "sr_sched_1765391400", "trigger": "scheduled",
+ "scheduled_for": "2026-12-10T18:30:00Z", "started_at": "2026-12-10T18:30:04.210Z",
+ "finished_at": "2026-12-10T18:30:04.260Z", "balances_checked": 42, "drifting_balances": 1,
+ "drifts": [{"balance_id": "bln_…", "fields": {"credit_balance": {"stored": "11700",
+ "recomputed": "11000"}, "balance": {"stored": "3200", "recomputed": "2500"}}}],
+ "drifts_truncated": false}
+```
 
 The outbox is not an event feed: it carries only internal work (`ENQUEUE`, `MONITOR_EVAL`, `INFLIGHT_TIMER`), and a unit test (`OutboxEventTypeTest`) refuses a push type such as `WEBHOOK`.
 

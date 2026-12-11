@@ -198,6 +198,9 @@ a bare number is seconds); a malformed value fails start-up naming the variable:
 | `JBLINK_OUTBOX_BATCH_SIZE` | `ledger.outbox.batch-size` | 100 |
 | `JBLINK_RECONCILIATION_WORKERS` | `ledger.reconciliation.workers` | 4 |
 | `JBLINK_TRANSACTION_HASHCHAIN_VERIFY_INTERVAL` | `ledger.transaction.hashchain.verify-interval` (0 = every tick) | 1h |
+| `JBLINK_SELF_RECON_CRON` | `ledger.self-recon.cron`: daily self-reconciliation, six-field Spring cron read in each tenant's timezone. Demos: `"0 * * * * *"` (every minute) | `0 30 0 * * *` |
+| `JBLINK_SELF_RECON_ENABLED` | `ledger.self-recon.enabled` (worker instances only; `POST /admin/self-recon/run` works either way) | true |
+| `JBLINK_SELF_RECON_TICK` | `ledger.self-recon.tick`: how often a worker checks whether the cron fired | 15s |
 
 Dropped (D-109.2): `JBLINK_SLACK_WEBHOOK_URL`, `JBLINK_CLOUD_DSN`, `JBLINK_SERVER_SSL`,
 `JBLINK_SERVER_SSL_DOMAIN`, `JBLINK_SERVER_SSL_EMAIL`, `JBLINK_CERT_STORAGE_PATH`,
@@ -231,8 +234,17 @@ uses those two to set the passwords of the roles it creates.
   [--tenant=<id>]` replays each chain from genesis and exits 0, or 2 naming the tenant,
   `chain_seq` and `transaction_id` of the first divergence; `GET /admin/verify-chain` returns the
   same report to the platform admin.
+- **Daily self-reconciliation** (D-112.1): worker instances recompute every balance (a hot balance
+  is its row plus its shards) from its transactions at `ledger.self-recon.cron` (default
+  `0 30 0 * * *`, 00:30) in each tenant's own timezone, once per tenant across workers. A clean run
+  writes `ledger.self_recon.completed` to `GET /events`; drift writes `ledger.self_recon.drift`
+  with the balance ids and amounts and raises counter `ledger.self_recon.drift`. For a demo run it
+  every minute: `JBLINK_SELF_RECON_CRON="0 * * * * *"`. `POST /admin/self-recon/run` runs it now:
+  the master key for its own tenant, the platform key with `?tenant=<id>` (D-112.2; API keys 403).
+  Postman folder 25.
 - `ledger.security.secure=false` (`JBLINK_SERVER_SECURE`) opens the tenant API only under profile
-  `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
+  `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform
+  admin, except `POST /admin/self-recon/run`, which the tenant admin may call too.
 - Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
   never with keys or secrets.
 - **Bearer JWT** (07 §4.2): set `spring.security.oauth2.resourceserver.jwt.issuer-uri` (and

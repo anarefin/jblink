@@ -18,6 +18,12 @@ public final class LedgerEventNames {
   public static final String METADATA_UPDATED_SUFFIX = ".metadata.updated";
   public static final String BALANCE_MONITOR = "balance.monitor";
 
+  /** Jledger 12 (D-112.1): a self-reconciliation run found balances that drifted. */
+  public static final String SELF_RECON_DRIFT = "ledger.self_recon.drift";
+
+  /** Jledger 12 (D-112.1): a self-reconciliation run found every balance matching. */
+  public static final String SELF_RECON_COMPLETED = "ledger.self_recon.completed";
+
   private LedgerEventNames() {}
 
   /** {@code transaction.<status>}, or {@code transaction.unknown} without a status. */

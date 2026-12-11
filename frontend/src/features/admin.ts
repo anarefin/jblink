@@ -2,8 +2,9 @@ import type { FeatureSpec } from './types';
 
 /**
  * Source of truth: ledger-web/.../controller/AdminTenantController.java, AdminChainController.java,
- * dto/request/CreateTenantRequest.java and UpdateTenantRequest.java.
- * Every route here is platform-admin only (SecurityConfiguration: /admin/**).
+ * AdminSelfReconController.java, dto/request/CreateTenantRequest.java and UpdateTenantRequest.java.
+ * Every route here is platform-admin only (SecurityConfiguration: /admin/**), except
+ * POST /admin/self-recon/run, which a tenant master key may call for its own tenant (D-112.2).
  */
 const DEFAULT_TENANT_WARNING =
   'Never do this to the tenant named "default". The console runs on its master key, so suspending or rotating it breaks every page until the database is reset.';
@@ -16,7 +17,7 @@ export const admin: FeatureSpec = {
   title: 'Platform admin',
   group: 'Platform',
   icon: 'ShieldCheck',
-  tagline: 'Tenants and hash-chain verification.',
+  tagline: 'Tenants, hash-chain verification and self-reconciliation.',
   intro: `These are the operator's tools. They are not used by a tenant's app; they are used by whoever runs the Jblink installation. Each **tenant** is a fully isolated set of books with its own ledgers, balances, keys and hash chain. Here you create tenants, suspend them, rotate their master keys, and prove their transaction history has not been tampered with. (The old backup routes are removed; back up with your PostgreSQL tooling instead.)
 
 Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by \`LEDGER_SECURITY_PLATFORM_ADMIN_KEY\` on the server, and the console sends it when the credential is "Platform key". A tenant master key or API key is refused with **403 \`AUTH_INSUFFICIENT_PERMISSIONS\`**, and a wrong platform key with **401 \`AUTH_INVALID_API_KEY\`**.
@@ -25,9 +26,10 @@ Every tenant also has a **timezone** (default **Asia/Dhaka**). Jblink's daily jo
 
 **Careful:** the console itself runs as the tenant named **"default"**. Create a fresh tenant here and practise suspend and rotate on that one. Never use them on "default".`,
   diagram: `X-Platform-Key ──► /admin/tenants             create · list · get · suspend · rotate key
-                └─► /admin/verify-chain        re-hash every tenant's transaction chain`,
-  concepts: ['platform-key', 'tenant', 'master-key', 'hash-chain', 'error-envelope'],
-  folders: ['18'],
+                ├─► /admin/verify-chain        re-hash every tenant's transaction chain
+                └─► /admin/self-recon/run      recompute every balance from its transactions`,
+  concepts: ['platform-key', 'tenant', 'master-key', 'hash-chain', 'self-recon', 'error-envelope'],
+  folders: ['18', '25'],
   related: ['system', 'api-keys'],
   requires: {
     kind: 'platform',
@@ -143,6 +145,25 @@ Every tenant also has a **timezone** (default **Asia/Dhaka**). Jblink's daily jo
       successStatus: 200,
       fields: [
         { name: 'tenant', label: 'Tenant', in: 'query', kind: 'ref', ref: 'tenant', help: 'Check only this tenant. Leave it empty to check every tenant, which is slower on big databases.', example: '{{tenant_id}}' },
+      ],
+    },
+    {
+      id: 'self-recon-run',
+      title: 'Run the self-reconciliation now',
+      method: 'POST',
+      path: '/admin/self-recon/run',
+      summary: 'Recomputes every balance of one tenant from its transactions and reports any balance whose stored amounts no longer match ("drift").',
+      details:
+        'Jblink runs this check by itself every day, by default at 00:30 in each tenant\'s own timezone (`ledger.self-recon.cron`, env `JBLINK_SELF_RECON_CRON`; set it to `0 * * * * *` to run every minute in a demo). This button runs it now. For each balance it adds up the APPLIED transactions (credit and debit) and the open holds (inflight), and compares the result with the stored `balance`, `credit_balance`, `debit_balance` and inflight amounts. A hot balance counts as its row plus its shards. The answer is `{run_id, tenant_id, trigger, clean, balances_checked, drifting_balances, drifts: [{balance_id, fields: {<column>: {stored, recomputed}}}]}`; amounts are minor units as strings. The same result is written to the event feed as `ledger.self_recon.completed` (clean) or `ledger.self_recon.drift`, and drift raises the metric `ledger.self_recon.drift`.',
+      credential: 'platform',
+      successStatus: 200,
+      tips: [
+        'With the platform key, `tenant` is required (400 GEN_VALIDATION_ERROR without it; 404 TENANT_NOT_FOUND for an unknown one).',
+        'This is the one /admin route a tenant master key may call too: switch the credential to "Master key" and leave `tenant` empty to check your own tenant. API keys get 403 whatever their scopes.',
+        'clean: false means a stored balance disagrees with its own transactions. That should never happen; treat it as an incident.',
+      ],
+      fields: [
+        { name: 'tenant', label: 'Tenant', in: 'query', kind: 'ref', ref: 'tenant', help: 'The tenant to check. Required with the platform key; with a master key leave it empty (or give that key\'s own tenant).', example: '{{tenant_id}}' },
       ],
     },
   ],

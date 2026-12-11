@@ -360,6 +360,13 @@ export const GLOSSARY: Term[] = [
     example: '{ "verified": true, "tenants": [ { "tenant_id": "tnt_…", "verified": true, "last_seq": 0, "broken_seq": null } ] }',
   },
   {
+    id: 'self-recon',
+    term: 'Self-reconciliation',
+    short: 'A daily check that recomputes every balance from its transactions and flags any stored balance that no longer matches ("drift").',
+    long: 'Runs on the workers at `ledger.self-recon.cron` (default `0 30 0 * * *`, 00:30) in each tenant\'s timezone, once per tenant across all workers. A clean run writes `ledger.self_recon.completed` to the event feed; drift writes `ledger.self_recon.drift` with the balance ids and amounts and raises the metric `ledger.self_recon.drift`. `POST /admin/self-recon/run` runs it on demand.',
+    example: '{ "clean": false, "drifts": [ { "balance_id": "bln_…", "fields": { "credit_balance": { "stored": "1255", "recomputed": "1250" } } } ] }',
+  },
+  {
     id: 'error-envelope',
     term: 'Error envelope',
     short: 'The JSON shape of every error; always branch on `error_detail.code`, never on the message.',

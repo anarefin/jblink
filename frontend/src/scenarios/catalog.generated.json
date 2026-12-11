@@ -51,7 +51,9 @@
       "evt_cursor": "0",
       "evt_hold": "",
       "evt_rejected_parent": "",
-      "evt_monitor": ""
+      "evt_monitor": "",
+      "sr_cursor": "0",
+      "sr_run_id": ""
     }
   },
   "folders": [
@@ -5581,6 +5583,187 @@
               400
             ],
             "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "25",
+      "name": "Self-reconciliation",
+      "fullName": "25 Self-reconciliation",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "25.01",
+          "folder": "25",
+          "name": "Self-recon: find the feed's end",
+          "title": "Self-recon: find the feed's end",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{sr_cursor}}&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "sr_cursor"
+          ],
+          "test": "// Remember where the event feed ends, so the run's event can be found after it.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.collectionVariables.set('sr_cursor', String(b.next_cursor));\nif (b.events.length === 100) postman.setNextRequest(pm.info.requestName);",
+          "checks": [
+            "status is 200"
+          ]
+        },
+        {
+          "id": "25.02",
+          "folder": "25",
+          "name": "Self-recon: run now with the master key",
+          "title": "Self-recon: run now with the master key",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/self-recon/run",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "sr_run_id"
+          ],
+          "test": "// Recomputes every balance of the default tenant from its transactions and compares.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('own tenant, manual run', () => {\n  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));\n  pm.expect(b.trigger).to.eql('manual');\n  pm.expect(b.run_id).to.match(/^sr_/);\n  pm.expect(b.scheduled_for).to.eql(null);\n});\npm.test('counts and drift list', () => {\n  pm.expect(b.balances_checked).to.be.a('number');\n  pm.expect(b.drifts).to.be.an('array');\n  pm.expect(b.drifting_balances).to.eql(b.drifts.length);\n});\npm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));\npm.collectionVariables.set('sr_run_id', b.run_id);",
+          "checks": [
+            "status is 200",
+            "own tenant, manual run",
+            "counts and drift list",
+            "every balance matches its transactions"
+          ]
+        },
+        {
+          "id": "25.03",
+          "folder": "25",
+          "name": "Self-recon: the completed event is in the feed",
+          "title": "Self-recon: the completed event is in the feed",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{sr_cursor}}&type=ledger.self_recon.completed&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.payload.run_id === pm.collectionVariables.get('sr_run_id'));\npm.test('ledger.self_recon.completed for the run', () => pm.expect(e, 'event').to.be.an('object'));\npm.test('payload has the counts', () => {\n  pm.expect(e.type).to.eql('ledger.self_recon.completed');\n  pm.expect(e.aggregate_type).to.eql('self_recon');\n  pm.expect(e.payload.trigger).to.eql('manual');\n  pm.expect(e.payload.balances_checked).to.be.a('number');\n  pm.expect(e.payload.drifting_balances).to.eql(0);\n});",
+          "checks": [
+            "status is 200",
+            "ledger.self_recon.completed for the run",
+            "payload has the counts"
+          ]
+        },
+        {
+          "id": "25.04",
+          "folder": "25",
+          "name": "Self-recon: run now as the platform admin",
+          "title": "Self-recon: run now as the platform admin",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/self-recon/run?tenant={{tenant_id}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('the named tenant', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));\npm.test('clean is a boolean', () => pm.expect(b.clean).to.be.a('boolean'));",
+          "checks": [
+            "status is 200",
+            "the named tenant",
+            "clean is a boolean"
+          ]
+        },
+        {
+          "id": "25.05",
+          "folder": "25",
+          "name": "NEG 400 GEN_VALIDATION_ERROR platform admin without tenant",
+          "title": "platform admin without tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "25.06",
+          "folder": "25",
+          "name": "NEG 404 TENANT_NOT_FOUND platform admin with unknown tenant",
+          "title": "platform admin with unknown tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run?tenant=tnt_{{unknown}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TENANT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "25.07",
+          "folder": "25",
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS master key naming another tenant",
+          "title": "master key naming another tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run?tenant=tnt_{{unknown}}",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              403
+            ],
+            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "25.08",
+          "folder": "25",
+          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
+          "title": "no credential",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/self-recon/run",
+          "credential": "none",
+          "headers": {},
+          "expect": {
+            "status": [
+              401
+            ],
+            "code": "AUTH_MISSING_API_KEY"
           },
           "captures": [],
           "checks": []
