@@ -257,6 +257,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><code>metadata</code></td><td><code>/{id}/metadata</code></td></tr>
 <tr><td><code>reconciliation</code></td><td><code>/reconciliation</code></td></tr>
 <tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
+<tr><td><code>events</code></td><td><code>/events</code> (read only)</td></tr>
 </tbody></table></div>
 <p>The action comes from the HTTP method:</p>
 <div class="tbl"><table>
@@ -595,7 +596,7 @@ async function recordWithRetry(body, attempts = 4) {
 const ENDPOINTS = JSON.parse(document.getElementById('ep-data').textContent);
 const ERRORS = __ERRORS__;
 const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','recipes'];
-const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Metadata','Reconciliation','API keys','System','Platform administration'];
+const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Metadata','Reconciliation','Events','API keys','System','Platform administration'];
 const LANGS = [['curl','cURL'],['node','Node.js'],['python','Python'],['java','Java']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');

@@ -12,7 +12,8 @@ Usage patterns built on existing endpoints, each with a runnable Postman scenari
   single-currency legs through `@fx-<CCY>` position balances. The engine does no conversion.
 
 [Hot balances](docs/hot-balances.md): `POST /balances` with `hot: {shard_count}` for fee pools and
-merchants that take many postings at once (Postman folder 21).
+merchants that take many postings at once (Postman folder 21). `POST /balances/{id}/shard` makes
+an existing balance hot; a leader-elected rebalancer keeps its shards level.
 
 ## Run it on a laptop
 

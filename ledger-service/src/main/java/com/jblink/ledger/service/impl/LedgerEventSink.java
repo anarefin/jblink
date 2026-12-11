@@ -7,10 +7,9 @@ import java.util.Map;
  * bulk_transaction.<status>}, {@code balance.monitor}, {@code <entity>.metadata.updated} and the
  * rest, each named in Blnk's terms ({@link com.jblink.ledger.service.domain.LedgerEventNames}).
  *
- * <p><b>Seam for jledger ticket 10.</b> Ticket 03 removed webhooks (Q13), so these events used to
- * become {@code WEBHOOK} outbox rows and now reach {@link DiscardingLedgerEventSink}, which drops
- * them. Ticket 10 replaces that bean with one that inserts each event into {@code ledger_events}.
- * Every call is made inside the database transaction of the change it reports.
+ * <p>Ticket 03 removed webhooks (Q13); ticket 10 made {@link LedgerEventLog} the sink, which
+ * appends each event to {@code ledger_events} with the tenant's next {@code seq} (D-110.1). Every
+ * call is made inside the database transaction of the change it reports.
  */
 interface LedgerEventSink {
 

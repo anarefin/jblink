@@ -326,6 +326,20 @@
   },
   {
     "method": "POST",
+    "path": "/balances/{id}/shard",
+    "summary": "",
+    "tag": "balance-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      }
+    ],
+    "hasBody": true
+  },
+  {
+    "method": "POST",
     "path": "/balances/filter",
     "summary": "",
     "tag": "balance-controller",
@@ -347,6 +361,30 @@
         "name": "currency",
         "in": "path",
         "required": true
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
+    "path": "/events",
+    "summary": "",
+    "tag": "event-controller",
+    "params": [
+      {
+        "name": "after",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "type",
+        "in": "query",
+        "required": false
       }
     ],
     "hasBody": false

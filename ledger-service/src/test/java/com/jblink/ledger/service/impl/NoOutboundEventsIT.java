@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Import;
 /**
  * jledger ticket 03 (Q13): Jblink no longer pushes to tenant URLs, so no ledger change writes a
  * {@code WEBHOOK} or {@code HOOK} outbox row. The former writers hand their events to {@code
- * LedgerEventSink}, which discards them until ticket 10 writes {@code ledger_events}.
+ * LedgerEventSink}, which writes them to {@code ledger_events} since ticket 10.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

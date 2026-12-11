@@ -179,6 +179,20 @@ export const GLOSSARY: Term[] = [
     example: 'GET /balances/bln_123/metadata/history?limit=20&offset=0',
   },
   {
+    id: 'event-log',
+    term: 'Event log',
+    short: 'Every change Jblink makes, recorded once, in order, forever: the pull-based replacement for webhooks.',
+    long: 'Each change (for example `transaction.applied`, `ledger.created`, `balance.created`) writes one event in the same database transaction as the change, so a rolled-back change leaves no event. Events are numbered per tenant by `seq` (1, 2, 3, … with no gaps), never change and are never deleted. `payload` is a snapshot at that moment; for a transaction event `payload.data` is the transaction as saved. Read the log with `GET /events?after=<cursor>` (scope `events:read`).',
+    example: 'GET /events?after=0&limit=20&type=transaction.applied',
+  },
+  {
+    id: 'cursor',
+    term: 'Cursor',
+    short: 'A bookmark in the event log: the seq of the last event you have handled.',
+    long: 'Start at 0. Each `GET /events?after=<cursor>` answer has `next_cursor`: store it once you have processed the page, and send it as `after` next time. An empty page means nothing new; the cursor stays the same and you ask again later. Because seq has no gaps, a consumer that always resumes from its stored cursor never misses an event.',
+    example: '{ "events": [ … ], "next_cursor": 42 }',
+  },
+  {
     id: 'overdraft',
     term: 'Overdraft',
     short: 'Letting a source balance go below zero.',
@@ -210,7 +224,7 @@ export const GLOSSARY: Term[] = [
     id: 'hot-balance',
     term: 'Hot balance (sharded)',
     short: 'A balance that takes thousands of postings at once, such as a fee pool or a merchant, because its amounts are split over 8, 16, 32 or 64 hidden shards.',
-    long: 'Create it with `POST /balances` and `"hot": {"shard_count": 32}` (or `"hot": {}` for 32). A credit goes to shard `hash(transaction id) % shard_count`; a debit tries that shard, then the next one, and if neither holds enough it locks every shard in order and takes the money from all of them. So two postings to different shards never wait for each other. You never see the shards: every read (get, list, filter, history, snapshots) shows one total, and insufficient funds or an overdraft limit is checked against that total. `shard_count` is fixed once set; any other value is refused with 400 `BAL_VALIDATION_ERROR`. See `docs/hot-balances.md` and Postman folder 21.',
+    long: 'Create it with `POST /balances` and `"hot": {"shard_count": 32}` (or `"hot": {}` for 32). A credit goes to shard `hash(transaction id) % shard_count`; a debit tries that shard, then the next one, and if neither holds enough it locks every shard in order and takes the money from all of them. So two postings to different shards never wait for each other. You never see the shards: every read (get, list, filter, history, snapshots) shows one total, and insufficient funds or an overdraft limit is checked against that total. `shard_count` is fixed once set; any other value is refused with 400 `BAL_VALIDATION_ERROR`. An existing balance can be made hot later with `POST /balances/{id}/shard` (master key only, and only with nothing on hold). A background job, the rebalancer, keeps the shards level by moving money between them with internal transfers (reference `internal.rebalance.…`, from the balance to itself): the total never changes, and the transaction list hides them unless you filter with `reference_like=internal.rebalance.%`. See `docs/hot-balances.md` and Postman folder 21.',
     example: '{ "ledger_id": "ldg_…", "currency": "USD", "hot": { "shard_count": 32 } }',
   },
   {
@@ -319,7 +333,7 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read.',
+    long: 'Resources: ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {

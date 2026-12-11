@@ -380,6 +380,7 @@ class TransactionServiceIT {
     private @Nullable Instant effectiveDate;
     private @Nullable Instant inflightExpiryDate;
     private @Nullable Instant inflightCommitDate;
+    private Map<String, Object> metaData = Map.of();
 
     Builder(String amount, String source, String destination) {
       this.amount = amount;
@@ -432,6 +433,11 @@ class TransactionServiceIT {
       return this;
     }
 
+    Builder metaData(Map<String, Object> value) {
+      metaData = value;
+      return this;
+    }
+
     NewTransaction build() {
       return new NewTransaction(
           new BigDecimal(amount),
@@ -451,7 +457,7 @@ class TransactionServiceIT {
           null,
           inflightExpiryDate,
           inflightCommitDate,
-          Map.of());
+          metaData);
     }
   }
 }

@@ -30,6 +30,7 @@ class ScopeMatrixTest {
     "/metadata, metadata",
     "/:id/metadata, metadata",
     "/ldg_123/metadata, metadata",
+    "/events, events",
   })
   void mapsThePathToItsResource(String path, String resource) {
     assertThat(ScopeMatrix.resourceFor(path)).contains(resource);

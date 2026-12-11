@@ -12,9 +12,10 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * The {@link LedgerEventSink} of the service integration tests (jledger ticket 03): it keeps each
- * event whose transaction commits, so the tests observe what the writers emit while production
- * discards it until ticket 10. An event emitted in a transaction that rolls back is not kept.
+ * The {@link LedgerEventSink} of the service integration tests (jledger ticket 03): it hands each
+ * event to the real {@link LedgerEventLog} (ticket 10) and also keeps each event whose transaction
+ * commits, so the tests observe what the writers emit. An event emitted in a transaction that rolls
+ * back is not kept.
  */
 @Primary
 @Component
@@ -31,6 +32,12 @@ class RecordingLedgerEventSink implements LedgerEventSink {
 
   private static final Queue<Event> EVENTS = new ConcurrentLinkedQueue<>();
 
+  private final LedgerEventLog log;
+
+  RecordingLedgerEventSink(LedgerEventLog log) {
+    this.log = log;
+  }
+
   @Override
   public void emit(
       String event,
@@ -38,6 +45,7 @@ class RecordingLedgerEventSink implements LedgerEventSink {
       String aggregateId,
       String dedupKey,
       Map<String, Object> payload) {
+    log.emit(event, aggregateType, aggregateId, dedupKey, payload);
     Event e =
         new Event(
             TenantContext.current().orElse(""),
