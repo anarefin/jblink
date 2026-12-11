@@ -177,11 +177,11 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
 | api `TestUpdateBalanceIdentity` (valid update, missing `identity_id`, invalid JSON, unknown identity, unknown balance) | `BalancesIT.putIdentityLinksTheBalanceToAnIdentity`, `putIdentityIsTenantScopedAndNeedsIdentitiesRead` | Ported (26–40 final fix pass). Deviations: a missing or blank `identity_id` is 400 `GEN_VALIDATION_ERROR` (Jblink's Gin binding answers `GEN_MALFORMED_REQUEST`); an API key also needs `identities:read` (security over parity, as item 15) |
-| Snapshot and at-time tests | Ticket 31 (below); lineage (tickets 37, 38) is removed, D-25 | See their sections; `include[]=identity` is not built |
+| Snapshot and at-time tests | Ticket 31 (below); lineage (tickets 37, 38) is removed, D-102.2 | See their sections; `include[]=identity` is not built |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyJblinksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
 | (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
-| (jledger 02) the removed lineage fields are unknown parameters; lineage and backup routes are 404 | `LineageBackupRemovedIT`, `LineageBackupDropIT` (V102.1) | New (D-24, D-25) |
+| (jledger 02) the removed lineage fields are unknown parameters; lineage and backup routes are 404 | `LineageBackupRemovedIT`, `LineageBackupDropIT` (V102.1) | New (D-102.1, D-102.2) |
 | (new) BAL-1..3 CHECK constraints | `BalanceSchemaIT.theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations` | New |
 | (new) immutable currency, created metric | `BalanceSchemaIT.currencyNeverChangesAfterCreation`, `BalancesIT.currencyIsNotAnUpdatableField`, `everyCreatedBalanceIsCounted` | New (01 §3.2, 09 §2) |
 | Tenant isolation (RLS) | `BalanceSchemaIT.tenantsCannotSeeOrChangeEachOthersBalances` | New (10 §6) |
@@ -696,7 +696,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (tickets 37, 38)
 
-Not ported any more. Removed by jledger ticket 02 (Q14/15, D-25): fund lineage and fund allocation are no longer part of Jblink. Its tests were deleted with it; `LineageBackupRemovedIT` and `LineageBackupDropIT` cover the removal.
+Not ported any more. Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. Its tests were deleted with it; `LineageBackupRemovedIT` and `LineageBackupDropIT` cover the removal.
 
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 
@@ -754,4 +754,4 @@ Not ported any more. Removed by jledger ticket 02 (Q14/15, D-25): fund lineage a
 
 ## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)
 
-Not ported any more. Removed by jledger ticket 02 (Q14/15, D-24): the backup API is gone. Use the database platform's own backups (managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator). Its tests were deleted with it; `LineageBackupRemovedIT` and `LineageBackupDropIT` cover the removal.
+Not ported any more. Removed by jledger ticket 02 (Q14/15, D-102.1): the backup API is gone. Use the database platform's own backups (managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator). Its tests were deleted with it; `LineageBackupRemovedIT` and `LineageBackupDropIT` cover the removal.

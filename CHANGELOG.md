@@ -7,10 +7,11 @@ All notable changes to Jblink are recorded here. The format follows [Keep a Chan
 ### Added
 - Blnk to Jblink migration guide (`docs/migration-blnk-to-jblink.md`): the `jblink` rename table, removed features and the Blnk behaviour changes that Jblink keeps (D-16 to D-22).
 - Usage patterns: clearing batch (salary run through `@clearing-<run>`) and FX paired legs (`@fx-<CCY>`), with Postman folder 20 scenarios (ticket 16).
+- Postgres as the final guard (ticket 07, D-107): trigger `balances_guard_floor` refuses a balance update below its floor (0, or `-overdraft_limit`) and maps to `TXN_INSUFFICIENT_FUNDS`; the stream worker records a processed-message key (`processed_messages`) with each posting, so a redelivered message is skipped; the hash chain job also verifies each tenant's chain every `ledger.transaction.hashchain.verify-interval` (default 1h) and sets gauge `ledger.chain.verify_status` (1 OK, 0 mismatch), logging a mismatch at ERROR.
 
 ### Changed
 - An unset date is now left out of every response instead of being sent as `0001-01-01T00:00:00Z` or `null`. This covers, for example, balance `inflight_expires_at`, API key `last_used_at` and reconciliation `started_at` / `completed_at`. Set dates are unchanged (D-23).
 
 ### Removed
-- Backup API: `GET /backup` and `GET /backup-s3` now answer 404 `GEN_NOT_FOUND`. `ADMIN_BACKUP_FAILED`, the `backup` API-key scope and the `JBLINK_BACKUP_DIR` / `JBLINK_S3_*` / `JBLINK_AWS_*` settings are gone. MinIO stays in docker-compose for the planned export (D-24, ticket 02).
-- Fund lineage: `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` now answer 404 `GEN_NOT_FOUND`. `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` with 400 `BAL_VALIDATION_ERROR`, and balances no longer return them. Migration V102.1 drops `lineage_mappings` and the two balance columns (D-25, ticket 02).
+- Backup API: `GET /backup` and `GET /backup-s3` now answer 404 `GEN_NOT_FOUND`. `ADMIN_BACKUP_FAILED`, the `backup` API-key scope and the `JBLINK_BACKUP_DIR` / `JBLINK_S3_*` / `JBLINK_AWS_*` settings are gone. MinIO stays in docker-compose for the planned export (D-102.1, ticket 02).
+- Fund lineage: `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` now answer 404 `GEN_NOT_FOUND`. `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` with 400 `BAL_VALIDATION_ERROR`, and balances no longer return them. Migration V102.1 drops `lineage_mappings` and the two balance columns (D-102.2, ticket 02).

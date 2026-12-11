@@ -103,10 +103,13 @@ class BalanceSchemaIT {
     assertViolates(
         id, "inflight_debit_balance = -1, inflight_balance = 1", "bal_inflight_debit_nonneg");
 
-    // balance and inflight_balance themselves may go negative.
+    // balance and inflight_balance themselves may go negative (given a declared floor, V107.1).
     sqlUnchecked(
         "UPDATE ledger.balances SET debit_balance = 7, balance = -7, inflight_debit_balance = 3,"
-            + " inflight_balance = -3 WHERE balance_id = ?",
+            + " inflight_balance = -3"
+            + " FROM (SELECT set_config('jblink.balance_floors', ?, true)) AS floors"
+            + " WHERE balance_id = ?",
+        "{\"" + id + "\": null}",
         id);
     assertThat(query("SELECT balance::text FROM ledger.balances WHERE balance_id = ?", id))
         .containsExactly("-7");

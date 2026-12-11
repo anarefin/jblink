@@ -16,8 +16,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Jledger ticket 02 (Q14/15, Q18; D-24, D-25): lineage / fund allocation and the backup API are
- * gone. Their routes answer 404 {@code GEN_NOT_FOUND}, and balance creation treats the former
+ * Jledger ticket 02 (Q14/15, Q18; D-102.1, D-102.2): lineage / fund allocation and the backup API
+ * are gone. Their routes answer 404 {@code GEN_NOT_FOUND}, and balance creation treats the former
  * lineage fields as unknown parameters.
  */
 @SpringBootTest(

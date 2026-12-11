@@ -98,7 +98,7 @@ Port of `reconciliation.go`, `api/reconciliation_api.go`.
 - Retries: `max-retries` (3) with `retry-delay` (5 s) for transient failures.
 
 ## 6. Fund lineage
-Removed by jledger ticket 02 (Q14/15, D-25): fund lineage and fund allocation are no longer part of Jblink. The routes `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` answer 404 `GEN_NOT_FOUND`, and `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, D-16).
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. The routes `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` answer 404 `GEN_NOT_FOUND`, and `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, D-16).
 
 ## 7. Identities
 - CRUD and filtering as in 05 §7. Creation emits `identity.created`.
@@ -114,4 +114,4 @@ Port of `account.go:39-160`, with D-7.
 - `GET /mocked-account` returns a random 10-digit number with `bank_name: "Jblink Bank"`.
 
 ## 9. Backups
-Removed by jledger ticket 02 (Q14/15, D-24): the backup API is gone. Use the database platform's own backups (managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator). `GET /backup` and `GET /backup-s3` answer 404 `GEN_NOT_FOUND`. MinIO stays in `docker-compose.yaml` for the planned bulk export (Q11).
+Removed by jledger ticket 02 (Q14/15, D-102.1): the backup API is gone. Use the database platform's own backups (managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator). `GET /backup` and `GET /backup-s3` answer 404 `GEN_NOT_FOUND`. MinIO stays in `docker-compose.yaml` for the planned bulk export (Q11).

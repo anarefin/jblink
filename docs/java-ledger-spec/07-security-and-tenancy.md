@@ -9,7 +9,7 @@
 - There is no default tenant. Requests that resolve no tenant → 401 `AUTH_MISSING_PRINCIPAL`.
 - A suspended tenant → 403 `TENANT_SUSPENDED`.
 - **Tenant admin API (new, non-Jblink):** `POST /admin/tenants` `{name, master_key?, webhook_url?, webhook_secret?, webhook_headers?, settings?}` → 201 `{tenant_id, name, status, master_key (plaintext, only here), created_at}`; `GET /admin/tenants`; `GET /admin/tenants/{id}`; `PATCH /admin/tenants/{id}` `{status?, webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `POST /admin/tenants/{id}/rotate-master-key` → 200 `{master_key}`. Unknown tenant → 404 `TENANT_NOT_FOUND`.
-- **Platform admin:** a JWT carrying role `platform_admin`, or the bootstrap platform key `ledger.security.platform-admin-key` sent as `X-Platform-Key` (local profile convenience). Only this role can use the tenant-management API (`/admin/tenants`, a **new** non-Jblink path). (The backup endpoints it also used are removed, D-24.) It runs with the `ledger_admin` DB role.
+- **Platform admin:** a JWT carrying role `platform_admin`, or the bootstrap platform key `ledger.security.platform-admin-key` sent as `X-Platform-Key` (local profile convenience). Only this role can use the tenant-management API (`/admin/tenants`, a **new** non-Jblink path). (The backup endpoints it also used are removed, D-102.1.) It runs with the `ledger_admin` DB role.
 
 ## 2. Propagating the tenant to the database (RLS)
 - `TenantContext` is a `ScopedValue<String>` (Java 25). The auth filter binds it once per request, and every queue consumer and outbox handler binds it once per task.

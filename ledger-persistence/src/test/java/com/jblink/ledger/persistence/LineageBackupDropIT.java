@@ -12,8 +12,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Jledger ticket 02 (Q14/15; D-24, D-25): the forward-only migration that removes lineage and the
- * backup API's database footprint.
+ * Jledger ticket 02 (Q14/15; D-102.1, D-102.2): the forward-only migration that removes lineage and
+ * the backup API's database footprint.
  */
 class LineageBackupDropIT {
 

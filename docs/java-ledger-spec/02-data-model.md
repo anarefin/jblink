@@ -309,14 +309,14 @@ As built (ticket 35, `V35.1__reconciliation.sql`): every table has `tenant_id RE
 As built (ticket 36, `V36.1__reconciliation_runs.sql`): `reconciliations` gains `strategy` (CHECK on the three strategies), `grouping_criteria` and `matching_rules` JSONB (a snapshot of the rules' criteria taken at start, so a resumed run matches as the first attempt did), plus a partial index on open runs for the worker poll. `matches` is unique on `(tenant_id, reconciliation_id, internal_transaction_id, external_transaction_id)` and `unmatched` on `(tenant_id, reconciliation_id, external_transaction_id)`. `reconciliation_progress.last_processed_external_txn_id` is the last external id (`one_to_one`, `one_to_many`) or external group key (`many_to_one`), in `COLLATE "C"` order, committed with the step it covers.
 
 ### 2.14 lineage_mappings
-Removed by jledger ticket 02 (Q14/15, D-25): fund lineage and fund allocation are no longer part of Jblink. `V102.1__drop_lineage_and_backup.sql` drops the table (created by V37.1), the outbox index for pending LINEAGE events, any undelivered LINEAGE events and the balance columns `track_fund_lineage` and `allocation_strategy`.
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. `V102.1__drop_lineage_and_backup.sql` drops the table (created by V37.1), the outbox index for pending LINEAGE events, any undelivered LINEAGE events and the balance columns `track_fund_lineage` and `allocation_strategy`.
 
 ### 2.15 outbox_events (new, D-2; replaces and generalizes Jblink's `lineage_outbox`)
 ```sql
 CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | INDEX | HOOK | MONITOR_EVAL (LINEAGE removed, D-25)
+  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | INDEX | HOOK | MONITOR_EVAL (LINEAGE removed, D-102.2)
   aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
   aggregate_id TEXT NOT NULL,
   dedup_key TEXT,                  -- e.g. lineage: transaction_id; index refresh: coll:id
@@ -353,7 +353,7 @@ CREATE POLICY tenant_isolation ON ledger.<t>
 - **Roles:**
   - `ledger_owner` owns the schema and runs Flyway.
   - `ledger_app` (no `BYPASSRLS`) is the runtime role for the API and workers.
-  - `ledger_admin` (`BYPASSRLS`) is used only for platform-admin jobs, such as cross-tenant maintenance. (V39.1's backup read grant on the Flyway history is revoked by V102.1, D-24.)
+  - `ledger_admin` (`BYPASSRLS`) is used only for platform-admin jobs, such as cross-tenant maintenance. (V39.1's backup read grant on the Flyway history is revoked by V102.1, D-102.1.)
 - Every DB transaction MUST run `SELECT set_config('app.tenant_id', :tenant, true)` (transaction-local) first. See 07 §2 for how Spring does this. If the setting is missing, `current_setting(...)` returns NULL, so **no rows are visible**. The behaviour is fail-closed.
 - `tenant_id` columns default to `current_setting('app.tenant_id')`, so inserts cannot forget them:
   `ALTER TABLE ... ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id', true);`

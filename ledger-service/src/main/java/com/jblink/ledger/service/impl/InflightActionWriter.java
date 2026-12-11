@@ -252,15 +252,25 @@ public class InflightActionWriter {
 
   private void update(Write w) {
     BalanceEntity b = w.balance();
-    int rows =
-        balanceWrites.updateAmounts(
-            b.getBalanceId(),
-            b.getVersion(),
-            w.amounts().creditBalance(),
-            w.amounts().debitBalance(),
-            w.amounts().inflightCreditBalance(),
-            w.amounts().inflightDebitBalance(),
-            null);
+    int rows;
+    try {
+      // A commit or void never lowers available, so no floor is declared (D-107): the database
+      // refuses one that would, and that surfaces as insufficient funds rather than a 500.
+      rows =
+          balanceWrites.updateAmounts(
+              b.getBalanceId(),
+              b.getVersion(),
+              w.amounts().creditBalance(),
+              w.amounts().debitBalance(),
+              w.amounts().inflightCreditBalance(),
+              w.amounts().inflightDebitBalance(),
+              null);
+    } catch (DataIntegrityViolationException e) {
+      if (Constraints.violates(e, TransactionWriter.BAL_AVAILABLE_FLOOR)) {
+        throw com.jblink.ledger.service.domain.FundsCheck.floorViolated(BigInteger.ZERO);
+      }
+      throw e;
+    }
     if (rows == 0) {
       throw new ConflictException(
           ErrorCode.GEN_CONFLICT,

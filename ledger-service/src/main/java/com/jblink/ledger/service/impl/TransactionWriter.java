@@ -7,14 +7,18 @@ import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
+import com.jblink.ledger.persistence.repository.ProcessedMessageRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.BalanceChecks;
 import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
+import java.math.BigInteger;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -27,12 +31,19 @@ import org.springframework.transaction.annotation.Transactional;
  * holds the lock around this bean, so the commit happens before the lock is released. A reference
  * already used is refused as {@code TXN_DUPLICATE_REFERENCE}; {@link TransactionReplays} turns that
  * into a replay or a mismatch (ticket 09). The outbox tickets add their event rows here.
+ *
+ * <p>Postgres is the final guard (jledger 07, D-107): the source's floor is declared to the {@code
+ * balances_guard_floor} trigger before the write, and a refusal surfaces as the funds check's own
+ * {@code TXN_INSUFFICIENT_FUNDS}. On the worker path the stream message's key (the QUEUED parent's
+ * id) is recorded first, in this same database transaction, so a message already posted is refused
+ * as already processed.
  */
 @Service
 @Transactional
 public class TransactionWriter {
 
   static final String UQ_TXN_REFERENCE = "uq_txn_reference";
+  static final String BAL_AVAILABLE_FLOOR = "bal_available_floor";
 
   private final TransactionRepository transactions;
   private final BalanceRepository balances;
@@ -41,6 +52,7 @@ public class TransactionWriter {
   private final InflightTimerRecorder inflightTimers;
   private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
+  private final ProcessedMessageRepository processedMessages;
 
   public TransactionWriter(
       TransactionRepository transactions,
@@ -49,8 +61,10 @@ public class TransactionWriter {
       QueuedDebits queuedDebits,
       InflightTimerRecorder inflightTimers,
       SearchIndexEvents searchIndex,
-      LedgerEvents ledgerEvents) {
+      LedgerEvents ledgerEvents,
+      ProcessedMessageRepository processedMessages) {
     this.ledgerEvents = ledgerEvents;
+    this.processedMessages = processedMessages;
     this.transactions = transactions;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
@@ -80,6 +94,14 @@ public class TransactionWriter {
     if (transactions.existsByReference(t.reference())) {
       throw duplicateReference(t.reference(), null);
     }
+    String messageKey = t.parentTransaction();
+    if (path == TransactionApplier.Path.WORKER
+        && messageKey != null
+        && !processedMessages.record(messageKey, t.transactionId())) {
+      throw new ConflictException(
+          ErrorCode.TXN_DUPLICATE_REFERENCE,
+          "stream message for %s has already been processed".formatted(messageKey));
+    }
     BalanceEntity source = load(t.source());
     BalanceEntity destination = load(t.destination());
     checkCurrencyAndPrecision(t, source);
@@ -95,10 +117,22 @@ public class TransactionWriter {
 
     BalanceAmounts debited = amounts(source).debit(t.preciseAmount(), t.inflight());
     BalanceAmounts credited = amounts(destination).credit(t.preciseAmount(), t.inflight());
+    // D-107: the database refuses the debit below this floor even if the check above was wrong.
+    @Nullable BigInteger floor = FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision());
+    Map<String, @Nullable BigInteger> floors = new HashMap<>();
+    floors.put(source.getBalanceId(), floor);
+    balanceWrites.declareFloors(floors);
     // Rows are written in the lock order, so even without the lock two writers cannot deadlock.
-    List.of(new Write(source, debited), new Write(destination, credited)).stream()
-        .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
-        .forEach(w -> update(w, t.precision()));
+    try {
+      List.of(new Write(source, debited), new Write(destination, credited)).stream()
+          .sorted(Comparator.comparing(w -> w.balance().getBalanceId()))
+          .forEach(w -> update(w, t.precision()));
+    } catch (DataIntegrityViolationException e) {
+      if (Constraints.violates(e, BAL_AVAILABLE_FLOOR)) {
+        throw FundsCheck.floorViolated(floor);
+      }
+      throw e;
+    }
 
     TransactionEntity saved;
     try {

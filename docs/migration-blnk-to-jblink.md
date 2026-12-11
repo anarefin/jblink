@@ -29,8 +29,8 @@ Each removal ticket adds one row here.
 
 | Feature | Blnk routes or settings | What to use instead |
 |---|---|---|
-| Backup API (D-24) | `GET /backup`, `GET /backup-s3`; `BLNK_BACKUP_DIR`, S3 / AWS settings | Back up with your database platform: managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator |
-| Fund lineage (D-25) | `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage`; `track_fund_lineage` and `allocation_strategy` on `POST /balances`; `meta_data.BLNK_LINEAGE_PROVIDER` | Track funding sources in your product, for example one balance per provider or your own `meta_data` keys. Sending either balance field now fails with 400 `BAL_VALIDATION_ERROR` |
+| Backup API (D-102.1) | `GET /backup`, `GET /backup-s3`; `BLNK_BACKUP_DIR`, S3 / AWS settings | Back up with your database platform: managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator |
+| Fund lineage (D-102.2) | `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage`; `track_fund_lineage` and `allocation_strategy` on `POST /balances`; `meta_data.BLNK_LINEAGE_PROVIDER` | Track funding sources in your product, for example one balance per provider or your own `meta_data` keys. Sending either balance field now fails with 400 `BAL_VALIDATION_ERROR` |
 
 ## Kept drift
 
@@ -51,3 +51,4 @@ Jblink keeps these differences from Blnk (jledger spec Q2). Update a client that
 | D-n | Area | Blnk | Jblink |
 |---|---|---|---|
 | D-23 | Unset dates (jledger Q17) | Sent as Go's zero time `0001-01-01T00:00:00Z` | Left out of every response. A set date is unchanged (RFC 3339, UTC, `Z`). Check whether the field is present, not whether it equals the zero time |
+| D-107 | Database final guard (jledger Q7) | Funds, overdraft and once-only delivery are checked in application code only | Postgres also refuses a balance update below its floor (0, or `-overdraft_limit`), a duplicate `(tenant_id, reference)` and a stream message posted twice. A refusal looks like the usual `TXN_INSUFFICIENT_FUNDS` / duplicate-reference response, so clients see no new error. New gauge `ledger.chain.verify_status` (1 OK, 0 mismatch) from the scheduled chain verification |

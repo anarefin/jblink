@@ -41,7 +41,7 @@ class InsecureLocalModeIT {
         .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"));
   }
 
-  // Jledger ticket 02 (D-24): the backup API is removed, so its routes are plain 404s.
+  // Jledger ticket 02 (D-102.1): the backup API is removed, so its routes are plain 404s.
   @Test
   void theRemovedBackupEndpointsAre404() {
     for (String path : java.util.List.of("/backup", "/backup-s3")) {

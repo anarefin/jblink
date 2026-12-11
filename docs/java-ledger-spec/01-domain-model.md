@@ -139,7 +139,7 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 - **Match:** `external_transaction_id`, `internal_transaction_id`, `reconciliation_id`, `amount`, `date`.
 
 ### 3.11 Lineage
-Removed by jledger ticket 02 (Q14/15, D-25): fund lineage and fund allocation are no longer part of Jblink.
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink.
 
 ## 4. Java modelling conventions
 - Model entities as Java `record`s (immutable) wherever possible. The domain `Balance` is a mutable aggregate inside one unit of work only, with `apply(Transaction)`, `commitInflight(...)` and `voidInflight(...)` methods that enforce BAL-1 to BAL-3.

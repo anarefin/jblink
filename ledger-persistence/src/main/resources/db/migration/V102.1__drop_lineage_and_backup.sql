@@ -1,4 +1,4 @@
--- Jledger ticket 02 (Q14/15; D-24, D-25): fund lineage and the backup API are removed. Forward-only:
+-- Jledger ticket 02 (Q14/15; D-102.1, D-102.2): fund lineage and the backup API are removed. Forward-only:
 -- V37.1 and V39.1 stay applied and unedited; this migration undoes what they left behind. Runs as
 -- ledger_owner.
 --

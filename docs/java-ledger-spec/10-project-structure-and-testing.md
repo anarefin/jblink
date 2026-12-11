@@ -74,7 +74,7 @@ Each phase ends with its acceptance criteria green in CI.
 | **6. History** | Balance-at-time, snapshots job, hash chain plus `verify-chain` | Backdating replay tests pass. Chain verification passes after 1M rows |
 | **7. Search** | Typesense collections, indexer, reindex, tenant-scoped search | The search contract tests pass. A cross-tenant leak test passes |
 | **8. Reconciliation** | Upload (file and URL with the SSRF guard), rules, three strategies, instant reconciliation, progress resume | Ported Jblink reconciliation scenarios pass |
-| **9. Lineage** (removed, D-25) | Shadow and aggregate balances, allocation strategies, inflight shadows, lineage endpoints | Ported lineage integration scenarios pass |
+| **9. Lineage** (removed, D-102.2) | Shadow and aggregate balances, allocation strategies, inflight shadows, lineage endpoints | Ported lineage integration scenarios pass |
 | **10. Hardening** | Performance tuning to the SLOs, Helm chart, runbooks, security review, OpenAPI publishing | All SLOs met. Pen-test findings closed |
 
 ## 6. Definition of done (per feature)

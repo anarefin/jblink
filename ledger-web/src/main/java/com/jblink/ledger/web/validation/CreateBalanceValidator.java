@@ -19,7 +19,7 @@ public class CreateBalanceValidator
   /** The general ledger's public id (02 §2.2). */
   public static final String GENERAL_LEDGER_ID = "general_ledger_id";
 
-  /** The message for a removed balance field (D-16, D-25). */
+  /** The message for a removed balance field (D-16, D-102.2). */
   static final String UNKNOWN_PARAMETER = "unknown parameter: fund lineage was removed";
 
   private static final Pattern INDICATOR = Pattern.compile("^@\\S+$");
@@ -57,7 +57,7 @@ public class CreateBalanceValidator
       }
     }
 
-    // D-25: fund lineage is removed, so its fields are unknown parameters (D-16).
+    // D-102.2: fund lineage is removed, so its fields are unknown parameters (D-16).
     if (request.trackFundLineage() != null) {
       valid = reject(context, "trackFundLineage", UNKNOWN_PARAMETER);
     }

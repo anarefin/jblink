@@ -98,4 +98,23 @@ class FundsCheckTest {
               });
     }
   }
+
+  // D-107: the floor declared to Postgres matches the rule check() applies.
+  @ParameterizedTest
+  @CsvSource({
+    "false, 0, 100, 0",
+    "true, 0, 100, NONE",
+    "true, 5, 100, -500",
+    "false, 5, 100, -500",
+    "false, 1.5, 1000, -1500"
+  })
+  void theDeclaredFloorFollowsTheOverdraftRule(
+      boolean allowOverdraft, String limit, long precision, String expected) {
+    BigInteger floor = FundsCheck.floor(allowOverdraft, new BigDecimal(limit), precision);
+    if ("NONE".equals(expected)) {
+      org.assertj.core.api.Assertions.assertThat(floor).isNull();
+    } else {
+      org.assertj.core.api.Assertions.assertThat(floor).isEqualTo(new BigInteger(expected));
+    }
+  }
 }
