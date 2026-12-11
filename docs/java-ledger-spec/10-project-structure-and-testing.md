@@ -20,7 +20,7 @@ ledger-persistence/   entity/ (JPA @Entity), repository/ (Spring Data + native S
 ledger-service/       service/ (interfaces), service/impl/, domain/ (pure logic, no Spring/JPA), model/
 ledger-security/      config/, filter/, service/, tokenization/, context/
 ledger-queue/         config/, producer/, consumer/, lease/, outbox/, scheduler/, model/
-ledger-integration/   webhook/, hook/, monitor/, reconciliation/
+ledger-integration/   monitor/, reconciliation/
 ledger-web/           controller/, dto/request, dto/response, mapper/, validation/, advice/, filter/
 ledger-app/           Spring Boot main, profile config (api|worker), runner/ (CLI), application*.yml
 ledger-test-support/  Testcontainers fixtures, builders, Jblink contract fixtures
@@ -54,7 +54,7 @@ Base package `com.jblink.ledger`. Dependencies point down: web → service → p
 | Queue / resilience | Testcontainers Redis, Toxiproxy | Kill a worker mid-batch, so the lease moves and nothing is lost or applied twice. Redis restart, then the sweeper and recovery re-drive. Outbox delivers after a DB commit when the immediate publish failed |
 | API slice | `@WebMvcTest`, MockMvcTester | Validation messages, the error envelope (06 §1) including the legacy `errors` key, the scope matrix, the omitempty rules |
 | **Jblink contract tests** | JSON fixtures recorded from Jblink + RestAssured | For each endpoint in 05: same status code, same JSON field names and types, same error code. Fixtures are captured by running Jblink's own API tests (`api/*_test.go`) against a recording proxy, **or** written by hand from those tests |
-| End-to-end | Full stack in compose (api + worker + PG + Redis + WireMock for webhook/hook targets) | Queued lifecycle with webhook signature verification, inflight with auto-expiry, atomic bulk rollback, refund of a split, reconciliation run, lineage FIFO/LIFO/PROPORTIONAL |
+| End-to-end | Full stack in compose (api + worker + PG + Redis) | Queued lifecycle, inflight with auto-expiry, atomic bulk rollback, refund of a split, reconciliation run |
 | Performance | Gatling/k6 | SLOs in 09 §3, including the contended `skip_queue` scenario and the mixed load (sync P2P plus queued fee legs into one fee GL) |
 | Security | OWASP ZAP baseline, unit tests | SSRF guard, scope escalation, cross-owner access, secure mode refused in prod, PII never in logs |
 
@@ -69,7 +69,7 @@ Each phase ends with its acceptance criteria green in CI.
 | **1. Core ledger** | Ledgers, balances (including indicators and the general ledger), `skip_queue` transactions, funds and overdraft checks, currency check (D-1), splits, references and idempotency, metadata, GET and filter endpoints, idempotent replay (D-13), the sync-path queued-debit guard (D-14) | Core unit and property tests pass. The no-double-spend and concurrent-replay tests pass. Jblink contract tests pass for these endpoints |
 | **2. Async engine** | Outbox, partitioned queues with leases, workers, retry and reject policy, rejection rows, scheduled transactions, recovery, sweeper, backpressure, coalescing, hot lane | Resilience tests pass. The sync-versus-queued ordering test (D-14) passes. Queued→APPLIED p99 ≤ 1 s, and ≤ 2 s under mixed load |
 | **3. Inflight, refunds, bulk, dry-run** | 03 §7, §8, §10 and §11, including bulk inflight, auto-commit and auto-expiry, atomic rollback | Lifecycle E2E tests pass |
-| **4. Events** | Webhooks (signing), hooks, balance monitors (edge and level) | Webhook E2E with signature verification passes. Edge-trigger CAS test passes |
+| **4. Events** | Balance monitors (edge and level); webhooks and hooks removed by jledger ticket 03 (D-103.1/D-103.2) | Edge-trigger CAS test passes |
 | **5. Parties** | Identities (with tokenization and KeyProvider), API key management endpoints (accounts removed by jledger ticket 04) | Tokenization round-trip passes. PII-in-logs scan is clean |
 | **6. History** | Balance-at-time, snapshots job, hash chain plus `verify-chain` | Backdating replay tests pass. Chain verification passes after 1M rows |
 | **7. Search** | Removed by jledger ticket 04 (D-104.1) | — |

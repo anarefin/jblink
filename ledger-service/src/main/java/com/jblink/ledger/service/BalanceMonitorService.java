@@ -57,8 +57,8 @@ public interface BalanceMonitorService {
   /**
    * Evaluates the monitors of {@code balance} against that committed write (08 §3), in one database
    * transaction: a {@code level} monitor whose condition holds writes a {@code balance.monitor}
-   * webhook row; an {@code edge} monitor records its state with a compare-and-swap on the balance
-   * version and writes the row only when the CAS moved it from false to true.
+   * event; an {@code edge} monitor records its state with a compare-and-swap on the balance version
+   * and writes the row only when the CAS moved it from false to true.
    *
    * @return the number of monitors that fired
    */

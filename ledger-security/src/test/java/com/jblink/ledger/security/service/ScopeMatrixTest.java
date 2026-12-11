@@ -26,7 +26,6 @@ class ScopeMatrixTest {
     "/balances, balances",
     "/balances-snapshots, balances",
     "/balance-monitors, balance-monitors",
-    "/hooks, hooks",
     "/api-keys, api-keys",
     "/reconciliation, reconciliation",
     "/metadata, metadata",
@@ -120,18 +119,13 @@ class ScopeMatrixTest {
   @Test
   void theMasterKeyIsGrantedEverything() {
     assertThat(ScopeMatrix.decide(new Caller.MasterKey(), "DELETE", "/unknown").granted()).isTrue();
-    assertThat(ScopeMatrix.decide(new Caller.MasterKey(), "POST", "/hooks").granted()).isTrue();
   }
 
   @Test
-  void hooksNeedTheMasterKeyOrAHooksWildcardScope() {
-    ScopeMatrix.Decision d =
-        ScopeMatrix.decide(key("hooks:read", "hooks:write", "hooks:delete"), "GET", "/hooks");
+  void hooksAreAnUnknownResource() {
+    ScopeMatrix.Decision d = ScopeMatrix.decide(key("*:*"), "GET", "/hooks");
     assertThat(d.granted()).isFalse();
-    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_MASTER_KEY_REQUIRED);
-
-    assertThat(ScopeMatrix.decide(key("hooks:*"), "POST", "/hooks/hk_1").granted()).isTrue();
-    assertThat(ScopeMatrix.decide(key("*:*"), "DELETE", "/hooks/hk_1").granted()).isTrue();
+    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_UNKNOWN_RESOURCE);
   }
 
   private static Caller key(String... scopes) {

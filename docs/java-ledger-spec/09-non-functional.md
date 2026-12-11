@@ -4,7 +4,7 @@
 - All settings are bound with `@ConfigurationProperties(prefix = "ledger")` to **records** validated with `@Validated`. Durations use `java.time.Duration` (for example `5m`) and sizes use `DataSize` (for example `5MB`).
 - **Compatibility:** every Jblink `JBLINK_*` environment variable is accepted through an `EnvironmentPostProcessor` that maps the legacy names onto the properties below. A Jblink `.env` file therefore works unchanged. The native Spring names (`LEDGER_…` relaxed binding) take precedence. A `jblink.json` file is **not** supported; use YAML instead.
 - **Required at start-up** (validation fails otherwise): the datasource URL and the Redis address.
-- **Per-tenant overrides:** a few settings can be overridden in `tenants.settings`: `enable-queued-checks`, `insufficient-fund-retries`, webhook settings, and rate limits.
+- **Per-tenant overrides:** a few settings can be overridden in `tenants.settings`: `enable-queued-checks`, `insufficient-fund-retries`, and rate limits.
 
 ### 1.1 Property map (Jblink → Spring)
 | Jblink env var | Spring property | Default |
@@ -33,7 +33,6 @@
 | JBLINK_RATE_LIMIT_RPS / JBLINK_RATE_LIMIT_BURST | `ledger.rate-limit.rps` / `burst` | unset means unlimited (07 §6) |
 | JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC | `ledger.rate-limit.bucket-expiry` | 3h |
 | JBLINK_SLACK_WEBHOOK_URL | `ledger.notifications.slack-webhook-url` | — |
-| JBLINK_WEBHOOK_URL / JBLINK_WEBHOOK_HEADERS | Default-tenant `webhook_url` / `webhook_headers` (bootstrap) | — |
 | JBLINK_TRANSACTION_BATCH_SIZE | `ledger.transaction.batch-size` (hard cap 10000) | 1000 |
 | JBLINK_TRANSACTION_MAX_QUEUE_SIZE | `ledger.transaction.max-queue-size` | 1000 |
 | JBLINK_TRANSACTION_MAX_WORKERS | `ledger.transaction.max-workers` | 10 |
@@ -52,7 +51,7 @@
 | JBLINK_RECONCILIATION_PROGRESS_INTERVAL | `ledger.reconciliation.progress-interval` | 100 |
 | JBLINK_RECONCILIATION_MAX_RETRIES | `ledger.reconciliation.max-retries` | 3 |
 | JBLINK_RECONCILIATION_RETRY_DELAY | `ledger.reconciliation.retry-delay` | 5s |
-| JBLINK_QUEUE_TRANSACTION / JBLINK_QUEUE_WEBHOOK / JBLINK_QUEUE_INFLIGHT_EXPIRY / JBLINK_QUEUE_INFLIGHT_COMMIT | `ledger.queue.names.*` | `ledger:q:txn`, `ledger:q:webhook`, `ledger:q:inflight-expiry`, `ledger:q:inflight-commit` (`JBLINK_QUEUE_INDEX` / `ledger:q:index` removed with search, D-104.1) |
+| JBLINK_QUEUE_TRANSACTION / JBLINK_QUEUE_INFLIGHT_EXPIRY / JBLINK_QUEUE_INFLIGHT_COMMIT | `ledger.queue.names.*` | `ledger:q:txn`, `ledger:q:inflight-expiry`, `ledger:q:inflight-commit` (`JBLINK_QUEUE_INDEX` removed with search, D-104.1; `JBLINK_QUEUE_WEBHOOK` with webhooks, D-103.1) |
 | JBLINK_QUEUE_NUMBER_OF_QUEUES | `ledger.queue.number-of-queues` | 20 |
 | JBLINK_QUEUE_ENABLE_HOT_LANE | `ledger.queue.hot-lane.enabled` | false |
 | JBLINK_QUEUE_HOT_QUEUE_NAME | `ledger.queue.hot-lane.queue-name` | `ledger:q:txn:hot` |
@@ -63,7 +62,6 @@
 | JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES | `ledger.queue.insufficient-fund-retries` | false |
 | JBLINK_QUEUE_MAX_RETRY_ATTEMPTS | `ledger.queue.max-retry-attempts` | 5 |
 | JBLINK_QUEUE_MONITORING_PORT | `management.server.port` (worker profile) | 5004 |
-| JBLINK_QUEUE_WEBHOOK_CONCURRENCY | `ledger.queue.webhook-concurrency` | 20 |
 | JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY | `ledger.queue.inflight-workers`. Transaction partitions are always 1 consumer each (D-4) | 4 |
 | JBLINK_QUEUE_ENABLE_BACKPRESSURE | `ledger.queue.backpressure.enabled` | true |
 | JBLINK_QUEUE_BACKPRESSURE_MEMORY_PERCENT | `ledger.queue.backpressure.memory-percent` | 85 |
@@ -82,7 +80,7 @@
   - MDC keys: `request_id`, `tenant_id`, `principal`, `transaction_id`, `trace_id`, `span_id`.
   - Never log PII, secrets, API keys or the full request bodies of identity endpoints.
 - **Tracing:** Micrometer Tracing with an OpenTelemetry bridge and OTLP export. W3C propagation.
-  - Spans: HTTP, JDBC (datasource-micrometer), Redisson, queue consume, outbox dispatch, and webhook HTTP.
+  - Spans: HTTP, JDBC (datasource-micrometer), Redisson, queue consume, and outbox dispatch.
   - The trace context is propagated through queue payloads using the `traceparent` field.
 - **Metrics:** Micrometer, Prometheus scrape at `/metrics`, with optional OTLP push. Port Jblink's instruments (`internal/metrics/metrics.go`) with the `ledger.` prefix:
 
@@ -102,7 +100,6 @@
 | `ledger.lock.release.lost.total` | counter | (a balance lock no longer held at release; 04 §2) |
 | `ledger.transaction.idempotent_replay.total` | counter | outcome=replayed\|mismatch (D-13) |
 | `ledger.outbox.pending`, `ledger.outbox.failed.total`, `ledger.outbox.lag` | gauge / counter / timer | event_type |
-| `ledger.webhook.delivery.total` | counter | outcome |
 | `ledger.chain.backlog`, `.head_seq`, `.lag_seconds` | gauge | tenant |
 
   The tenant tag is limited by `ledger.metrics.tenant-tag-enabled`, default false, to avoid a cardinality explosion.
@@ -134,7 +131,7 @@ Load tests with Gatling or k6 live in `perf/`, and run in CI nightly against Tes
 ## 5. Deployment
 - **One artifact, two roles.** A single Spring Boot fat jar or OCI image (`bootBuildImage` or a Jib/Dockerfile on `eclipse-temurin:25-jre`), with Spring profiles:
   - `api`: HTTP, outbox relay and ENQUEUE fast path.
-  - `worker`: partition consumers, inflight, webhook and hook queues, recovery, sweeper, snapshots, hash chain and reconciliation runs.
+  - `worker`: partition consumers, inflight queues, recovery, sweeper, snapshots, hash chain and reconciliation runs.
   - Both profiles together give a single-node dev setup.
 - **CLI commands**, run as an `ApplicationRunner` with `--ledger.command=<cmd>`, replacing Jblink's cobra commands:
   - `migrate` (Flyway migrate, then exit). Jblink's `migrate down` is not ported; roll forward only.

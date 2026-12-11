@@ -1,6 +1,5 @@
 package com.jblink.ledger.service;
 
-import com.jblink.ledger.service.model.FilteredPage;
 import com.jblink.ledger.service.model.InstantExternalRecord;
 import com.jblink.ledger.service.model.Reconciliation;
 import com.jblink.ledger.service.model.StartReconciliation;

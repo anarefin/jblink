@@ -27,10 +27,8 @@ public class TenantRepository {
   public static final String GENERAL_LEDGER_NAME = "General Ledger";
 
   private static final String COLUMNS =
-      "tenant_id, name, status, master_key_hash, webhook_url, webhook_secret, webhook_headers,"
-          + " settings, created_at";
+      "tenant_id, name, status, master_key_hash, settings, created_at";
 
-  private static final TypeReference<Map<String, String>> HEADERS = new TypeReference<>() {};
   private static final TypeReference<Map<String, Object>> SETTINGS = new TypeReference<>() {};
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -41,18 +39,11 @@ public class TenantRepository {
   }
 
   public void insert(TenantRow tenant) {
-    jdbc.sql(
-            "INSERT INTO ledger.tenants ("
-                + COLUMNS
-                + ")"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?)")
+    jdbc.sql("INSERT INTO ledger.tenants (" + COLUMNS + ")" + " VALUES (?, ?, ?, ?, ?::jsonb, ?)")
         .param(tenant.tenantId())
         .param(tenant.name())
         .param(tenant.status())
         .param(tenant.masterKeyHash())
-        .param(tenant.webhookUrl())
-        .param(tenant.webhookSecret())
-        .param(JSON.writeValueAsString(tenant.webhookHeaders()))
         .param(JSON.writeValueAsString(tenant.settings()))
         .param(OffsetDateTime.ofInstant(tenant.createdAt(), ZoneOffset.UTC))
         .update();
@@ -97,13 +88,8 @@ public class TenantRepository {
 
   /** Writes the mutable columns; returns the number of rows changed. */
   public int update(TenantRow tenant) {
-    return jdbc.sql(
-            "UPDATE ledger.tenants SET status = ?, webhook_url = ?, webhook_secret = ?,"
-                + " webhook_headers = ?::jsonb, settings = ?::jsonb WHERE tenant_id = ?")
+    return jdbc.sql("UPDATE ledger.tenants SET status = ?, settings = ?::jsonb WHERE tenant_id = ?")
         .param(tenant.status())
-        .param(tenant.webhookUrl())
-        .param(tenant.webhookSecret())
-        .param(JSON.writeValueAsString(tenant.webhookHeaders()))
         .param(JSON.writeValueAsString(tenant.settings()))
         .param(tenant.tenantId())
         .update();
@@ -158,9 +144,6 @@ public class TenantRepository {
         rs.getString("name"),
         rs.getString("status"),
         rs.getString("master_key_hash"),
-        rs.getString("webhook_url"),
-        rs.getString("webhook_secret"),
-        JSON.readValue(rs.getString("webhook_headers"), HEADERS),
         JSON.readValue(rs.getString("settings"), SETTINGS),
         createdAt.toInstant());
   }

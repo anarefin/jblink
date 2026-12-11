@@ -20,7 +20,7 @@ class ScopesTest {
 
   @Test
   void wildcardsWorkForResourceAndAction() {
-    assertThat(Scopes.permits(List.of("*:*"), "hooks", "delete")).isTrue();
+    assertThat(Scopes.permits(List.of("*:*"), "balance-monitors", "delete")).isTrue();
     assertThat(Scopes.permits(List.of("*:write"), "metadata", "write")).isTrue();
     assertThat(Scopes.permits(List.of("*:write"), "metadata", "read")).isFalse();
     assertThat(Scopes.permits(List.of("metadata:*"), "metadata", "write")).isTrue();
@@ -42,7 +42,8 @@ class ScopesTest {
   void apiKeyCanGrantScopesCoveredByWildcardAction() {
     assertThat(Scopes.canGrant(List.of("ledgers:*"), List.of("ledgers:read", "ledgers:write")))
         .isTrue();
-    assertThat(Scopes.canGrant(List.of("*:*"), List.of("hooks:*", "balances:delete"))).isTrue();
+    assertThat(Scopes.canGrant(List.of("*:*"), List.of("balance-monitors:*", "balances:delete")))
+        .isTrue();
   }
 
   @Test

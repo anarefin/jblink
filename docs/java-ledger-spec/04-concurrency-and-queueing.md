@@ -6,7 +6,7 @@
 |---|---|
 | CG-1 | **No double spend.** Every balance write happens under a distributed lock on all involved balances **and** an optimistic `version` check in the same DB transaction. Either one alone is enough for correctness. Together they give defence in depth (Jblink uses both: `transaction_execution.go:160,652`, `database/balance.go:876`) |
 | CG-2 | **Exactly-once effect per reference.** Insert uniqueness on `(tenant_id, reference)` is the final idempotency guard, so a replayed task with the same reference is a no-op. At the API, the same key gives clients a safe retry: a repeated `POST /transactions` with a matching fingerprint replays the stored row (D-13, 03 §3.1) |
-| CG-3 | **At-least-once delivery** for queued transactions, webhooks, hooks and indexing. These go through the outbox and the reliable queue (D-2) |
+| CG-3 | **At-least-once delivery** for queued transactions (webhooks and hooks were removed by jledger ticket 03, indexing by ticket 04). These go through the outbox and the reliable queue (D-2) |
 | CG-4 | **Per-partition FIFO (D-4).** Queued transactions with the same source balance are applied in acceptance order. A later `skip_queue` debit cannot spend funds that earlier queued debits on that source are waiting for (D-14, 03 §6), so sync traffic never makes an accepted queued debit fail |
 | CG-5 | **Durability first.** A QUEUED row is committed before any queue publish. Recovery (§6) re-drives anything that was lost |
 
@@ -68,12 +68,12 @@ Port of `cmd/workers.go:79-166`.
 | Optimistic lock conflict | Retry |
 | Any other error | Retry with exponential backoff and jitter (base 1 s, max 5 min). At max attempts, reject |
 
-**Rejection** inserts a REJECTED queue-copy row (03 §14) plus the webhook outbox row. Both go in one DB transaction.
+**Rejection** inserts a REJECTED queue-copy row (03 §14) plus its `transaction.rejected` ledger event. Both go in one DB transaction.
 
 As built (ticket 15): `RetryRejectPolicy` in `ledger-queue` (`queue.consumer`), the default `FailurePolicy` bean.
 - `FailureClassifier` decides from the error code, never message substrings (D-3); overdraft is told from insufficient funds by `FundsCheck.OVERDRAFT_LIMIT_EXCEEDED`. "Retry" counts the tries that already failed, as asynq does: at `retryCount >= max-retry-attempts` the task is rejected (`0` retries forever, Jblink parity). An optimistic-lock conflict is never rejected at once, but is still rejected at max attempts.
 - Inline retries are `partition-retry-inline-max` (3) with `partition-retry-inline-backoff` (100 ms, doubling). After that the task is parked in its own delay ZSET `ledger:q:retry-delayed` (ticket 18's `DelayedQueue`/`DelayedMover`, mover name `retry-delayed`) for `retry-base-delay`·2ⁿ⁻¹ capped at `retry-max-delay`, with jitter in the upper half. When it is due, the mover adds it to `ledger:q:txn:{p}:retry`. The main-stream message is acknowledged once the task is parked. The lease holder drains the retry stream between messages, oldest first. That stream has no consumer group, and an entry is deleted only after it is handled.
-- Rejection: `QueuedTransactionRejecter` writes the REJECTED `<ref>_q` (`meta_data.jblink_rejection_reason`) and `WEBHOOK` (`aggregate_type=transaction`, `aggregate_id`=copy id, `dedup_key=transaction.rejected:<copy id>`, payload `{event, transaction_id, parent_transaction_id}`) in one DB transaction. Ticket 26 renders `data` from the row. A non-ledger error is stored as "transaction could not be processed after N attempts", not as its raw message.
+- Rejection: `QueuedTransactionRejecter` writes the REJECTED `<ref>_q` (`meta_data.jblink_rejection_reason`) and emits `transaction.rejected` to `LedgerEventSink` (`aggregate_type=transaction`, `aggregate_id`=copy id, `dedup_key=transaction.rejected:<copy id>`, payload `{event, transaction_id, parent_transaction_id}`) in one DB transaction. The sink is a no-op until jledger ticket 10 (it was a `WEBHOOK` outbox row before ticket 03). A non-ledger error is stored as "transaction could not be processed after N attempts", not as its raw message.
 - DLQ `ledger:q:dlq` receives three kinds of message: an unreadable entry, a task whose parent is missing or not QUEUED/SCHEDULED, and a rejection whose write still fails at max attempts. Each entry keeps the original fields plus `dlq_partition`, `dlq_source`, `dlq_error` and `dlq_at`. It is counted per partition in `ledger:q:dlq:count:{p}` (atomically with the XADD) and in `ledger.queue.dlq.total{partition}`.
 - `/actuator/queues`: per partition, `retry` (due entries on the retry stream) and `dead_lettered`. Overall, `retry_backing_off` (the ZSET size) and `dlq`.
 - The `LockContentionListener` bean (no-op) is the hook for ticket 19's hot-pair counter.
@@ -146,10 +146,9 @@ FROM claimed WHERE o.id = claimed.id RETURNING o.*;
   Poll every 1 s, batch 100, lease 30 s. These run as admin-role relays, setting the tenant per row.
 - **Dispatch by `event_type`:**
   - `ENQUEUE` publishes to Redisson.
-  - `WEBHOOK` publishes to the webhook delivery queue (`ledger:q:webhook`, concurrency 20).
-  - `HOOK` publishes to the hook queue.
   - `INDEX` publishes to the index queue (`ledger:q:index`). Batches are deduped by `index:refresh:<coll>:<id>`.
   - `MONITOR_EVAL` evaluates balance monitors (08 §3).
+  - `WEBHOOK` and `HOOK` were removed by jledger ticket 03 (D-103.1/D-103.2); V103.1 deleted their rows.
 - **On success:** `completed`, `processed_at = now()`.
 - **On failure:** `attempts + 1`, `next_attempt_at = now() + backoff(attempts)`, `last_error`. When `attempts = max_attempts`, the row becomes `failed`, is counted, and an alert fires.
 - **Ordering:** events for the same aggregate are dispatched in `id` order. The relay processes them per `(tenant_id, aggregate_id)` and keeps that order within a batch.

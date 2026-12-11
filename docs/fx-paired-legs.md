@@ -72,7 +72,7 @@ ledger.
 
 Send FX with `skip_queue: true`. The caller then gets the final answer, applied or rolled back, in
 the response, which a quote shown to a customer needs. Queued atomic batches also work, but the
-outcome arrives later through the worker and the `bulk_transaction.*` webhooks.
+outcome arrives later through the worker; poll the legs by reference to see it.
 
 Use a deal id in the references (`fx-<deal>-usd`, `fx-<deal>-bdt`). A retry with the same references
 cannot book the deal twice: a bulk item whose reference is already used is refused with

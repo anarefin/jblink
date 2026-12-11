@@ -115,7 +115,8 @@ public class TransactionWriter {
     BalanceAmounts debited = amounts(source).debit(t.preciseAmount(), t.inflight());
     BalanceAmounts credited = amounts(destination).credit(t.preciseAmount(), t.inflight());
     // D-107: the database refuses the debit below this floor even if the check above was wrong.
-    @Nullable BigInteger floor = FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision());
+    @Nullable BigInteger floor =
+        FundsCheck.floor(t.allowOverdraft(), t.overdraftLimit(), t.precision());
     Map<String, @Nullable BigInteger> floors = new HashMap<>();
     floors.put(source.getBalanceId(), floor);
     balanceWrites.declareFloors(floors);

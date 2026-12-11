@@ -28,7 +28,7 @@ class OutboxLagHealthIndicatorTest {
   @Test
   void downOnceAnEventOfAnyTypeTookLongerThanTheThreshold() {
     meters.timer("ledger.outbox.lag", "event_type", "ENQUEUE").record(Duration.ofSeconds(2));
-    meters.timer("ledger.outbox.lag", "event_type", "WEBHOOK").record(Duration.ofMinutes(3));
+    meters.timer("ledger.outbox.lag", "event_type", "MONITOR_EVAL").record(Duration.ofMinutes(3));
     assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
     assertThat(indicator.health().getDetails()).containsEntry("threshold_ms", 60_000L);
   }

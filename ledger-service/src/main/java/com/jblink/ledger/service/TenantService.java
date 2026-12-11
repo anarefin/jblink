@@ -4,7 +4,6 @@ import com.jblink.ledger.service.model.CreatedTenant;
 import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.model.TenantPatch;
-import com.jblink.ledger.service.model.WebhookTarget;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,20 +57,4 @@ public interface TenantService {
    * to call from several instances at once.
    */
   Optional<CreatedTenant> bootstrapDefaultTenant(String name, String masterKeySecret);
-
-  /**
-   * Where {@code tenantId}'s webhooks go (ticket 26), with its secret decrypted; empty when the
-   * tenant is unknown or has no {@code webhook_url}.
-   *
-   * @throws IllegalStateException if a stored secret cannot be decrypted with the configured key
-   */
-  Optional<WebhookTarget> webhookTarget(String tenantId);
-
-  /**
-   * {@code tenantId}'s decrypted {@code webhook_secret}, which also signs its hook calls (ticket
-   * 27, 07 §9), whether or not it has a {@code webhook_url}; empty when unknown or unset.
-   *
-   * @throws IllegalStateException if the stored secret cannot be decrypted with the configured key
-   */
-  Optional<String> signingSecret(String tenantId);
 }

@@ -13,7 +13,6 @@ export type EntityKind =
   | 'rule'
   | 'upload'
   | 'reconciliation'
-  | 'hook'
   | 'apikey'
   | 'tenant'
   | 'batch';
@@ -27,7 +26,6 @@ export const ENTITY_PREFIX: Record<EntityKind, string> = {
   rule: 'rule_',
   upload: 'upload_',
   reconciliation: 'recon_',
-  hook: 'hook_',
   apikey: 'api_key_',
   tenant: 'tnt_',
   batch: 'bulk_',
@@ -42,7 +40,6 @@ export const ENTITY_LABEL: Record<EntityKind, string> = {
   rule: 'Matching rule',
   upload: 'Recon upload',
   reconciliation: 'Reconciliation',
-  hook: 'Hook',
   apikey: 'API key',
   tenant: 'Tenant',
   batch: 'Bulk batch',
@@ -109,8 +106,6 @@ export function extractEntities(body: unknown): Entity[] {
       const id = rec[field] as string;
       const kind = kindOf(id);
       if (kind) out.push({ id, kind, label: labelFor(rec, kind, id), seenAt: now });
-    } else if (typeof rec.id === 'string' && typeof rec.url === 'string' && rec.type) {
-      out.push({ id: rec.id, kind: 'hook', label: String(rec.name ?? rec.id), seenAt: now });
     }
   };
   if (Array.isArray(body)) body.slice(0, 100).forEach(visit);

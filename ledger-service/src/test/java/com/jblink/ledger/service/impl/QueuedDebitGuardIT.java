@@ -70,11 +70,7 @@ class QueuedDebitGuardIT {
   String ledger;
 
   private void tenant(Map<String, Object> settings) {
-    tenant =
-        tenants
-            .create(new NewTenant("guard", null, null, null, Map.of(), settings))
-            .tenant()
-            .tenantId();
+    tenant = tenants.create(new NewTenant("guard", null, settings)).tenant().tenantId();
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
   }
 

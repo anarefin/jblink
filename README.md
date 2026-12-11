@@ -176,7 +176,6 @@ uses those two to set the passwords of the roles it creates.
   same report to the platform admin.
 - `ledger.security.secure=false` (`JBLINK_SERVER_SECURE`) opens the tenant API only under profile
   `local`, with a warning, and fails start-up under `prod`. `/admin/**` always needs the platform admin.
-- Tenant webhook secrets are encrypted with `ledger.tenancy.at-rest-encryption-key` (base64, 32 bytes).
 - Auth failures and tenant admin actions go to the `ledger.audit` logger (`audit event=... k=v`),
   never with keys or secrets.
 - **Bearer JWT** (07 §4.2): set `spring.security.oauth2.resourceserver.jwt.issuer-uri` (and

@@ -12,8 +12,8 @@ import org.springframework.validation.annotation.Validated;
  * {@code ledger.tenancy.*} (09 §1.1).
  *
  * @param bootstrap the default tenant created at first start-up
- * @param atRestEncryptionKey base64 32-byte AES key sealing tenant webhook secrets (02 §2.1); with
- *     none configured a webhook secret cannot be stored
+ * @param atRestEncryptionKey base64 32-byte AES key; unused since jledger ticket 03 removed tenant
+ *     webhook secrets (ticket 05 deletes it)
  * @param masterKeyBcryptCost bcrypt cost for master-key hashes (07 §4.3: 10-12)
  */
 @Validated

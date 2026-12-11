@@ -7,15 +7,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The {@code balance.monitor} webhook's {@code data} (08 §1, §3): the monitor in Jblink's field
- * order ({@code model.BalanceMonitor}, never {@code call_back_url}) plus, under {@code balance},
- * the snapshot that fired it. Amounts are JSON numbers (API-4).
+ * The {@code balance.monitor} event's {@code data} (08 §1, §3): the monitor in Jblink's field order
+ * ({@code model.BalanceMonitor}, never {@code call_back_url}) plus, under {@code balance}, the
+ * snapshot that fired it. Amounts are JSON numbers (API-4).
  */
 final class BalanceMonitorJson {
 
   private BalanceMonitorJson() {}
 
-  static Map<String, Object> webhookData(BalanceMonitor monitor, BalanceSnapshot balance) {
+  static Map<String, Object> eventData(BalanceMonitor monitor, BalanceSnapshot balance) {
     Map<String, Object> data = monitor(monitor);
     Map<String, Object> snapshot = new LinkedHashMap<>();
     snapshot.put("balance_id", balance.balanceId());

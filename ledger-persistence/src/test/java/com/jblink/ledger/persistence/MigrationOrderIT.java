@@ -26,8 +26,13 @@ class MigrationOrderIT {
 
   static final Path MIGRATIONS = Path.of("src/main/resources/db/migration");
 
-  /** Merged into integrate/advanced-features after higher-numbered migrations. */
-  static final Set<String> MERGED_LATE = Set.of("V27.1__hooks.sql", "V28.1__balance_monitors.sql");
+  /**
+   * Merged into integrate/advanced-features after higher-numbered migrations. V103.1 drops what
+   * V27.1 creates, so it can only follow it.
+   */
+  static final Set<String> MERGED_LATE =
+      Set.of(
+          "V27.1__hooks.sql", "V28.1__balance_monitors.sql", "V103.1__drop_hooks_and_webhooks.sql");
 
   @TempDir Path early;
 
@@ -51,7 +56,7 @@ class MigrationOrderIT {
     var result = flyway(url, "classpath:db/migration", true).migrate();
     assertThat(result.migrations)
         .extracting(m -> m.version)
-        .containsExactlyInAnyOrder("27.1", "28.1");
+        .containsExactlyInAnyOrder("27.1", "28.1", "103.1");
     assertThat(flyway(url, "classpath:db/migration", true).info().pending()).isEmpty();
     assertThat(List.of(flyway(url, "classpath:db/migration", true).info().applied()))
         .allMatch(m -> m.getState().isApplied());
