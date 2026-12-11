@@ -4,6 +4,7 @@ import org.redisson.config.Config;
 import org.redisson.config.ReadMode;
 import org.redisson.config.SubscriptionMode;
 import org.redisson.spring.starter.RedissonAutoConfigurationCustomizer;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,11 +17,18 @@ import org.springframework.context.annotation.Configuration;
  * scaling. A single-server configuration is left as it is.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(RedisPoolProperties.class)
 public class RedisTopologyConfiguration {
 
   @Bean
   RedissonAutoConfigurationCustomizer readFromThePrimary() {
     return RedisTopologyConfiguration::readFromPrimary;
+  }
+
+  /** Jledger 09 (Q9): {@code ledger.redis.pool.*} ({@code JBLINK_REDIS_POOL_SIZE}, ...). */
+  @Bean
+  RedissonAutoConfigurationCustomizer redisConnectionPool(RedisPoolProperties properties) {
+    return properties::applyTo;
   }
 
   static void readFromPrimary(Config config) {

@@ -93,6 +93,20 @@ services:
       JBLINK_MONITORING_DSN: ${JBLINK_MONITORING_DSN:-http://jaeger:4318}
       # Jaeger takes traces only; metrics reach Prometheus by scraping /metrics.
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
+      # Jledger 09: the bootstrapped default tenant. The test console and the Postman suite look
+      # for the tenant named "default", so keep that name here. Timezone: an IANA zone ID.
+      JBLINK_DEFAULT_TENANT_NAME: ${JBLINK_DEFAULT_TENANT_NAME:-default}
+      JBLINK_DEFAULT_TENANT_TIMEZONE: ${JBLINK_DEFAULT_TENANT_TIMEZONE:-Asia/Dhaka}
+      # Pool and queue sizing (README "Pool, queue and default-tenant variables"); empty keeps the
+      # application.yml default.
+      JBLINK_DATABASE_MAX_OPEN_CONNS: ${JBLINK_DATABASE_MAX_OPEN_CONNS:-}
+      JBLINK_DATABASE_MAX_IDLE_CONNS: ${JBLINK_DATABASE_MAX_IDLE_CONNS:-}
+      JBLINK_REDIS_POOL_SIZE: ${JBLINK_REDIS_POOL_SIZE:-}
+      JBLINK_REDIS_MIN_IDLE_CONNS: ${JBLINK_REDIS_MIN_IDLE_CONNS:-}
+      JBLINK_QUEUE_NUMBER_OF_QUEUES: ${JBLINK_QUEUE_NUMBER_OF_QUEUES:-}
+      JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY: ${JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY:-}
+      # Slack, cloud DSN, built-in SSL and telemetry variables are dropped (D-109.2): set, they are
+      # ignored with a start-up WARN.
     ports:
       - "5001:5001"
     depends_on:

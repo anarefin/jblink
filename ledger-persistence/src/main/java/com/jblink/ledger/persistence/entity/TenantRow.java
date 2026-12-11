@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  * JPA entity: the table sits outside the RLS-bound persistence unit.
  *
  * @param masterKeyHash bcrypt hash of the master-key secret
+ * @param timezone the tenant's IANA zone ID (jledger 09), for its daily jobs
  */
 public record TenantRow(
     String tenantId,
@@ -18,7 +19,8 @@ public record TenantRow(
     String status,
     @Nullable String masterKeyHash,
     Map<String, Object> settings,
-    Instant createdAt) {
+    Instant createdAt,
+    String timezone) {
 
   public TenantRow {
     settings = Collections.unmodifiableMap(new LinkedHashMap<>(settings));

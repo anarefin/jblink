@@ -2766,6 +2766,10 @@
       {
         "type": "warning",
         "text": "Queued transfers appear twice: the `QUEUED` transfer and its outcome row `<reference>_q`. To sum money movements, count only `APPLIED` rows."
+      },
+      {
+        "type": "info",
+        "text": "The hot-balance rebalancer's internal transfers (reference `internal.rebalance.*`, source = destination) are left out unless a `reference` filter's value starts with `internal.rebalance.`, e.g. `reference_like=internal.rebalance.%`."
       }
     ],
     "related": [
@@ -3245,6 +3249,10 @@
       {
         "type": "note",
         "text": "Equality on a timestamp matches the whole unit given: `created_at eq 2026-12-10` matches the full day."
+      },
+      {
+        "type": "info",
+        "text": "The hot-balance rebalancer's internal transfers (reference `internal.rebalance.*`, source = destination) are left out unless a `reference` filter's value starts with `internal.rebalance.`, e.g. `reference_like=internal.rebalance.%`."
       }
     ],
     "related": [

@@ -88,6 +88,8 @@ Port of `internal/apierror/codes.go:140-240`.
 | BAL_MONITOR_NOT_FOUND | 404 | |
 | BAL_INVALID_TIMESTAMP | 400 | |
 | BAL_VALIDATION_ERROR | 400 | |
+| BAL_ALREADY_HOT | 409 | **New (D-115.1).** `POST /balances/{id}/shard` on a balance that is already hot |
+| BAL_HAS_INFLIGHT | 409 | **New (D-115.1).** `POST /balances/{id}/shard` while the balance holds inflight funds |
 | LGR_NOT_FOUND | 404 | |
 | LGR_DUPLICATE | 409 | |
 | RECON_NOT_FOUND | 404 | |
@@ -106,6 +108,7 @@ Port of `internal/apierror/codes.go:140-240`.
 | QUEUE_BACKPRESSURE | 503 | |
 | TENANT_NOT_FOUND *(new)* | 404 | Platform admin API only |
 | TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
+| TENANT_INVALID_TIMEZONE *(new, jledger 09)* | 400 | Platform admin API only: a tenant `timezone` that is not an IANA zone ID (D-109.1) |
 
 ## 4. Message compatibility
 Jblink clients sometimes match on message text. Keep Jblink's messages for these cases:

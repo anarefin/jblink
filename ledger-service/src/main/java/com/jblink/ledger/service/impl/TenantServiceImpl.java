@@ -13,6 +13,7 @@ import com.jblink.ledger.persistence.repository.TenantRepository;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.TenancyProperties;
 import com.jblink.ledger.service.domain.MasterKey;
+import com.jblink.ledger.service.domain.TenantTimezone;
 import com.jblink.ledger.service.model.CreatedTenant;
 import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Tenant;
@@ -100,6 +101,7 @@ public class TenantServiceImpl implements TenantService {
     TenantRow current = load(tenantId);
     TenantStatus status = patch.status() == null ? status(current) : patch.status();
     Map<String, Object> settings = patch.settings() == null ? current.settings() : patch.settings();
+    String timezone = patch.timezone() == null ? current.timezone() : validTimezone(patch.timezone());
     repository.update(
         new TenantRow(
             tenantId,
@@ -107,7 +109,8 @@ public class TenantServiceImpl implements TenantService {
             status.name(),
             current.masterKeyHash(),
             settings,
-            current.createdAt()));
+            current.createdAt(),
+            timezone));
     if (status != status(current)) {
       events.publishEvent(new TenantStatusChanged(tenantId, status));
     }
@@ -152,12 +155,13 @@ public class TenantServiceImpl implements TenantService {
   }
 
   @Override
-  public Optional<CreatedTenant> bootstrapDefaultTenant(String name, String masterKeySecret) {
+  public Optional<CreatedTenant> bootstrapDefaultTenant(
+      String name, String timezone, String masterKeySecret) {
     repository.lockBootstrap();
     if (repository.count() > 0) {
       return Optional.empty();
     }
-    CreatedTenant created = insert(NewTenant.named(name, masterKeySecret));
+    CreatedTenant created = insert(new NewTenant(name, masterKeySecret, Map.of(), timezone));
     AuditLog.event("tenant_created")
         .with("tenant_id", created.tenant().tenantId())
         .with("actor", "bootstrap")
@@ -170,6 +174,8 @@ public class TenantServiceImpl implements TenantService {
     if (supplied != null) {
       validateSuppliedSecret(supplied);
     }
+    String timezone =
+        tenant.timezone() == null ? TenantTimezone.DEFAULT : validTimezone(tenant.timezone());
     String secret = supplied != null ? supplied : MasterKey.generateSecret(random);
     String tenantId = ids.next("tnt");
     repository.insert(
@@ -179,10 +185,21 @@ public class TenantServiceImpl implements TenantService {
             TenantStatus.ACTIVE.name(),
             hash(secret),
             tenant.settings(),
-            clock.instant()));
+            clock.instant(),
+            timezone));
     repository.insertGeneralLedger(tenantId);
     repository.insertChainState(tenantId);
     return new CreatedTenant(toModel(load(tenantId)), new MasterKey(tenantId, secret).value());
+  }
+
+  /** Jledger 09: an IANA zone ID, else 400 {@code TENANT_INVALID_TIMEZONE}. */
+  private static String validTimezone(String timezone) {
+    if (!TenantTimezone.isValid(timezone)) {
+      throw new ValidationException(
+          ErrorCode.TENANT_INVALID_TIMEZONE,
+          "timezone must be an IANA zone ID such as Asia/Dhaka or Europe/London");
+    }
+    return timezone;
   }
 
   private static void validateSuppliedSecret(String secret) {
@@ -228,6 +245,12 @@ public class TenantServiceImpl implements TenantService {
   }
 
   private static Tenant toModel(TenantRow row) {
-    return new Tenant(row.tenantId(), row.name(), status(row), row.settings(), row.createdAt());
+    return new Tenant(
+        row.tenantId(),
+        row.name(),
+        status(row),
+        row.settings(),
+        row.createdAt(),
+        row.timezone());
   }
 }

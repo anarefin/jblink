@@ -7,7 +7,12 @@ import java.time.Instant;
  * plaintext master key.
  */
 public record CreatedTenantResponse(
-    String tenantId, String name, String status, String masterKey, Instant createdAt) {
+    String tenantId,
+    String name,
+    String status,
+    String masterKey,
+    Instant createdAt,
+    String timezone) {
 
   @Override
   public String toString() {
