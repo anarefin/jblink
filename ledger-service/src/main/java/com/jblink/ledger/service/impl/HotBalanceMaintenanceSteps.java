@@ -12,6 +12,7 @@ import com.jblink.ledger.persistence.repository.HotBalanceMaintenanceRepository;
 import com.jblink.ledger.persistence.repository.HotBalanceMaintenanceRepository.ConversionTarget;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.HotBalanceService;
+import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.ShardLeveling;
 import com.jblink.ledger.service.domain.TransactionHash;
 import java.math.BigDecimal;
@@ -117,8 +118,8 @@ class HotBalanceMaintenanceSteps {
     List<ShardRow> locked = shards.lockAll(id);
     List<BigInteger> available = new ArrayList<>(locked.size());
     for (ShardRow s : locked) {
-      available.add(
-          s.creditBalance().subtract(s.debitBalance()).subtract(s.inflightDebitBalance()));
+      BalanceAmounts a = HotShards.amounts(s);
+      available.add(a.balance().subtract(a.inflightDebitBalance()));
     }
     ShardLeveling.Plan plan = ShardLeveling.plan(available);
     if (plan.skew().compareTo(skewThreshold) < 0 || plan.moved().signum() == 0) {
@@ -133,7 +134,7 @@ class HotBalanceMaintenanceSteps {
       if (credit.signum() == 0 && debit.signum() == 0) {
         continue;
       }
-      int rows =
+      HotShards.requireWritten(
           shards.write(
               id,
               n,
@@ -141,14 +142,8 @@ class HotBalanceMaintenanceSteps {
               s.creditBalance().add(credit),
               s.debitBalance().add(debit),
               s.inflightCreditBalance(),
-              s.inflightDebitBalance());
-      if (rows == 0) {
-        throw new ConflictException(
-            ErrorCode.GEN_CONFLICT,
-            "Optimistic locking failure: a shard of balance with ID '%s' was updated by another"
-                    .formatted(id)
-                + " transaction");
-      }
+              s.inflightDebitBalance()),
+          id);
       moves.put(String.valueOf(n), credit.subtract(debit).toString());
       levelled.set(n, available.get(n).add(credit).subtract(debit));
     }
