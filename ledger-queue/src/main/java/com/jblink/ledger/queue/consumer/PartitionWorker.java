@@ -50,6 +50,9 @@ public class PartitionWorker implements SmartLifecycle {
 
   public static final String DEPTH_METRIC = "ledger.queue.depth";
 
+  /** Gauge (jledger 18): entries in the dead-letter stream, refreshed with the depths. */
+  public static final String DLQ_SIZE_METRIC = "ledger.queue.dlq.size";
+
   private static final Logger log = LoggerFactory.getLogger(PartitionWorker.class);
 
   private final RedissonClient redisson;
@@ -64,6 +67,7 @@ public class PartitionWorker implements SmartLifecycle {
   private final ObservationRegistry observations;
   private final Map<Integer, Running> consumers = new ConcurrentHashMap<>();
   private final Map<Integer, AtomicLong> depths = new ConcurrentHashMap<>();
+  private final AtomicLong dlqSize = new AtomicLong();
   private @Nullable ScheduledExecutorService scheduler;
 
   private record Running(PartitionConsumer consumer, Thread thread) {}
@@ -95,6 +99,9 @@ public class PartitionWorker implements SmartLifecycle {
           .description("entries of the partition stream not yet acknowledged")
           .register(meters);
     }
+    Gauge.builder(DLQ_SIZE_METRIC, dlqSize, AtomicLong::get)
+        .description("entries in the dead-letter stream " + DeadLetterQueue.STREAM)
+        .register(meters);
   }
 
   public String instanceId() {
@@ -227,6 +234,7 @@ public class PartitionWorker implements SmartLifecycle {
     depths.forEach((p, depth) ->
         depth.set(
             redisson.getStream(com.jblink.ledger.service.domain.Partitions.stream(p)).size()));
+    dlqSize.set(DeadLetterQueue.size(redisson));
   }
 
   private static void join(Thread thread, long deadlineNanos) {

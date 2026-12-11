@@ -24,7 +24,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class BalanceShardRepository {
 
-  /** One shard's component sums. */
+  /** One shard's component sums: a plain value, so reading it touches no table. */
+  @TouchesNoTenantTable
   public record ShardRow(
       int shardNo,
       BigInteger creditBalance,

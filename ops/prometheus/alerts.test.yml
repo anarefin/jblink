@@ -1,0 +1,301 @@
+# promtool rule tests for alerts.yml (jledger 18): each alert fires on the condition it describes
+# and stays quiet before it. Run (CI runs the same through PrometheusRulesIT):
+#   docker run --rm -v "$PWD/ops/prometheus:/rules:ro" --entrypoint promtool \
+#     prom/prometheus:v3.7.3 test rules /rules/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # --- integrity ---
+  - interval: 1m
+    input_series:
+      # Two balances drift in the run at minute 3.
+      - series: ledger_self_recon_drift_total
+        values: "0 0 0 2 2 2"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SelfReconDrift
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: SelfReconDrift
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Self-reconciliation found 2 drifting balance(s) in the last hour"
+              runbook: >-
+                A stored balance no longer equals the sum of its transactions. Read the
+                ledger.self_recon.drift event (GET /events?type=ledger.self_recon.drift) for the balance
+                IDs and the stored and recomputed amounts. Stop manual SQL on ledger.balances, compare
+                with the balance history, and correct with a reversal or an adjusting transaction,
+                never an UPDATE. Re-run with POST /admin/self-recon/run until it is clean.
+
+  - interval: 1m
+    input_series:
+      # Two tenants (tenant tag on); the second chain breaks at minute 2.
+      - series: 'ledger_chain_verify_status{tenant="tnt_a"}'
+        values: "1 1 1 1"
+      - series: 'ledger_chain_verify_status{tenant="tnt_b"}'
+        values: "1 1 0 0"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ChainVerifyFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: ChainVerifyFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "The scheduled hash-chain verification found a broken chain"
+              runbook: >-
+                A committed transaction no longer matches its chain hash: a money row was changed
+                behind the append-only triggers. Run POST /admin/verify-chain for the tenant to get the
+                first broken seq and transaction ID, then compare that row with backups and the
+                ledger_events feed. Treat it as a security incident until explained.
+
+  - interval: 1m
+    input_series:
+      - series: 'ledger_eod_runs_total{outcome="passed"}'
+        values: "0 1 1 1"
+      # The next run fails at minute 2.
+      - series: 'ledger_eod_runs_total{outcome="failed"}'
+        values: "0 0 1 1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: EodIntegrityFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: EodIntegrityFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "An end-of-day run failed its integrity check"
+              runbook: >-
+                The EOD snapshots of a currency do not sum to zero, or the hash chain did not verify.
+                Read the ledger.eod.integrity_failed event (GET /events?type=ledger.eod.integrity_failed)
+                for the business date, the unbalanced currencies and the chain result. Run the
+                self-reconciliation to find the drifting balance; the closed date is not re-run, so fix
+                the cause and document the failed day.
+
+  # --- pipeline ---
+  - interval: 1m
+    input_series:
+      # Five entries land in the DLQ at minute 4; it was empty before.
+      - series: ledger_queue_dlq_size
+        values: "0 0 0 0 5 5 5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DlqGrowing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: DlqGrowing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Queued transactions were dead-lettered in the last 10 minutes"
+              runbook: >-
+                The worker rejected queued transactions after their retries. GET /actuator/queues
+                (metrics token) shows dead-lettered counts per partition; the entries in Redis stream
+                ledger:q:dlq carry dlq_error. Fix the cause (for example a missing balance or
+                insufficient funds), then re-drive or reject the entries.
+
+  - interval: 1m
+    input_series:
+      # 1,200 entries over two partitions for longer than 5 minutes.
+      - series: 'ledger_queue_depth{partition="1"}'
+        values: "600x10"
+      - series: 'ledger_queue_depth{partition="2"}'
+        values: "600x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: QueueLagHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: QueueLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "1200 queued transactions waiting in the partition streams"
+              runbook: >-
+                The workers are not keeping up. Check that worker instances are running and hold all
+                partitions (GET /actuator/queues), look for lock contention and database latency on the
+                dashboard, and add workers or raise JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY.
+
+  - interval: 1m
+    input_series:
+      - series: 'ledger_queue_delayed_lag_seconds{queue="retry-delayed"}'
+        values: "120x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DelayedQueueLagHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: DelayedQueueLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Due delayed entries have waited 120s to be moved"
+              runbook: >-
+                The delayed-queue mover (scheduled transactions, retry back-off) is behind. Check that a
+                worker instance holds the mover's leader lock and that Redis is healthy.
+
+  - interval: 1m
+    input_series:
+      - series: 'ledger_outbox_lag_seconds_max{event_type="BALANCE_MONITOR"}'
+        values: "90x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: OutboxLagHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: OutboxLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Outbox events are delivered 90s after they were written"
+              runbook: >-
+                The outbox relay is behind or failing. Check ledger_outbox_pending by event type and
+                ledger_outbox_failed_total, the relay logs, and the downstream it delivers to (Redis).
+                Readiness turns DOWN when the lag passes ledger.outbox.lag-threshold (5m).
+
+  - interval: 1m
+    input_series:
+      # 100 MiB of WAL held for longer than 10 minutes.
+      - series: ledger_cdc_slot_lag_bytes
+        values: "104857600x15"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CdcLagHigh
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: CdcLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "The CDC replication slot holds 100MiB of WAL Debezium has not confirmed"
+              runbook: >-
+                Debezium (compose profile cdc) is behind or stopped, so PostgreSQL keeps WAL for it.
+                Check `docker compose logs debezium` and Kafka. If CDC is no longer used, drop the slot
+                (SELECT pg_drop_replication_slot('jblink_cdc_events')) before the WAL fills the disk.
+                See docs/cdc.md.
+
+  - interval: 1m
+    input_series:
+      - series: ledger_cdc_slot_active
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CdcSlotInactive
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CdcSlotInactive
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No Debezium connection on the CDC replication slot"
+              runbook: >-
+                The slot jblink_cdc_events exists but nothing streams from it, so WAL accumulates.
+                Restart Debezium (`docker compose --profile cdc up -d debezium`) or drop the slot if
+                CDC was retired. See docs/cdc.md.
+
+  # --- latency ---
+  - interval: 1m
+    input_series:
+      # 60 requests a minute, every one between 150 ms and 200 ms.
+      - series: 'ledger_transaction_duration_seconds_bucket{path="direct",le="0.15"}'
+        values: "0x15"
+      - series: 'ledger_transaction_duration_seconds_bucket{path="direct",le="0.2"}'
+        values: "0+60x15"
+      - series: 'ledger_transaction_duration_seconds_bucket{path="direct",le="+Inf"}'
+        values: "0+60x15"
+      # Queued accepts are fast and do not count towards the sync SLO.
+      - series: 'ledger_transaction_duration_seconds_bucket{path="queued",le="0.15"}'
+        values: "0+60x15"
+      - series: 'ledger_transaction_duration_seconds_bucket{path="queued",le="+Inf"}'
+        values: "0+60x15"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SyncP99AboveSlo
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: SyncP99AboveSlo
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Synchronous transaction p99 is 199.5ms (SLO 150 ms)"
+              runbook: >-
+                Check the lock-contention panels (hot balances may need converting to hot/sharded),
+                database latency and connection pool saturation (hikaricp_connections_pending), and
+                the slow spans in Jaeger (profile tracing).
+
+  - interval: 1m
+    input_series:
+      # Fast synchronous traffic: p99 under 150 ms, no alert.
+      - series: 'ledger_transaction_duration_seconds_bucket{path="direct",le="0.05"}'
+        values: "0+60x15"
+      - series: 'ledger_transaction_duration_seconds_bucket{path="direct",le="0.15"}'
+        values: "0+60x15"
+      - series: 'ledger_transaction_duration_seconds_bucket{path="direct",le="+Inf"}'
+        values: "0+60x15"
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: SyncP99AboveSlo
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # Every queued transaction takes between 2 s and 5 s from acceptance to apply.
+      - series: 'ledger_queue_end_to_end_duration_seconds_bucket{le="2"}'
+        values: "0x15"
+      - series: 'ledger_queue_end_to_end_duration_seconds_bucket{le="5"}'
+        values: "0+60x15"
+      - series: 'ledger_queue_end_to_end_duration_seconds_bucket{le="+Inf"}'
+        values: "0+60x15"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: QueuedP99AboveSlo
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: QueuedP99AboveSlo
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Queued transaction end-to-end p99 is 4.97s (SLO 2 s)"
+              runbook: >-
+                Time from acceptance to the worker's apply is too long. Check queue depth, retries
+                (ledger_worker_retries_total), lock contention and worker count; see QueueLagHigh.
+
+  # --- availability ---
+  - interval: 1m
+    input_series:
+      - series: 'up{job="ledger",instance="ledger:5001"}'
+        values: "1 1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LedgerScrapeDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: LedgerScrapeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: ledger
+              instance: "ledger:5001"
+            exp_annotations:
+              summary: "Prometheus cannot scrape the ledger's /metrics"
+              runbook: >-
+                The ledger is down or rejects the metrics bearer token. Check `docker compose ps
+                ledger`, its logs, and that JBLINK_METRICS_BEARER_TOKEN matches the token Prometheus
+                presents. Every other alert is blind while this one fires.

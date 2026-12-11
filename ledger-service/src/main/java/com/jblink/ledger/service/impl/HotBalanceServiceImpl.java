@@ -13,6 +13,7 @@ import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.ShardLeveling;
 import com.jblink.ledger.service.impl.HotBalanceMaintenanceSteps.Target;
 import com.jblink.ledger.service.lock.BalanceLocker;
+import com.jblink.ledger.service.metrics.HotBalanceRebalanceMetrics;
 import com.jblink.ledger.service.metrics.ShardSkewMetrics;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
@@ -64,6 +65,7 @@ public class HotBalanceServiceImpl implements HotBalanceService {
   private final TransactionProperties lockProperties;
   private final HotBalanceRebalanceProperties properties;
   private final ShardSkewMetrics skewMetrics;
+  private final HotBalanceRebalanceMetrics rebalanceMetrics;
   private final IdGenerator ids;
 
   public HotBalanceServiceImpl(
@@ -75,6 +77,7 @@ public class HotBalanceServiceImpl implements HotBalanceService {
       TransactionProperties lockProperties,
       HotBalanceRebalanceProperties properties,
       ShardSkewMetrics skewMetrics,
+      HotBalanceRebalanceMetrics rebalanceMetrics,
       IdGenerator ids) {
     this.steps = steps;
     this.balances = balances;
@@ -84,6 +87,7 @@ public class HotBalanceServiceImpl implements HotBalanceService {
     this.lockProperties = lockProperties;
     this.properties = properties;
     this.skewMetrics = skewMetrics;
+    this.rebalanceMetrics = rebalanceMetrics;
     this.ids = ids;
   }
 
@@ -123,10 +127,8 @@ public class HotBalanceServiceImpl implements HotBalanceService {
       try {
         written[0] += TenantContext.callAs(tenant.tenantId(), this::rebalanceTenant);
       } catch (RuntimeException e) {
-        log.warn(
-            "shard rebalance of tenant {} failed: {}",
-            tenant.tenantId(),
-            e.getClass().getSimpleName());
+        rebalanceMetrics.failed(tenant.tenantId());
+        log.error("shard rebalance of tenant {} failed", tenant.tenantId(), e);
       }
     });
     return written[0];

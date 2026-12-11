@@ -81,6 +81,8 @@ Every event a Blnk webhook used to carry is in the log, under Blnk's name (jledg
 | `balance.monitor` | `balance_monitor` / the monitor | A balance monitor fires, in the evaluation's transaction (after the balance write; evaluation runs through the outbox relay) | the monitor (never its `call_back_url`) and the balance snapshot that fired it |
 | `ledger.self_recon.completed`, `ledger.self_recon.drift` | `self_recon` / the run (`run_id`) | A self-reconciliation run (daily job or `POST /admin/self-recon/run`, jledger 12, D-112.1) found every balance matching its transactions, or found drift | none: the payload carries the counts and, for drift, the drifting balances (below) |
 
+**Internal rebalance transfers (D-115.3).** The shard rebalancer of a hot balance (jledger 15) records each levelling as an APPLIED transfer from the balance to itself, reference `internal.rebalance.<txn id>`, and it emits `transaction.applied` like any posting. It moves no money (the balance's aggregate is unchanged), so a consumer that mirrors client activity should filter out `transaction.*` events whose `payload.data.reference` starts with `internal.rebalance.`.
+
 Every payload is taken at commit and never changes afterwards. Amounts are exact: `precise_amount` and the balance fields are integers in minor units, `amount` a decimal. An unset date is left out. Each type is recorded once per change: a replayed write of the same event (same dedup key) is not recorded twice.
 
 Self-reconciliation payloads carry `run_id`, `trigger` (`scheduled` or `manual`), `scheduled_for`

@@ -1,0 +1,25 @@
+# Alertmanager for `docker compose --profile monitoring` (jledger 18, D-118.3).
+#
+# Laptop demo routing: every alert goes to the `alert-log` service, a webhook receiver that prints
+# each notification it gets (`docker compose logs -f alert-log`). Firing and resolved alerts are
+# also listed in the Alertmanager UI, http://localhost:9093. For production, replace the receiver
+# with your pager, chat or e-mail integration; nothing in the ledger depends on it.
+route:
+  receiver: demo-webhook
+  group_by: ["alertname"]
+  # Short waits so a demo sees the notification within a minute of the alert firing.
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: demo-webhook
+    webhook_configs:
+      - url: http://alert-log:8080/alertmanager
+        send_resolved: true
+
+# A critical alert silences a warning of the same name while both fire.
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: ["alertname"]

@@ -70,8 +70,7 @@ Port of `api/middleware/scope.go`.
 - **Mapping a request to an action:** GET and HEAD → read; POST, PUT and PATCH → write; DELETE → delete.
   - **Exceptions:** `POST /*/filter` needs only read.
 - **Implementation:** a custom `AuthorizationManager<RequestAuthorizationContext>` that evaluates these rules. Scopes become `GrantedAuthority` values. Do not scatter `@PreAuthorize` annotations; one central table keeps parity with Jblink.
-- **Hooks:** removed by jledger ticket 03 (D-103.2). `hooks` is no longer a resource, so an API key on `/hooks` gets `AUTH_UNKNOWN_RESOURCE`.
-- **Identities:** removed by jledger ticket 05 (D-105.1). `identities` is no longer a resource, so an API key on `/identities/**` gets `AUTH_UNKNOWN_RESOURCE`, and the detokenize write rule is gone.
+- **Removed routes** (jledger tickets 02 to 05): `/backup`, `/backup-s3`, `/hooks/**`, `/search/**`, `/multi-search`, `/accounts/**`, `/mocked-account`, `/identities/**` (tokenize and detokenize included), `/balances/{id}/lineage`, `/transactions/{id}/lineage` and `/balances/{id}/identity` are listed in `ScopeMatrix` and answer 404 `GEN_NOT_FOUND` to every authenticated caller (master key, API key or JWT, whatever its scopes), before any scope check. `hooks` and `identities` are no longer scope resources, and the detokenize write rule is gone. Any other unknown segment still gets `AUTH_UNKNOWN_RESOURCE`.
 - **Deliberate deviations from Jblink (user ruling of 2026-11-28: security over parity).** Jblink checks only the route's own resource; an API key here also needs the scope of every other resource a request touches. These are checked by the controller (`web.controller.ResourceScopes`, `:write` also grants `:read`; the master key and JWT callers pass), refused with 403 `AUTH_INSUFFICIENT_PERMISSIONS` before anything is stored:
   - (`PUT /balances/{id}/identity` needed `identities:read`, and both detokenize routes `identities:write`; both went with identities, D-105.1.)
 

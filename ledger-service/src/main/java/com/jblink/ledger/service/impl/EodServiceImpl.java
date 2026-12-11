@@ -7,9 +7,12 @@ import com.jblink.ledger.service.ExportService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.ExportProperties;
+import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.ChainReport;
 import com.jblink.ledger.service.model.EodRun;
 import com.jblink.ledger.service.schedule.EodSchedule;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -20,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,9 +32,16 @@ import org.springframework.stereotype.Service;
  * posting debits one balance exactly what it credits another; the hash chain verifies), then the
  * run and its event in one transaction. With {@code ledger.export.after-eod} a passed run starts an
  * export of its business date. Logs carry only the tenant id, the date and counts.
+ *
+ * <p>Each recorded run increments {@value #RUNS_METRIC} tagged {@code outcome} {@code passed} or
+ * {@code failed} (jledger 18, D-118.2). Both series are registered at zero on start-up, so
+ * Prometheus sees a failed run as an increase rather than as a new series.
  */
 @Service
 public class EodServiceImpl implements EodService {
+
+  /** Counter: recorded EOD runs, tagged {@code outcome} {@code passed} or {@code failed}. */
+  public static final String RUNS_METRIC = "ledger.eod.runs";
 
   private static final Logger log = LoggerFactory.getLogger(EodServiceImpl.class);
 
@@ -40,6 +51,7 @@ public class EodServiceImpl implements EodService {
   private final TenantService tenants;
   private final ExportService exports;
   private final ExportProperties exportProperties;
+  private final MeterRegistry meters;
 
   EodServiceImpl(
       EodSnapshotWriter writer,
@@ -47,13 +59,17 @@ public class EodServiceImpl implements EodService {
       HashChainService chain,
       TenantService tenants,
       ExportService exports,
-      ExportProperties exportProperties) {
+      ExportProperties exportProperties,
+      ObjectProvider<MeterRegistry> meters) {
     this.writer = writer;
     this.recorder = recorder;
     this.chain = chain;
     this.tenants = tenants;
     this.exports = exports;
     this.exportProperties = exportProperties;
+    this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
+    this.meters.counter(RUNS_METRIC, "outcome", "passed");
+    this.meters.counter(RUNS_METRIC, "outcome", "failed");
   }
 
   @Override
@@ -98,6 +114,7 @@ public class EodServiceImpl implements EodService {
     if (!recorded) {
       return new Outcome(run, snapshot.written(), false);
     }
+    LedgerMetrics.counter(meters, RUNS_METRIC, "outcome", passed ? "passed" : "failed").increment();
     if (passed) {
       log.info("tenant {}: EOD {} passed ({} snapshots)", tenantId, businessDate, count);
       if (exportProperties.afterEod()) {

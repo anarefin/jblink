@@ -2,6 +2,7 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.domain.ShardAllocation;
+import com.jblink.ledger.service.domain.TenantBalanceKey;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -26,7 +27,7 @@ public class HotBalanceLocks {
   static final int MAX_CACHED = 100_000;
 
   private final HotBalanceShardCounts counts;
-  private final Map<String, Optional<Integer>> shardCounts = new ConcurrentHashMap<>();
+  private final Map<TenantBalanceKey, Optional<Integer>> shardCounts = new ConcurrentHashMap<>();
 
   HotBalanceLocks(HotBalanceShardCounts counts) {
     this.counts = counts;
@@ -50,7 +51,7 @@ public class HotBalanceLocks {
 
   /** Drops the cached shard count of one balance. */
   public void forget(String tenantId, String balanceId) {
-    shardCounts.remove(tenantId + "\n" + balanceId);
+    shardCounts.remove(new TenantBalanceKey(tenantId, balanceId));
   }
 
   private String key(String tenantId, String transactionId, String balanceId) {
@@ -62,7 +63,7 @@ public class HotBalanceLocks {
   }
 
   private Optional<Integer> shardCount(String tenantId, String balanceId) {
-    String cacheKey = tenantId + "\n" + balanceId;
+    TenantBalanceKey cacheKey = new TenantBalanceKey(tenantId, balanceId);
     Optional<Integer> cached = shardCounts.get(cacheKey);
     if (cached != null) {
       return cached;

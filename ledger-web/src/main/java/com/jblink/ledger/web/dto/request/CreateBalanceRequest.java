@@ -1,6 +1,7 @@
 package com.jblink.ledger.web.dto.request;
 
 import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.web.dto.MetaDataDocs;
 import com.jblink.ledger.web.validation.ValidCreateBalance;
 import com.jblink.ledger.web.validation.ValidationEnvelope;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,7 +32,7 @@ public record CreateBalanceRequest(
     @Nullable String indicator,
     @Schema(hidden = true) @Nullable Object trackFundLineage,
     @Schema(hidden = true) @Nullable Object allocationStrategy,
-    @Nullable Map<String, Object> metaData,
+    @Schema(description = MetaDataDocs.DESCRIPTION) @Nullable Map<String, Object> metaData,
     @Nullable Hot hot) {
 
   /**

@@ -211,7 +211,8 @@ class ApiKeysIT {
         withKey("not-a-real-key-at-all").get("/ledgers").then(), 401, "AUTH_INVALID_API_KEY");
     assertError(withKey(readOnly).get("/api-keys").then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
     assertError(withKey(readOnly).get("/unknown").then(), 403, "AUTH_UNKNOWN_RESOURCE");
-    assertError(withKey(readOnly).get("/hooks").then(), 403, "AUTH_UNKNOWN_RESOURCE");
+    // Jledger 03: a removed route is 404 to every caller, not an unknown resource.
+    assertError(withKey(readOnly).get("/hooks").then(), 404, "GEN_NOT_FOUND");
   }
 
   // Security review: tenant suspension applies to API keys, cached or not (07 §1)

@@ -120,6 +120,7 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapReconciliationRun(environment, mapped);
     mapHashChain(environment, mapped);
     mapSelfRecon(environment, mapped);
+    mapSnapshots(environment, mapped);
     mapTenantBootstrap(environment, mapped);
     mapDatabasePool(environment, mapped);
     mapRedisPool(environment, mapped);
@@ -145,7 +146,10 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
         environment, mapped, "JBLINK_DEFAULT_TENANT_TIMEZONE", "ledger.tenancy.bootstrap.timezone");
   }
 
-  /** Jledger Q9: Blnk's {@code BLNK_DATABASE_*} pool settings onto Hikari (milliseconds). */
+  /**
+   * Jledger Q9: the {@code JBLINK_DATABASE_*} pool settings (Blnk's database pool settings,
+   * renamed) onto Hikari (milliseconds).
+   */
   private static void mapDatabasePool(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
     putCount(
@@ -171,7 +175,10 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     }
   }
 
-  /** Jledger Q9: Blnk's {@code BLNK_REDIS_*} pool settings onto {@code ledger.redis.pool.*}. */
+  /**
+   * Jledger Q9: the {@code JBLINK_REDIS_*} pool settings (Blnk's Redis pool settings, renamed) onto
+   * {@code ledger.redis.pool.*}.
+   */
   private static void mapRedisPool(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
     putCount(environment, mapped, "JBLINK_REDIS_POOL_SIZE", "ledger.redis.pool.size");
@@ -279,6 +286,15 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     putTrimmed(environment, mapped, "JBLINK_SELF_RECON_CRON", "ledger.self-recon.cron");
     putTrimmed(environment, mapped, "JBLINK_SELF_RECON_ENABLED", "ledger.self-recon.enabled");
     putDuration(environment, mapped, "JBLINK_SELF_RECON_TICK", "ledger.self-recon.tick");
+  }
+
+  /**
+   * Jledger 17 (D-117.1): the per-tenant end of day. {@code JBLINK_SNAPSHOTS_CRON} is a six-field
+   * Spring cron read in each tenant's timezone, e.g. {@code 0 * * * * *} (every minute) for demos.
+   */
+  private static void mapSnapshots(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    putTrimmed(environment, mapped, "JBLINK_SNAPSHOTS_CRON", "ledger.snapshots.cron");
   }
 
   /** 09 §1.1: the transaction hash chain sealer (ticket 32, 03 §13). */

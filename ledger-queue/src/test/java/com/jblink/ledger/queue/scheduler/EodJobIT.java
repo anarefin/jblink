@@ -18,6 +18,8 @@ import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.schedule.EodSchedule;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -43,6 +45,8 @@ import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 
@@ -62,9 +66,17 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.snapshots.tick=1h",
       "ledger.snapshots.batch-size=2"
     })
-@Import(LedgerContainersConfiguration.class)
+@Import({LedgerContainersConfiguration.class, EodJobIT.Meters.class})
 @DirtiesContext
 class EodJobIT {
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Meters {
+    @Bean
+    MeterRegistry meterRegistry() {
+      return new SimpleMeterRegistry();
+    }
+  }
 
   static final ZoneId TOKYO = ZoneId.of("Asia/Tokyo");
   static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
@@ -79,6 +91,7 @@ class EodJobIT {
   @Autowired HashChainService chain;
   @Autowired RedissonClient redisson;
   @Autowired Clock clock;
+  @Autowired MeterRegistry meters;
 
   @BeforeEach
   void freeLock() {
@@ -95,6 +108,7 @@ class EodJobIT {
     // A minute before Tokyo midnight the last fire is before the tenant existed: nothing is due.
     assertThat(node(tokyoMidnight.minusSeconds(60), Duration.ZERO).run()).isZero();
     assertThat(TenantContext.callAs(t.id, () -> eod.find(today))).isEmpty();
+    double passedBefore = runs("passed");
 
     int written = node(tokyoMidnight.plusSeconds(30), Duration.ZERO).run();
     assertThat(written).isGreaterThanOrEqualTo(t.balances.size());
@@ -114,6 +128,8 @@ class EodJobIT {
           .containsExactly(today.toString());
     }
     assertThat(events(t.id)).containsExactly("ledger.eod.completed," + today + ",true");
+    // Jledger 18: the dashboards' EOD integrity panel and the EodIntegrityFailed alert.
+    assertThat(runs("passed")).isEqualTo(passedBefore + 1);
 
     // A second tick the same night writes nothing and emits nothing.
     assertThat(node(tokyoMidnight.plusSeconds(90), Duration.ZERO).run()).isZero();
@@ -149,6 +165,8 @@ class EodJobIT {
     LocalDate today = LocalDate.now(clock.withZone(NEW_YORK));
     Instant nyMidnight = today.plusDays(1).atStartOfDay(NEW_YORK).toInstant();
 
+    double failedBefore = runs("failed");
+
     node(nyMidnight.plusSeconds(5), Duration.ZERO).run();
 
     EodRun run = TenantContext.callAs(t.id, () -> eod.find(today)).orElseThrow();
@@ -159,6 +177,7 @@ class EodJobIT {
         .containsEntry("verified", false)
         .containsEntry("broken_transaction_id", t.transactionId);
     assertThat(events(t.id)).containsExactly("ledger.eod.integrity_failed," + today + ",false");
+    assertThat(runs("failed")).isEqualTo(failedBefore + 1);
     assertThat(
             strings(
                 "SELECT CAST(SUM(balance) AS text) FROM ledger.balance_snapshots"
@@ -369,6 +388,13 @@ class EodJobIT {
         Duration.ofHours(1),
         lockAtLeastFor,
         Clock.fixed(now, ZoneOffset.UTC));
+  }
+
+  /** {@code ledger.eod.runs{outcome}}: registered at start-up, so it is there before any run. */
+  private double runs(String outcome) {
+    return meters.get("ledger.eod.runs").tag("outcome", outcome).counters().stream()
+        .mapToDouble(io.micrometer.core.instrument.Counter::count)
+        .sum();
   }
 
   private static List<String> events(String tenantId) throws SQLException {
