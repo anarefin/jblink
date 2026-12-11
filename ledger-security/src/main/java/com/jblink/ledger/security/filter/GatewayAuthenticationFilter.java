@@ -62,6 +62,14 @@ public final class GatewayAuthenticationFilter extends OncePerRequestFilter {
   public static final String SCOPES_HEADER = "X-Jblink-Scopes";
   public static final String SECRET_HEADER = "X-Jblink-Gateway-Secret";
 
+  /**
+   * Request attribute set when the gateway shared secret is missing or wrong: such a request did
+   * not come through the gateway, so only it is charged to the brute-force guard's per-address
+   * bucket (charging other refusals would let a caller behind the gateway lock the gateway out).
+   */
+  public static final String SECRET_REFUSED_ATTRIBUTE =
+      GatewayAuthenticationFilter.class.getName() + ".secretRefused";
+
   static final String TENANT_ADMIN = "tenant_admin";
   static final String PLATFORM_ADMIN = "platform_admin";
   static final String DEFAULT_SUBJECT = "gateway";
@@ -102,6 +110,7 @@ public final class GatewayAuthenticationFilter extends OncePerRequestFilter {
     if (secretDigest != null) {
       String presented = header(request, SECRET_HEADER);
       if (presented == null || !MessageDigest.isEqual(secretDigest, sha256(presented))) {
+        request.setAttribute(SECRET_REFUSED_ATTRIBUTE, true);
         errors.reject(request, response, ErrorCode.AUTH_INVALID_API_KEY, "invalid gateway secret");
         return;
       }

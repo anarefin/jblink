@@ -125,8 +125,8 @@ public class SecurityConfiguration {
               limiter, tenants, rateLimits, json, clock.getIfAvailable(Clock::systemUTC)),
           AnonymousAuthenticationFilter.class);
       // 07 §4.1: refused credentials are limited per address before any filter checks one. In
-      // gateway mode (D-119.1) all traffic comes from the gateway's few addresses, so only the
-      // refusals (a wrong gateway secret or platform key) are charged.
+      // gateway mode (D-119.1) all traffic comes from the gateway's few addresses, so only
+      // refusals of the gateway shared secret (requests that bypassed the gateway) are charged.
       rateLimits
           .authFailures()
           .rateLimit()

@@ -109,6 +109,7 @@ class GatewayAuthenticationFilterTest {
     MockHttpServletRequest wrong = request("/admin/tenants");
     wrong.addHeader("X-Platform-Key", "not-the-key");
     assertThat(refused(filter(null), wrong).getStatus()).isEqualTo(401);
+    assertThat(wrong.getAttribute(GatewayAuthenticationFilter.SECRET_REFUSED_ATTRIBUTE)).isNull();
   }
 
   @Test
@@ -161,6 +162,9 @@ class GatewayAuthenticationFilterTest {
     MockHttpServletRequest missing = request("/transactions");
     missing.addHeader("X-Jblink-Tenant", TENANT);
     assertThat(refused(filter, missing).getStatus()).isEqualTo(401);
+    // Flagged for the brute-force guard: only these refusals are charged in gateway mode.
+    assertThat(missing.getAttribute(GatewayAuthenticationFilter.SECRET_REFUSED_ATTRIBUTE))
+        .isEqualTo(Boolean.TRUE);
 
     MockHttpServletRequest wrong = request("/transactions");
     wrong.addHeader("X-Jblink-Tenant", TENANT);

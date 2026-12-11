@@ -192,7 +192,19 @@ class AuthFailureRateLimitFilterTest {
             new RateLimit(1.0 / 3600, LIMIT),
             JsonMapper.builder().build(),
             AuthFailureRateLimitFilter.Mode.CHARGE_REFUSALS);
-    FilterChain refusing = (req, res) -> ((MockHttpServletResponse) res).setStatus(401);
+    // A refusal that is not about the gateway secret (e.g. a wrong platform key sent through the
+    // gateway) is never charged: the gateway's own address must not be locked out.
+    FilterChain refusingOther = (req, res) -> ((MockHttpServletResponse) res).setStatus(401);
+    for (int i = 0; i < LIMIT * 3; i++) {
+      MockHttpServletResponse response = new MockHttpServletResponse();
+      charging.doFilter(request(ADDRESS), response, refusingOther);
+      assertThat(response.getStatus()).isEqualTo(401);
+    }
+    FilterChain refusing =
+        (req, res) -> {
+          req.setAttribute(GatewayAuthenticationFilter.SECRET_REFUSED_ATTRIBUTE, true);
+          ((MockHttpServletResponse) res).setStatus(401);
+        };
 
     for (int i = 0; i < LIMIT; i++) {
       MockHttpServletResponse response = new MockHttpServletResponse();

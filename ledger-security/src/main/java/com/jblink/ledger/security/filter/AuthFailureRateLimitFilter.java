@@ -51,9 +51,11 @@ public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
     RESERVE,
     /**
      * Jledger 19 (D-119.1), gateway mode: a request only checks that a token is left, and takes one
-     * only when it is refused (401). Concurrent accepted requests from the gateway's few addresses
-     * never use the bucket up; concurrent bad requests may overshoot the limit by at most the
-     * number in flight before the first refusals are charged.
+     * only when it is refused for a wrong or missing gateway shared secret ({@link
+     * GatewayAuthenticationFilter#SECRET_REFUSED_ATTRIBUTE}), i.e. when it did not come through the
+     * gateway. Other refusals (a wrong platform key sent through the gateway) are not charged, so a
+     * caller behind the gateway cannot lock the gateway's address out. Concurrent bad requests may
+     * overshoot the limit by at most the number in flight before the first refusals are charged.
      */
     CHARGE_REFUSALS
   }
@@ -183,7 +185,9 @@ public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
       return;
     }
     chain.doFilter(request, response);
-    if (response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED) {
+    if (response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED
+        && Boolean.TRUE.equals(
+            request.getAttribute(GatewayAuthenticationFilter.SECRET_REFUSED_ATTRIBUTE))) {
       try {
         limiter.tryAcquire(key, limit);
       } catch (RuntimeException e) {
