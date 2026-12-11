@@ -1,6 +1,8 @@
 package com.jblink.ledger.web.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.jblink.ledger.web.dto.MetaDataDocs;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -42,4 +44,5 @@ public record TransactionResponse(
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant scheduledFor,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant inflightExpiryDate,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant inflightCommitDate,
-    @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metaData) {}
+    @Schema(description = MetaDataDocs.DESCRIPTION) @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        @Nullable Map<String, Object> metaData) {}

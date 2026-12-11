@@ -1261,6 +1261,55 @@
     }
    }
   },
+  "/balances/{id}/shard": {
+   "post": {
+    "tags": [
+     "balance-controller"
+    ],
+    "operationId": "shard",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShardBalanceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/balances/filter": {
    "post": {
     "tags": [
@@ -1634,6 +1683,104 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/MasterKeyResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/admin/self-recon/run": {
+   "post": {
+    "tags": [
+     "admin-self-recon-controller",
+     "extension"
+    ],
+    "operationId": "run",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SelfReconResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
+  "/admin/exports": {
+   "post": {
+    "tags": [
+     "admin-export-controller",
+     "extension"
+    ],
+    "operationId": "create_5",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Accepted",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportResponse"
         }
        }
       }
@@ -2034,6 +2181,62 @@
     "security": []
    }
   },
+  "/events": {
+   "get": {
+    "tags": [
+     "event-controller"
+    ],
+    "operationId": "events",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventPageResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/balances/{id}": {
    "get": {
     "tags": [
@@ -2219,55 +2422,6 @@
     }
    }
   },
-  "/balances/{id}/shard": {
-   "post": {
-    "tags": [
-     "balance-controller"
-    ],
-    "operationId": "shard",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ShardBalanceRequest"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BalanceResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/balances/indicator/{indicator}/currency/{currency}": {
    "get": {
     "tags": [
@@ -2408,6 +2562,55 @@
     ]
    }
   },
+  "/admin/exports/{id}": {
+   "get": {
+    "tags": [
+     "admin-export-controller",
+     "extension"
+    ],
+    "operationId": "get_6",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "X-Platform-Key": []
+     },
+     {
+      "BearerJWT": []
+     }
+    ]
+   }
+  },
   "/": {
    "get": {
     "tags": [
@@ -2478,209 +2681,6 @@
       }
      }
     }
-   }
-  },
-  "/events": {
-   "get": {
-    "tags": [
-     "event-controller"
-    ],
-    "operationId": "events",
-    "parameters": [
-     {
-      "name": "after",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/EventPageResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/admin/self-recon/run": {
-   "post": {
-    "tags": [
-     "admin-self-recon-controller",
-     "extension"
-    ],
-    "operationId": "run",
-    "parameters": [
-     {
-      "name": "tenant",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/SelfReconResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   }
-  },
-  "/admin/exports/{id}": {
-   "get": {
-    "tags": [
-     "admin-export-controller",
-     "extension"
-    ],
-    "operationId": "get_6",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ExportResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   }
-  },
-  "/admin/exports": {
-   "post": {
-    "tags": [
-     "admin-export-controller",
-     "extension"
-    ],
-    "operationId": "create_5",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/CreateExportRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "202": {
-      "description": "Accepted",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ExportResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
    }
   }
  },
@@ -2820,7 +2820,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      }
     },
     "required": [
@@ -2931,7 +2932,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      },
      "queued": {
       "type": "boolean"
@@ -3218,7 +3220,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      }
     },
     "required": [
@@ -3232,7 +3235,8 @@
     "properties": {
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      }
     },
     "required": [
@@ -3307,7 +3311,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      },
      "sources": {
       "type": "array",
@@ -3600,7 +3605,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      },
      "dry_run": {
       "type": "boolean"
@@ -3717,7 +3723,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      }
     },
     "required": [
@@ -3742,7 +3749,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      },
      "hot": {
       "$ref": "#/components/schemas/Hot"
@@ -3752,13 +3760,6 @@
      "currency",
      "ledger_id"
     ]
-   },
-   "ShardBalanceRequest": {
-    "properties": {
-     "shard_count": {
-      "type": "number"
-     }
-    }
    },
    "Hot": {
     "properties": {
@@ -3826,7 +3827,8 @@
      },
      "meta_data": {
       "type": "object",
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "Free-form key-value data. Do not store PII in meta_data: names, emails, phone numbers, national IDs and addresses stay in your product; keep only references such as your own customer ID."
      },
      "shard_count": {
       "type": "integer",
@@ -3847,6 +3849,13 @@
      "meta_data",
      "version"
     ]
+   },
+   "ShardBalanceRequest": {
+    "properties": {
+     "shard_count": {
+      "type": "number"
+     }
+    }
    },
    "Condition": {
     "properties": {
@@ -4060,6 +4069,180 @@
      "master_key"
     ]
    },
+   "SelfReconAmounts": {
+    "properties": {
+     "stored": {
+      "type": "string"
+     },
+     "recomputed": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "recomputed",
+     "stored"
+    ]
+   },
+   "SelfReconDrift": {
+    "properties": {
+     "balance_id": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SelfReconAmounts"
+      }
+     }
+    },
+    "required": [
+     "balance_id",
+     "fields"
+    ]
+   },
+   "SelfReconResponse": {
+    "properties": {
+     "run_id": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "trigger": {
+      "type": "string"
+     },
+     "scheduled_for": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "finished_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "clean": {
+      "type": "boolean"
+     },
+     "balances_checked": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "drifting_balances": {
+      "type": "integer",
+      "format": "int32"
+     },
+     "drifts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SelfReconDrift"
+      }
+     }
+    },
+    "required": [
+     "balances_checked",
+     "clean",
+     "drifting_balances",
+     "drifts",
+     "finished_at",
+     "run_id",
+     "scheduled_for",
+     "started_at",
+     "tenant_id",
+     "trigger"
+    ]
+   },
+   "CreateExportRequest": {
+    "properties": {
+     "tenant": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "ExportResponse": {
+    "properties": {
+     "export_id": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "trigger": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "bucket": {
+      "type": "string"
+     },
+     "object_keys": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "row_counts": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "error": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "completed_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "bucket",
+     "completed_at",
+     "created_at",
+     "error",
+     "export_id",
+     "from",
+     "kinds",
+     "object_keys",
+     "row_counts",
+     "started_at",
+     "status",
+     "tenant_id",
+     "to",
+     "trigger"
+    ]
+   },
    "UpdateTenantRequest": {
     "properties": {
      "status": {
@@ -4191,6 +4374,61 @@
     },
     "required": [
      "status"
+    ]
+   },
+   "EventPageResponse": {
+    "properties": {
+     "events": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/LedgerEventResponse"
+      }
+     },
+     "next_cursor": {
+      "type": "integer",
+      "format": "int64"
+     }
+    },
+    "required": [
+     "events",
+     "next_cursor"
+    ]
+   },
+   "LedgerEventResponse": {
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "event_id": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "aggregate_type": {
+      "type": "string"
+     },
+     "aggregate_id": {
+      "type": "string"
+     },
+     "payload": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "aggregate_id",
+     "aggregate_type",
+     "event_id",
+     "occurred_at",
+     "payload",
+     "seq",
+     "type"
     ]
    },
    "Amounts": {
@@ -4338,235 +4576,6 @@
     "required": [
      "error_detail"
     ]
-   },
-   "LedgerEventResponse": {
-    "properties": {
-     "seq": {
-      "type": "integer",
-      "format": "int64"
-     },
-     "event_id": {
-      "type": "string"
-     },
-     "type": {
-      "type": "string"
-     },
-     "aggregate_type": {
-      "type": "string"
-     },
-     "aggregate_id": {
-      "type": "string"
-     },
-     "payload": {
-      "type": "object",
-      "additionalProperties": {}
-     },
-     "occurred_at": {
-      "type": "string",
-      "format": "date-time"
-     }
-    },
-    "required": [
-     "aggregate_id",
-     "aggregate_type",
-     "event_id",
-     "occurred_at",
-     "payload",
-     "seq",
-     "type"
-    ]
-   },
-   "EventPageResponse": {
-    "properties": {
-     "events": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/LedgerEventResponse"
-      }
-     },
-     "next_cursor": {
-      "type": "integer",
-      "format": "int64"
-     }
-    },
-    "required": [
-     "events",
-     "next_cursor"
-    ]
-   },
-   "SelfReconAmounts": {
-    "properties": {
-     "stored": {
-      "type": "string"
-     },
-     "recomputed": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "recomputed",
-     "stored"
-    ]
-   },
-   "SelfReconDrift": {
-    "properties": {
-     "balance_id": {
-      "type": "string"
-     },
-     "fields": {
-      "type": "object",
-      "additionalProperties": {
-       "$ref": "#/components/schemas/SelfReconAmounts"
-      }
-     }
-    },
-    "required": [
-     "balance_id",
-     "fields"
-    ]
-   },
-   "SelfReconResponse": {
-    "properties": {
-     "run_id": {
-      "type": "string"
-     },
-     "tenant_id": {
-      "type": "string"
-     },
-     "trigger": {
-      "type": "string"
-     },
-     "scheduled_for": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "started_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "finished_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "clean": {
-      "type": "boolean"
-     },
-     "balances_checked": {
-      "type": "integer",
-      "format": "int32"
-     },
-     "drifting_balances": {
-      "type": "integer",
-      "format": "int32"
-     },
-     "drifts": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/SelfReconDrift"
-      }
-     }
-    },
-    "required": [
-     "balances_checked",
-     "clean",
-     "drifting_balances",
-     "drifts",
-     "finished_at",
-     "run_id",
-     "scheduled_for",
-     "started_at",
-     "tenant_id",
-     "trigger"
-    ]
-   },
-   "ExportResponse": {
-    "properties": {
-     "export_id": {
-      "type": "string"
-     },
-     "tenant_id": {
-      "type": "string"
-     },
-     "from": {
-      "type": "string"
-     },
-     "to": {
-      "type": "string"
-     },
-     "kinds": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "trigger": {
-      "type": "string"
-     },
-     "status": {
-      "type": "string"
-     },
-     "bucket": {
-      "type": "string"
-     },
-     "object_keys": {
-      "type": "object",
-      "additionalProperties": {}
-     },
-     "row_counts": {
-      "type": "object",
-      "additionalProperties": {}
-     },
-     "error": {
-      "type": "string"
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "started_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "completed_at": {
-      "type": "string",
-      "format": "date-time"
-     }
-    },
-    "required": [
-     "bucket",
-     "completed_at",
-     "created_at",
-     "error",
-     "export_id",
-     "from",
-     "kinds",
-     "object_keys",
-     "row_counts",
-     "started_at",
-     "status",
-     "tenant_id",
-     "to",
-     "trigger"
-    ]
-   },
-   "CreateExportRequest": {
-    "properties": {
-     "tenant": {
-      "type": "string"
-     },
-     "from": {
-      "type": "string"
-     },
-     "to": {
-      "type": "string"
-     },
-     "kinds": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     }
-    }
    }
   },
   "securitySchemes": {

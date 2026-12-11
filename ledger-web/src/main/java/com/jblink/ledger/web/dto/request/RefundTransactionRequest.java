@@ -1,5 +1,7 @@
 package com.jblink.ledger.web.dto.request;
 
+import com.jblink.ledger.web.dto.MetaDataDocs;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -11,5 +13,5 @@ import org.jspecify.annotations.Nullable;
 public record RefundTransactionRequest(
     @Nullable Boolean skipQueue,
     @Nullable String description,
-    @Nullable Map<String, Object> metaData,
+    @Schema(description = MetaDataDocs.DESCRIPTION) @Nullable Map<String, Object> metaData,
     @Nullable Boolean dryRun) {}
