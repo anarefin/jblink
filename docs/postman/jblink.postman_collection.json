@@ -5473,7 +5473,310 @@
       ]
     },
     {
-      "name": "21 Events",
+      "name": "21 Hot balances",
+      "description": "Hot balances (jledger 14, D-114): POST /balances with hot: {shard_count} spreads postings over 8/16/32/64 shards. Credits go to shard hash(txn_id) % n; a debit tries that shard, the next, then all shards in order. Reads and the overdraft check always use the aggregate. See docs/hot-balances.md.",
+      "item": [
+        {
+          "name": "Create hot-balances ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('hot_ledger', pm.response.json().ledger_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hot balances {{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create hot balance (8 shards)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('shard_count is 8', () => pm.expect(b.shard_count).to.eql(8));",
+                  "pm.test('starts empty', () => pm.expect(b.balance).to.eql(0));",
+                  "pm.test('shards are never exposed', () => pm.expect(b).to.not.have.property('shards'));",
+                  "pm.collectionVariables.set('hot_fees', b.balance_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"hot\": {\n    \"shard_count\": 8\n  },\n  \"meta_data\": {\n    \"purpose\": \"fee pool\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create hot balance (default 32 shards)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('hot: {} means 32 shards', () => pm.expect(pm.response.json().shard_count).to.eql(32));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 BAL_VALIDATION_ERROR hot shard_count outside 8/16/32/64",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('errors.hot names the field', () => pm.expect(pm.response.json().errors).to.have.property('hot'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {\n    \"shard_count\": 7\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Post concurrent credits to the hot balance",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 19 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 20 x 2.50.",
+                  "// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.",
+                  "pm.collectionVariables.set('hot_parallel_ok', '0');",
+                  "for (let i = 0; i < 19; i++) {",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.replaceIn('{{base_url}}/transactions'),",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ amount: 2.5, precision: 100, currency: 'USD',",
+                  "      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',",
+                  "      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }",
+                  "  }, (err, res) => {",
+                  "    if (!err && res.code === 201) {",
+                  "      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));",
+                  "    }",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('all 19 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(19));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2.5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get hot balance (one aggregate across shards)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('balance is the sum of the 20 credits', () => pm.expect(b.balance).to.eql(5000));",
+                  "pm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));",
+                  "pm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{hot_fees}}"
+          }
+        },
+        {
+          "name": "Debit the hot balance across shards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('applied', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 40,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_payout_{{run}}\",\n  \"description\": \"payout larger than any one shard\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS overdraft is checked on the aggregate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 10.01,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_over_{{run}}\",\n  \"description\": \"one cent more than the aggregate holds\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get hot balance after the payout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('balance is 50.00 - 40.00', () => pm.expect(pm.response.json().balance).to.eql(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{hot_fees}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 Events",
       "description": "The ledger_events pull feed (jledger ticket 10, D-110.1), the replacement for webhooks: read the feed to its end, post a transaction, then poll GET /events?after=<cursor> and see its transaction.applied event. See docs/events.md.",
       "item": [
         {
