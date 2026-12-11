@@ -28,6 +28,7 @@ export function handleSummary(data, scenario) {
     run_id: config.runId,
     scenario,
     shards: config.shards,
+    tenants: config.tenants,
     offered_rate: config.rate,
     burst_rate: config.burstRate,
     duration_s: testSeconds,

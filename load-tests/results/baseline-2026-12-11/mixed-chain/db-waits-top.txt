@@ -1,0 +1,11 @@
+average active backends: 41.9
+share waiting on the ledger_event_counters row lock (D-110.2): 81.1%
+
+ 79.4%  Lock/transactionid           INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 
+ 11.5%  LWLock/LockManager           INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 
+  1.7%  Lock/tuple                   INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 
+  1.7%  IO/WalSync                   COMMIT
+  1.3%  LWLock/WALWrite              COMMIT
+  0.6%  cpu/running                  INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 
+  0.5%  cpu/running                  WITH candidates AS ( SELECT id, tenant_id, aggregate_type, aggregate_i
+  0.5%  Lock/transactionid           UPDATE ledger.balance_shards SET credit_balance = credit_balance + CAS

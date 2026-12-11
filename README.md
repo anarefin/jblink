@@ -339,7 +339,7 @@ It runs the k6 suite against the compose stack, capped at 8 CPUs and 16 GB with 
 (`docker-compose.loadtest.yaml`, profile `loadtest`), in gateway auth mode. The runs cover P2P,
 cash-in, a fee pool, a salary batch and a mixed profile, and each hot-account scenario runs
 unsharded and sharded. After every run, `:ledger-test-support:loadTestInvariants` checks the
-ledger invariants on the database. It takes about 40 minutes; see
+ledger invariants on the database. It takes about 45 minutes; see
 [load-tests/README.md](load-tests/README.md). The laptop baseline is in
 [docs/perf-baseline.md](docs/perf-baseline.md).
 

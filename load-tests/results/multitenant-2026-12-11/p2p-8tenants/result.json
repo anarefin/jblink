@@ -1,0 +1,38 @@
+{
+  "run_id": "multitenant-2026-12-11-p2p-8tenants",
+  "scenario": "p2p",
+  "shards": 0,
+  "tenants": 8,
+  "offered_rate": 3000,
+  "burst_rate": 6000,
+  "duration_s": 120,
+  "wall_s": 140.8,
+  "tenant_id": "tnt_01a264b6-7057-70e8-804e-1a0745015b16,tnt_01a264b6-7c69-7973-97fa-c41b3ca682a7,tnt_01a264b6-8a40-7e90-8810-7e97fbcfa9f0,tnt_01a264b6-9885-73bd-a0c5-bdefb3d9d5fb,tnt_01a264b6-a603-7346-866e-bc2030d310a0,tnt_01a264b6-ae09-7ae0-85c2-5161021b2c87,tnt_01a264b6-b3d8-79bf-a361-f9f1c5f29318,tnt_01a264b6-b97e-78c7-ab56-6c5b73512316",
+  "unlimited_balances": [
+    "bln_01a264b6-709d-7ef9-a335-9d40b58923b2",
+    "bln_01a264b6-7d88-7088-ba2c-800834e98d77",
+    "bln_01a264b6-8a96-7285-b62f-738763e4eeec",
+    "bln_01a264b6-9973-7c09-9315-3a847e8acaa8",
+    "bln_01a264b6-a710-7951-8047-6320a7886db7",
+    "bln_01a264b6-ae45-73db-b1a9-1543a91a2590",
+    "bln_01a264b6-b41a-7d66-b9de-8096da654fb5",
+    "bln_01a264b6-b9c2-798c-80b8-2bd8b4044f12"
+  ],
+  "hot_balances": {},
+  "postings": 83812,
+  "tps": 698.4,
+  "requests": 83813,
+  "error_rate": 0.001,
+  "lock_timeouts_423": 1,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 310387,
+  "sync_ms": {
+      "p50": 659.2,
+      "p95": 1688.3,
+      "p99": 2699.2,
+      "max": 6000.2
+    },
+  "queued_accept_ms": null
+}

@@ -1,0 +1,7 @@
+run baseline-2026-12-11-salary-unsharded: salary-batch, shards=0, offered 150/s (burst 300/s), 120s
+  tenant            tnt_01a26496-4578-793a-ae10-d83f752c305d
+  postings          6871  (57.3 TPS average over the 120s load window)
+  error rate        61.244 %  (423: 7641, 4xx: 0, 5xx: 0, transport: 2406)
+  dropped iters     9635  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 3002.7  p95 10001.2  p99 10002.8  max 10059
+  queued accept ms  (no queued postings in this scenario)

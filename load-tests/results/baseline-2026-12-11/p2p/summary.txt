@@ -1,0 +1,7 @@
+run baseline-2026-12-11-p2p: p2p, shards=0, offered 3000/s (burst 6000/s), 120s
+  tenant            tnt_01a2648a-3a18-7b75-b533-b9a133659970
+  postings          37398  (311.7 TPS average over the 120s load window)
+  error rate        0.869 %  (423: 328, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     356461  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 1653.7  p95 3607.3  p99 4501.2  max 8010.9
+  queued accept ms  (no queued postings in this scenario)

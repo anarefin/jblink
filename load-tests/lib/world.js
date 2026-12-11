@@ -11,8 +11,9 @@ import { amount, bulkApply, createBalance, createBalances, createLedger, createT
 //   shard gets a share (a credit lands on one shard).
 // opts.plain: names of extra ordinary balances, e.g. ['employer'].
 // opts.userFunding: major units each user balance starts with (0 = none).
-export function buildWorld(opts) {
-  const tenantId = config.tenantId || createTenant(`k6-${config.runId}`).tenant_id;
+export function buildWorld(opts, tenantSuffix = '') {
+  const tenantId =
+    (tenantSuffix ? '' : config.tenantId) || createTenant(`k6-${config.runId}${tenantSuffix}`).tenant_id;
   const key = gatewayHeaders(tenantId);
   const ledger = createLedger(key, `k6 ${config.runId}`).ledger_id;
   const world = createBalance(key, ledger, 0, { role: 'world' }).balance_id;
@@ -56,6 +57,26 @@ export function buildWorld(opts) {
     shards: config.shards,
     // Read by run-suite.sh (through the k6 summary) for the invariant check.
     unlimited: [world],
+  };
+}
+
+// TENANTS > 1: one world per tenant, USERS split between them. tenantId and unlimited list every
+// tenant's, comma-separated, for the invariant check.
+export function buildWorlds(opts) {
+  if (config.tenants <= 1) {
+    const w = buildWorld(opts);
+    return Object.assign({ worlds: [w] }, w);
+  }
+  const per = Math.max(2, Math.floor((opts.users ?? config.users) / config.tenants));
+  const worlds = [];
+  for (let i = 0; i < config.tenants; i++) {
+    worlds.push(buildWorld(Object.assign({}, opts, { users: per }), `-t${i}`));
+  }
+  return {
+    worlds,
+    tenantId: worlds.map((w) => w.tenantId).join(','),
+    unlimited: worlds.flatMap((w) => w.unlimited),
+    hot: {},
   };
 }
 

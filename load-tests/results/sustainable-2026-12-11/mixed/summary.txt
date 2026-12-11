@@ -1,0 +1,7 @@
+run sustainable-2026-12-11-mixed: mixed, shards=32, offered 250/s (burst 300/s), 120s
+  tenant            tnt_01a264ae-1625-7134-aeed-610b7a46a8ad
+  postings          25177  (209.8 TPS average over the 120s load window)
+  error rate        6.189 %  (423: 1077, 4xx: 0, 5xx: 0, transport: 584)
+  dropped iters     2112  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 590.2  p95 3881.5  p99 10001.8  max 10011.6
+  queued accept ms  p50 399.9  p95 1887.2  p99 10000.9

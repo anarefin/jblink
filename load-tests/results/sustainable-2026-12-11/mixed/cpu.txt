@@ -1,0 +1,4 @@
+k6        avg 0.08 cores, peak 0.23 cores, peak mem 0.48 GB
+ledger    avg 0.67 cores, peak 0.95 cores, peak mem 1.00 GB
+postgres  avg 1.48 cores, peak 2.61 cores, peak mem 1.37 GB
+redis     avg 0.06 cores, peak 0.06 cores, peak mem 0.02 GB

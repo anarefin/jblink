@@ -1,0 +1,32 @@
+{
+  "run_id": "baseline-2026-12-11-salary-sharded",
+  "scenario": "salary-batch",
+  "shards": 32,
+  "offered_rate": 150,
+  "burst_rate": 300,
+  "duration_s": 120,
+  "wall_s": 136.5,
+  "tenant_id": "tnt_01a26498-bb5c-753c-94ff-a3d8ffbf419a",
+  "unlimited_balances": [
+    "bln_01a26498-bba0-7e7b-9283-f8c66c52fbac"
+  ],
+  "hot_balances": {
+    "clearing": "bln_01a26498-c7f3-7aa5-b2e5-5d1c908ba7f9"
+  },
+  "postings": 6245,
+  "tps": 52,
+  "requests": 16655,
+  "error_rate": 72.999,
+  "lock_timeouts_423": 9771,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 2387,
+  "dropped_iterations": 7459,
+  "sync_ms": {
+    "p50": 3003,
+    "p95": 10001.1,
+    "p99": 10002.6,
+    "max": 10018.7
+  },
+  "queued_accept_ms": null
+}

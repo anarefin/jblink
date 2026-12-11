@@ -34,6 +34,9 @@ export const config = {
   shards: num('SHARDS', 32),
   // How many user balances to spread postings over (P2P, payers, payees, employees).
   users: num('USERS', 2000),
+  // P2P only: spread the run over this many fresh tenants (USERS split between them). Each tenant
+  // has its own event counter row (D-110.2), so this measures the machine rather than one tenant.
+  tenants: num('TENANTS', 1),
   // Upper bound on concurrent virtual users (k6 has 2 GB in the capped stack).
   maxVus: num('MAX_VUS', 600),
   // Salary batch: employees paid per chunk (one bulk request each).

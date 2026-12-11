@@ -18,7 +18,7 @@ against the docker-compose stack on one laptop and answers three questions:
   Every container, k6 included, is capped so that the whole test fits in that budget
   ([docker-compose.loadtest.yaml](../docker-compose.loadtest.yaml)).
 - Java 25 (the invariant check runs through Gradle) and `python3` (for the report).
-- About 40 minutes for the full suite.
+- About 45 minutes for the full suite.
 
 You do **not** need k6 installed: it runs in a container (`grafana/k6`).
 
@@ -33,7 +33,7 @@ It:
 1. builds the ledger image and starts the stack under the caps, with Prometheus and Grafana (the
    `monitoring` profile) and k6 (the `loadtest` profile);
 2. warms up the JVM with a short unrecorded run;
-3. runs the 9 runs below, each against a **fresh tenant**, and after each one:
+3. runs the 10 runs below, each against a **fresh tenant**, and after each one:
    - waits until every queued transaction has been processed,
    - runs the invariant check (`./gradlew :ledger-test-support:loadTestInvariants`),
    - reads the queued end-to-end latency and the peak TPS from Prometheus,
@@ -46,6 +46,7 @@ committed.
 | run | scenario file | what it does |
 |---|---|---|
 | `p2p` | `scenarios/p2p.js` | Transfers between random users, applied before the answer ("sync"). No hot account. |
+| `p2p-8tenants` | `scenarios/p2p.js` | The same spread over 8 fresh tenants (`TENANTS=8`): each tenant has its own event counter row (D-110.2), so this measures the machine, not one tenant. |
 | `fee-unsharded` / `fee-sharded` | `scenarios/fee-hot.js` | Many payers pay one fee balance: every posting **credits** the same balance. |
 | `cashin-unsharded` / `cashin-sharded` | `scenarios/cash-in.js` | One prefunded float pays many users: every posting **debits** the same balance. |
 | `salary-unsharded` / `salary-sharded` | `scenarios/salary-batch.js` | [Clearing-batch pattern](../docs/clearing-batch-pattern.md): per chunk, one employer → clearing transfer, then one bulk request paying `CHUNK_SIZE` employees **from the clearing balance** (the hot one). |
@@ -63,6 +64,7 @@ committed.
 | `BURST_RATE` | 6000 | Offered load during the burst. |
 | `DURATION` | 120 | Seconds per run: ramp 15 %, steady 60 %, burst 12.5 %, steady 12.5 %. |
 | `USERS` | 2000 | User balances per run. |
+| `TENANTS` | 1 | P2P only: spread the run over this many tenants. |
 | `SHARDS` | 32 | Shards of the hot balance in the "sharded" runs (8, 16, 32 or 64). |
 | `CHUNK_SIZE` | 20 | Salary: employees per chunk. The salary runs offer `RATE / CHUNK_SIZE` chunks per second. |
 | `ONLY` | (all) | Comma-separated run names, e.g. `ONLY=fee-unsharded,fee-sharded`. |

@@ -1,0 +1,7 @@
+run baseline-2026-12-11-mixed-chain: mixed, shards=32, offered 3000/s (burst 6000/s), 120s
+  tenant            tnt_01a264a4-74bf-7c6a-8b17-ca13628d7bba
+  postings          28742  (239.5 TPS average over the 120s load window)
+  error rate        12.596 %  (423: 4142, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     361316  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 2348.4  p95 4261.9  p99 5544.1  max 9214.7
+  queued accept ms  p50 878.4  p95 2321.6  p99 4003.6

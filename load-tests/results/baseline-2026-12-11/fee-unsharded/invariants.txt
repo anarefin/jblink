@@ -1,0 +1,3 @@
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a2648c-becd-78c8-8ec7-899c80d3bc50: sum = 0, no floor breach, stored = recomputed

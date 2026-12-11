@@ -1,0 +1,7 @@
+run baseline-2026-12-11-cashin-unsharded: cash-in, shards=0, offered 3000/s (burst 6000/s), 120s
+  tenant            tnt_01a26491-a402-79ee-9626-f9625b4ba9f3
+  postings          21649  (180.4 TPS average over the 120s load window)
+  error rate        29.979 %  (423: 9269, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     363282  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 2226.5  p95 3004.3  p99 3044.1  max 4273.2
+  queued accept ms  (no queued postings in this scenario)

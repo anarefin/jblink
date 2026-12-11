@@ -1,0 +1,24 @@
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-7057-70e8-804e-1a0745015b16: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-7c69-7973-97fa-c41b3ca682a7: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-8a40-7e90-8810-7e97fbcfa9f0: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-9885-73bd-a0c5-bdefb3d9d5fb: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-a603-7346-866e-bc2030d310a0: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-ae09-7ae0-85c2-5161021b2c87: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-b3d8-79bf-a361-f9f1c5f29318: sum = 0, no floor breach, stored = recomputed
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD for tenant tnt_01a264b6-b97e-78c7-ab56-6c5b73512316: sum = 0, no floor breach, stored = recomputed

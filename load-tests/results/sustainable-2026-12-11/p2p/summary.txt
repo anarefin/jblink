@@ -1,0 +1,7 @@
+run sustainable-2026-12-11-p2p: p2p, shards=0, offered 250/s (burst 300/s), 120s
+  tenant            tnt_01a264ab-a895-7a86-ab57-a56db1603e67
+  postings          20102  (167.5 TPS average over the 120s load window)
+  error rate        3.398 %  (423: 706, 4xx: 0, 5xx: 0, transport: 1)
+  dropped iters     8140  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 1763.9  p95 5784.1  p99 6879.3  max 10002.9
+  queued accept ms  (no queued postings in this scenario)

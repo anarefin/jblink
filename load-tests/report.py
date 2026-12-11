@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ORDER = [
-    "p2p",
+    "p2p", "p2p-8tenants",
     "fee-unsharded", "fee-sharded",
     "cashin-unsharded", "cashin-sharded",
     "salary-unsharded", "salary-sharded",

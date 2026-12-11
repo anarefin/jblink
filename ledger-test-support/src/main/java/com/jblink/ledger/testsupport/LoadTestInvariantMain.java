@@ -43,12 +43,23 @@ public final class LoadTestInvariantMain {
   private LoadTestInvariantMain() {}
 
   public static void main(String[] args) throws Exception {
-    String tenant = envOrNull("TENANT_ID");
-    if (tenant == null) {
-      System.err.println("TENANT_ID is required");
+    String tenants = envOrNull("TENANT_ID");
+    if (tenants == null) {
+      System.err.println("TENANT_ID is required (one id, or several comma-separated)");
       System.exit(2);
       return;
     }
+    boolean allHold = true;
+    for (String tenant : java.util.regex.Pattern.compile(",").splitAsStream(tenants).toList()) {
+      if (!tenant.isBlank()) {
+        allHold &= check(tenant.trim());
+      }
+    }
+    System.exit(allHold ? 0 : 1);
+  }
+
+  /** Checks one tenant and prints the outcome; true when every invariant holds. */
+  private static boolean check(String tenant) throws Exception {
     String url = env("JDBC_URL", "jdbc:postgresql://localhost:5432/ledger");
     String user = env("JDBC_USER", "postgres");
     String password = env("JDBC_PASSWORD", "postgres_dev");
@@ -91,11 +102,11 @@ public final class LoadTestInvariantMain {
               + tenant
               + ": sum = 0, no floor breach, stored = recomputed"
               + (chainUrl == null ? "" : ", chain verified"));
-      System.exit(0);
+      return true;
     }
     System.out.println("INVARIANTS VIOLATED for tenant " + tenant + ":");
     violations.forEach(v -> System.out.println("  " + v));
-    System.exit(1);
+    return false;
   }
 
   /** Waits until every QUEUED row has its processed copy; returns how many are still pending. */

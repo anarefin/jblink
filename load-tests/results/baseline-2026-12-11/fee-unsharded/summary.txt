@@ -1,0 +1,7 @@
+run baseline-2026-12-11-fee-unsharded: fee-hot, shards=0, offered 3000/s (burst 6000/s), 120s
+  tenant            tnt_01a2648c-becd-78c8-8ec7-899c80d3bc50
+  postings          20965  (174.7 TPS average over the 120s load window)
+  error rate        29.838 %  (423: 8916, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     364319  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 2589.6  p95 3004.5  p99 3252.9  max 4612.2
+  queued accept ms  (no queued postings in this scenario)

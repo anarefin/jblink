@@ -1,0 +1,11 @@
+average active backends: 33.7
+share waiting on the ledger_event_counters row lock (D-110.2): 81.0%
+
+ 79.4%  Lock/transactionid           INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 
+  7.0%  LWLock/LockManager           INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 
+  2.2%  IO/WalSync                   COMMIT
+  2.1%  cpu/running                  SELECT CAST((SELECT COALESCE(SUM(t.precise_amount), 0) FROM ledger.tra
+  1.9%  cpu/running                  select te1_0.id,te1_0.allow_overdraft,te1_0.amount,te1_0.atomic,te1_0.
+  1.7%  cpu/running                  select te1_0.id from ledger.transactions te1_0 where te1_0.reference=$
+  1.7%  LWLock/WALWrite              COMMIT
+  1.7%  Lock/tuple                   INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq) VALUES 

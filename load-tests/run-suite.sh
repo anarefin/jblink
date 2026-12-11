@@ -2,7 +2,7 @@
 # Jledger 19: runs the whole k6 load suite against the capped compose stack and checks the ledger
 # invariants after every run. Read load-tests/README.md first.
 #
-#   load-tests/run-suite.sh                 # all 9 runs, about 40 minutes
+#   load-tests/run-suite.sh                 # all 10 runs, about 45 minutes
 #   ONLY=p2p,fee-unsharded load-tests/run-suite.sh   # just these runs
 #   DURATION=30 RATE=500 BURST_RATE=1000 load-tests/run-suite.sh   # a quick smoke of everything
 #
@@ -167,6 +167,9 @@ SALARY_BURST=$(( BURST_RATE / CHUNK_SIZE > 0 ? BURST_RATE / CHUNK_SIZE : 1 ))
 if [[ -z "$ONLY" || "$ONLY" != "mixed-chain" ]]; then
   start_stack false
   run_one p2p p2p 0 false
+  # The same over 8 tenants: each has its own event counter row (D-110.2), so this is the machine's
+  # capacity rather than one tenant's.
+  run_one p2p-8tenants p2p 0 false TENANTS=8
   run_one fee-unsharded fee-hot 0 false
   run_one fee-sharded fee-hot "$SHARDS" false
   run_one cashin-unsharded cash-in 0 false
