@@ -41,6 +41,12 @@ public class PartitionConsumer implements Runnable {
   public static final String PROCESSING_METRIC = "ledger.queue.processing.duration";
   public static final String CONSUME_OBSERVATION = "ledger.queue.consume";
 
+  /**
+   * Timer (jledger 18, D-118.2): a queued transaction's end-to-end latency, from its acceptance
+   * ({@code enqueued_at}) to the worker's apply, retries included. Its p99 has an SLO of 2 s.
+   */
+  public static final String END_TO_END_METRIC = "ledger.queue.end_to_end.duration";
+
   /** How long to wait for a previous holder's pending entries to become claimable. */
   static final Duration TAKEOVER_BACKOFF = Duration.ofMillis(200);
 
@@ -150,6 +156,9 @@ public class PartitionConsumer implements Runnable {
       if (outcome.acknowledge()) {
         stream.acknowledge(message.id());
         result = outcome.kind().name().toLowerCase(java.util.Locale.ROOT);
+        if (outcome.kind() == TaskOutcome.Kind.APPLIED) {
+          recordEndToEnd(task);
+        }
       } else {
         RuntimeException failure = outcome.failure();
         result = fail(message, task, failure == null ? new IllegalStateException() : failure);
@@ -160,6 +169,13 @@ public class PartitionConsumer implements Runnable {
     LedgerMetrics.timer(
             meters, PROCESSING_METRIC, "partition", Integer.toString(partition()), "result", result)
         .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+  }
+
+  private void recordEndToEnd(TransactionTask task) {
+    Duration latency = Duration.between(task.enqueuedAt(), java.time.Instant.now());
+    if (!latency.isNegative()) {
+      LedgerMetrics.timer(meters, END_TO_END_METRIC).record(latency);
+    }
   }
 
   private TaskOutcome apply(PartitionMessage message, TransactionTask task) {

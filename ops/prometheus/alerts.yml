@@ -1,0 +1,168 @@
+# Prometheus alert rules for `docker compose --profile monitoring` (jledger 18, D-118.1).
+#
+# Every rule has a `summary` (what is wrong, one line) and a `runbook` (what to check and do first).
+# Prometheus sends firing alerts to Alertmanager (ops/alertmanager/alertmanager.yml).
+# Tested by ops/prometheus/alerts.test.yml:
+#   docker run --rm -v "$PWD/ops/prometheus:/rules:ro" --entrypoint promtool \
+#     prom/prometheus:v3.7.3 test rules /rules/alerts.test.yml
+#
+# Metric names are the Prometheus forms of the ledger's Micrometer meters (dots become
+# underscores, timers gain _seconds, counters _total). Tenant tags are off by default, so every
+# query aggregates with sum/max/min and works either way.
+groups:
+  - name: jblink-ledger-integrity
+    rules:
+      - alert: SelfReconDrift
+        expr: sum(increase(ledger_self_recon_drift_total[1h])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Self-reconciliation found {{ $value | printf \"%.0f\" }} drifting balance(s) in the last hour"
+          runbook: >-
+            A stored balance no longer equals the sum of its transactions. Read the
+            ledger.self_recon.drift event (GET /events?type=ledger.self_recon.drift) for the balance
+            IDs and the stored and recomputed amounts. Stop manual SQL on ledger.balances, compare
+            with the balance history, and correct with a reversal or an adjusting transaction,
+            never an UPDATE. Re-run with POST /admin/self-recon/run until it is clean.
+
+      - alert: ChainVerifyFailed
+        expr: min(ledger_chain_verify_status) == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The scheduled hash-chain verification found a broken chain"
+          runbook: >-
+            A committed transaction no longer matches its chain hash: a money row was changed
+            behind the append-only triggers. Run POST /admin/verify-chain for the tenant to get the
+            first broken seq and transaction ID, then compare that row with backups and the
+            ledger_events feed. Treat it as a security incident until explained.
+
+      - alert: EodIntegrityFailed
+        expr: sum(increase(ledger_eod_runs_total{outcome="failed"}[1h])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "An end-of-day run failed its integrity check"
+          runbook: >-
+            The EOD snapshots of a currency do not sum to zero, or the hash chain did not verify.
+            Read the ledger.eod.integrity_failed event (GET /events?type=ledger.eod.integrity_failed)
+            for the business date, the unbalanced currencies and the chain result. Run the
+            self-reconciliation to find the drifting balance; the closed date is not re-run, so fix
+            the cause and document the failed day.
+
+  - name: jblink-ledger-pipeline
+    rules:
+      - alert: DlqGrowing
+        expr: sum(delta(ledger_queue_dlq_size[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queued transactions were dead-lettered in the last 10 minutes"
+          runbook: >-
+            The worker rejected queued transactions after their retries. GET /actuator/queues
+            (metrics token) shows dead-lettered counts per partition; the entries in Redis stream
+            ledger:q:dlq carry dlq_error. Fix the cause (for example a missing balance or
+            insufficient funds), then re-drive or reject the entries.
+
+      - alert: QueueLagHigh
+        expr: sum(ledger_queue_depth) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} queued transactions waiting in the partition streams"
+          runbook: >-
+            The workers are not keeping up. Check that worker instances are running and hold all
+            partitions (GET /actuator/queues), look for lock contention and database latency on the
+            dashboard, and add workers or raise JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY.
+
+      - alert: DelayedQueueLagHigh
+        expr: max(ledger_queue_delayed_lag_seconds) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Due delayed entries have waited {{ $value | printf \"%.0f\" }}s to be moved"
+          runbook: >-
+            The delayed-queue mover (scheduled transactions, retry back-off) is behind. Check that a
+            worker instance holds the mover's leader lock and that Redis is healthy.
+
+      - alert: OutboxLagHigh
+        expr: max(ledger_outbox_lag_seconds_max) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox events are delivered {{ $value | printf \"%.0f\" }}s after they were written"
+          runbook: >-
+            The outbox relay is behind or failing. Check ledger_outbox_pending by event type and
+            ledger_outbox_failed_total, the relay logs, and the downstream it delivers to (Redis).
+            Readiness turns DOWN when the lag passes ledger.outbox.lag-threshold (5m).
+
+      - alert: CdcLagHigh
+        expr: max(ledger_cdc_slot_lag_bytes) > 67108864
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The CDC replication slot holds {{ $value | humanize1024 }}B of WAL Debezium has not confirmed"
+          runbook: >-
+            Debezium (compose profile cdc) is behind or stopped, so PostgreSQL keeps WAL for it.
+            Check `docker compose logs debezium` and Kafka. If CDC is no longer used, drop the slot
+            (SELECT pg_drop_replication_slot('jblink_cdc_events')) before the WAL fills the disk.
+            See docs/cdc.md.
+
+      - alert: CdcSlotInactive
+        expr: max(ledger_cdc_slot_active) == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No Debezium connection on the CDC replication slot"
+          runbook: >-
+            The slot jblink_cdc_events exists but nothing streams from it, so WAL accumulates.
+            Restart Debezium (`docker compose --profile cdc up -d debezium`) or drop the slot if
+            CDC was retired. See docs/cdc.md.
+
+  - name: jblink-ledger-latency
+    rules:
+      - alert: SyncP99AboveSlo
+        expr: >-
+          histogram_quantile(0.99,
+            sum by (le) (rate(ledger_transaction_duration_seconds_bucket{path="direct"}[5m]))) > 0.15
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Synchronous transaction p99 is {{ $value | humanizeDuration }} (SLO 150 ms)"
+          runbook: >-
+            Check the lock-contention panels (hot balances may need converting to hot/sharded),
+            database latency and connection pool saturation (hikaricp_connections_pending), and
+            the slow spans in Jaeger (profile tracing).
+
+      - alert: QueuedP99AboveSlo
+        expr: >-
+          histogram_quantile(0.99,
+            sum by (le) (rate(ledger_queue_end_to_end_duration_seconds_bucket[5m]))) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queued transaction end-to-end p99 is {{ $value | humanizeDuration }} (SLO 2 s)"
+          runbook: >-
+            Time from acceptance to the worker's apply is too long. Check queue depth, retries
+            (ledger_worker_retries_total), lock contention and worker count; see QueueLagHigh.
+
+  - name: jblink-ledger-availability
+    rules:
+      - alert: LedgerScrapeDown
+        expr: up{job="ledger"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape the ledger's /metrics"
+          runbook: >-
+            The ledger is down or rejects the metrics bearer token. Check `docker compose ps
+            ledger`, its logs, and that JBLINK_METRICS_BEARER_TOKEN matches the token Prometheus
+            presents. Every other alert is blind while this one fires.
