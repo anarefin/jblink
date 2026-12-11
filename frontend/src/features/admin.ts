@@ -92,7 +92,7 @@ Every tenant also has a **timezone** (default **Asia/Dhaka**). Jblink's daily jo
       path: '/admin/tenants/{id}',
       summary: 'Changes a tenant\'s status (ACTIVE or SUSPENDED), timezone or settings. Fields you leave out stay as they are.',
       details:
-        'A **SUSPENDED** tenant\'s keys stop working at once: every call answers 403 `TENANT_SUSPENDED`. Set it back to ACTIVE to undo. Jblink no longer has tenant webhook settings: `webhook_url`, `webhook_secret` and `webhook_headers` are ignored if sent.',
+        'A **SUSPENDED** tenant\'s keys stop working at once: every call answers 403 `TENANT_SUSPENDED`. Set it back to ACTIVE to undo. Jblink no longer has tenant webhook settings: sending `webhook_url`, `webhook_secret` or `webhook_headers` is refused with 400 `GEN_VALIDATION_ERROR`.',
       credential: 'platform',
       successStatus: 200,
       destructive: true,

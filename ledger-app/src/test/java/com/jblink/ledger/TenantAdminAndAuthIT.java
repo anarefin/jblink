@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -46,13 +48,7 @@ class TenantAdminAndAuthIT {
     ValidatableResponse created =
         asAdmin()
             .contentType(ContentType.JSON)
-            .body(
-                Map.of(
-                    "name", "Acme",
-                    "webhook_url", "https://example.test/hook",
-                    "webhook_secret", "whsec_http_1",
-                    "webhook_headers", Map.of("X-Env", "it"),
-                    "settings", Map.of("enable_queued_checks", true)))
+            .body(Map.of("name", "Acme", "settings", Map.of("enable_queued_checks", true)))
             .post("/admin/tenants")
             .then()
             .statusCode(201)
@@ -70,13 +66,38 @@ class TenantAdminAndAuthIT {
         .body("tenant_id", equalTo(id))
         .body("settings.enable_queued_checks", equalTo(true))
         .body("master_key", nullValue())
-        // jledger ticket 03 (D-103.1): webhook settings are gone; sent ones are ignored.
+        // jledger ticket 03 (D-103.1): webhook settings are gone and never returned.
         .body("$", not(hasKey("webhook_url")))
         .body("$", not(hasKey("webhook_secret")))
         .body("$", not(hasKey("webhook_secret_set")))
         .body("$", not(hasKey("webhook_headers")));
 
     asAdmin().get("/admin/tenants?limit=100").then().statusCode(200).body("tenant_id", hasItem(id));
+  }
+
+  // Jledger 03 (D-103.1, D-16): a removed webhook setting is an unknown parameter, refused with
+  // 400.
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"webhook_url", "webhook_secret", "webhook_headers"})
+  void aWebhookSettingIsRefusedAsAnUnknownParameter(String field) {
+    Object value = field.equals("webhook_headers") ? Map.of("X-Env", "it") : "https://x.test";
+    assertError(
+        asAdmin()
+            .contentType(ContentType.JSON)
+            .body(Map.of("name", "Hooked", field, value))
+            .post("/admin/tenants")
+            .then(),
+        400,
+        "GEN_VALIDATION_ERROR");
+    String[] t = createTenant();
+    assertError(
+        asAdmin()
+            .contentType(ContentType.JSON)
+            .body(Map.of(field, value))
+            .patch("/admin/tenants/" + t[0])
+            .then(),
+        400,
+        "GEN_VALIDATION_ERROR");
   }
 
   // Jledger 09: every tenant response carries an IANA timezone; a bad one is 400.
@@ -146,7 +167,7 @@ class TenantAdminAndAuthIT {
 
     asAdmin()
         .contentType(ContentType.JSON)
-        .body(Map.of("status", "SUSPENDED", "webhook_url", "https://example.test/v2"))
+        .body(Map.of("status", "SUSPENDED"))
         .patch("/admin/tenants/" + t[0])
         .then()
         .statusCode(200)
