@@ -54,7 +54,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestGetResourceFromPath` (all cases) | `ScopeMatrixTest.mapsThePathToItsResource`, `unknownSegmentsMapToNoResource` | Ported; adds `balances-snapshots` (07 §5) |
 | `TestAuthMiddleware_ReadScopedKeysCanPOSTQueryRoutes` | `ScopeMatrixTest.readScopedKeysCanPostQueryRoutes`, `ScopeMatrixApiTest.readOnlyPostQueriesNeedOnlyRead` | Ported |
 | `Valid API key with read permission`, `Insufficient permissions`, `Comprehensive key for …` | `ScopeMatrixApiTest.eachResourceAndActionNeedsItsOwnScope` (every resource × method) | Ported |
-| `Comprehensive key for POST /hooks` | `TenantAdminAndAuthIT.everyHooksRouteIsGone` | Removed (jledger ticket 03, D-103.2): `/hooks` is 404 `GEN_NOT_FOUND` with the master key and 403 `AUTH_UNKNOWN_RESOURCE` for an API key |
+| `Comprehensive key for POST /hooks` | `TenantAdminAndAuthIT.everyHooksRouteIsGone` | Removed (jledger ticket 03, D-103.2): `/hooks` is 404 `GEN_NOT_FOUND` for every caller (master key and API key: `RemovedRoutesIT`) |
 | `Comprehensive key for POST /refund-transaction` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
 | `Unknown resource type` | `ScopeMatrixApiTest.anUnknownResourceIsRefused`, `ApiKeysIT.badKeysGetJblinkStyleAuthErrors` | Ported |
 | `metadata:write scoped key allows POST /:id/metadata` and the wildcard variants | `ScopeMatrixTest.metadataWritersMayPostEntityMetadata`, `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
@@ -527,7 +527,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `TestCreateCollection_ServerErrorIsNotSwallowed`, `TestHandleNotification_UpsertServerErrorPropagates`, `TestHandleBatchNotification_FailingDependencyStopsBatch` | `SearchIndexerTest.anOrdinaryTypesenseErrorFailsTheTasksOfThatCollection`, `aRejectedDocumentFailsOnlyTheTasksThatNeedIt`, `IndexWorkerIT.otherFailuresAreRetriedUpToTheAttemptLimitThenDropped` | Ported |
 | (new) backpressure retried every interval without counting an attempt | `IndexWorkerIT.backpressureIsRetriedEveryIntervalWithoutCountingAnAttempt`, `anOutOfMemoryAnswerIsBackpressureToo`, `SearchIndexerTest.aServiceUnavailableAnswerIsBackpressure` | New (08 §4, 09 §2) |
 | `TestSearchValidation`, `TestMultiSearchValidation` | `SearchIT.invalidSearchesAre400SrchQueryInvalid` | Changed: an unreachable Typesense is `SRCH_FAILED` (06 §3), not 400 |
-| `TestSearchWithTypesense` (search 201, multi-search 200) | `SearchIT.theSearchContractMatchesJblink` (request bodies in `fixtures/jblink/search/`) | Ported; documents are indexed through the outbox instead of a reindex |
+| `TestSearchWithTypesense` (search 201, multi-search 200) | none | Removed (jledger ticket 04, D-104.1): search is gone, and so are `SearchIT` and its fixtures |
 | (new) cross-tenant leak: hostile `filter_by`, `$` joins, `preset`, API-key parameters (10 §5 phase 7) | `SearchIT.tenantBNeverSeesTenantADocuments`, `TypesenseScopedSearchIT.theScopedKeyAloneConfinesASearchToItsTenant`, `TenantFilterTest`, `TypesenseSearchServiceTest`, `SearchSchemasTest.noSharedCollectionReferencesAnother` | New (07 §3) |
 | (new) outbox to Typesense, sync and queued | `SearchIT.aCommittedTransactionBecomesSearchable`, `aQueuedTransactionAndItsQueueCopyAreIndexed`, `aBalanceNamingAnIdentityIsIndexed`, `identitiesAreIndexedUpdatedAndRemoved` | New (D-2) |
 | (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
