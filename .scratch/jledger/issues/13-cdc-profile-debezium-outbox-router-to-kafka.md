@@ -4,7 +4,7 @@
 
 **Blocked by:** 10: `ledger_events` log, transaction events, pull feed and Events page
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Compose profile `cdc` adds Kafka (KRaft, single node) and Debezium (Server or Kafka Connect) configured with the Outbox Event Router on `ledger.ledger_events`. The topic is either `jblink.events.<tenant>` or one topic keyed by `tenant_id`; the choice is recorded as a D-number.
 - [ ] Postgres runs with `wal_level=logical`. A migration plus the Postgres init script create a dedicated replication role and a publication limited to `ledger_events`.

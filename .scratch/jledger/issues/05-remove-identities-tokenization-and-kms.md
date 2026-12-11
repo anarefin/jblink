@@ -4,7 +4,7 @@
 
 **Blocked by:** 02: Remove lineage and backup; 03: Remove hooks and webhooks; 04: Remove search and accounts
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a caller calls any `/identities` route, a tokenize/detokenize route or `PUT /balances/{id}/identity` THE SYSTEM SHALL respond 404 `GEN_NOT_FOUND` JSON.
 - [ ] Balance create/read no longer accept or return `identity_id`; sending it follows the kept unknown-param rule (documented).

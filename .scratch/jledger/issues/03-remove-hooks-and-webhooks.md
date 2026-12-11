@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Changelog, migration guide, kept drift and null dates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a caller calls any `/hooks` route THE SYSTEM SHALL respond 404 `GEN_NOT_FOUND` JSON.
 - [ ] WHEN a tenant is created, updated or read THE SYSTEM SHALL neither accept nor return `webhook_url` or `webhook_secret`; sending them follows the kept unknown-param rule, which is documented. The frontend admin tenant form no longer shows them.

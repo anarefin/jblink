@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: Append-only money rows, linked reversals and metadata history; 07: Postgres as final guard and scheduled chain verification
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A reusable invariant checker (in the test-support module) asserts, for a tenant: Σ balances per (tenant, currency) = 0; no balance below its floor/overdraft limit; each stored balance equals a recomputation from its transactions; the hash chain verifies.
 - [ ] jqwik property tests against Testcontainers Postgres + Redis generate random concurrent sequences of sync, queued, inflight commit/void, bulk and reversal operations and assert the invariants after each run. They reuse the existing balance-amount test patterns and the shared ledger containers.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 06: Append-only money rows, linked reversals and metadata history; 07: Postgres as final guard and scheduled chain verification; 09: Tenant timezone, default-tenant bootstrap and env mapping; 10: `ledger_events` log, transaction events, pull feed and Events page
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The balance snapshot job runs per tenant on a configurable cron (`ledger.snapshots.cron`) in the tenant's timezone, instead of fixed UTC. Snapshots are immutable (append-only trigger).
 - [ ] After each tenant's snapshot THE SYSTEM SHALL run an integrity check (Σ per currency = 0 over the snapshot; chain verification), store the result (tenant, business date, pass/fail, details) and emit `ledger.eod.completed` or `ledger.eod.integrity_failed` to `ledger_events`.

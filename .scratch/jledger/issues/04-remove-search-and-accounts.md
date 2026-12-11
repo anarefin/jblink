@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Changelog, migration guide, kept drift and null dates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a caller calls `/search/...`, any `/accounts` route or the mocked-account route THE SYSTEM SHALL respond 404 `GEN_NOT_FOUND` JSON.
 - [ ] Transactions, balances, ledgers and identities are no longer indexed: the INDEX outbox type, the index queue consumer, the search integration, the Typesense health indicator and test container, and the `--ledger.command=reindex` mode are removed. Starting the app with that command fails fast with a clear message.

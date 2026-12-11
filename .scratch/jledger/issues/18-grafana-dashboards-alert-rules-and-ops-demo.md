@@ -4,7 +4,7 @@
 
 **Blocked by:** 12: Daily self-reconciliation job; 13: CDC profile: Debezium outbox router to Kafka; 15: Convert to hot and shard rebalancer; 17: Per-tenant EOD snapshots, integrity check, CSV export and retention policy
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Grafana dashboards (provisioned from the ops folder) have panels for TPS, p99 latency (sync and queued end-to-end), queue lag, DLQ size, outbox lag, CDC lag, lock contention, shard skew, self-recon drift, chain-verify status and EOD integrity status, all from existing ledger metrics (any missing metric is added).
 - [ ] Prometheus alert rules cover: self-recon drift > 0, chain verify failed, EOD integrity failed, DLQ growing, queue/outbox/CDC lag above threshold, and p99 above SLO (sync 150 ms, queued 2 s). Each rule has a summary and a runbook note.

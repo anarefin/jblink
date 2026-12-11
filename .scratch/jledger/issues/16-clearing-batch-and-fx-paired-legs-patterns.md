@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Changelog, migration guide, kept drift and null dates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `docs/clearing-batch-pattern.md` explains the salary-run flow (chunking, `@clearing-<run>` indicator, bulk fan-out, how failures and retries stay idempotent through references) and how it uses the existing coalescing and hot-pair lane.
 - [ ] A Postman scenario runs a salary batch end to end and asserts the source is debited once per chunk, every recipient is credited, and `@clearing-<run>` ends at zero.

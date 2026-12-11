@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: Remove hooks and webhooks; 05: Remove identities, tokenization and KMS (both reshape the tenant API and columns this ticket touches)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A migration adds `tenants.timezone` (IANA zone ID, NOT NULL, default `Asia/Dhaka`) to existing rows.
 - [ ] WHEN a tenant is created or updated with `timezone` THE SYSTEM SHALL validate it as an IANA zone ID and store it; an invalid zone → 400 with a documented error code; the tenant response always includes `timezone`.

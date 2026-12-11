@@ -4,7 +4,7 @@
 
 **Blocked by:** 10: `ledger_events` log, transaction events, pull feed and Events page
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The event seams left by ticket 03 in the bulk, inflight, queued-batch, queued-rejection and monitor paths now write `ledger_events` rows in the same DB transaction, with the Blnk event names (e.g. `transaction.inflight`, `transaction.void`, `transaction.rejected`, `bulk_transaction.applied`, `balance.monitor`; the exact list is documented).
 - [ ] Each payload is the aggregate snapshot at commit.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: Remove hooks and webhooks
 
-**Status:** ready-for-agent
+**Status:** done
 
 Schema decided in the spec (kept here because it is the decision):
 

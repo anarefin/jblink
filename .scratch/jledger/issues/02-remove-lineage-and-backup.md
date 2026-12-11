@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Changelog, migration guide, kept drift and null dates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN a caller calls any former lineage route (the lineage endpoints on balances and transactions) or any backup route THE SYSTEM SHALL respond 404 with the standard `GEN_NOT_FOUND` JSON envelope.
 - [ ] Balance creation no longer accepts or returns lineage-tracking fields; a request that sends one is handled under the kept unknown-param rule (400) and that is documented.

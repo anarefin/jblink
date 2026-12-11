@@ -4,7 +4,7 @@
 
 **Blocked by:** 09: Tenant timezone, default-tenant bootstrap and env mapping; 10: `ledger_events` log, transaction events, pull feed and Events page
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Property `ledger.self-recon.cron` (default `0 30 0 * * *`) is evaluated in each tenant's timezone. The job runs once per tenant per schedule fire across workers (ShedLock or leader election, following the existing scheduler patterns).
 - [ ] For each balance, the job recomputes credit, debit, balance and inflight amounts from transactions and compares them with the stored values.

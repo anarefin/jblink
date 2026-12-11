@@ -4,7 +4,7 @@
 
 **Blocked by:** 14: Hot balances: sharded credits and debits
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] WHEN an admin calls `POST /balances/{id}/shard` with a valid `shard_count` on a non-hot balance that has no inflight amount THE SYSTEM SHALL create the shards, move the current amounts into them (the aggregate is unchanged) and set `shard_count`.
 - [ ] WHEN the balance has inflight funds, is already hot, or is not found THE SYSTEM SHALL reject the request with documented codes (409 / 409 / 404). Non-admin callers → 403.

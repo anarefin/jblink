@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `CHANGELOG.md` exists at the repo root with an "Unreleased" section, and later tickets add one line each under Added / Changed / Removed.
 - [ ] `docs/migration-blnk-to-jblink.md` exists with three sections: a rename table (headers and env vars → `jblink` names), "Removed features" (empty for now, one row per removal ticket) and "Kept drift" listing every Q2 item: unknown params → 400, limit>100 → 400, the `errors` map shape, `details: null`, TXN_INVALID_AMOUNT / TXN_INVALID_DISTRIBUTION, `bulk_` metadata rejected, detokenize scope gone.

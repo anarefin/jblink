@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Changelog, migration guide, kept drift and null dates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The existing immutability triggers on `transactions` and `balances` are extended in a new migration: WHEN an UPDATE changes a committed transaction's amount, precise amount, currency, source, destination or a final status THE SYSTEM SHALL raise an error. Allowed transitions (inflight → applied/void, queued → applied/rejected) still work.
 - [ ] `DELETE` on money tables (transactions, journal/postings, balances) is revoked from `ledger_app`; a test as `ledger_app` shows DELETE fails.

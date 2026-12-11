@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Changelog, migration guide, kept drift and null dates
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Every update in the balance write repository is version-checked (`WHERE version = ?`), and zero rows updated is handled as a retryable conflict, never ignored. An audit note in the ticket's commit lists each update path checked.
 - [ ] A DB CHECK or trigger rejects any balance update that leaves the available balance below 0 when overdraft is not allowed, or below `-overdraft_limit` when it is. The app maps this to the existing insufficient-funds error, not a 500.

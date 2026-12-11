@@ -4,7 +4,7 @@
 
 **Blocked by:** 07: Postgres as final guard and scheduled chain verification (the floor check must hold on the aggregate)
 
-**Status:** ready-for-agent
+**Status:** done
 
 Schema decided in the spec:
 
