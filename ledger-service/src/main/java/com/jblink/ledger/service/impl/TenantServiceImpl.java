@@ -101,7 +101,8 @@ public class TenantServiceImpl implements TenantService {
     TenantRow current = load(tenantId);
     TenantStatus status = patch.status() == null ? status(current) : patch.status();
     Map<String, Object> settings = patch.settings() == null ? current.settings() : patch.settings();
-    String timezone = patch.timezone() == null ? current.timezone() : validTimezone(patch.timezone());
+    String timezone =
+        patch.timezone() == null ? current.timezone() : validTimezone(patch.timezone());
     repository.update(
         new TenantRow(
             tenantId,
@@ -246,11 +247,6 @@ public class TenantServiceImpl implements TenantService {
 
   private static Tenant toModel(TenantRow row) {
     return new Tenant(
-        row.tenantId(),
-        row.name(),
-        status(row),
-        row.settings(),
-        row.createdAt(),
-        row.timezone());
+        row.tenantId(), row.name(), status(row), row.settings(), row.createdAt(), row.timezone());
   }
 }

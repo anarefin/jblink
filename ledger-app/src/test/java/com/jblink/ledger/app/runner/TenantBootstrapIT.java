@@ -66,11 +66,10 @@ class TenantBootstrapIT {
         SpringApplication.run(LedgerApplication.class, args)) {
       assertThat(context.getBean(TenantService.class).list(10, 0))
           .singleElement()
-          .satisfies(
-              t -> {
-                assertThat(t.name()).isEqualTo("MFS");
-                assertThat(t.timezone()).isEqualTo("Asia/Kolkata");
-              });
+          .satisfies(t -> {
+            assertThat(t.name()).isEqualTo("MFS");
+            assertThat(t.timezone()).isEqualTo("Asia/Kolkata");
+          });
     }
   }
 

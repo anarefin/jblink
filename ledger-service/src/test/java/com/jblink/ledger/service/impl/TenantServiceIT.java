@@ -174,25 +174,18 @@ class TenantServiceIT {
   @Test
   void aTenantDefaultsToAsiaDhakaAndKeepsAnIanaTimezone() {
     Tenant plain = tenants.create(NewTenant.named("NoZone", null)).tenant();
-    Tenant zoned =
-        tenants.create(new NewTenant("Zoned", null, Map.of(), "Europe/London")).tenant();
+    Tenant zoned = tenants.create(new NewTenant("Zoned", null, Map.of(), "Europe/London")).tenant();
 
     assertThat(plain.timezone()).isEqualTo("Asia/Dhaka");
     assertThat(zoned.timezone()).isEqualTo("Europe/London");
     assertThat(tenants.get(zoned.tenantId()).timezone()).isEqualTo("Europe/London");
-    assertThat(
-            single(
-                "SELECT timezone FROM ledger.tenants WHERE tenant_id = ?", plain.tenantId()))
+    assertThat(single("SELECT timezone FROM ledger.tenants WHERE tenant_id = ?", plain.tenantId()))
         .isEqualTo("Asia/Dhaka");
   }
 
   @Test
   void theTimezoneIsUpdatedAndOtherFieldsStay() {
-    String id =
-        tenants
-            .create(new NewTenant("Move", null, Map.of("x", 1)))
-            .tenant()
-            .tenantId();
+    String id = tenants.create(new NewTenant("Move", null, Map.of("x", 1))).tenant().tenantId();
 
     Tenant updated = tenants.update(id, new TenantPatch(null, null, "America/New_York"));
 

@@ -39,7 +39,8 @@ public class TenantRepository {
   }
 
   public void insert(TenantRow tenant) {
-    jdbc.sql("INSERT INTO ledger.tenants (" + COLUMNS + ")" + " VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)")
+    jdbc.sql(
+            "INSERT INTO ledger.tenants (" + COLUMNS + ")" + " VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)")
         .param(tenant.tenantId())
         .param(tenant.name())
         .param(tenant.status())
