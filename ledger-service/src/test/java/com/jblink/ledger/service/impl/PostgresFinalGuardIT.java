@@ -159,7 +159,10 @@ class PostgresFinalGuardIT {
     Transaction parent =
         as(() ->
             transactions.record(
-                TransactionServiceIT.txn("50", src, dst).allowOverdraft().skipQueue(false).build()));
+                TransactionServiceIT.txn("50", src, dst)
+                    .allowOverdraft()
+                    .skipQueue(false)
+                    .build()));
     TransactionTask task = taskFor(parent.transactionId());
 
     TaskOutcome first = processor.process(task);
@@ -183,7 +186,10 @@ class PostgresFinalGuardIT {
     Transaction parent =
         as(() ->
             transactions.record(
-                TransactionServiceIT.txn("50", src, dst).allowOverdraft().skipQueue(false).build()));
+                TransactionServiceIT.txn("50", src, dst)
+                    .allowOverdraft()
+                    .skipQueue(false)
+                    .build()));
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
