@@ -55,4 +55,15 @@ class SecureModeTest {
     env.setActiveProfiles(profiles);
     return env;
   }
+
+  // Jledger 19 (D-119.1).
+  @org.junit.jupiter.api.Test
+  void aShortGatewaySecretFailsStartUp() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> SecurityConfiguration.requireStrongGatewaySecret("short"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("at least 16");
+    SecurityConfiguration.requireStrongGatewaySecret(null);
+    SecurityConfiguration.requireStrongGatewaySecret("gateway-secret-of-16+");
+  }
 }

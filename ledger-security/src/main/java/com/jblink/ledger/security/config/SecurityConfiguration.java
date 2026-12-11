@@ -15,6 +15,7 @@ import com.jblink.ledger.security.service.ScopeAuthorizationManager;
 import com.jblink.ledger.service.ApiKeyService;
 import com.jblink.ledger.service.TenantService;
 import java.time.Clock;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -96,6 +97,7 @@ public class SecurityConfiguration {
     boolean secure = enforceAuthentication(properties, environment);
     boolean gateway = properties.authMode() == LedgerSecurityProperties.AuthMode.GATEWAY;
     if (gateway) {
+      requireStrongGatewaySecret(properties.gatewaySharedSecret());
       log.warn(
           "ledger.security.auth-mode=gateway: the ledger verifies no credential and trusts the"
               + " X-Jblink-Tenant / -Subject / -Roles / -Scopes headers (jledger 19, D-119.1)."
@@ -123,16 +125,21 @@ public class SecurityConfiguration {
               limiter, tenants, rateLimits, json, clock.getIfAvailable(Clock::systemUTC)),
           AnonymousAuthenticationFilter.class);
       // 07 §4.1: refused credentials are limited per address before any filter checks one. In
-      // gateway mode the ledger checks no credential, so there is nothing to brute-force here.
-      if (!gateway) {
-        rateLimits
-            .authFailures()
-            .rateLimit()
-            .ifPresent(authFailures ->
-                http.addFilterBefore(
-                    new AuthFailureRateLimitFilter(limiter, authFailures, json),
-                    BearerTokenAuthenticationFilter.class));
-      }
+      // gateway mode (D-119.1) all traffic comes from the gateway's few addresses, so only the
+      // refusals (a wrong gateway secret or platform key) are charged.
+      rateLimits
+          .authFailures()
+          .rateLimit()
+          .ifPresent(authFailures ->
+              http.addFilterBefore(
+                  new AuthFailureRateLimitFilter(
+                      limiter,
+                      authFailures,
+                      json,
+                      gateway
+                          ? AuthFailureRateLimitFilter.Mode.CHARGE_REFUSALS
+                          : AuthFailureRateLimitFilter.Mode.RESERVE),
+                  BearerTokenAuthenticationFilter.class));
     }
     if (gateway) {
       http.addFilterBefore(
@@ -182,6 +189,24 @@ public class SecurityConfiguration {
             e.authenticationEntryPoint(errors.entryPoint())
                 .accessDeniedHandler(errors.accessDeniedHandler()))
         .build();
+  }
+
+  /** The shortest gateway shared secret accepted (D-119.1). */
+  static final int MIN_GATEWAY_SECRET_CHARS = 16;
+
+  /**
+   * A configured gateway shared secret must be at least {@value #MIN_GATEWAY_SECRET_CHARS}
+   * characters (D-119.1); none at all is allowed (network policy is then the only guard).
+   *
+   * @throws IllegalStateException when it is shorter
+   */
+  static void requireStrongGatewaySecret(@Nullable String secret) {
+    if (secret != null && !secret.isBlank() && secret.strip().length() < MIN_GATEWAY_SECRET_CHARS) {
+      throw new IllegalStateException(
+          "ledger.security.gateway-shared-secret must be at least "
+              + MIN_GATEWAY_SECRET_CHARS
+              + " characters");
+    }
   }
 
   /** Public paths (07 §4.1) ignore bearer tokens too, so a stale token never breaks a probe. */

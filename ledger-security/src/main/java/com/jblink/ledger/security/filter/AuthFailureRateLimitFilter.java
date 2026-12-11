@@ -39,11 +39,35 @@ public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
   private final RequestRateLimiter limiter;
   private final RateLimit limit;
   private final JsonMapper json;
+  private final Mode mode;
+
+  /** How a request uses the bucket. */
+  public enum Mode {
+    /**
+     * Every request takes a token before its credential is checked and gives it back unless it is
+     * refused (401): concurrent bad requests can never pass on the last token, but more requests in
+     * flight from one address than the burst are refused even when valid.
+     */
+    RESERVE,
+    /**
+     * Jledger 19 (D-119.1), gateway mode: a request only checks that a token is left, and takes one
+     * only when it is refused (401). Concurrent accepted requests from the gateway's few addresses
+     * never use the bucket up; concurrent bad requests may overshoot the limit by at most the
+     * number in flight before the first refusals are charged.
+     */
+    CHARGE_REFUSALS
+  }
 
   public AuthFailureRateLimitFilter(RequestRateLimiter limiter, RateLimit limit, JsonMapper json) {
+    this(limiter, limit, json, Mode.RESERVE);
+  }
+
+  public AuthFailureRateLimitFilter(
+      RequestRateLimiter limiter, RateLimit limit, JsonMapper json, Mode mode) {
     this.limiter = limiter;
     this.limit = limit;
     this.json = json;
+    this.mode = mode;
   }
 
   @Override
@@ -56,6 +80,10 @@ public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     String key = bucketKey(request.getRemoteAddr());
+    if (mode == Mode.CHARGE_REFUSALS) {
+      chargeRefusals(key, request, response, chain);
+      return;
+    }
     // Take the token before the credential is checked, so concurrent requests cannot all pass on
     // the last one; it is refunded below unless the request is answered 401.
     Optional<Duration> wait;
@@ -136,6 +164,32 @@ public final class AuthFailureRateLimitFilter extends OncePerRequestFilter {
       out.append(Integer.toHexString(groups[i]));
     }
     return out.append("/64").toString();
+  }
+
+  private void chargeRefusals(
+      String key, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    Optional<Duration> wait;
+    try {
+      wait = limiter.peek(key, limit);
+    } catch (RuntimeException e) {
+      log.warn(
+          "auth failure limit check failed, request allowed: {}", e.getClass().getSimpleName());
+      chain.doFilter(request, response);
+      return;
+    }
+    if (wait.isPresent()) {
+      RateLimitFilter.reject(json, response, wait.get());
+      return;
+    }
+    chain.doFilter(request, response);
+    if (response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED) {
+      try {
+        limiter.tryAcquire(key, limit);
+      } catch (RuntimeException e) {
+        log.warn("auth failure not charged: {}", e.getClass().getSimpleName());
+      }
+    }
   }
 
   private void refund(String key) {

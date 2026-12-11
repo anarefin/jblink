@@ -144,6 +144,68 @@ class AuthFailureRateLimitFilterTest {
     assertThat(otherPrefix.getStatus()).isEqualTo(200);
   }
 
+  // Jledger 19 (D-119.1): in gateway mode every request comes from the gateway's few addresses, so
+  // concurrent accepted requests must never use the bucket up; only refusals are charged.
+  @Test
+  void chargingOnlyRefusalsNeverLimitsConcurrentAcceptedRequests() throws Exception {
+    AuthFailureRateLimitFilter charging =
+        new AuthFailureRateLimitFilter(
+            limiter,
+            new RateLimit(1.0 / 3600, LIMIT),
+            JsonMapper.builder().build(),
+            AuthFailureRateLimitFilter.Mode.CHARGE_REFUSALS);
+    int callers = LIMIT * 10;
+    CountDownLatch inFlight = new CountDownLatch(callers);
+    FilterChain slowAccepted =
+        (req, res) -> {
+          inFlight.countDown();
+          try {
+            inFlight.await(10, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        };
+    ExecutorService pool = Executors.newFixedThreadPool(callers);
+    try {
+      List<Future<Integer>> statuses = new ArrayList<>();
+      for (int i = 0; i < callers; i++) {
+        statuses.add(
+            pool.submit(() -> {
+              MockHttpServletResponse response = new MockHttpServletResponse();
+              charging.doFilter(request(ADDRESS), response, slowAccepted);
+              return response.getStatus();
+            }));
+      }
+      for (Future<Integer> status : statuses) {
+        assertThat(status.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void chargingOnlyRefusalsStillLimitsRepeatedRefusals() throws Exception {
+    AuthFailureRateLimitFilter charging =
+        new AuthFailureRateLimitFilter(
+            limiter,
+            new RateLimit(1.0 / 3600, LIMIT),
+            JsonMapper.builder().build(),
+            AuthFailureRateLimitFilter.Mode.CHARGE_REFUSALS);
+    FilterChain refusing = (req, res) -> ((MockHttpServletResponse) res).setStatus(401);
+
+    for (int i = 0; i < LIMIT; i++) {
+      MockHttpServletResponse response = new MockHttpServletResponse();
+      charging.doFilter(request(ADDRESS), response, refusing);
+      assertThat(response.getStatus()).isEqualTo(401);
+    }
+    MockHttpServletResponse limited = new MockHttpServletResponse();
+    int[] reached = {0};
+    charging.doFilter(request(ADDRESS), limited, (req, res) -> reached[0]++);
+    assertThat(limited.getStatus()).isEqualTo(429);
+    assertThat(reached[0]).isZero();
+  }
+
   static MockHttpServletRequest request(String remoteAddr) {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/test-probe/tenant");
     request.setRemoteAddr(remoteAddr);
