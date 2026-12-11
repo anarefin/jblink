@@ -1,8 +1,10 @@
 package com.jblink.ledger.web.dto.request;
 
 import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.web.dto.MetaDataDocs;
 import com.jblink.ledger.web.validation.ValidRecordTransaction;
 import com.jblink.ledger.web.validation.ValidationEnvelope;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
@@ -36,7 +38,7 @@ public record RecordTransactionRequest(
     @Nullable String scheduledFor,
     @Nullable String inflightExpiryDate,
     @Nullable String inflightCommitDate,
-    @Nullable Map<String, Object> metaData,
+    @Schema(description = MetaDataDocs.DESCRIPTION) @Nullable Map<String, Object> metaData,
     @Nullable
         @Size(max = RecordTransactionRequest.MAX_DISTRIBUTIONS, message = DISTRIBUTIONS_MESSAGE)
         List<DistributionRequest> sources,

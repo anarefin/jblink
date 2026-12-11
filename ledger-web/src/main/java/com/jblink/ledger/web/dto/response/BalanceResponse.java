@@ -1,6 +1,8 @@
 package com.jblink.ledger.web.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.jblink.ledger.web.dto.MetaDataDocs;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Map;
@@ -34,5 +36,5 @@ public record BalanceResponse(
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable LedgerResponse ledger,
     Instant createdAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant inflightExpiresAt,
-    Map<String, Object> metaData,
+    @Schema(description = MetaDataDocs.DESCRIPTION) Map<String, Object> metaData,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer shardCount) {}

@@ -120,24 +120,43 @@ class ScopeMatrixTest {
     assertThat(ScopeMatrix.decide(new Caller.MasterKey(), "DELETE", "/unknown").granted()).isTrue();
   }
 
-  @Test
-  void hooksAreAnUnknownResource() {
-    ScopeMatrix.Decision d = ScopeMatrix.decide(key("*:*"), "GET", "/hooks");
-    assertThat(d.granted()).isFalse();
-    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_UNKNOWN_RESOURCE);
-  }
-
-  // D-105.1: identities (and with them the detokenize write rule) are removed.
-  @ParameterizedTest(name = "{0} {1} is an unknown resource")
+  // Jledger 02-05: a removed route answers 404 GEN_NOT_FOUND to every caller, whatever its scopes.
+  @ParameterizedTest(name = "{0} {1} is removed")
   @CsvSource({
+    "GET, /hooks",
+    "DELETE, /hooks/hook_1",
+    "GET, /backup",
+    "GET, /backup-s3",
+    "POST, /search/ledgers",
+    "POST, /multi-search",
+    "GET, /accounts/acc_1",
+    "GET, /mocked-account",
     "GET, /identities",
     "GET, /identities/idt_1/detokenize/first_name",
-    "POST, /identities/idt_1/detokenize",
+    "POST, /identities/idt_1/tokenize",
+    "GET, /balances/bln_1/lineage",
+    "GET, /transactions/txn_1/lineage",
+    "PUT, /balances/bln_1/identity",
   })
-  void identitiesAreAnUnknownResource(String method, String path) {
-    ScopeMatrix.Decision d = ScopeMatrix.decide(key("*:*"), method, path);
+  void removedRoutesAreNotFoundForEveryCaller(String method, String path) {
+    for (Caller caller : List.of(key(), key("ledgers:read"), key("*:*"), new Caller.MasterKey())) {
+      ScopeMatrix.Decision d = ScopeMatrix.decide(caller, method, path);
+      assertThat(d.granted()).isFalse();
+      assertThat(d.code()).isEqualTo(ErrorCode.GEN_NOT_FOUND);
+    }
+  }
+
+  @ParameterizedTest(name = "{0} {1} stays scoped")
+  @CsvSource({
+    "GET, /balances/bln_1",
+    "GET, /balances/lineage",
+    "GET, /transactions/txn_1/metadata",
+    "GET, /balances/bln_1/at",
+  })
+  void liveNeighboursOfRemovedRoutesStillNeedScopes(String method, String path) {
+    ScopeMatrix.Decision d = ScopeMatrix.decide(key("ledgers:read"), method, path);
     assertThat(d.granted()).isFalse();
-    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_UNKNOWN_RESOURCE);
+    assertThat(d.code()).isEqualTo(ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS);
   }
 
   private static Caller key(String... scopes) {

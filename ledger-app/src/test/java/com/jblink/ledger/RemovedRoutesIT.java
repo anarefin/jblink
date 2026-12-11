@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.restassured.http.ContentType;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,8 +21,9 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The jledger Phase 1 gate: every route removed by tickets 02 to 05 (D-102.x, D-103.x, D-104.x,
- * D-105.x) answers 404 {@code GEN_NOT_FOUND} JSON. Ticket 05 also removed {@code identity_id} from
- * balances: sending it is an unknown parameter (D-16) and it is never returned.
+ * D-105.x) answers 404 {@code GEN_NOT_FOUND} JSON to every authenticated caller: the master key and
+ * an API key, even one whose scopes name no removed resource. Ticket 05 also removed {@code
+ * identity_id} from balances: sending it is an unknown parameter (D-16) and it is never returned.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -37,10 +39,31 @@ class RemovedRoutesIT {
   @LocalServerPort int port;
 
   String master;
+  String apiKey;
 
   @BeforeEach
   void tenant() {
     master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+    apiKey =
+        given()
+            .port(port)
+            .header("X-Jblink-Key", master)
+            .contentType(ContentType.JSON)
+            .body(
+                Map.of(
+                    "name",
+                    "removed-routes",
+                    "owner",
+                    "owner_removed_routes",
+                    "scopes",
+                    List.of("ledgers:read"),
+                    "expires_at",
+                    "2099-01-01T00:00:00Z"))
+            .post("/api-keys")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("key");
   }
 
   static Stream<Arguments> removedRoutes() {
@@ -83,10 +106,20 @@ class RemovedRoutesIT {
 
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("removedRoutes")
-  void answers404GenNotFoundJson(String method, String path) {
+  void answers404GenNotFoundJsonToTheMasterKey(String method, String path) {
+    assertNotFound(master, method, path);
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("removedRoutes")
+  void answers404GenNotFoundJsonToAnApiKey(String method, String path) {
+    assertNotFound(apiKey, method, path);
+  }
+
+  private void assertNotFound(String key, String method, String path) {
     given()
         .port(port)
-        .header("X-Jblink-Key", master)
+        .header("X-Jblink-Key", key)
         .contentType(ContentType.JSON)
         .body("{}")
         .request(method, path)

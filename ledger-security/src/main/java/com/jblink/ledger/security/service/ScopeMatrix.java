@@ -36,6 +36,33 @@ public final class ScopeMatrix {
   private static final Set<String> READ_QUERY_PATHS =
       Set.of("/ledgers/filter", "/balances/filter", "/transactions/filter");
 
+  /**
+   * First path segments of features removed in jledger tickets 02 to 05 (backup, hooks, search,
+   * accounts, identities and tokenization). Nothing serves them any more.
+   */
+  private static final Set<String> REMOVED_ROOTS =
+      Set.of(
+          "backup",
+          "backup-s3",
+          "hooks",
+          "search",
+          "multi-search",
+          "accounts",
+          "mocked-account",
+          "identities");
+
+  /**
+   * Removed sub-resources: {@code /balances/{id}/lineage}, {@code /transactions/{id}/lineage} (02)
+   * and {@code /balances/{id}/identity} (05).
+   */
+  private static final Map<String, Set<String>> REMOVED_SUB_RESOURCES =
+      Map.of(
+          "balances", Set.of("lineage", "identity"),
+          "transactions", Set.of("lineage"));
+
+  private static final Decision REMOVED =
+      Decision.deny(ErrorCode.GEN_NOT_FOUND, "resource not found");
+
   private ScopeMatrix() {}
 
   /**
@@ -55,11 +82,16 @@ public final class ScopeMatrix {
   /**
    * Decides {@code method path} for {@code caller}; the master key may do anything. {@code path} is
    * the decoded path within the application, as the dispatcher routes it. A path that is not in
-   * canonical form (see {@link #isCanonical}) is refused to every caller: fail closed.
+   * canonical form (see {@link #isCanonical}) is refused to every caller: fail closed. A route
+   * removed by jledger tickets 02 to 05 (see {@link #isRemovedRoute}) answers 404 {@code
+   * GEN_NOT_FOUND} to every caller, whatever its scopes, as if it had never existed.
    */
   public static Decision decide(Caller caller, String method, String path) {
     if (!isCanonical(path)) {
       return Decision.deny(ErrorCode.AUTH_UNKNOWN_RESOURCE, "Unknown resource type");
+    }
+    if (isRemovedRoute(path)) {
+      return REMOVED;
     }
     if (!(caller instanceof Caller.ApiKey key)) {
       return Decision.GRANTED;
@@ -128,6 +160,21 @@ public final class ScopeMatrix {
       }
     }
     return true;
+  }
+
+  /**
+   * Whether {@code path} (canonical) belongs to a feature removed in jledger tickets 02 to 05: any
+   * path under a removed root, or a removed sub-resource of a balance or transaction.
+   */
+  public static boolean isRemovedRoute(String path) {
+    String[] parts = stripLeadingSlash(path).split("/", -1);
+    if (REMOVED_ROOTS.contains(parts[0])) {
+      return true;
+    }
+    Set<String> removed = REMOVED_SUB_RESOURCES.get(parts[0]);
+    return removed != null
+        && (parts.length == 3 || (parts.length == 4 && parts[3].isEmpty()))
+        && removed.contains(parts[2]);
   }
 
   private static boolean isReadQueryPath(String path) {

@@ -15,8 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
  * The {@code bulk_transaction.<status>} event of a batch (BK-6, 08 §1; Jblink {@code
  * bulkTransactionWebhook}), in its own database transaction of the bound tenant, ordered on the
  * batch. Its dedup key is {@code <event>:<batch>}, so a batch reports each status once; its {@code
- * data} is the batch as finished (jledger 11). Like Blnk, only a {@code run_async} batch (and an
- * atomic batch whose queued items fail) is reported: a synchronous batch answers in the response.
+ * data} is the batch as finished (jledger 11). As in the upstream product Blnk, only a {@code
+ * run_async} batch (and an atomic batch whose queued items fail) is reported: a synchronous batch
+ * answers in the response.
  */
 @Service
 @Transactional
