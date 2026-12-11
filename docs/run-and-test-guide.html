@@ -287,6 +287,25 @@ answers 429 everywhere, fix the key and wait a minute.</p></div>
 <pre><code>./gradlew :ledger-service:test                       # one module
 ./gradlew :ledger-web:test --tests '*TransactionController*'
 ./gradlew spotlessApply                              # fix formatting</code></pre>
+<h3 id="invariants">Invariant property tests and chaos tests (CI profile)</h3>
+<p>These suites prove that a failure in Redis, the balance locks or the queue workers can cost availability (slow or refused posts) but never correctness. They are not part of <code>check</code>; run them with the <code>invariantTest</code> task. Docker must be running. They take about 1–2 minutes on a laptop.</p>
+<pre><code>./gradlew invariantTest                              # every @Tag("invariant") and @Tag("chaos") test
+./gradlew :ledger-queue:invariantTest --tests '*RedisChaosIT'   # one suite</code></pre>
+<p>After each run, <code>InvariantChecker</code> (in <code>ledger-test-support</code>) checks four rules for the tenant under test:</p>
+<ul>
+  <li>the sum of all balances in each currency is 0, so money is moved, never created;</li>
+  <li>no balance is below its floor: 0, or its overdraft limit;</li>
+  <li>each stored balance equals a recomputation from its transactions (APPLIED rows, and INFLIGHT rows minus their commits and voids);</li>
+  <li>the hash chain verifies.</li>
+</ul>
+<p>The suites, all in <code>ledger-queue</code>, package <code>invariants</code>:</p>
+<ul>
+  <li><code>LedgerInvariantProperties</code> (jqwik, 10 tries each): random concurrent sync, queued, inflight commit/void, bulk and reversal posts; and a property that replaying an accepted message N times (same reference, or the same stream task) leaves the same state as replaying it once.</li>
+  <li><code>RedisChaosIT</code> (Toxiproxy): Redis killed mid-post, and Redis partitioned away mid-post.</li>
+  <li><code>LockLeaseExpiryChaosIT</code>: every balance lock lease expires while its post is still running.</li>
+  <li><code>WorkerChaosIT</code>: a partition worker killed mid-batch and restarted; a stream entry delivered twice.</li>
+</ul>
+<p>When a property fails, jqwik prints the generated operations and the seed. Every invariant that does not hold is listed, one per line.</p>
 
 <h2 id="postman"><span class="step">7</span>Seed and test with Postman</h2>
 <p>The collection runs top to bottom. It looks up the default tenant, builds the master key, creates a full
