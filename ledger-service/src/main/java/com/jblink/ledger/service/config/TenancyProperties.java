@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.config;
 
+import com.jblink.ledger.service.domain.TenantTimezone;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,13 +26,28 @@ public record TenancyProperties(
    *
    * @param masterKey {@code JBLINK_SERVER_SECRET_KEY}: when set and no tenant exists, a default
    *     tenant is created with this master-key secret
-   * @param name the default tenant's name
+   * @param name the default tenant's name ({@code JBLINK_DEFAULT_TENANT_NAME})
+   * @param timezone the default tenant's IANA zone ID ({@code JBLINK_DEFAULT_TENANT_TIMEZONE},
+   *     jledger 09); an invalid one fails start-up
    */
-  public record Bootstrap(@Nullable String masterKey, @DefaultValue("default") String name) {
+  public record Bootstrap(
+      @Nullable String masterKey,
+      @DefaultValue("default") String name,
+      @DefaultValue(TenantTimezone.DEFAULT) String timezone) {
+
+    public Bootstrap {
+      if (name.isBlank()) {
+        throw new IllegalArgumentException("ledger.tenancy.bootstrap.name must not be blank");
+      }
+      if (!TenantTimezone.isValid(timezone)) {
+        throw new IllegalArgumentException(
+            "ledger.tenancy.bootstrap.timezone must be an IANA zone ID such as Asia/Dhaka");
+      }
+    }
 
     @Override
     public String toString() {
-      return "Bootstrap[name=" + name + "]";
+      return "Bootstrap[name=" + name + ", timezone=" + timezone + "]";
     }
   }
 

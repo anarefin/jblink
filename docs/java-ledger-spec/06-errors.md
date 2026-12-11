@@ -108,6 +108,7 @@ Port of `internal/apierror/codes.go:140-240`.
 | QUEUE_BACKPRESSURE | 503 | |
 | TENANT_NOT_FOUND *(new)* | 404 | Platform admin API only |
 | TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
+| TENANT_INVALID_TIMEZONE *(new, jledger 09)* | 400 | Platform admin API only: a tenant `timezone` that is not an IANA zone ID (D-109.1) |
 
 ## 4. Message compatibility
 Jblink clients sometimes match on message text. Keep Jblink's messages for these cases:

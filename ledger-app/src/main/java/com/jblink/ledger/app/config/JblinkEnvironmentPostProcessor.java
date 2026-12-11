@@ -11,10 +11,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.TreeSet;
+import java.util.function.Supplier;
+import org.apache.commons.logging.Log;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
+import org.springframework.boot.logging.DeferredLogFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
@@ -33,6 +37,33 @@ import org.springframework.core.env.StandardEnvironment;
 public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
   static final String PROPERTY_SOURCE_NAME = "jblinkLegacyEnvironment";
+
+  /**
+   * Blnk settings Jblink formally drops (jledger Q9, D-109.2): the Slack error appender, the Blnk
+   * Cloud DSN, built-in TLS (Let's Encrypt) and Redis TLS-verify skip, and the anonymous usage
+   * telemetry. A set one is ignored with one start-up WARN.
+   */
+  static final List<String> DROPPED_VARIABLES =
+      List.of(
+          "JBLINK_SLACK_WEBHOOK_URL",
+          "JBLINK_CLOUD_DSN",
+          "JBLINK_ENABLE_TELEMETRY",
+          "JBLINK_SERVER_SSL",
+          "JBLINK_SERVER_SSL_DOMAIN",
+          "JBLINK_SERVER_SSL_EMAIL",
+          "JBLINK_CERT_STORAGE_PATH",
+          "JBLINK_REDIS_SKIP_TLS_VERIFY");
+
+  private final Log log;
+
+  /** Used by Spring Boot: the WARN is written once logging is configured. */
+  public JblinkEnvironmentPostProcessor(DeferredLogFactory logFactory) {
+    this.log = logFactory.getLog(JblinkEnvironmentPostProcessor.class);
+  }
+
+  public JblinkEnvironmentPostProcessor() {
+    this(Supplier::get);
+  }
 
   private static final Pattern POSTGRES_DSN =
       Pattern.compile(
@@ -88,6 +119,11 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapReconciliationUpload(environment, mapped);
     mapReconciliationRun(environment, mapped);
     mapHashChain(environment, mapped);
+    mapTenantBootstrap(environment, mapped);
+    mapDatabasePool(environment, mapped);
+    mapRedisPool(environment, mapped);
+    mapQueueSizing(environment, mapped);
+    warnAboutDroppedVariables(environment);
     if (mapped.isEmpty()) {
       return;
     }
@@ -97,6 +133,138 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
       sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, source);
     } else {
       sources.addLast(source);
+    }
+  }
+
+  /** Jledger Q1: the auto-bootstrapped {@code default} tenant of a single-tenant deployment. */
+  private static void mapTenantBootstrap(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    putTrimmed(environment, mapped, "JBLINK_DEFAULT_TENANT_NAME", "ledger.tenancy.bootstrap.name");
+    putTrimmed(
+        environment, mapped, "JBLINK_DEFAULT_TENANT_TIMEZONE", "ledger.tenancy.bootstrap.timezone");
+  }
+
+  /** Jledger Q9: Blnk's {@code BLNK_DATABASE_*} pool settings onto Hikari (milliseconds). */
+  private static void mapDatabasePool(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    putCount(
+        environment,
+        mapped,
+        "JBLINK_DATABASE_MAX_OPEN_CONNS",
+        "spring.datasource.hikari.maximum-pool-size");
+    putCount(
+        environment,
+        mapped,
+        "JBLINK_DATABASE_MAX_IDLE_CONNS",
+        "spring.datasource.hikari.minimum-idle");
+    for (String[] e :
+        new String[][] {
+          {"JBLINK_DATABASE_CONN_MAX_LIFETIME", "spring.datasource.hikari.max-lifetime"},
+          {"JBLINK_DATABASE_CONN_MAX_IDLE_TIME", "spring.datasource.hikari.idle-timeout"},
+          {"JBLINK_DATABASE_CONNECTION_TIMEOUT", "spring.datasource.hikari.connection-timeout"}
+        }) {
+      String value = environment.getProperty(e[0]);
+      if (value != null && !value.isBlank()) {
+        mapped.put(e[1], String.valueOf(goDurationExact(e[0], value.trim()).toMillis()));
+      }
+    }
+  }
+
+  /** Jledger Q9: Blnk's {@code BLNK_REDIS_*} pool settings onto {@code ledger.redis.pool.*}. */
+  private static void mapRedisPool(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    putCount(environment, mapped, "JBLINK_REDIS_POOL_SIZE", "ledger.redis.pool.size");
+    putCount(environment, mapped, "JBLINK_REDIS_MIN_IDLE_CONNS", "ledger.redis.pool.min-idle");
+    putDuration(
+        environment, mapped, "JBLINK_REDIS_CONN_MAX_IDLE_TIME", "ledger.redis.pool.idle-timeout");
+  }
+
+  /** Jledger Q9: queue and worker sizing. */
+  private static void mapQueueSizing(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    for (String[] e :
+        new String[][] {
+          {"JBLINK_QUEUE_NUMBER_OF_QUEUES", "ledger.queue.number-of-queues"},
+          {"JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY", "ledger.queue.inflight-workers"},
+          {"JBLINK_QUEUE_MAX_RETRY_ATTEMPTS", "ledger.queue.max-retry-attempts"},
+          {"JBLINK_QUEUE_DELAYED_BATCH_SIZE", "ledger.queue.delayed.batch-size"},
+          {"JBLINK_QUEUE_MONITOR_CONCURRENCY", "ledger.queue.monitor.concurrency"},
+          {"JBLINK_OUTBOX_BATCH_SIZE", "ledger.outbox.batch-size"},
+          {"JBLINK_RECONCILIATION_WORKERS", "ledger.reconciliation.workers"}
+        }) {
+      putCount(environment, mapped, e[0], e[1]);
+    }
+    for (String[] e :
+        new String[][] {
+          {"JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES", "ledger.queue.insufficient-fund-retries"},
+          {
+            "JBLINK_QUEUE_REJECT_LOCK_CONTENTION_IMMEDIATELY",
+            "ledger.queue.reject-lock-contention-immediately"
+          },
+          {"JBLINK_QUEUE_WORKER_ENABLED", "ledger.queue.worker.enabled"}
+        }) {
+      putTrimmed(environment, mapped, e[0], e[1]);
+    }
+    putDuration(
+        environment,
+        mapped,
+        "JBLINK_QUEUE_WORKER_VISIBILITY_TIMEOUT",
+        "ledger.queue.worker.visibility-timeout");
+  }
+
+  /** D-109.2: one WARN naming the dropped variables that are set; values are never logged. */
+  private void warnAboutDroppedVariables(ConfigurableEnvironment environment) {
+    TreeSet<String> set = new TreeSet<>();
+    for (String name : DROPPED_VARIABLES) {
+      String value = environment.getProperty(name);
+      if (value != null && !value.isBlank()) {
+        set.add(name);
+      }
+    }
+    if (!set.isEmpty()) {
+      log.warn(
+          "Ignoring "
+              + String.join(", ", set)
+              + ": Jblink dropped the Slack appender, cloud DSN, built-in SSL and telemetry"
+              + " settings (D-109.2). Remove them; use JBLINK_MONITORING_DSN for OTLP export and"
+              + " terminate TLS in front of Jblink.");
+    }
+  }
+
+  private static void putTrimmed(
+      ConfigurableEnvironment environment,
+      Map<String, Object> mapped,
+      String variable,
+      String property) {
+    String value = environment.getProperty(variable);
+    if (value != null && !value.isBlank()) {
+      mapped.put(property, value.trim());
+    }
+  }
+
+  /** A whole, non-negative number; anything else fails start-up naming the variable. */
+  private static void putCount(
+      ConfigurableEnvironment environment,
+      Map<String, Object> mapped,
+      String variable,
+      String property) {
+    String value = environment.getProperty(variable);
+    if (value != null && !value.isBlank()) {
+      if (!value.trim().matches("\\d{1,9}")) {
+        throw new IllegalArgumentException(variable + " must be a whole number");
+      }
+      mapped.put(property, value.trim());
+    }
+  }
+
+  private static void putDuration(
+      ConfigurableEnvironment environment,
+      Map<String, Object> mapped,
+      String variable,
+      String property) {
+    String value = environment.getProperty(variable);
+    if (value != null && !value.isBlank()) {
+      mapped.put(property, goDurationExact(variable, value.trim()).toMillis() + "ms");
     }
   }
 
@@ -119,7 +287,9 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
                 "JBLINK_TRANSACTION_HASHCHAIN_POLL_INTERVAL",
                     "ledger.transaction.hashchain.poll-interval",
                 "JBLINK_TRANSACTION_HASHCHAIN_TRAILING_DELAY",
-                    "ledger.transaction.hashchain.trailing-delay")
+                    "ledger.transaction.hashchain.trailing-delay",
+                "JBLINK_TRANSACTION_HASHCHAIN_VERIFY_INTERVAL",
+                    "ledger.transaction.hashchain.verify-interval")
             .entrySet()) {
       String value = environment.getProperty(e.getKey());
       if (value != null && !value.isBlank()) {

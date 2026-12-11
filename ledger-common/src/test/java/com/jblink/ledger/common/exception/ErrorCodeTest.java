@@ -41,6 +41,7 @@ class ErrorCodeTest {
     "QUEUE_BACKPRESSURE, 503",
     "TENANT_NOT_FOUND, 404",
     "TENANT_SUSPENDED, 403",
+    "TENANT_INVALID_TIMEZONE, 400",
   })
   void eachCodeCarriesItsCatalogueStatus(String name, int status) {
     assertThat(ErrorCode.valueOf(name).status()).isEqualTo(status);
@@ -52,8 +53,8 @@ class ErrorCodeTest {
     // TENANT_SUSPENDED. jledger ticket 04 removed the 3 ACC_* and 4 SRCH_* codes; jledger 06
     // added TXN_ALREADY_REVERSED; jledger 02 removed ADMIN_BACKUP_FAILED; jledger 03 removed
     // AUTH_MASTER_KEY_REQUIRED and the three HOOK_*; jledger 05 removed the 7 IDT_*; jledger 15
-    // added BAL_ALREADY_HOT and BAL_HAS_INFLIGHT.
-    assertThat(ErrorCode.values()).hasSize(66);
+    // added BAL_ALREADY_HOT and BAL_HAS_INFLIGHT; jledger 09 added TENANT_INVALID_TIMEZONE.
+    assertThat(ErrorCode.values()).hasSize(67);
   }
 
   @ParameterizedTest

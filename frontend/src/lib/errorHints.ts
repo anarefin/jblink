@@ -362,6 +362,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     why: 'The tenant behind this key has been suspended, so every call with its master key or API keys is refused.',
     fix: 'Reactivate it on the Platform admin page: PATCH /admin/tenants/{id} with {"status": "ACTIVE"}.',
   },
+  TENANT_INVALID_TIMEZONE: {
+    status: 400,
+    why: 'The tenant timezone is not an IANA zone ID. Offsets such as "+06:00" or "UTC+6" and lower-case spellings are refused, because a zone ID also knows daylight-saving rules.',
+    fix: 'Send a region name exactly as spelled in the IANA database, e.g. "Asia/Dhaka", "Asia/Kolkata" or "Europe/London". Leave it out to keep the current one (Asia/Dhaka for a new tenant).',
+  },
 };
 
 export const UI_HINTS: Record<string, ErrorHint> = {

@@ -156,6 +156,40 @@ default 256MB) are mapped today, and later tickets add the rest of the 09 §1.1 
 `SPRING_…`, `LEDGER_…`) take precedence over `JBLINK_*`, and both take precedence over
 `application.yml`.
 
+Pool, queue and default-tenant variables (jledger 09). Durations are Go style (`90s`, `5m`, `1h30m`;
+a bare number is seconds); a malformed value fails start-up naming the variable:
+
+| Variable | Spring property | Default |
+|---|---|---|
+| `JBLINK_DEFAULT_TENANT_NAME` | `ledger.tenancy.bootstrap.name` | `default` |
+| `JBLINK_DEFAULT_TENANT_TIMEZONE` | `ledger.tenancy.bootstrap.timezone` (IANA zone ID; invalid fails start-up) | `Asia/Dhaka` |
+| `JBLINK_DATABASE_MAX_OPEN_CONNS` | `spring.datasource.hikari.maximum-pool-size` | 50 |
+| `JBLINK_DATABASE_MAX_IDLE_CONNS` | `spring.datasource.hikari.minimum-idle` | 25 |
+| `JBLINK_DATABASE_CONN_MAX_LIFETIME` | `spring.datasource.hikari.max-lifetime` | 30m |
+| `JBLINK_DATABASE_CONN_MAX_IDLE_TIME` | `spring.datasource.hikari.idle-timeout` | 5m |
+| `JBLINK_DATABASE_CONNECTION_TIMEOUT` | `spring.datasource.hikari.connection-timeout` | 30s |
+| `JBLINK_REDIS_POOL_SIZE` | `ledger.redis.pool.size` (Redisson; the primary's pool under Sentinel/cluster) | Redisson's (64) |
+| `JBLINK_REDIS_MIN_IDLE_CONNS` | `ledger.redis.pool.min-idle` | Redisson's (24) |
+| `JBLINK_REDIS_CONN_MAX_IDLE_TIME` | `ledger.redis.pool.idle-timeout` (keep below any proxy idle timeout) | Redisson's (10s) |
+| `JBLINK_QUEUE_NUMBER_OF_QUEUES` | `ledger.queue.number-of-queues` (drain the queues before changing it) | 20 |
+| `JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY` | `ledger.queue.inflight-workers` | 4 |
+| `JBLINK_QUEUE_MAX_RETRY_ATTEMPTS` | `ledger.queue.max-retry-attempts` | 5 |
+| `JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES` | `ledger.queue.insufficient-fund-retries` | false |
+| `JBLINK_QUEUE_REJECT_LOCK_CONTENTION_IMMEDIATELY` | `ledger.queue.reject-lock-contention-immediately` | false |
+| `JBLINK_QUEUE_WORKER_ENABLED` | `ledger.queue.worker.enabled` (also on under profile `worker`) | false |
+| `JBLINK_QUEUE_WORKER_VISIBILITY_TIMEOUT` | `ledger.queue.worker.visibility-timeout` | 30s |
+| `JBLINK_QUEUE_DELAYED_BATCH_SIZE` | `ledger.queue.delayed.batch-size` | 500 |
+| `JBLINK_QUEUE_MONITOR_CONCURRENCY` | `ledger.queue.monitor.concurrency` | 32 |
+| `JBLINK_OUTBOX_BATCH_SIZE` | `ledger.outbox.batch-size` | 100 |
+| `JBLINK_RECONCILIATION_WORKERS` | `ledger.reconciliation.workers` | 4 |
+| `JBLINK_TRANSACTION_HASHCHAIN_VERIFY_INTERVAL` | `ledger.transaction.hashchain.verify-interval` (0 = every tick) | 1h |
+
+Dropped (D-109.2): `JBLINK_SLACK_WEBHOOK_URL`, `JBLINK_CLOUD_DSN`, `JBLINK_SERVER_SSL`,
+`JBLINK_SERVER_SSL_DOMAIN`, `JBLINK_SERVER_SSL_EMAIL`, `JBLINK_CERT_STORAGE_PATH`,
+`JBLINK_REDIS_SKIP_TLS_VERIFY` and `JBLINK_ENABLE_TELEMETRY` are ignored, with one WARN at start-up
+naming any that are set. Use `JBLINK_MONITORING_DSN` for OTLP export and terminate TLS in front of
+Jblink.
+
 Migration settings (for `--ledger.command=migrate`, or for start-up with `ledger.migrate-on-startup=true` / `LEDGER_MIGRATE_ON_STARTUP`): `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`
 (`ledger_owner`), plus `LEDGER_DB_APP_PASSWORD` and `LEDGER_DB_ADMIN_PASSWORD`. The V1 baseline
 uses those two to set the passwords of the roles it creates.
@@ -170,7 +204,11 @@ uses those two to set the passwords of the roles it creates.
   and row-level security shows that tenant's rows only (no tenant bound: no rows).
 - **Default tenant:** with `JBLINK_SERVER_SECRET_KEY` (`ledger.tenancy.bootstrap.master-key`) set and
   no tenant yet, the first start-up creates tenant `default`; the log names its id, and its key is
-  `mk_<tenant_id>_<JBLINK_SERVER_SECRET_KEY>`.
+  `mk_<tenant_id>_<JBLINK_SERVER_SECRET_KEY>`. A single-tenant deployment (MFS) names it with
+  `JBLINK_DEFAULT_TENANT_NAME` and sets its timezone with `JBLINK_DEFAULT_TENANT_TIMEZONE`.
+- **Tenant timezone:** every tenant has an IANA `timezone` (default `Asia/Dhaka`), set on
+  `POST`/`PATCH /admin/tenants`; daily jobs use it for the tenant's day boundary, while API
+  timestamps stay UTC. A non-IANA value is 400 `TENANT_INVALID_TIMEZONE` (D-109.1).
 - **CLI:** `java -jar ledger.jar --ledger.command=create-tenant --name=Acme [--master-key-out=key.txt]`
   creates a tenant and exits, writing the master key to the file (mode 600) or to stdout.
 - **Hash chain:** with `ledger.transaction.hashchain.enabled=true` workers seal every transaction

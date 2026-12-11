@@ -35,7 +35,11 @@ ledger:
       limit: 20
       period: 1m
   tenancy:
-    # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
+    # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up,
+    # named bootstrap.name (JBLINK_DEFAULT_TENANT_NAME, default "default") in bootstrap.timezone
+    # (JBLINK_DEFAULT_TENANT_TIMEZONE, an IANA zone ID, default Asia/Dhaka; jledger 09).
+    # Redisson's pool is sized by ledger.redis.pool.size / min-idle / idle-timeout
+    # (JBLINK_REDIS_POOL_SIZE, _MIN_IDLE_CONNS, _CONN_MAX_IDLE_TIME); unset keeps Redisson's.
     master-key-bcrypt-cost: 10
     # 07 §3: a tenant whose QUEUED rows without a child reach this gets 503 QUEUE_BACKPRESSURE for
     # further queued requests (0 = off).

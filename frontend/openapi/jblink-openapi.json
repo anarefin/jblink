@@ -3863,6 +3863,9 @@
      "settings": {
       "type": "object",
       "additionalProperties": {}
+     },
+     "timezone": {
+      "type": "string"
      }
     },
     "required": [
@@ -3886,6 +3889,9 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "timezone": {
+      "type": "string"
      }
     },
     "required": [
@@ -3893,7 +3899,8 @@
      "master_key",
      "name",
      "status",
-     "tenant_id"
+     "tenant_id",
+     "timezone"
     ]
    },
    "MasterKeyResponse": {
@@ -3915,6 +3922,9 @@
      "settings": {
       "type": "object",
       "additionalProperties": {}
+     },
+     "timezone": {
+      "type": "string"
      }
     }
    },
@@ -3936,6 +3946,9 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "timezone": {
+      "type": "string"
      }
     },
     "required": [
@@ -3943,7 +3956,8 @@
      "name",
      "settings",
      "status",
-     "tenant_id"
+     "tenant_id",
+     "timezone"
     ]
    },
    "MetadataChangeResponse": {

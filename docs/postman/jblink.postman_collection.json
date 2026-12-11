@@ -3966,6 +3966,7 @@
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));",
                   "pm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);",
+                  "pm.test('timezone stored (jledger 09)', () => pm.expect(pm.response.json().timezone).to.eql('Asia/Kolkata'));",
                   "{",
                   "  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));",
                   "}"
@@ -3988,7 +3989,7 @@
             "url": "{{base_url}}/admin/tenants",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
+              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4233,6 +4234,35 @@
             "body": {
               "mode": "raw",
               "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TENANT_INVALID_TIMEZONE create tenant with an offset timezone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/admin/tenants",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad zone {{run}}\",\n  \"timezone\": \"+06:00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
