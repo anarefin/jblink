@@ -368,8 +368,7 @@ class AccountServiceIT {
 
   private Balance balance(String ledgerId, String currency, @Nullable String identityId) {
     return as(() ->
-        balances.create(
-            new NewBalance(ledgerId, currency, identityId, null, null, false, "FIFO", Map.of())));
+        balances.create(new NewBalance(ledgerId, currency, identityId, null, null, Map.of())));
   }
 
   private long balanceCount() {

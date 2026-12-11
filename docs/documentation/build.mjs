@@ -116,7 +116,6 @@ const ERRORS = [
   ['SRCH_FAILED', 500, 'The search failed. Returned as `503` when search is not enabled on the server.'],
   ['SRCH_REINDEX_IN_PROGRESS', 409, 'A reindex is already running.'],
   ['SRCH_REINDEX_NOT_STARTED', 404, 'No reindex has been run.'],
-  ['ADMIN_BACKUP_FAILED', 500, 'The backup failed (operators only).'],
   ['TENANT_NOT_FOUND', 404, 'No such tenant (operators only).'],
   ['TENANT_SUSPENDED', 403, 'The tenant is suspended.'],
 ];

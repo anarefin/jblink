@@ -12,3 +12,5 @@ All notable changes to Jblink are recorded here. The format follows [Keep a Chan
 - An unset date is now left out of every response instead of being sent as `0001-01-01T00:00:00Z` or `null`. This covers, for example, balance `inflight_expires_at`, API key `last_used_at` and reconciliation `started_at` / `completed_at`. Set dates are unchanged (D-23).
 
 ### Removed
+- Backup API: `GET /backup` and `GET /backup-s3` now answer 404 `GEN_NOT_FOUND`. `ADMIN_BACKUP_FAILED`, the `backup` API-key scope and the `JBLINK_BACKUP_DIR` / `JBLINK_S3_*` / `JBLINK_AWS_*` settings are gone. MinIO stays in docker-compose for the planned export (D-24, ticket 02).
+- Fund lineage: `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` now answer 404 `GEN_NOT_FOUND`. `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` with 400 `BAL_VALIDATION_ERROR`, and balances no longer return them. Migration V102.1 drops `lineage_mappings` and the two balance columns (D-25, ticket 02).

@@ -64,8 +64,7 @@ class ScopeMatrixApiTest {
           "api-keys",
           "search",
           "reconciliation",
-          "metadata",
-          "backup");
+          "metadata");
 
   static final Map<String, String> ACTIONS =
       Map.of(

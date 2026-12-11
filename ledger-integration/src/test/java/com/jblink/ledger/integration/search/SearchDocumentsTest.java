@@ -83,8 +83,6 @@ class SearchDocumentsTest {
             BigInteger.ZERO,
             BigInteger.valueOf(5),
             3,
-            false,
-            "FIFO",
             null,
             CREATED,
             Map.of(),

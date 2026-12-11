@@ -110,7 +110,7 @@ export const identities: FeatureSpec = {
   tagline: 'People and businesses that own balances.',
   intro: `An **identity** is a record of *who* owns money: a person (Jane Doe) or a business (Acme Corp). It holds contact and address details such as name, email, phone and date of birth. An identity holds no money itself.
 
-You link an identity to a balance, either when you create the balance (\`identity_id\`) or later with **Balances → Link balance to identity**. Accounts need an identity too, and fund-lineage balances cannot be created without one.
+You link an identity to a balance, either when you create the balance (\`identity_id\`) or later with **Balances → Link balance to identity**. Accounts need an identity too.
 
 Identities often hold personal data (PII). Jblink can **tokenize** a field: it replaces the stored value with an encrypted token, and only **detokenize** returns the real value. Tokenizing needs an encryption key on the server, so it is off in the default local setup.`,
   diagram: `Identity "Jane Doe"   (idt_…)

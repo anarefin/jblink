@@ -61,8 +61,6 @@ public class AccountWriter {
                       account.identityId(),
                       null,
                       null,
-                      false,
-                      "FIFO",
                       Map.of()))
               .balanceId();
     }

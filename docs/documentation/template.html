@@ -233,7 +233,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td>Master key</td><td><code>X-Jblink-Key: mk_&lt;tenant_id&gt;_&lt;secret&gt;</code></td><td>Everything in the tenant. Issued by your Jblink operator when the tenant is created.</td></tr>
 <tr><td>API key</td><td><code>X-Jblink-Key: &lt;key&gt;</code></td><td>Only its scopes. Created with <a href="#create-api-key">Create API key</a>; can expire and be revoked.</td></tr>
 <tr><td>Bearer JWT</td><td><code>Authorization: Bearer &lt;jwt&gt;</code></td><td>Available when your operator connects an identity provider. Scopes come from the token.</td></tr>
-<tr><td>Platform key</td><td><code>X-Platform-Key: &lt;key&gt;</code></td><td>Operators only: tenant administration, chain verification, backups.</td></tr>
+<tr><td>Platform key</td><td><code>X-Platform-Key: &lt;key&gt;</code></td><td>Operators only: tenant administration and chain verification.</td></tr>
 </tbody></table></div>
 <pre class="blk" data-lang="bash">curl "$JBLINK_URL/ledgers" -H "X-Jblink-Key: $JBLINK_KEY"</pre>
 <div class="call tip"><b>Use the master key to mint keys, not to run your services</b>Give each service its own API key with the narrowest scopes it needs and an expiry date. A leaked scoped key can be revoked without rotating the tenant's master key.</div>
@@ -262,7 +262,6 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td><code>search</code></td><td><code>/search</code>, <code>/multi-search</code></td></tr>
 <tr><td><code>hooks</code></td><td><code>/hooks</code></td></tr>
 <tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
-<tr><td><code>backup</code></td><td>Reserved for operator backups</td></tr>
 </tbody></table></div>
 <p>The action comes from the HTTP method:</p>
 <div class="tbl"><table>
@@ -392,7 +391,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
     "details": null
   }
 }</pre>
-<div class="call note"><b>Two endpoint families use a different shape</b><a href="#create-hook">Hooks</a> return the detail at the top level (<code>{"code", "message", "details", "error_detail"}</code>) and the operator <a href="#backup">backup</a> endpoints nest it under <code>error</code>. <code>error_detail</code> is present in every shape, so read the code from there.</div>
+<div class="call note"><b>One endpoint family uses a different shape</b><a href="#create-hook">Hooks</a> return the detail at the top level (<code>{"code", "message", "details", "error_detail"}</code>). <code>error_detail</code> is present in every shape, so read the code from there.</div>
 <h2 id="status">Status codes</h2>
 <div class="tbl"><table>
 <thead><tr><th class="n">Status</th><th>Meaning</th><th>Retry?</th></tr></thead>

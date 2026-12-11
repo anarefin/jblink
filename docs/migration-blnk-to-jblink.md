@@ -29,6 +29,8 @@ Each removal ticket adds one row here.
 
 | Feature | Blnk routes or settings | What to use instead |
 |---|---|---|
+| Backup API (D-24) | `GET /backup`, `GET /backup-s3`; `BLNK_BACKUP_DIR`, S3 / AWS settings | Back up with your database platform: managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator |
+| Fund lineage (D-25) | `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage`; `track_fund_lineage` and `allocation_strategy` on `POST /balances`; `meta_data.BLNK_LINEAGE_PROVIDER` | Track funding sources in your product, for example one balance per provider or your own `meta_data` keys. Sending either balance field now fails with 400 `BAL_VALIDATION_ERROR` |
 
 ## Kept drift
 

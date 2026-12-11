@@ -94,10 +94,6 @@ _Avoid_: Alert, trigger
 A tenant-registered HTTP callback that runs before or after a transaction.
 _Avoid_: Webhook (that is the tenant's event feed), callback
 
-**Lineage**:
-The record of which funding provider's money sits in a balance.
-_Avoid_: Provenance, fund tracking
-
 **Reconciliation**:
 Matching externally reported transactions against the ledger's transactions.
 _Avoid_: Recon (in prose), matching

@@ -77,7 +77,7 @@ after    {"owner": "alice", "tier": "gold"}`,
       'An unknown balance answers 404 META_ENTITY_NOT_FOUND.',
     ]),
     forKind('transaction', 'transaction', 'transaction', '{{txn_fund}}', { note: 'seeded' }, [
-      'Execution flags that Jblink stores in transaction metadata (overdraft, inflight, atomic, queue and lineage keys) are silently dropped from your patch, so they cannot be changed here.',
+      'Execution flags that Jblink stores in transaction metadata (overdraft, inflight, atomic and queue keys) are silently dropped from your patch, so they cannot be changed here.',
     ]),
     forKind('ledger', 'ledger', 'ledger', '{{ledger_id}}', { region: 'us' }, [
       'The general ledger id general_ledger_id is not accepted here; it answers 400 META_UNSUPPORTED_ENTITY.',

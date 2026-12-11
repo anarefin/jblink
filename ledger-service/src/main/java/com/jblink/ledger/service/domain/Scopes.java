@@ -29,8 +29,7 @@ public final class Scopes {
           "api-keys",
           "search",
           "reconciliation",
-          "metadata",
-          "backup");
+          "metadata");
 
   public static final Set<String> ACTIONS = Set.of(READ, WRITE, DELETE);
 

@@ -2716,46 +2716,6 @@
     }
    }
   },
-  "/transactions/{id}/lineage": {
-   "get": {
-    "tags": [
-     "lineage-controller"
-    ],
-    "operationId": "transaction",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TransactionLineageResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/transactions/reference/{reference}": {
    "get": {
     "tags": [
@@ -3067,46 +3027,6 @@
     }
    }
   },
-  "/balances/{id}/lineage": {
-   "get": {
-    "tags": [
-     "lineage-controller"
-    ],
-    "operationId": "balance",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BalanceLineageResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/balances/{id}/at": {
    "get": {
     "tags": [
@@ -3237,66 +3157,6 @@
          "items": {
           "$ref": "#/components/schemas/BalanceMonitorResponse"
          }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/backup": {
-   "get": {
-    "tags": [
-     "backup-controller"
-    ],
-    "operationId": "backup",
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "string"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/backup-s3": {
-   "get": {
-    "tags": [
-     "backup-controller"
-    ],
-    "operationId": "backupS3",
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "string"
         }
        }
       }
@@ -4787,12 +4647,6 @@
      "indicator": {
       "type": "string"
      },
-     "track_fund_lineage": {
-      "type": "boolean"
-     },
-     "allocation_strategy": {
-      "type": "string"
-     },
      "meta_data": {
       "type": "object",
       "additionalProperties": {}
@@ -4866,12 +4720,6 @@
      "meta_data": {
       "type": "object",
       "additionalProperties": {}
-     },
-     "track_fund_lineage": {
-      "type": "boolean"
-     },
-     "allocation_strategy": {
-      "type": "string"
      }
     },
     "required": [
@@ -4887,7 +4735,6 @@
      "inflight_debit_balance",
      "ledger_id",
      "meta_data",
-     "track_fund_lineage",
      "version"
     ]
    },
@@ -5264,30 +5111,6 @@
      "webhook_url"
     ]
    },
-   "TransactionLineageResponse": {
-    "properties": {
-     "transaction_id": {
-      "type": "string"
-     },
-     "fund_allocation": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "additionalProperties": {}
-      }
-     },
-     "shadow_transactions": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/TransactionResponse"
-      }
-     }
-    },
-    "required": [
-     "shadow_transactions",
-     "transaction_id"
-    ]
-   },
    "ReconciliationResponse": {
     "properties": {
      "reconciliation_id": {
@@ -5336,57 +5159,6 @@
     },
     "required": [
      "status"
-    ]
-   },
-   "BalanceLineageResponse": {
-    "properties": {
-     "balance_id": {
-      "type": "string"
-     },
-     "total_with_lineage": {
-      "type": "integer"
-     },
-     "aggregate_balance_id": {
-      "type": "string"
-     },
-     "providers": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/Provider"
-      }
-     }
-    },
-    "required": [
-     "aggregate_balance_id",
-     "balance_id",
-     "providers",
-     "total_with_lineage"
-    ]
-   },
-   "Provider": {
-    "properties": {
-     "provider": {
-      "type": "string"
-     },
-     "amount": {
-      "type": "integer"
-     },
-     "available": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     },
-     "shadow_balance_id": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "amount",
-     "available",
-     "provider",
-     "shadow_balance_id",
-     "spent"
     ]
    },
    "Amounts": {

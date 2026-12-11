@@ -71,8 +71,6 @@
 | JBLINK_QUEUE_BACKPRESSURE_MEMORY_PERCENT | `ledger.queue.backpressure.memory-percent` | 85 |
 | JBLINK_QUEUE_BACKPRESSURE_MAX_PENDING_TASKS | `ledger.queue.backpressure.max-pending-tasks` | 0 (off) |
 | JBLINK_QUEUE_BACKPRESSURE_CHECK_INTERVAL | `ledger.queue.backpressure.check-interval` | 500ms |
-| JBLINK_BACKUP_DIR | `ledger.backup.dir` | /var/lib/ledger/backups |
-| JBLINK_S3_ENDPOINT / JBLINK_S3_BUCKET_NAME / JBLINK_S3_REGION, JBLINK_AWS_ACCESS_KEY_ID / JBLINK_AWS_SECRET_ACCESS_KEY | `ledger.backup.s3.endpoint` (also sets `path-style=true`, as Jblink) / `.bucket` / `.region`, `.access-key-id` / `.secret-access-key` (standard AWS credential chain when unset) | — |
 | JBLINK_TOKENIZATION_SECRET | `ledger.tokenization.local-secret` (32 bytes; `local` KeyProvider) | — |
 | JBLINK_ENABLE_OBSERVABILITY | `management.tracing.enabled` / OTLP export | false |
 | JBLINK_ENABLE_TELEMETRY | **Not ported.** There is no phone-home telemetry | — |

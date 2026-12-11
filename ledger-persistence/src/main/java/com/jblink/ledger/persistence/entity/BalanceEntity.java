@@ -74,12 +74,6 @@ public class BalanceEntity {
   @Column(name = "version", nullable = false, updatable = false)
   private long version = 1;
 
-  @Column(name = "track_fund_lineage", nullable = false)
-  private boolean trackFundLineage;
-
-  @Column(name = "allocation_strategy", nullable = false)
-  private String allocationStrategy = "FIFO";
-
   @Column(name = "inflight_expires_at", updatable = false)
   private @Nullable Instant inflightExpiresAt;
 
@@ -178,22 +172,6 @@ public class BalanceEntity {
 
   public long getVersion() {
     return version;
-  }
-
-  public boolean isTrackFundLineage() {
-    return trackFundLineage;
-  }
-
-  public void setTrackFundLineage(boolean trackFundLineage) {
-    this.trackFundLineage = trackFundLineage;
-  }
-
-  public String getAllocationStrategy() {
-    return allocationStrategy;
-  }
-
-  public void setAllocationStrategy(String allocationStrategy) {
-    this.allocationStrategy = allocationStrategy;
   }
 
   public @Nullable Instant getInflightExpiresAt() {

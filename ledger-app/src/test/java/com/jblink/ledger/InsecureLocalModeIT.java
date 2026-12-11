@@ -41,16 +41,16 @@ class InsecureLocalModeIT {
         .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"));
   }
 
-  // Ticket 39: the backup endpoints stay platform-admin only with secure=false.
+  // Jledger ticket 02 (D-24): the backup API is removed, so its routes are plain 404s.
   @Test
-  void theBackupEndpointsStillNeedThePlatformAdmin() {
+  void theRemovedBackupEndpointsAre404() {
     for (String path : java.util.List.of("/backup", "/backup-s3")) {
       given()
           .port(port)
           .get(path)
           .then()
-          .statusCode(401)
-          .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"));
+          .statusCode(404)
+          .body("error_detail.code", equalTo("GEN_NOT_FOUND"));
     }
   }
 }

@@ -67,8 +67,7 @@ class HotLaneDisabledIT {
                 () -> {
                   String ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
                   return balances
-                      .create(
-                          new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of()))
+                      .create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()))
                       .balanceId();
                 });
     String src = balance.get();

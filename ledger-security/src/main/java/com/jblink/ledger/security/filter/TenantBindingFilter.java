@@ -74,11 +74,6 @@ public final class TenantBindingFilter extends OncePerRequestFilter {
     String path = request.getRequestURI().substring(request.getContextPath().length());
     return path.equals("/admin")
         || path.startsWith("/admin/")
-        || PLATFORM_ADMIN_TENANT_PATHS.contains(path)
-        || BACKUP_PATHS.contains(path);
+        || PLATFORM_ADMIN_TENANT_PATHS.contains(path);
   }
-
-  /** The platform-admin backup endpoints outside {@code /admin} (08 §9, Jblink parity). */
-  public static final java.util.Set<String> BACKUP_PATHS =
-      java.util.Set.of("/backup", "/backup-s3");
 }

@@ -189,15 +189,6 @@ public class InflightActionWriter {
             .toList());
     // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
     ledgerEvents.postTransactionHooks(List.of(child));
-    // Ticket 38: the leg's lineage shadows follow this commit or void (08 §6).
-    ledgerEvents.shadowWork(
-        leg,
-        child,
-        action == InflightAction.COMMIT,
-        x,
-        action == InflightAction.VOID || remaining.subtract(x).signum() <= 0,
-        source,
-        destination);
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 

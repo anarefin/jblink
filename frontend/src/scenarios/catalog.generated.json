@@ -14,7 +14,6 @@
       "identity_org_id": "",
       "bal_alice": "",
       "bal_bob": "",
-      "bal_lineage": "",
       "bal_cash": "",
       "txn_fund": "",
       "txn_queued": "",
@@ -23,7 +22,6 @@
       "hold_3": "",
       "batch_id": "",
       "txn_refundable": "",
-      "txn_lineage_out": "",
       "monitor_id": "",
       "acct_no": "",
       "account_id": "",
@@ -1089,33 +1087,6 @@
         {
           "id": "04.03",
           "folder": "04",
-          "name": "Create balance: lineage-tracked",
-          "title": "Create balance: lineage-tracked",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/balances",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"identity_id\": \"{{identity_id}}\",\n  \"track_fund_lineage\": true,\n  \"allocation_strategy\": \"FIFO\"\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "bal_lineage"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);\n{\n  const b = pm.response.json();\n  pm.test('lineage on, FIFO', () => { pm.expect(b.track_fund_lineage).to.eql(true); pm.expect(b.allocation_strategy).to.eql('FIFO'); });\n  pm.test('linked identity', () => pm.expect(b.identity_id).to.eql(pm.collectionVariables.get('identity_id')));\n}",
-          "checks": [
-            "status is 201",
-            "lineage on, FIFO",
-            "linked identity"
-          ]
-        },
-        {
-          "id": "04.04",
-          "folder": "04",
           "name": "Create balance: @cash_{{run}} (general ledger)",
           "title": "Create balance: @cash_{{run}} (general ledger)",
           "kind": "happy",
@@ -1140,7 +1111,7 @@
           ]
         },
         {
-          "id": "04.05",
+          "id": "04.04",
           "folder": "04",
           "name": "Get balance (include ledger, with queued)",
           "title": "Get balance (include ledger, with queued)",
@@ -1164,7 +1135,7 @@
           ]
         },
         {
-          "id": "04.06",
+          "id": "04.05",
           "folder": "04",
           "name": "Get balance by indicator",
           "title": "Get balance by indicator",
@@ -1186,7 +1157,7 @@
           ]
         },
         {
-          "id": "04.07",
+          "id": "04.06",
           "folder": "04",
           "name": "Link balance to identity",
           "title": "Link balance to identity",
@@ -1210,7 +1181,7 @@
           ]
         },
         {
-          "id": "04.08",
+          "id": "04.07",
           "folder": "04",
           "name": "List balances",
           "title": "List balances",
@@ -1232,7 +1203,7 @@
           ]
         },
         {
-          "id": "04.09",
+          "id": "04.08",
           "folder": "04",
           "name": "Filter balances",
           "title": "Filter balances",
@@ -1257,7 +1228,7 @@
           ]
         },
         {
-          "id": "04.10",
+          "id": "04.09",
           "folder": "04",
           "name": "NEG 400 BAL_VALIDATION_ERROR create balance without ledger_id",
           "title": "create balance without ledger_id",
@@ -1278,7 +1249,7 @@
           "checks": []
         },
         {
-          "id": "04.11",
+          "id": "04.10",
           "folder": "04",
           "name": "NEG 400 GEN_BAD_REQUEST create balance in unknown ledger",
           "title": "create balance in unknown ledger",
@@ -1299,7 +1270,7 @@
           "checks": []
         },
         {
-          "id": "04.12",
+          "id": "04.11",
           "folder": "04",
           "name": "NEG 404 BAL_NOT_FOUND get unknown balance",
           "title": "get unknown balance",
@@ -1318,7 +1289,7 @@
           "checks": []
         },
         {
-          "id": "04.13",
+          "id": "04.12",
           "folder": "04",
           "name": "NEG 404 BAL_NOT_FOUND unknown indicator",
           "title": "unknown indicator",
@@ -1337,7 +1308,7 @@
           "checks": []
         },
         {
-          "id": "04.14",
+          "id": "04.13",
           "folder": "04",
           "name": "NEG 404 IDT_NOT_FOUND link balance to unknown identity",
           "title": "link balance to unknown identity",
@@ -1358,7 +1329,7 @@
           "checks": []
         },
         {
-          "id": "04.15",
+          "id": "04.14",
           "folder": "04",
           "name": "NEG 404 BAL_NOT_FOUND link unknown balance to identity",
           "title": "link unknown balance to identity",
@@ -1379,7 +1350,7 @@
           "checks": []
         },
         {
-          "id": "04.16",
+          "id": "04.15",
           "folder": "04",
           "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
           "title": "filter on unknown field",
@@ -1400,7 +1371,7 @@
           "checks": []
         },
         {
-          "id": "04.17",
+          "id": "04.16",
           "folder": "04",
           "name": "NEG 400 GEN_VALIDATION_ERROR filter limit out of range",
           "title": "filter limit out of range",
@@ -2468,147 +2439,6 @@
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "TXN_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        }
-      ]
-    },
-    {
-      "id": "09",
-      "name": "Fund lineage",
-      "fullName": "09 Fund lineage",
-      "deps": [
-        "04"
-      ],
-      "requests": [
-        {
-          "id": "09.01",
-          "folder": "09",
-          "name": "Credit lineage balance (provider stripe)",
-          "title": "Credit lineage balance (provider stripe)",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/transactions",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"JBLINK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\n{\n  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));\n}",
-          "checks": [
-            "status is 201",
-            "APPLIED"
-          ]
-        },
-        {
-          "id": "09.02",
-          "folder": "09",
-          "name": "Debit lineage balance",
-          "title": "Debit lineage balance",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/transactions",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 120.0,\n  \"reference\": \"seed-lineage-out-{{run}}\",\n  \"description\": \"Spend\",\n  \"source\": \"{{bal_lineage}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"skip_queue\": true\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "txn_lineage_out"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('txn_lineage_out', pm.response.json().transaction_id);",
-          "checks": [
-            "status is 201"
-          ]
-        },
-        {
-          "id": "09.03",
-          "folder": "09",
-          "name": "Balance lineage",
-          "title": "Balance lineage",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/balances/{{bal_lineage}}/lineage",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('stripe provider: 30000 in, 12000 spent, 18000 left', () => { const b = pm.response.json(); const p = b.providers.find(x => x.provider === 'stripe'); pm.expect(p.amount).to.eql(30000); pm.expect(p.spent).to.eql(12000); pm.expect(p.available).to.eql(18000); pm.expect(b.total_with_lineage).to.eql(18000); });\n}",
-          "checks": [
-            "status is 200",
-            "stripe provider: 30000 in, 12000 spent, 18000 left"
-          ]
-        },
-        {
-          "id": "09.04",
-          "folder": "09",
-          "name": "Transaction lineage",
-          "title": "Transaction lineage",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/transactions/{{txn_lineage_out}}/lineage",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('allocated to stripe', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_lineage_out')); pm.expect(b.fund_allocation).to.deep.include({ amount: 12000, provider: 'stripe' }); });\n}",
-          "checks": [
-            "status is 200",
-            "allocated to stripe"
-          ]
-        },
-        {
-          "id": "09.05",
-          "folder": "09",
-          "name": "NEG 404 BAL_NOT_FOUND lineage of unknown balance",
-          "title": "lineage of unknown balance",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/balances/bln_{{unknown}}/lineage",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "BAL_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "09.06",
-          "folder": "09",
-          "name": "NEG 404 TXN_NOT_FOUND lineage of unknown transaction",
-          "title": "lineage of unknown transaction",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/transactions/txn_{{unknown}}/lineage",
-          "credential": "master",
-          "headers": {},
           "expect": {
             "status": [
               404
@@ -4572,50 +4402,6 @@
         {
           "id": "18.08",
           "folder": "18",
-          "name": "Backup to disk",
-          "title": "Backup to disk",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/backup",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));\n}",
-          "checks": [
-            "status is 200",
-            "backup successful"
-          ]
-        },
-        {
-          "id": "18.09",
-          "folder": "18",
-          "name": "Backup to S3 (MinIO)",
-          "title": "Backup to S3 (MinIO)",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/backup-s3",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));\n}",
-          "checks": [
-            "status is 200",
-            "backup successful"
-          ]
-        },
-        {
-          "id": "18.10",
-          "folder": "18",
           "name": "NEG 401 AUTH_MISSING_API_KEY admin without credential",
           "title": "admin without credential",
           "kind": "unhappy",
@@ -4633,7 +4419,7 @@
           "checks": []
         },
         {
-          "id": "18.11",
+          "id": "18.09",
           "folder": "18",
           "name": "NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key",
           "title": "admin with wrong platform key",
@@ -4654,7 +4440,7 @@
           "checks": []
         },
         {
-          "id": "18.12",
+          "id": "18.10",
           "folder": "18",
           "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS verify-chain with tenant key",
           "title": "verify-chain with tenant key",
@@ -4673,7 +4459,7 @@
           "checks": []
         },
         {
-          "id": "18.13",
+          "id": "18.11",
           "folder": "18",
           "name": "NEG 400 GEN_VALIDATION_ERROR create tenant without name",
           "title": "create tenant without name",
@@ -4694,7 +4480,7 @@
           "checks": []
         },
         {
-          "id": "18.14",
+          "id": "18.12",
           "folder": "18",
           "name": "NEG 400 GEN_VALIDATION_ERROR set unknown tenant status",
           "title": "set unknown tenant status",
@@ -4715,7 +4501,7 @@
           "checks": []
         },
         {
-          "id": "18.15",
+          "id": "18.13",
           "folder": "18",
           "name": "NEG 404 TENANT_NOT_FOUND get unknown tenant",
           "title": "get unknown tenant",
@@ -4734,7 +4520,7 @@
           "checks": []
         },
         {
-          "id": "18.16",
+          "id": "18.14",
           "folder": "18",
           "name": "NEG 404 TENANT_NOT_FOUND patch unknown tenant",
           "title": "patch unknown tenant",
@@ -4755,7 +4541,7 @@
           "checks": []
         },
         {
-          "id": "18.17",
+          "id": "18.15",
           "folder": "18",
           "name": "NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant",
           "title": "rotate key of unknown tenant",

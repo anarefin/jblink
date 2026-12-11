@@ -57,6 +57,7 @@ services:
       retries: 20
 
   minio:
+    # Kept for the Phase 5 bulk export (jledger Q11); the backup API that used it is removed (D-24).
     # MinIO stopped publishing community images on Docker Hub and Quay; Chainguard's build is
     # pinned by digest.
     image: cgr.dev/chainguard/minio:latest@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c
@@ -107,18 +108,6 @@ services:
       # JBLINK_TYPESENSE_DNS=http://typesense:8108 to index into and search the typesense service.
       JBLINK_TYPESENSE_DNS: ${JBLINK_TYPESENSE_DNS:-}
       JBLINK_TYPESENSE_KEY: ${TYPESENSE_API_KEY:-ledger_typesense_dev}
-      # 08 §9 backups: GET /backup writes to the ledger-backups volume, GET /backup-s3 streams to
-      # the MinIO bucket below, which the app creates on first use (the Chainguard MinIO image
-      # has no shell or mc for an init job). Laptop-only credentials, the MinIO root user.
-      JBLINK_BACKUP_DIR: /var/lib/ledger/backups
-      JBLINK_S3_ENDPOINT: http://minio:9000
-      JBLINK_S3_BUCKET_NAME: ${LEDGER_BACKUP_BUCKET:-ledger-backups}
-      JBLINK_S3_REGION: us-east-1
-      JBLINK_AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-ledger}
-      JBLINK_AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-ledger_minio_dev}
-      LEDGER_BACKUP_S3_CREATE_BUCKET: "true"
-    volumes:
-      - ledger-backups:/var/lib/ledger/backups
     ports:
       - "5001:5001"
     depends_on:
@@ -126,8 +115,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_started
 
   # --- test console UI (opt-in): docker compose --profile ui up -d --build ---
   frontend:
@@ -201,4 +188,3 @@ volumes:
   redis-data:
   minio-data:
   typesense-data:
-  ledger-backups:

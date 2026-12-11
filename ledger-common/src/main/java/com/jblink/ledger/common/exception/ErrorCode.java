@@ -88,7 +88,6 @@ public enum ErrorCode {
   SRCH_FAILED(500),
   SRCH_REINDEX_IN_PROGRESS(409),
   SRCH_REINDEX_NOT_STARTED(404),
-  ADMIN_BACKUP_FAILED(500),
   /** New: platform admin API only. */
   TENANT_NOT_FOUND(404),
   /** New: any call by a suspended tenant. */

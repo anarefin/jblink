@@ -57,8 +57,6 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 | `inflight_credit_balance`, `inflight_debit_balance` | integer | Held amounts |
 | `queued_debit_balance`, `queued_credit_balance` | integer | **Computed** on read with `with_queued=true`. Not stored |
 | `version` | long | Optimistic-lock counter, starts at 1 |
-| `track_fund_lineage` | bool | When true, `identity_id` is required |
-| `allocation_strategy` | enum | `FIFO` (default), `LIFO`, `PROPORTIONAL`. Uppercased on input |
 | `inflight_expires_at` | timestamp | Informational |
 | `created_at`, `meta_data` | | |
 | `identity`, `ledger` | object | Embedded when `include[]=identity\|ledger` is sent |
@@ -140,9 +138,8 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 - **MatchingRule:** `rule_id`, `name`, `description`, `criteria[]`. Each criterion is `{field, operator, value, pattern, allowable_drift}`.
 - **Match:** `external_transaction_id`, `internal_transaction_id`, `reconciliation_id`, `amount`, `date`.
 
-### 3.11 Lineage (`model/lineage.go`)
-- **LineageMapping:** `balance_id`, `provider`, `shadow_balance_id`, `aggregate_balance_id`, `identity_id`, `created_at`.
-- Lineage outbox entries: see 08 §6.
+### 3.11 Lineage
+Removed by jledger ticket 02 (Q14/15, D-25): fund lineage and fund allocation are no longer part of Jblink.
 
 ## 4. Java modelling conventions
 - Model entities as Java `record`s (immutable) wherever possible. The domain `Balance` is a mutable aggregate inside one unit of work only, with `apply(Transaction)`, `commitInflight(...)` and `voidInflight(...)` methods that enforce BAL-1 to BAL-3.

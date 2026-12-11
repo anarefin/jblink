@@ -42,7 +42,6 @@ class ErrorCodeTest {
     "QUEUE_BACKPRESSURE, 503",
     "SRCH_REINDEX_IN_PROGRESS, 409",
     "SRCH_REINDEX_NOT_STARTED, 404",
-    "ADMIN_BACKUP_FAILED, 500",
     "TENANT_NOT_FOUND, 404",
     "TENANT_SUSPENDED, 403",
   })
@@ -54,7 +53,7 @@ class ErrorCodeTest {
   void theFullCatalogueIsDefined() {
     // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
     // TENANT_SUSPENDED.
-    assertThat(ErrorCode.values()).hasSize(82);
+    assertThat(ErrorCode.values()).hasSize(81);
   }
 
   @ParameterizedTest

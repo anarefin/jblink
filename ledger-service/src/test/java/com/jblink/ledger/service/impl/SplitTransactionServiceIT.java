@@ -145,9 +145,7 @@ class SplitTransactionServiceIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, null, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, null, Map.of())))
         .balanceId();
   }
 

@@ -6,7 +6,7 @@
 |---|---|
 | CG-1 | **No double spend.** Every balance write happens under a distributed lock on all involved balances **and** an optimistic `version` check in the same DB transaction. Either one alone is enough for correctness. Together they give defence in depth (Jblink uses both: `transaction_execution.go:160,652`, `database/balance.go:876`) |
 | CG-2 | **Exactly-once effect per reference.** Insert uniqueness on `(tenant_id, reference)` is the final idempotency guard, so a replayed task with the same reference is a no-op. At the API, the same key gives clients a safe retry: a repeated `POST /transactions` with a matching fingerprint replays the stored row (D-13, 03 §3.1) |
-| CG-3 | **At-least-once delivery** for queued transactions, webhooks, hooks, indexing and lineage. These go through the outbox and the reliable queue (D-2) |
+| CG-3 | **At-least-once delivery** for queued transactions, webhooks, hooks and indexing. These go through the outbox and the reliable queue (D-2) |
 | CG-4 | **Per-partition FIFO (D-4).** Queued transactions with the same source balance are applied in acceptance order. A later `skip_queue` debit cannot spend funds that earlier queued debits on that source are waiting for (D-14, 03 §6), so sync traffic never makes an accepted queued debit fail |
 | CG-5 | **Durability first.** A QUEUED row is committed before any queue publish. Recovery (§6) re-drives anything that was lost |
 
@@ -149,7 +149,6 @@ FROM claimed WHERE o.id = claimed.id RETURNING o.*;
   - `WEBHOOK` publishes to the webhook delivery queue (`ledger:q:webhook`, concurrency 20).
   - `HOOK` publishes to the hook queue.
   - `INDEX` publishes to the index queue (`ledger:q:index`). Batches are deduped by `index:refresh:<coll>:<id>`.
-  - `LINEAGE` is processed inline by the lineage processor.
   - `MONITOR_EVAL` evaluates balance monitors (08 §3).
 - **On success:** `completed`, `processed_at = now()`.
 - **On failure:** `attempts + 1`, `next_attempt_at = now() + backoff(attempts)`, `last_error`. When `attempts = max_attempts`, the row becomes `failed`, is counted, and an alert fires.

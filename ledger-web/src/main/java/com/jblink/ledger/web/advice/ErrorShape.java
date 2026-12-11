@@ -24,11 +24,6 @@ public @interface ErrorShape {
      * Hooks (Jblink {@code respondBareAPIError}): {@code {code, message, details, error_detail}};
      * an unreadable body is {@code HOOK_INVALID "invalid hook data"}.
      */
-    BARE,
-    /**
-     * Backup (Jblink {@code respondNestedAPIError}): {@code {"error": {code, message, details},
-     * "error_detail": {…}}}.
-     */
-    NESTED
+    BARE
   }
 }

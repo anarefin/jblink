@@ -29,8 +29,8 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | 05 | [05-api-contract.md](05-api-contract.md) | Every HTTP endpoint, with request and response shapes, filters and pagination |
 | 06 | [06-errors.md](06-errors.md) | Error envelope, error codes, exception hierarchy |
 | 07 | [07-security-and-tenancy.md](07-security-and-tenancy.md) | Multi-tenancy (RLS), JWT, API keys, scopes, PII tokenization, rate limiting |
-| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, fund lineage, account generator |
-| 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, backup, deployment |
+| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, account generator (fund lineage removed, D-25) |
+| 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, deployment |
 | 10 | [10-project-structure-and-testing.md](10-project-structure-and-testing.md) | Code layout, conventions, testing strategy, delivery phases |
 | 11 | [11-integration-profile.md](11-integration-profile.md) | Guidance for API consumers: choosing sync or async per flow, hold-then-commit, retries and idempotency, hot accounts, reconciliation |
 
@@ -80,6 +80,8 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | D-21 | `bulk_…` IDs on `POST /:id/metadata` are treated as transactions (`metadata.go:75`) | **Kept drift (Q2).** Only `txn`, `ldg`, `bln` and `idt` IDs are accepted; `bulk_…` returns 400 `META_UNSUPPORTED_ENTITY` | 05 |
 | D-22 | `GET …/detokenize/{field}` needs `identities:read` | **Kept drift (Q2) while identities exist:** both detokenize routes need `identities:write`. **Superseded by jledger ticket 4** (identities and tokenization removed), after which the drift is gone | 07 |
 | D-23 | An unset date is sent as Go's zero time `0001-01-01T00:00:00Z` (`model/transaction.go:82-84`) | **jledger Q17.** An unset date is left out of every response (balance `inflight_expires_at`, transaction `scheduled_for` / `inflight_expiry_date` / `inflight_commit_date`, API key `last_used_at`, reconciliation `started_at` / `completed_at`, identity `dob` and the rest). A set date is written unchanged, as RFC 3339 UTC | 05 |
+| D-24 | `GET /backup` and `GET /backup-s3` run `pg_dump` for the server admin, to disk or to S3 (`api/admin.go`, `internal/pg-backups`) | **Removed (jledger Q14/15, ticket 02).** Both routes answer 404 `GEN_NOT_FOUND`; `ADMIN_BACKUP_FAILED`, the nested error envelope, the `backup` scope resource and the `JBLINK_BACKUP_DIR` / `JBLINK_S3_*` / `JBLINK_AWS_*` mappings are gone. V102.1 revokes V39.1's read grant. Back up with the database platform (managed PostgreSQL PITR or an operator-run `pg_dump`). MinIO stays in compose for the bulk export (Q11) | 08 §9 |
+| D-25 | Fund lineage: `track_fund_lineage` / `allocation_strategy` on balances, shadow balances fed by `JBLINK_LINEAGE_PROVIDER`, `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage` (`lineage*.go`) | **Removed (jledger Q14/15, ticket 02).** Both routes answer 404 `GEN_NOT_FOUND`. `POST /balances` treats `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, in line with D-16), and balance responses no longer carry them. V102.1 drops `lineage_mappings`, both balance columns and pending `LINEAGE` outbox events; existing shadow and aggregate balances stay as ordinary balances. Split distribution is unchanged | 08 §6 |
 
 ## 5. Glossary
 
@@ -97,7 +99,6 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | **Snapshot** | A daily copy of a balance's state, used to speed up balance-at-time queries |
 | **Monitor** | A threshold rule on a balance field that fires a webhook |
 | **Hook** | A tenant-registered HTTP callback that runs before or after a transaction |
-| **Lineage** | Tracking of which funding provider's money sits in a balance, through shadow balances |
 | **Tenant** | An isolated customer of the platform. Every row belongs to exactly one tenant |
 
 ## 6. Version matrix
@@ -121,4 +122,4 @@ Verified on 2026-11-28 against Maven Central, Docker Hub and GitHub releases. Pi
 | Testcontainers | 2.x | |
 | JUnit, AssertJ | Boot-managed | |
 | ArchUnit, jqwik | 1.5.x, 1.10.x | |
-| AWS SDK v2 (S3) | latest | Backups (MinIO locally) |
+| AWS SDK v2 (S3) | latest | Kept for the planned bulk export (MinIO locally); the backup API is removed (D-24) |

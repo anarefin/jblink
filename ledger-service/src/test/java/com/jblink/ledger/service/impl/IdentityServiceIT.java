@@ -509,8 +509,7 @@ class IdentityServiceIT {
   }
 
   private static NewBalance balanceFor(String identityId) {
-    return new NewBalance(
-        "general_ledger_id", "USD", identityId, null, null, false, "FIFO", Map.of());
+    return new NewBalance("general_ledger_id", "USD", identityId, null, null, Map.of());
   }
 
   private <T> T as(Supplier<T> work) {

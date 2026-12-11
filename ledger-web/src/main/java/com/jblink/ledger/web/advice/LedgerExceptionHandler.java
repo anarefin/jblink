@@ -54,7 +54,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * exception type, never from message text (D-3). Unexpected exceptions become {@code GEN_INTERNAL}
  * with the fixed message {@code "internal server error"}; the cause is logged with the request ID.
  * It is the only advice (an ArchUnit rule): a controller annotated {@link ErrorShape} gets its
- * ledger errors in the bare (hooks) or nested (backup) shape of 06 §1 instead of the standard one.
+ * ledger errors in the bare (hooks) shape of 06 §1 instead of the standard one.
  */
 @RestControllerAdvice
 public class LedgerExceptionHandler {
@@ -67,8 +67,7 @@ public class LedgerExceptionHandler {
   @ExceptionHandler(LedgerException.class)
   ResponseEntity<Map<String, Object>> ledger(LedgerException e, HttpServletRequest request) {
     ErrorShape.@Nullable Shape shape = shapeOf(request);
-    // The backup service has already logged its cause with the request ID.
-    if (e.code().status() >= 500 && shape != ErrorShape.Shape.NESTED) {
+    if (e.code().status() >= 500) {
       log.error(
           "request failed with {} [request_id={}]",
           e.code(),
@@ -83,10 +82,6 @@ public class LedgerExceptionHandler {
     if (shape == ErrorShape.Shape.BARE) {
       return response.body(
           ErrorEnvelope.bare(e.code(), ErrorEnvelope.clientMessage(e), e.details()));
-    }
-    if (shape == ErrorShape.Shape.NESTED) {
-      return response.body(
-          ErrorEnvelope.nested(e.code(), ErrorEnvelope.clientMessage(e), e.details()));
     }
     return response.body(ErrorEnvelope.of(e));
   }
