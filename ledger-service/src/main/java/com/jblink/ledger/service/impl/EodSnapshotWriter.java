@@ -15,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
  * READ transaction: every balance is read from the same database snapshot, so a posting that
  * commits mid-run is either in every balance it touches or in none, and the per-currency sums the
  * integrity check reads in that same transaction are exact. Each statement still handles only
- * {@code batchSize} balances, so memory stays constant.
+ * {@code batchSize} balances, so memory stays constant. Each balance is snapshotted as of {@code
+ * cutoff}, the end of the business date in the tenant's timezone: postings created after it (even
+ * before the run) are left out ({@link BalanceSnapshotRepository#takeBatchAsOf}).
  */
 @Component
 @Transactional
@@ -36,12 +38,12 @@ class EodSnapshotWriter {
   }
 
   @Transactional(isolation = Isolation.REPEATABLE_READ)
-  public Result snapshot(LocalDate businessDate, Instant now, int batchSize) {
+  public Result snapshot(LocalDate businessDate, Instant cutoff, int batchSize) {
     int written = 0;
     long after = 0;
     while (true) {
       BalanceSnapshotRepository.Batch batch =
-          snapshots.takeBatch(after, batchSize, now, businessDate);
+          snapshots.takeBatchAsOf(after, batchSize, cutoff, businessDate);
       written += batch.written();
       after = batch.lastId();
       if (batch.balances() < batchSize) {

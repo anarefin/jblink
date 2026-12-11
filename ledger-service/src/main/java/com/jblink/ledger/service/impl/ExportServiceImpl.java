@@ -4,12 +4,17 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.ExportService;
 import com.jblink.ledger.service.ExportStorage;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.ExportProperties;
 import com.jblink.ledger.service.domain.CsvWriter;
+import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Export;
+import com.jblink.ledger.service.schedule.EodSchedule;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -47,11 +51,18 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
   private static final Logger log = LoggerFactory.getLogger(ExportServiceImpl.class);
   private static final int MAX_ERROR = 500;
 
+  /** Counter: exports that failed, tagged {@code reason} {@code error} or {@code stale}. */
+  public static final String FAILED_METRIC = "ledger.export.failed";
+
+  static final String STALE_ERROR = "export did not finish in time (its node stopped?)";
+
   private final ExportJobs jobs;
   private final TenantService tenants;
   private final ObjectProvider<ExportStorage> storage;
   private final ExportProperties properties;
   private final Clock clock;
+  private final IdGenerator ids;
+  private final MeterRegistry meters;
   private final ExecutorService async = Executors.newVirtualThreadPerTaskExecutor();
 
   ExportServiceImpl(
@@ -59,12 +70,33 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
       TenantService tenants,
       ObjectProvider<ExportStorage> storage,
       ExportProperties properties,
-      Clock clock) {
+      Clock clock,
+      IdGenerator ids,
+      ObjectProvider<MeterRegistry> meters) {
     this.jobs = jobs;
     this.tenants = tenants;
     this.storage = storage;
     this.properties = properties;
     this.clock = clock;
+    this.ids = ids;
+    this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
+  }
+
+  @Override
+  public int failStale() {
+    String tenantId = TenantContext.require();
+    Instant now = clock.instant();
+    List<String> stale = jobs.failStale(now.minus(properties.staleAfter()), STALE_ERROR, now);
+    for (String id : stale) {
+      log.warn("tenant {}: export {} marked failed: stale", tenantId, id);
+      failed("stale");
+    }
+    return stale.size();
+  }
+
+  /** Counts one failed export of the bound tenant. */
+  private void failed(String reason) {
+    LedgerMetrics.counter(meters, FAILED_METRIC, "reason", reason).increment();
   }
 
   @Override
@@ -86,7 +118,7 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
       }
     }
     List<String> distinct = List.copyOf(new LinkedHashSet<>(kinds));
-    String id = "exp_" + UUID.randomUUID();
+    String id = ids.next("exp");
     jobs.insert(id, from, to, distinct, trigger);
     Runnable work = () -> async.execute(() -> run(tenantId, id));
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -124,6 +156,7 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
         TenantContext.callAs(
             tenantId,
             () -> {
+              failed("error");
               jobs.failed(id, reason(e), clock.instant());
               return null;
             });
@@ -136,14 +169,18 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
 
   private void export(String tenantId, String id) {
     Export row = jobs.find(id).orElseThrow();
-    jobs.running(id, clock.instant());
+    if (!jobs.running(id, clock.instant())) {
+      log.warn("tenant {}: export {} is no longer pending, not run", tenantId, id);
+      return;
+    }
     ExportStorage store = storage.getIfAvailable();
     if (store == null) {
       throw new IllegalStateException("export storage is not configured");
     }
     ZoneId zone = ZoneId.of(tenants.get(tenantId).timezone());
-    Instant fromAt = row.from().atStartOfDay(zone).toInstant();
-    Instant toAt = row.to().plusDays(1).atStartOfDay(zone).toInstant();
+    // The same cut as the EOD snapshots: business date D ends at EodSchedule.endOf(D).
+    Instant fromAt = EodSchedule.endOf(row.from().minusDays(1), zone);
+    Instant toAt = EodSchedule.endOf(row.to(), zone);
     Map<String, String> keys = new LinkedHashMap<>();
     Map<String, Long> counts = new LinkedHashMap<>();
     for (String kind : row.kinds()) {
@@ -160,7 +197,10 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
         throw e instanceof RuntimeException r ? r : new IllegalStateException(e);
       }
     }
-    jobs.done(id, keys, counts, clock.instant());
+    if (!jobs.done(id, keys, counts, clock.instant())) {
+      log.warn("tenant {}: export {} finished after it was marked failed as stale", tenantId, id);
+      return;
+    }
     log.info("tenant {}: export {} done, rows {}", tenantId, id, counts);
   }
 

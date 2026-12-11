@@ -37,6 +37,16 @@ class LedgerMetricsTest {
   }
 
   @Test
+  void theSelfReconDriftCounterIsPerTenantByDefault() throws Exception {
+    MeterRegistry registry = registry(false);
+
+    TenantContext.callAs("tnt_a", () -> LedgerMetrics.counter(registry, "ledger.self_recon.drift"));
+
+    assertThat(registry.get("ledger.self_recon.drift").tag("tenant", "tnt_a").counter())
+        .isNotNull();
+  }
+
+  @Test
   void noTenantBoundMeansNoTenantTag() {
     MeterRegistry registry = registry(true);
 

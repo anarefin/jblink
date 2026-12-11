@@ -16,6 +16,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param lockAtMostFor how long the ShedLock lock survives a node that died mid-run
  * @param lockAtLeastFor how long the lock is kept after a quick run; a closed business date is
  *     never run twice anyway (unique per tenant in {@code eod_runs})
+ * @param maxCatchUpDays the most unclosed business dates one tenant catches up after an outage; an
+ *     older gap is logged (WARN) and counted in {@code ledger.eod.skipped_dates}
  */
 @ConfigurationProperties("ledger.snapshots")
 public record SnapshotJobProperties(
@@ -24,12 +26,16 @@ public record SnapshotJobProperties(
     @DefaultValue("1m") Duration tick,
     @DefaultValue("1000") int batchSize,
     @DefaultValue("1h") Duration lockAtMostFor,
-    @DefaultValue("30s") Duration lockAtLeastFor) {
+    @DefaultValue("30s") Duration lockAtLeastFor,
+    @DefaultValue("31") int maxCatchUpDays) {
 
   public SnapshotJobProperties {
     org.springframework.scheduling.support.CronExpression.parse(cron);
     if (tick.isNegative() || tick.isZero()) {
       throw new IllegalArgumentException("ledger.snapshots.tick must be positive");
+    }
+    if (maxCatchUpDays < 1) {
+      throw new IllegalArgumentException("ledger.snapshots.max-catch-up-days must be >= 1");
     }
     if (batchSize < 1) {
       throw new IllegalArgumentException("ledger.snapshots.batch-size must be >= 1");

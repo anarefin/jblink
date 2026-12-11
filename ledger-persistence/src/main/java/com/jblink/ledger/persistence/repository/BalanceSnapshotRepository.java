@@ -57,6 +57,89 @@ public class BalanceSnapshotRepository {
              (SELECT count(*) FROM written)
       """;
 
+  /**
+   * One batch of EOD snapshots as of {@code :cutoff}, the end of the business date (jledger 17):
+   * balances created before the cutoff, each read from {@code balances_aggregate} (a hot balance is
+   * its row plus its shards) minus the moves of its rows created at or after the cutoff, by the
+   * same rules as the self-reconciliation ({@link SelfReconRepository}): credit and debit from
+   * APPLIED rows, inflight credit and debit from INFLIGHT rows minus their APPLIED and VOID
+   * children. Rows are cut by {@code created_at}, as the export cuts a business date's
+   * transactions, so the EOD snapshots of D-1 and D differ by exactly D's exported postings. The
+   * last applied row is the latest one before the cutoff.
+   */
+  static final String TAKE_BATCH_AS_OF =
+      """
+      WITH batch AS (
+        SELECT b.* FROM ledger.balances_aggregate b
+        WHERE b.id > :after AND b.created_at < :cutoff ORDER BY b.id LIMIT :limit
+      ),
+      written AS (
+        INSERT INTO ledger.balance_snapshots
+          (tenant_id, balance_id, ledger_id, balance, credit_balance, debit_balance,
+           inflight_balance, inflight_credit_balance, inflight_debit_balance, currency,
+           snapshot_time, last_tx_id, last_tx_seq, business_date)
+        SELECT b.tenant_id, b.balance_id, b.ledger_id,
+               b.balance - (later.credit - later.debit),
+               b.credit_balance - later.credit,
+               b.debit_balance - later.debit,
+               b.inflight_balance - (later.inflight_credit - later.inflight_debit),
+               b.inflight_credit_balance - later.inflight_credit,
+               b.inflight_debit_balance - later.inflight_debit,
+               b.currency, :cutoff, last.transaction_id, last.id, CAST(:businessDate AS date)
+        FROM batch b
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(sum(m.credit), 0) AS credit, COALESCE(sum(m.debit), 0) AS debit,
+                 COALESCE(sum(m.inflight_credit), 0) AS inflight_credit,
+                 COALESCE(sum(m.inflight_debit), 0) AS inflight_debit
+          FROM (
+            SELECT
+              CASE WHEN t.status = 'APPLIED' THEN t.precise_amount ELSE 0 END AS credit,
+              0 AS debit,
+              CASE WHEN t.status = 'INFLIGHT' THEN t.precise_amount
+                   WHEN t.status IN ('APPLIED', 'VOID') AND t.parent_transaction IS NOT NULL
+                     AND EXISTS (SELECT 1 FROM ledger.transactions p
+                                 WHERE p.transaction_id = t.parent_transaction
+                                   AND p.status = 'INFLIGHT')
+                   THEN -t.precise_amount ELSE 0 END AS inflight_credit,
+              0 AS inflight_debit
+            FROM ledger.transactions t
+            WHERE t.destination = b.balance_id AND t.source IS NOT NULL
+              AND t.created_at >= :cutoff AND t.status IN ('APPLIED', 'INFLIGHT', 'VOID')
+            UNION ALL
+            SELECT
+              0,
+              CASE WHEN t.status = 'APPLIED' THEN t.precise_amount ELSE 0 END,
+              0,
+              CASE WHEN t.status = 'INFLIGHT' THEN t.precise_amount
+                   WHEN t.status IN ('APPLIED', 'VOID') AND t.parent_transaction IS NOT NULL
+                     AND EXISTS (SELECT 1 FROM ledger.transactions p
+                                 WHERE p.transaction_id = t.parent_transaction
+                                   AND p.status = 'INFLIGHT')
+                   THEN -t.precise_amount ELSE 0 END
+            FROM ledger.transactions t
+            WHERE t.source = b.balance_id AND t.destination IS NOT NULL
+              AND t.created_at >= :cutoff AND t.status IN ('APPLIED', 'INFLIGHT', 'VOID')
+          ) m
+        ) later
+        LEFT JOIN LATERAL (
+          SELECT x.id, x.transaction_id FROM (
+            (SELECT t.id, t.transaction_id FROM ledger.transactions t
+             WHERE t.source = b.balance_id AND t.status = 'APPLIED' AND t.created_at < :cutoff
+             ORDER BY t.id DESC LIMIT 1)
+            UNION ALL
+            (SELECT t.id, t.transaction_id FROM ledger.transactions t
+             WHERE t.destination = b.balance_id AND t.status = 'APPLIED'
+               AND t.created_at < :cutoff
+             ORDER BY t.id DESC LIMIT 1)
+          ) x ORDER BY x.id DESC LIMIT 1
+        ) last ON TRUE
+        ON CONFLICT DO NOTHING
+        RETURNING 1
+      )
+      SELECT (SELECT count(*) FROM batch), (SELECT max(id) FROM batch),
+             (SELECT count(*) FROM written)
+      """;
+
   static final String LATEST_USABLE =
       """
       SELECT CAST(credit_balance AS text), CAST(debit_balance AS text), last_tx_seq
@@ -118,6 +201,28 @@ public class BalanceSnapshotRepository {
                 .setParameter("now", Timestamp.from(now))
                 .setParameter("businessDate", businessDate == null ? null : businessDate.toString())
                 .getSingleResult();
+    return batch(row, afterId);
+  }
+
+  /**
+   * EOD snapshots of {@code businessDate} for up to {@code limit} balances with a row id above
+   * {@code afterId}, each as of {@code cutoff} (the end of the business date; {@link
+   * #TAKE_BATCH_AS_OF}).
+   */
+  public Batch takeBatchAsOf(long afterId, int limit, Instant cutoff, LocalDate businessDate) {
+    Object[] row =
+        (Object[])
+            entityManager
+                .createNativeQuery(TAKE_BATCH_AS_OF)
+                .setParameter("after", afterId)
+                .setParameter("limit", limit)
+                .setParameter("cutoff", Timestamp.from(cutoff))
+                .setParameter("businessDate", businessDate.toString())
+                .getSingleResult();
+    return batch(row, afterId);
+  }
+
+  private static Batch batch(Object[] row, long afterId) {
     return new Batch(
         ((Number) row[0]).intValue(),
         row[1] == null ? afterId : ((Number) row[1]).longValue(),

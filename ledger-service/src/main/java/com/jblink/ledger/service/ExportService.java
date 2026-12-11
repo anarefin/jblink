@@ -39,4 +39,13 @@ public interface ExportService {
    * @throws com.jblink.ledger.common.exception.NotFoundException when there is none
    */
   Export get(String exportId);
+
+  /**
+   * Marks the bound tenant's exports that have been {@code pending} or {@code running} for longer
+   * than {@code ledger.export.stale-after} (the node running them died) as {@code failed}, so none
+   * stays unfinished forever. Each counts in the export failure metric with {@code reason=stale}.
+   *
+   * @return the exports marked failed
+   */
+  int failStale();
 }

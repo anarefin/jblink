@@ -70,6 +70,15 @@ public class EodRunRepository {
     return rows.stream().findFirst().map(EodRunRepository::map);
   }
 
+  /** The bound tenant's latest closed business date, if any (the EOD catch-up starts after it). */
+  public Optional<LocalDate> lastClosed() {
+    Object value =
+        entityManager
+            .createNativeQuery("SELECT CAST(max(business_date) AS text) FROM ledger.eod_runs")
+            .getSingleResult();
+    return Optional.ofNullable(value).map(v -> LocalDate.parse(v.toString()));
+  }
+
   /** The bound tenant's EOD snapshot sums for {@code businessDate}, by currency. */
   public List<CurrencySum> sums(LocalDate businessDate) {
     @SuppressWarnings("unchecked")

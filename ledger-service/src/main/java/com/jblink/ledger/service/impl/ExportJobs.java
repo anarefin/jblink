@@ -56,13 +56,18 @@ class ExportJobs {
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void running(String id, Instant at) {
-    exports.markRunning(id, at);
+  public boolean running(String id, Instant at) {
+    return exports.markRunning(id, at);
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void done(String id, Map<String, String> keys, Map<String, Long> counts, Instant at) {
-    exports.markDone(id, keys, counts, at);
+  public boolean done(String id, Map<String, String> keys, Map<String, Long> counts, Instant at) {
+    return exports.markDone(id, keys, counts, at);
+  }
+
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public List<String> failStale(Instant before, String error, Instant at) {
+    return exports.failStale(before, error, at);
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)

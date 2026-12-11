@@ -34,6 +34,11 @@ class EodRecorder {
     return runs.find(businessDate).map(EodRecorder::toModel);
   }
 
+  @Transactional(readOnly = true)
+  public Optional<LocalDate> lastClosed() {
+    return runs.lastClosed();
+  }
+
   /**
    * Records the bound tenant's run.
    *

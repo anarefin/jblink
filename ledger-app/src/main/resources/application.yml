@@ -212,6 +212,11 @@ ledger:
     batch-size: 1000
     lock-at-most-for: 1h
     lock-at-least-for: 30s
+    # Each tick closes every business date since the tenant's last closed one, oldest first, each
+    # snapshotted as of the end of that date (postings created later are left out). After an outage
+    # longer than this many days the older dates are skipped with a WARN and counted in
+    # ledger.eod.skipped_dates.
+    max-catch-up-days: 31
   # Jledger 17 (D-117.2): CSV exports (POST /admin/exports) streamed to MinIO/S3 as multipart
   # uploads of part-size parts, under <prefix>/<tenant>/<export id>/<kind>.csv in bucket (created
   # when missing). after-eod exports each passed EOD run's business date. Without access-key the
@@ -227,6 +232,10 @@ ledger:
     after-eod: ${JBLINK_EXPORT_AFTER_EOD:false}
     part-size: 8MB
     max-range-days: 366
+    # A worker marks exports still pending/running after stale-after as failed (their node died),
+    # every recovery-tick; failures count in ledger.export.failed{reason=error|stale}.
+    stale-after: 1h
+    recovery-tick: 5m
   # Jledger 12 (D-112.1): the daily self-reconciliation on worker instances. Every `tick` each
   # worker checks whether `cron` (six-field Spring cron, seconds first) fired in each tenant's own
   # timezone since its last tick; one worker per tenant and fire wins a ShedLock lock and runs it.
