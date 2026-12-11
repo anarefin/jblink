@@ -29,7 +29,7 @@ A person or organisation that balances can belong to.
 _Avoid_: Customer, user, party
 
 **Account** (removed):
-The external bank-account record (bank name and number) linked to one balance was removed by jledger ticket 04 (D-29). Never use the word as a synonym for a balance.
+The external bank-account record (bank name and number) linked to one balance was removed by jledger ticket 04 (D-104.2). Never use the word as a synonym for a balance.
 _Avoid_: Balance, wallet
 
 ## Money

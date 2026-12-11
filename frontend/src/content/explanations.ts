@@ -32,11 +32,11 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 404 GEN_NOT_FOUND unknown route':
     'No controller handles /no-such-route, so the backend answers 404 GEN_NOT_FOUND in the standard error envelope instead of an HTML error page.',
   'NEG 404 GEN_NOT_FOUND removed accounts route':
-    'Accounts were removed from Jblink (D-29), so /accounts is now an unknown route and answers 404 GEN_NOT_FOUND like any other.',
+    'Accounts were removed from Jblink (D-104.2), so /accounts is now an unknown route and answers 404 GEN_NOT_FOUND like any other.',
   'NEG 404 GEN_NOT_FOUND removed mocked-account route':
-    'The mock account-number generator went with accounts (D-29), so /mocked-account answers 404 GEN_NOT_FOUND.',
+    'The mock account-number generator went with accounts (D-104.2), so /mocked-account answers 404 GEN_NOT_FOUND.',
   'NEG 404 GEN_NOT_FOUND removed search route':
-    'Typesense search was removed (D-28), so /search/... answers 404 GEN_NOT_FOUND. Use POST /transactions/filter (and the other /filter endpoints) instead.',
+    'Typesense search was removed (D-104.1), so /search/... answers 404 GEN_NOT_FOUND. Use POST /transactions/filter (and the other /filter endpoints) instead.',
   'NEG 400 GEN_VALIDATION_ERROR non-numeric limit':
     'limit must be a whole number between 1 and 100. "abc" cannot be parsed, so the list is refused with 400 GEN_VALIDATION_ERROR "Invalid limit value".',
 

@@ -29,8 +29,8 @@ Each removal ticket adds one row here.
 
 | Feature | Blnk routes or settings | What to use instead |
 |---|---|---|
-| Typesense search (D-28) | `POST /search/:collection`, `POST /multi-search`, `POST`/`GET /search/reindex`, `BLNK_TYPESENSE_*` settings, the `typesense` service | `GET /<resource>?<field>_<op>=…` and `POST /<resource>/filter` on ledgers, balances, transactions and identities. Index the event stream in your own search engine if you need full text |
-| Accounts (D-29) | `POST /accounts`, `GET /accounts`, `GET /accounts/:id`, `POST /accounts/filter`, `GET /mocked-account`, `account_number_generation` | Keep bank-account details in the balance's `meta_data` (for example `bank_name`, `account_number`) and filter on them |
+| Typesense search (D-104.1) | `POST /search/:collection`, `POST /multi-search`, `POST`/`GET /search/reindex`, `BLNK_TYPESENSE_*` settings, the `typesense` service | `GET /<resource>?<field>_<op>=…` and `POST /<resource>/filter` on ledgers, balances, transactions and identities. Index the event stream in your own search engine if you need full text |
+| Accounts (D-104.2) | `POST /accounts`, `GET /accounts`, `GET /accounts/:id`, `POST /accounts/filter`, `GET /mocked-account`, `account_number_generation` | Keep bank-account details in the balance's `meta_data` (for example `bank_name`, `account_number`) and filter on them |
 
 ## Kept drift
 
@@ -51,3 +51,4 @@ Jblink keeps these differences from Blnk (jledger spec Q2). Update a client that
 | D-n | Area | Blnk | Jblink |
 |---|---|---|---|
 | D-23 | Unset dates (jledger Q17) | Sent as Go's zero time `0001-01-01T00:00:00Z` | Left out of every response. A set date is unchanged (RFC 3339, UTC, `Z`). Check whether the field is present, not whether it equals the zero time |
+| D-107 | Database final guard (jledger Q7) | Funds, overdraft and once-only delivery are checked in application code only | Postgres also refuses a balance update below its floor (0, or `-overdraft_limit`), a duplicate `(tenant_id, reference)` and a stream message posted twice. A refusal looks like the usual `TXN_INSUFFICIENT_FUNDS` / duplicate-reference response, so clients see no new error. New gauge `ledger.chain.verify_status` (1 OK, 0 mismatch) from the scheduled chain verification |

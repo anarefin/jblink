@@ -7,10 +7,11 @@ All notable changes to Jblink are recorded here. The format follows [Keep a Chan
 ### Added
 - Blnk to Jblink migration guide (`docs/migration-blnk-to-jblink.md`): the `jblink` rename table, removed features and the Blnk behaviour changes that Jblink keeps (D-16 to D-22).
 - Usage patterns: clearing batch (salary run through `@clearing-<run>`) and FX paired legs (`@fx-<CCY>`), with Postman folder 20 scenarios (ticket 16).
+- Postgres as the final guard (ticket 07, D-107): trigger `balances_guard_floor` refuses a balance update below its floor (0, or `-overdraft_limit`) and maps to `TXN_INSUFFICIENT_FUNDS`; the stream worker records a processed-message key (`processed_messages`) with each posting, so a redelivered message is skipped; the hash chain job also verifies each tenant's chain every `ledger.transaction.hashchain.verify-interval` (default 1h) and sets gauge `ledger.chain.verify_status` (1 OK, 0 mismatch), logging a mismatch at ERROR.
 
 ### Changed
 - An unset date is now left out of every response instead of being sent as `0001-01-01T00:00:00Z` or `null`. This covers, for example, balance `inflight_expires_at`, API key `last_used_at` and reconciliation `started_at` / `completed_at`. Set dates are unchanged (D-23).
 
 ### Removed
-- Typesense search: `POST /search/{collection}`, `POST /multi-search`, `POST`/`GET /search/reindex`, the `INDEX` outbox events, the `--ledger.command=reindex` mode, the `typesense` readiness check, `ledger.search.*`, the `JBLINK_TYPESENSE_*` variables and the compose `typesense` service. The routes answer 404 `GEN_NOT_FOUND`; `reindex` is refused at start-up. Pending `INDEX` outbox rows are deleted (D-28).
-- Accounts and the account-number generator: `/accounts`, `/accounts/{id}`, `/accounts/filter`, `GET /mocked-account`, `ledger.account-number-generation.*`, the `ACC_*` and `SRCH_*` error codes and the `accounts` / `search` API-key scopes. The routes answer 404 `GEN_NOT_FOUND`; migration V104.1 drops the `accounts` table (D-29).
+- Typesense search: `POST /search/{collection}`, `POST /multi-search`, `POST`/`GET /search/reindex`, the `INDEX` outbox events, the `--ledger.command=reindex` mode, the `typesense` readiness check, `ledger.search.*`, the `JBLINK_TYPESENSE_*` variables and the compose `typesense` service. The routes answer 404 `GEN_NOT_FOUND`; `reindex` is refused at start-up. Pending `INDEX` outbox rows are deleted (D-104.1).
+- Accounts and the account-number generator: `/accounts`, `/accounts/{id}`, `/accounts/filter`, `GET /mocked-account`, `ledger.account-number-generation.*`, the `ACC_*` and `SRCH_*` error codes and the `accounts` / `search` API-key scopes. The routes answer 404 `GEN_NOT_FOUND`; migration V104.1 drops the `accounts` table (D-104.2).

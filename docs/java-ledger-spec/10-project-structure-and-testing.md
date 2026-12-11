@@ -72,7 +72,7 @@ Each phase ends with its acceptance criteria green in CI.
 | **4. Events** | Webhooks (signing), hooks, balance monitors (edge and level) | Webhook E2E with signature verification passes. Edge-trigger CAS test passes |
 | **5. Parties** | Identities (with tokenization and KeyProvider), API key management endpoints (accounts removed by jledger ticket 04) | Tokenization round-trip passes. PII-in-logs scan is clean |
 | **6. History** | Balance-at-time, snapshots job, hash chain plus `verify-chain` | Backdating replay tests pass. Chain verification passes after 1M rows |
-| **7. Search** | Removed by jledger ticket 04 (D-28) | — |
+| **7. Search** | Removed by jledger ticket 04 (D-104.1) | — |
 | **8. Reconciliation** | Upload (file and URL with the SSRF guard), rules, three strategies, instant reconciliation, progress resume | Ported Jblink reconciliation scenarios pass |
 | **9. Lineage** | Shadow and aggregate balances, allocation strategies, inflight shadows, lineage endpoints | Ported lineage integration scenarios pass |
 | **10. Hardening** | Performance tuning to the SLOs, Helm chart, runbooks, backup endpoints, security review, OpenAPI publishing | All SLOs met. Pen-test findings closed |

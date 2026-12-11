@@ -196,7 +196,7 @@
 <tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
 <tr data-tag="intent"><td class="topic">Cache</td><td>go-redis/cache with a 1-minute local TinyLFU tier in front of Redis</td><td>Redisson buckets and maps only, no local tier. Monitors cached 5 m per tenant; API keys cached in Redis</td><td><span class="tag t-intent">A-4</span></td><td class="ev">B: internal/cache/cache.go:82-87<br>J: RedisBalanceMonitorCache.java, RedisApiKeyCache.java</td></tr>
 <tr data-tag="kept"><td class="topic">Redis cluster</td><td><code>NewUniversalClient</code></td><td><code>JBLINK_REDIS_DNS</code> mapped to cluster nodes or a URL</td><td><span class="tag t-kept">Kept</span></td><td class="ev">B: internal/redis-db/redisdb.go:169<br>J: JblinkEnvironmentPostProcessor.java:449</td></tr>
-<tr data-tag="intent"><td class="topic">Search</td><td><code>typesense-go</code> SDK, fed by goroutines after commit</td><td>Removed by jledger ticket 04 (D-28): <code>/search</code>, <code>/multi-search</code> and <code>/search/reindex</code> answer 404 <code>GEN_NOT_FOUND</code></td><td><span class="tag t-intent">Removed</span></td><td class="ev">B: internal/search/search.go:93<br>J: SearchAndAccountsRemovedIT.java</td></tr>
+<tr data-tag="intent"><td class="topic">Search</td><td><code>typesense-go</code> SDK, fed by goroutines after commit</td><td>Removed by jledger ticket 04 (D-104.1): <code>/search</code>, <code>/multi-search</code> and <code>/search/reindex</code> answer 404 <code>GEN_NOT_FOUND</code></td><td><span class="tag t-intent">Removed</span></td><td class="ev">B: internal/search/search.go:93<br>J: SearchAndAccountsRemovedIT.java</td></tr>
 </table>
 
 <h2 id="a-obs">7. Observability</h2>
@@ -324,7 +324,7 @@
 <table>
 <tr><th>Topic</th><th>Blnk (Go)</th><th>Jblink (Java)</th><th>Status</th><th>Evidence</th></tr>
 <tr data-tag="undoc"><td class="topic">Metadata <code>bulk_</code></td><td><code>bulk_…</code> IDs are treated as transactions</td><td>400 <code>META_UNSUPPORTED_ENTITY</code> (only <code>txn</code>, <code>ldg</code>, <code>bln</code>, <code>idt</code> are accepted)</td><td><span class="tag t-undoc">Dropped</span></td><td class="ev">B: metadata.go:75<br>J: MetadataEntities.java:55-66</td></tr>
-<tr data-tag="intent"><td class="topic">Accounts</td><td>Accounts, the mocked account and the account-number generator</td><td>Removed by jledger ticket 04 (D-29): <code>/accounts</code> and <code>/mocked-account</code> answer 404 <code>GEN_NOT_FOUND</code>; the <code>accounts</code> table is dropped</td><td><span class="tag t-intent">Removed</span></td><td class="ev">B: account.go<br>J: V104.1__drop_accounts_and_index_events.sql</td></tr>
+<tr data-tag="intent"><td class="topic">Accounts</td><td>Accounts, the mocked account and the account-number generator</td><td>Removed by jledger ticket 04 (D-104.2): <code>/accounts</code> and <code>/mocked-account</code> answer 404 <code>GEN_NOT_FOUND</code>; the <code>accounts</code> table is dropped</td><td><span class="tag t-intent">Removed</span></td><td class="ev">B: account.go<br>J: V104.1__drop_accounts_and_index_events.sql</td></tr>
 <tr data-tag="undoc"><td class="topic">Instant reconciliation</td><td><code>strategy</code> and <code>matching_rule_ids</code> required</td><td><code>strategy</code> defaults from config. Duplicate external <code>id</code>s are rejected</td><td><span class="tag t-undoc">Looser / stricter</span></td><td class="ev">B: api/reconciliation_api.go:296<br>J: ReconciliationServiceImpl.java:91</td></tr>
 <tr data-tag="undoc"><td class="topic">Tokenization output</td><td>Format-preserving tokens</td><td>Masks every Unicode letter and digit with an HKDF-derived key, so tokens differ from Blnk's for the same input. Accepts a date-only <code>dob</code></td><td><span class="tag t-undoc">Different output</span></td><td class="ev">J: spec 07 §105</td></tr>
 </table>
@@ -395,7 +395,7 @@
 <tr><td>A-4</td><td>Redisson: locks, Streams, ZSET delay, cache</td><td><a href="#a-locking">§4</a>, <a href="#a-queue">§5</a></td></tr>
 <tr><td>A-5, D-8, D-10</td><td>Shared-schema multi-tenancy with RLS, master key per tenant, uniqueness scoped to tenant</td><td><a href="#a-persistence">§3</a>, <a href="#a-security">§9</a></td></tr>
 <tr><td>A-6</td><td>JWT and API keys</td><td><a href="#a-security">§9</a></td></tr>
-<tr><td>A-7</td><td>Typesense fed by the outbox (search removed, D-28)</td><td><a href="#a-cache-search">§6</a></td></tr>
+<tr><td>A-7</td><td>Typesense fed by the outbox (search removed, D-104.1)</td><td><a href="#a-cache-search">§6</a></td></tr>
 <tr><td>A-8, A-9</td><td>JPA plus native hot path; Flyway</td><td><a href="#a-persistence">§3</a></td></tr>
 <tr><td>A-10, A-12</td><td>Virtual threads; layered Spring MVC</td><td><a href="#a-runtime">§1</a>, <a href="#a-modules">§2</a></td></tr>
 <tr><td>A-13</td><td>CI, Helm, load tests and SLOs deferred</td><td><a href="#a-deploy">§10</a></td></tr>
@@ -406,7 +406,7 @@
 <tr><td>D-4</td><td>Strict FIFO per partition</td><td><a href="#a-queue">§5</a></td></tr>
 <tr><td>D-5</td><td>Hooks in Postgres</td><td><a href="#a-persistence">§3</a></td></tr>
 <tr><td>D-6</td><td>Config bugs fixed</td><td><a href="#a-config">§8</a></td></tr>
-<tr><td>D-7</td><td>Account balance lookup only when <code>balance_id</code> is given (accounts removed, D-29)</td><td><a href="#b-other">§18</a></td></tr>
+<tr><td>D-7</td><td>Account balance lookup only when <code>balance_id</code> is given (accounts removed, D-104.2)</td><td><a href="#b-other">§18</a></td></tr>
 <tr><td>D-9</td><td>Execution flags stored as columns</td><td><a href="#a-persistence">§3</a></td></tr>
 <tr><td>D-11</td><td>Webhook secret per tenant</td><td><a href="#b-webhooks">§17</a></td></tr>
 <tr><td>D-12</td><td>Blocking pre-hooks deferred</td><td><a href="#b-webhooks">§17</a></td></tr>

@@ -48,7 +48,7 @@ RETURNING condition_state_before   -- via CTE capturing old value
 - **Payload:** the monitor (without `call_back_url`), plus the balance snapshot that triggered it.
 
 ## 4. Search (Typesense) (removed)
-> **Removed by jledger ticket 04 (D-28 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
+> **Removed by jledger ticket 04 (D-104.1 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
 
 Port of `internal/search/`, `index_task.go`, `cmd/server.go:110-269`.
 - **Collections:** `ledgers`, `balances`, `transactions`, `identities`, `reconciliations`.
@@ -123,7 +123,7 @@ Port of `lineage*.go`.
 - Delete is a hard delete. It is blocked with `GEN_CONFLICT` if balances reference the identity. Jblink would fail on the foreign key.
 
 ## 8. Accounts and the account-number generator (removed)
-> **Removed by jledger ticket 04 (D-29 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+> **Removed by jledger ticket 04 (D-104.2 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
 
 Port of `account.go:39-160`, with D-7.
 - **With `balance_id`:** load the balance and copy `ledger_id`, `identity_id` and `currency` from it, overriding the request.

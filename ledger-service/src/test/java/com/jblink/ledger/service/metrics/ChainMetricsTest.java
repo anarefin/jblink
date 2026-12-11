@@ -43,6 +43,25 @@ class ChainMetricsTest {
     assertThat(gauge(registry, ChainMetrics.BACKLOG, "tnt_a")).isZero();
   }
 
+  // Jledger 07 (D-107): untagged, the verify status is the worst tenant's: 0 once any is broken.
+  @Test
+  void withoutTenantTagsTheVerifyStatusIsTheWorstTenants() {
+    MeterRegistry registry = registry(false);
+    ChainMetrics metrics = new ChainMetrics(registry, false, CLOCK);
+    assertThat(registry.get(ChainMetrics.VERIFY_STATUS).gauge().value()).isEqualTo(1);
+
+    metrics.recordVerification(
+        new com.jblink.ledger.service.model.ChainReport("tnt_a", true, 3, "h", null, null, null));
+    metrics.recordVerification(
+        new com.jblink.ledger.service.model.ChainReport(
+            "tnt_b", false, 1, "h", 2L, "txn_2", "hash mismatch"));
+    assertThat(registry.get(ChainMetrics.VERIFY_STATUS).gauge().value()).isZero();
+
+    metrics.recordVerification(
+        new com.jblink.ledger.service.model.ChainReport("tnt_b", true, 3, "h", null, null, null));
+    assertThat(registry.get(ChainMetrics.VERIFY_STATUS).gauge().value()).isEqualTo(1);
+  }
+
   // Without the tag, one series each: total backlog, total sealed rows, worst lag.
   @Test
   void withoutTenantTagsTheGaugesAggregateEveryTenant() {

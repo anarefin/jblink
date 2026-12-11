@@ -509,7 +509,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `internal/search/*_test.go`, `index_task_test.go`, `index_batch_ordering_test.go`, `api/search_api_test.go` (ticket 33)
 
-> **Removed by jledger ticket 04 (D-28).** Search is gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that no `INDEX` events are written.
+> **Removed by jledger ticket 04 (D-104.1).** Search is gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that no `INDEX` events are written.
 
 | Go scenario | Java test | Status |
 |---|---|---|
@@ -677,7 +677,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
 
-> **Removed by jledger ticket 04 (D-29).** Accounts are gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that the table is dropped.
+> **Removed by jledger ticket 04 (D-104.2).** Accounts are gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that the table is dropped.
 
 | Go scenario | Java test | Status |
 |---|---|---|

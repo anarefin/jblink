@@ -29,7 +29,7 @@
 | JBLINK_REDIS_POOL_SIZE | `ledger.redis.connection-pool-size` | 100 |
 | JBLINK_REDIS_MIN_IDLE_CONNS | `ledger.redis.connection-minimum-idle-size` | 20 |
 | JBLINK_REDIS_CONN_MAX_IDLE_TIME | `ledger.redis.idle-connection-timeout` | 2m |
-| JBLINK_TYPESENSE_DNS / JBLINK_TYPESENSE_KEY / JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL | **Removed with search** (jledger ticket 04, D-28); ignored | — |
+| JBLINK_TYPESENSE_DNS / JBLINK_TYPESENSE_KEY / JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL | **Removed with search** (jledger ticket 04, D-104.1); ignored | — |
 | JBLINK_RATE_LIMIT_RPS / JBLINK_RATE_LIMIT_BURST | `ledger.rate-limit.rps` / `burst` | unset means unlimited (07 §6) |
 | JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC | `ledger.rate-limit.bucket-expiry` | 3h |
 | JBLINK_SLACK_WEBHOOK_URL | `ledger.notifications.slack-webhook-url` | — |
@@ -52,7 +52,7 @@
 | JBLINK_RECONCILIATION_PROGRESS_INTERVAL | `ledger.reconciliation.progress-interval` | 100 |
 | JBLINK_RECONCILIATION_MAX_RETRIES | `ledger.reconciliation.max-retries` | 3 |
 | JBLINK_RECONCILIATION_RETRY_DELAY | `ledger.reconciliation.retry-delay` | 5s |
-| JBLINK_QUEUE_TRANSACTION / JBLINK_QUEUE_WEBHOOK / JBLINK_QUEUE_INFLIGHT_EXPIRY / JBLINK_QUEUE_INFLIGHT_COMMIT | `ledger.queue.names.*` | `ledger:q:txn`, `ledger:q:webhook`, `ledger:q:inflight-expiry`, `ledger:q:inflight-commit` (`JBLINK_QUEUE_INDEX` / `ledger:q:index` removed with search, D-28) |
+| JBLINK_QUEUE_TRANSACTION / JBLINK_QUEUE_WEBHOOK / JBLINK_QUEUE_INFLIGHT_EXPIRY / JBLINK_QUEUE_INFLIGHT_COMMIT | `ledger.queue.names.*` | `ledger:q:txn`, `ledger:q:webhook`, `ledger:q:inflight-expiry`, `ledger:q:inflight-commit` (`JBLINK_QUEUE_INDEX` / `ledger:q:index` removed with search, D-104.1) |
 | JBLINK_QUEUE_NUMBER_OF_QUEUES | `ledger.queue.number-of-queues` | 20 |
 | JBLINK_QUEUE_ENABLE_HOT_LANE | `ledger.queue.hot-lane.enabled` | false |
 | JBLINK_QUEUE_HOT_QUEUE_NAME | `ledger.queue.hot-lane.queue-name` | `ledger:q:txn:hot` |
@@ -142,7 +142,7 @@ Load tests with Gatling or k6 live in `perf/`, and run in CI nightly against Tes
   - `migrate` (Flyway migrate, then exit). Jblink's `migrate down` is not ported; roll forward only.
     Migrations are `V<ticket>.N`, so parallel tickets merge out of numeric order; `spring.flyway.out-of-order=true` lets a database migrated at an intermediate point apply a lower-numbered migration it missed (decision of the 26–40 final review, pinned by `MigrationOrderIT`). The 26–40 files were not renumbered.
   - `verify-chain [--tenant=]`
-  - `reindex` was removed with search (jledger ticket 04, D-28); the app refuses it at start-up.
+  - `reindex` was removed with search (jledger ticket 04, D-104.1); the app refuses it at start-up.
   - `create-tenant --name= [--master-key-out=]`
 - **docker-compose.yaml:** `postgres:18`, `redis:8`, `ledger-api`, `ledger-worker`. Profiles: `tracing` (Jaeger or Grafana Tempo with an OTel collector), `monitoring` (Prometheus and Grafana). A migration job runs before the API starts.
 - **Kubernetes (deferred, A-13):** a Helm chart in `deploy/helm/`, with separate Deployments for api and worker.

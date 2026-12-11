@@ -97,7 +97,7 @@ CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
 - **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'JBLINK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.JBLINK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
 
 ### 2.5 accounts (removed)
-> **Removed by jledger ticket 04 (D-29 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+> **Removed by jledger ticket 04 (D-104.2 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
 
 ```sql
 CREATE TABLE ledger.accounts (
@@ -329,7 +329,7 @@ CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRI
 CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | HOOK | LINEAGE | MONITOR_EVAL (INDEX removed, D-28)
+  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | HOOK | LINEAGE | MONITOR_EVAL (INDEX removed, D-104.1)
   aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
   aggregate_id TEXT NOT NULL,
   dedup_key TEXT,                  -- e.g. lineage: transaction_id

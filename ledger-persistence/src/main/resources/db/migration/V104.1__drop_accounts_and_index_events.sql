@@ -1,4 +1,4 @@
--- jledger ticket 04 (Q14/15, D-28, D-29): accounts and Typesense search are removed.
+-- jledger ticket 04 (Q14/15, D-104.1, D-104.2): accounts and Typesense search are removed.
 -- Forward only; runs as ledger_owner (BYPASSRLS), so it sees every tenant's rows.
 -- Dropping the table drops its foreign keys to ledgers, identity and balances with it.
 DROP TABLE IF EXISTS ledger.accounts;

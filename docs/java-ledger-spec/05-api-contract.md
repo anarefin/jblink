@@ -140,7 +140,7 @@ As built (ticket 29):
 - Errors: a non-tokenizable field 400 `IDT_FIELD_NOT_TOKENIZABLE`; already tokenized 409 `IDT_FIELD_ALREADY_TOKENIZED`; detokenizing a field that is not tokenized 400 `IDT_FIELD_NOT_TOKENIZED`; no key 403 `IDT_TOKENIZATION_DISABLED`; an empty `fields` on batch tokenize 400 `GEN_VALIDATION_ERROR`.
 
 ## 8. Accounts (removed)
-> **Removed by jledger ticket 04 (D-29 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+> **Removed by jledger ticket 04 (D-104.2 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
 
 | Method & path | Request | Success |
 |---|---|---|
@@ -170,7 +170,7 @@ As built (ticket 11):
 - Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: the hook for the webhook (ticket 26).
 
 ## 10. Search (Typesense) (removed)
-> **Removed by jledger ticket 04 (D-28 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
+> **Removed by jledger ticket 04 (D-104.1 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
 
 | Method & path | Request | Success |
 |---|---|---|
