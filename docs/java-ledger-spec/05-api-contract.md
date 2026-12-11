@@ -18,7 +18,7 @@
 As built (ticket 40, API-10):
 - `/v3/api-docs` is public while `springdoc.api-docs.enabled` is true (the default) and off under profile `prod`, where the path answers 404. Swagger UI is off. `/metrics` and `/error` are left out of the document.
 - Success codes come from `@ApiResponse` on the handlers that answer anything but a lone 200 (springdoc cannot see a status picked inside a `ResponseEntity`); a new handler with another success code needs one too.
-- Response DTOs (`web.dto.response`) list every property without an omitting `@JsonInclude` as `required` (API-5). `X-Jblink-Key` and `BearerJWT` are the default credentials; `GET /` and `GET /health` have none; `/admin/**` takes `X-Platform-Key` or a bearer JWT and is tagged `extension`. Every operation's `default` response is the 06 §1 envelope (`ErrorResponse`, with the legacy `errors` key), or `BareErrorResponse` on `/hooks`.
+- Response DTOs (`web.dto.response`) list every property without an omitting `@JsonInclude` as `required` (API-5). `X-Jblink-Key` and `BearerJWT` are the default credentials; `GET /` and `GET /health` have none; `/admin/**` takes `X-Platform-Key` or a bearer JWT and is tagged `extension`. Every operation's `default` response is the 06 §1 envelope (`ErrorResponse`, with the legacy `errors` key).
 - The baseline derived from this document is `ledger-app/src/test/resources/contract/jblink-contract.json`; `OpenApiPublishingIT` (in `./gradlew check`) diffs the generated document against it and fails on a missing or extra operation, a changed success code, credential, tag or body type, and a renamed, retyped, newly required or no-longer-required field. Endpoints listed here but not built yet are `pending` entries (reported, not failed); once one lands its success code, credential and tag are checked at once, and its ticket replaces the entry with the generated one from `ledger-app/build/contract/generated-contract.json`. An API change therefore updates this document and the baseline together.
 
 Every controller uses `@RestController`, `@Validated` request DTOs (records with Jakarta Bean Validation plus custom validators for the cross-field rules), and returns `ResponseEntity<…>` with the status codes below.
@@ -26,7 +26,7 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 ## 2. Ledgers
 | Method & path | Request | Success | Notes |
 |---|---|---|---|
-| `POST /ledgers` | `{name*, meta_data}` | 201 Ledger | Webhook `ledger.created` |
+| `POST /ledgers` | `{name*, meta_data}` | 201 Ledger | Ledger event `ledger.created` |
 | `GET /ledgers/{id}` | — | 200 Ledger | 404 `LGR_NOT_FOUND` |
 | `GET /ledgers` | `limit` (default 10), `offset`, query filters (§13) | 200 Ledger[] | |
 | `POST /ledgers/filter` | FilterRequest (§13) | 200 Ledger[] or `{data,total_count}` | |
@@ -35,7 +35,7 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 ## 3. Balances
 | Method & path | Request | Success | Notes |
 |---|---|---|---|
-| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, track_fund_lineage, allocation_strategy, meta_data}` | 201 Balance | Webhook `balance.created`. See 01 §3.2 for the rules |
+| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, track_fund_lineage, allocation_strategy, meta_data}` | 201 Balance | Ledger event `balance.created`. See 01 §3.2 for the rules |
 | `GET /balances` | `limit` (10), `offset`, filters | 200 Balance[] | |
 | `POST /balances/filter` | FilterRequest | 200 | |
 | `GET /balances/{id}` | `include[]=identity\|ledger`, `with_queued=true` | 200 Balance | Adds the `queued_*` fields when `with_queued=true` |
@@ -119,7 +119,7 @@ As built (ticket 08):
 ## 7. Identities
 | Method & path | Request | Success |
 |---|---|---|
-| `POST /identities` | Identity fields (01 §3.6) | 201 Identity. Webhook `identity.created` |
+| `POST /identities` | Identity fields (01 §3.6) | 201 Identity. Ledger event `identity.created` |
 | `GET /identities/{id}` | — | 200 Identity |
 | `PUT /identities/{id}` | Identity fields | 200 `{message:"Identity updated successfully"}` |
 | `GET /identities` | `limit`, `offset`, filters | 200 Identity[] |
@@ -152,20 +152,20 @@ As built (ticket 30):
 - Validation (Jblink `ValidateCreateAccount`) answers 400 `GEN_VALIDATION_ERROR` with the legacy `errors` map: without `balance_id`, `ledger_id`, `identity_id` and `currency` are required; with it, `ledger_id` or `currency` is refused ("either LedgerId or BalanceId must be provided, not both"). Blank counts as absent. An optional `name` is accepted (Jblink's request has none).
 - With `balance_id` the balance's `ledger_id`, `currency` and (when set) `identity_id` override the request; a balance without an identity takes the request's `identity_id` (400 `GEN_VALIDATION_ERROR` if neither has one). Without it (D-7) a balance is created in the same DB transaction as the account (`balance.created`). Unknown or other-tenant references are 404 `BAL_NOT_FOUND`, `IDT_NOT_FOUND`, `LGR_NOT_FOUND`.
 - A missing `number` or `bank_name` is fetched from the generator (only the missing one is replaced) before the transaction opens; generator failure, non-2xx, timeout or an answer without both values is 500 `ACC_GENERATION_FAILED` with nothing stored. With generation off, a missing `number` or `bank_name` is 400 `GEN_VALIDATION_ERROR` (Jblink would store `""`). A number the tenant already has is 409 `ACC_DUPLICATE`.
-- Response: Jblink's `model.Account` key order; `ledger`, `balance` and `identity` are `null` unless `include` (repeated, comma-separated or `include[]`) names them. `GET /accounts` pages by 20. Accounts emit no webhook of their own (none is catalogued in 08 §1).
+- Response: Jblink's `model.Account` key order; `ledger`, `balance` and `identity` are `null` unless `include` (repeated, comma-separated or `include[]`) names them. `GET /accounts` pages by 20. Accounts emit no ledger event of their own (none is catalogued in 08 §1).
 - Scopes (07 §5, security review; deliberate deviation, security over parity): besides `accounts:*`, an API key needs `balances:write` to create without `balance_id` (a balance is created), `identities:read` when `name` is omitted (it is read from the identity), the read scope of every existing resource it links (`balance_id` → `balances:read`, `ledger_id` → `ledgers:read`, `identity_id` → `identities:read`; item 15) and the read scope of each `include`d resource (`balances`, `identities`, `ledgers`); `:write` also grants the read. Otherwise 403 `AUTH_INSUFFICIENT_PERMISSIONS` and nothing is stored. The master key passes. Jblink asks only `accounts:write`.
 
 ## 9. Metadata
 `POST /{entity-id}/metadata`, with body `{meta_data*: {…}}` → 200 `{meta_data: <merged>}`.
 - The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
 - Shallow merge; new keys win. Server-owned transaction flags are ignored (03 §15).
-- Webhook `<entity>.metadata.updated`, plus an index refresh.
+- Ledger event `<entity>.metadata.updated` (to `LedgerEventSink` (a no-op until jledger ticket 10 adds the `ledger_events` pull feed)), plus an index refresh.
 - Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
 
 As built (ticket 11):
 - IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (ticket 29), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
 - The merge is one `UPDATE … SET meta_data = meta_data || :patch … RETURNING meta_data`, so concurrent updates keep each other's keys; the reply is the merged map that statement stored. A transaction patch drops `inflight`, `atomic`, `allow_overdraft` and `overdraft_limit` (in Java and again in SQL) and also reaches the rows whose `parent_transaction` is the ID (queue copy, legs, commits); when only such rows exist, the reply is the applied patch, as in Jblink.
-- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: the hook for the webhook (ticket 26) and index refresh (ticket 33).
+- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: it feeds the ledger event and the index refresh (ticket 33).
 
 ## 10. Search (Typesense)
 | Method & path | Request | Success |
@@ -199,29 +199,24 @@ As built (ticket 34):
 - MatchingRule: `{rule_id, created_at, updated_at, name, description, criteria:[{field, operator, value, pattern, allowable_drift}]}`; absent text is `""` and absent drift `0`. Scopes follow the method mapping (07 §5): upload and rule create/update need `reconciliation:write`, rule delete `reconciliation:delete`.
 - Runs (ticket 36): `start` needs `upload_id` and `strategy` (else 400 `GEN_MALFORMED_REQUEST`) and a non-empty `matching_rule_ids` (else 400 `RECON_MATCHING_RULES_REQUIRED`); an unknown rule is 404 `RECON_RULE_NOT_FOUND`; an unsupported strategy, or a missing or unsupported `grouping_criteria` for `one_to_many` (a transaction column or `meta_data.<key>`) or `many_to_one` (`id, amount, reference, currency, description, date, source`), is 400 `GEN_VALIDATION_ERROR`; any other failure is 500 `RECON_START_FAILED`. `start-instant` defaults the strategy to `ledger.reconciliation.default-strategy`, answers 400 `RECON_EXTERNAL_TXNS_REQUIRED` for an empty list, and 400 `GEN_VALIDATION_ERROR` for more than 10,000 entries, an entry without `amount` (≤ 18 decimals, ≤ 30 integer digits) or `date`, or a repeated `id`. Reconciliation: `{reconciliation_id, upload_id, status, matched_transactions, unmatched_transactions, is_dry_run, started_at, completed_at}`, `completed_at` null until completed; another tenant's id is 404 `RECON_NOT_FOUND` "Reconciliation not found". The counts are match and miss rows (one per matched member in grouped strategies), recorded also in a dry run, which only skips the metadata stamp.
 
-## 12. Hooks, API keys, admin
+## 12. API keys, admin
+`/hooks` was removed by jledger ticket 03 (D-31): every `/hooks` route is 404 `GEN_NOT_FOUND` with the master key, and an API key gets 403 `AUTH_UNKNOWN_RESOURCE`.
+
 | Method & path | Request | Success | Auth |
 |---|---|---|---|
-| `POST /hooks` | `{name*, url*, type*, active, timeout, retry_count}` | 201 Hook | **Master key or tenant-admin role** (`AUTH_MASTER_KEY_REQUIRED`) |
-| `PUT /hooks/{id}` | same | 200 Hook | same |
-| `GET /hooks/{id}` | — | 200 Hook | same |
-| `GET /hooks?type=PRE_TRANSACTION\|POST_TRANSACTION` | — | 200 Hook[] | same |
-| `DELETE /hooks/{id}` | — | 200 `{message:"hook deleted successfully"}` | same |
 | `POST /api-keys` | `{name*, scopes*[], owner*, expires_at*}` | 201 ApiKey (plaintext `key` included **only** here) | 07 §4 |
 | `GET /api-keys?owner=` | — | 200 ApiKey[] (no plaintext) | |
 | `DELETE /api-keys/{id}?owner=` | — | **204** | |
-| `POST /admin/tenants` | `{name*, master_key?, webhook_url?, webhook_secret?, webhook_headers?, settings?}` | 201 `{tenant_id, name, status, master_key, created_at}` (plaintext `master_key` **only** here) | Platform admin only (07 §1) |
-| `GET /admin/tenants?limit=20&offset=0` | — | 200 Tenant[] `{tenant_id, name, status, webhook_url, webhook_secret_set, webhook_headers, settings, created_at}`, newest first | Platform admin only |
+| `POST /admin/tenants` | `{name*, master_key?, settings?}` | 201 `{tenant_id, name, status, master_key, created_at}` (plaintext `master_key` **only** here) | Platform admin only (07 §1) |
+| `GET /admin/tenants?limit=20&offset=0` | — | 200 Tenant[] `{tenant_id, name, status, settings, created_at}`, newest first | Platform admin only |
 | `GET /admin/tenants/{id}` | — | 200 Tenant, or 404 `TENANT_NOT_FOUND` | Platform admin only |
-| `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `""` clears `webhook_url`/`webhook_secret` | 200 Tenant | Platform admin only |
+| `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), settings?}` | 200 Tenant | Platform admin only |
 | `POST /admin/tenants/{id}/rotate-master-key` | — | 200 `{master_key}`; the old key stops working at once | Platform admin only |
 | `GET /admin/verify-chain?tenant=` | — | 200 `{verified, tenants: [{tenant_id, verified, last_seq, head_hash, broken_seq, broken_transaction_id, reason}]}`: every tenant's hash chain (03 §13), or only `tenant`'s; `broken_*` and `reason` name the first divergence and are null when intact. Unknown `tenant` → 404 `TENANT_NOT_FOUND` | Platform admin only (ticket 32; same report as `verify-chain`) |
 | `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
 | `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
 
-Tenant responses never carry the master key (outside the 201 above) or the webhook secret, which is stored AES-256-GCM encrypted (`ledger.tenancy.at-rest-encryption-key`). A supplied `master_key` is the secret part only (16 to 72 printable ASCII characters); the key clients send is `mk_<tenant_id>_<secret>` (A-14). Until ticket 12 adds the JWT `platform_admin` role, the platform admin is `X-Platform-Key: <ledger.security.platform-admin-key>`.
-
-Hook responses use the bare error shape `{code, message, details, error_detail}` (06 §1).
+Tenant responses never carry the master key (outside the 201 above). The webhook fields were removed by jledger ticket 03 (D-30): `webhook_url`, `webhook_secret` and `webhook_headers` in a request body are ignored like any unknown field. A supplied `master_key` is the secret part only (16 to 72 printable ASCII characters); the key clients send is `mk_<tenant_id>_<secret>` (A-14). Until ticket 12 adds the JWT `platform_admin` role, the platform admin is `X-Platform-Key: <ledger.security.platform-admin-key>`.
 
 ## 13. Filtering and pagination
 Port of `api/filter_helper.go` and `internal/filter/`.

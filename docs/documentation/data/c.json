@@ -973,7 +973,7 @@
     "method": "POST",
     "path": "/reconciliation/start-instant",
     "summary": "Reconcile statement entries sent inline, without a separate upload.",
-    "description": "Stores the `external_transactions` you send under a generated upload id and starts a run on them, exactly like an upload followed by `POST /reconciliation/start`. Returns the run id at once; poll `GET /reconciliation/{id}` for the result. Use it for small batches (up to 10,000 entries) such as a webhook from a payment processor.",
+    "description": "Stores the `external_transactions` you send under a generated upload id and starts a run on them, exactly like an upload followed by `POST /reconciliation/start`. Returns the run id at once; poll `GET /reconciliation/{id}` for the result. Use it for small batches (up to 10,000 entries) such as a notification from a payment processor.",
     "auth": "tenant",
     "scope": "reconciliation:write",
     "path_params": [],
@@ -2212,865 +2212,6 @@
     ]
   },
   {
-    "group": "Hooks",
-    "slug": "create-hook",
-    "title": "Create a hook",
-    "method": "POST",
-    "path": "/hooks",
-    "summary": "Register an HTTP callback that Jblink calls before or after each transaction.",
-    "description": "A hook is a callback Jblink POSTs to for every transaction your tenant records: `PRE_TRANSACTION` hooks are called as a transaction starts executing, `POST_TRANSACTION` hooks after it has executed (applied, inflight, void or rejected). Calls are queued and never block or change the transaction. Hooks are not webhooks: webhooks are your tenant's event feed, configured on the tenant.",
-    "auth": "tenant",
-    "scope": "hooks:*",
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "name",
-        "type": "string",
-        "required": true,
-        "description": "A name for the hook."
-      },
-      {
-        "name": "url",
-        "type": "string",
-        "required": true,
-        "description": "Absolute `http` or `https` URL of a publicly reachable host. Private, loopback and link-local addresses are refused."
-      },
-      {
-        "name": "type",
-        "type": "string",
-        "required": true,
-        "enum": [
-          "PRE_TRANSACTION",
-          "POST_TRANSACTION"
-        ],
-        "description": "When the hook fires."
-      },
-      {
-        "name": "active",
-        "type": "boolean",
-        "required": false,
-        "default": "true",
-        "description": "Whether Jblink calls the hook."
-      },
-      {
-        "name": "timeout",
-        "type": "integer",
-        "required": false,
-        "default": "30",
-        "description": "Seconds to wait for each call, at most 60. Zero, negative or omitted means 30."
-      },
-      {
-        "name": "retry_count",
-        "type": "integer",
-        "required": false,
-        "default": "3",
-        "description": "Retries after a failed call, from 0 to 10."
-      }
-    ],
-    "response": {
-      "status": 201,
-      "description": "Returns the created Hook object.",
-      "fields": [
-        {
-          "name": "id",
-          "type": "string",
-          "required": true,
-          "description": "Hook identifier, prefixed `hook_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the hook."
-        },
-        {
-          "name": "url",
-          "type": "string",
-          "required": true,
-          "description": "Endpoint Jblink calls."
-        },
-        {
-          "name": "type",
-          "type": "string",
-          "required": true,
-          "enum": [
-            "PRE_TRANSACTION",
-            "POST_TRANSACTION"
-          ],
-          "description": "When the hook runs."
-        },
-        {
-          "name": "active",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether the hook is called."
-        },
-        {
-          "name": "timeout",
-          "type": "integer",
-          "required": true,
-          "description": "Seconds Jblink waits for each call."
-        },
-        {
-          "name": "retry_count",
-          "type": "integer",
-          "required": true,
-          "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the hook was created."
-        },
-        {
-          "name": "last_run",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When the hook was last called; omitted until the first call."
-        },
-        {
-          "name": "last_success",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When a call last succeeded; omitted until one does."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/hooks",
-        "query": "",
-        "body": {
-          "name": "fraud-screen (docs c)",
-          "url": "https://example.com/hooks/fraud-screen",
-          "type": "PRE_TRANSACTION",
-          "active": false,
-          "timeout": 10,
-          "retry_count": 2
-        }
-      },
-      "responses": [
-        {
-          "status": 201,
-          "body": {
-            "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-            "name": "fraud-screen (docs c)",
-            "url": "https://example.com/hooks/fraud-screen",
-            "type": "PRE_TRANSACTION",
-            "active": false,
-            "timeout": 10,
-            "retry_count": 2,
-            "created_at": "2026-12-10T01:27:08.738371Z"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "code": "HOOK_INVALID",
-            "message": "url must be an http or https URL of a public host",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_INVALID",
-              "message": "url must be an http or https URL of a public host",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "code": "HOOK_INVALID",
-            "message": "name is required",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_INVALID",
-              "message": "name is required",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "this endpoint requires the master key or the hooks:* scope",
-            "error_detail": {
-              "code": "AUTH_MASTER_KEY_REQUIRED",
-              "message": "this endpoint requires the master key or the hooks:* scope",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "HOOK_INVALID",
-        "when": "`name`, `url` or `type` is missing; `url` is not an absolute http(s) URL or not a public host; `type` is not `PRE_TRANSACTION` or `POST_TRANSACTION`; `retry_count` is outside 0-10; `timeout` is above 60; or the body is not valid JSON (`invalid hook data`)."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_MASTER_KEY_REQUIRED",
-        "when": "An API key without the `hooks:*` scope called the endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "What your endpoint receives: `POST` with `Content-Type: application/json`, `X-Hook-ID: <hook id>`, `X-Hook-Type: PRE_TRANSACTION|POST_TRANSACTION`, and, when your tenant has a webhook secret, `X-Jblink-Timestamp: <unix seconds>` and `X-Jblink-Signature: hex(HMAC-SHA256(webhook_secret, timestamp + \".\" + body))`. Body: `{\"transaction_id\": \"txn_...\", \"hook_type\": \"PRE_TRANSACTION\", \"timestamp\": \"2026-12-10T01:28:20.767561Z\", \"data\": { <the Transaction object> }}`."
-      },
-      {
-        "type": "note",
-        "text": "Respond within `timeout` seconds with a 2xx status and a JSON body such as `{\"success\": true, \"message\": \"ok\", \"data\": {}}`. Anything else (non-2xx, no body, `success` not `true`, a timeout) is a failure and is retried up to `retry_count` times with exponential backoff (1 s doubling, up to 1 min). The answer only updates `last_run` / `last_success`; it never approves, rejects or alters the transaction."
-      },
-      {
-        "type": "note",
-        "text": "Hooks require the tenant master key, a `tenant_admin` JWT, or an API key holding `hooks:*` (or `*:*`). Other API keys get 403 `AUTH_MASTER_KEY_REQUIRED`, whatever `hooks:` scope they have."
-      },
-      {
-        "type": "warning",
-        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
-      }
-    ],
-    "related": [
-      "list-hooks",
-      "update-hook",
-      "webhooks",
-      "record-transaction"
-    ]
-  },
-  {
-    "group": "Hooks",
-    "slug": "get-hook",
-    "title": "Get a hook",
-    "method": "GET",
-    "path": "/hooks/{id}",
-    "summary": "Retrieve a hook by id.",
-    "description": "Returns the hook's configuration and when it was last called and last succeeded.",
-    "auth": "tenant",
-    "scope": "hooks:*",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The hook `id`."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the Hook object.",
-      "fields": [
-        {
-          "name": "id",
-          "type": "string",
-          "required": true,
-          "description": "Hook identifier, prefixed `hook_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the hook."
-        },
-        {
-          "name": "url",
-          "type": "string",
-          "required": true,
-          "description": "Endpoint Jblink calls."
-        },
-        {
-          "name": "type",
-          "type": "string",
-          "required": true,
-          "enum": [
-            "PRE_TRANSACTION",
-            "POST_TRANSACTION"
-          ],
-          "description": "When the hook runs."
-        },
-        {
-          "name": "active",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether the hook is called."
-        },
-        {
-          "name": "timeout",
-          "type": "integer",
-          "required": true,
-          "description": "Seconds Jblink waits for each call."
-        },
-        {
-          "name": "retry_count",
-          "type": "integer",
-          "required": true,
-          "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the hook was created."
-        },
-        {
-          "name": "last_run",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When the hook was last called; omitted until the first call."
-        },
-        {
-          "name": "last_success",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When a call last succeeded; omitted until one does."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/hooks/hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-            "name": "fraud-screen (docs c)",
-            "url": "https://example.com/hooks/fraud-screen",
-            "type": "PRE_TRANSACTION",
-            "active": false,
-            "timeout": 10,
-            "retry_count": 2,
-            "created_at": "2026-12-10T01:27:08.738371Z"
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "code": "HOOK_NOT_FOUND",
-            "message": "hook not found",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_NOT_FOUND",
-              "message": "hook not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "HOOK_NOT_FOUND",
-        "when": "No hook with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_MASTER_KEY_REQUIRED",
-        "when": "An API key without the `hooks:*` scope called the endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
-      }
-    ],
-    "related": [
-      "list-hooks",
-      "update-hook",
-      "delete-hook"
-    ]
-  },
-  {
-    "group": "Hooks",
-    "slug": "list-hooks",
-    "title": "List hooks",
-    "method": "GET",
-    "path": "/hooks",
-    "summary": "List your tenant's hooks, optionally filtered by type.",
-    "description": "Returns every hook of your tenant, oldest first, as a plain JSON array. The list is not paginated.",
-    "auth": "tenant",
-    "scope": "hooks:*",
-    "path_params": [],
-    "query_params": [
-      {
-        "name": "type",
-        "type": "string",
-        "required": false,
-        "enum": [
-          "PRE_TRANSACTION",
-          "POST_TRANSACTION"
-        ],
-        "description": "Return only hooks of this type. Omitted or empty returns all."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns an array of Hook objects (empty when there are none).",
-      "fields": [
-        {
-          "name": "[]",
-          "type": "array<object>",
-          "required": true,
-          "description": "Hook objects.",
-          "children": [
-            {
-              "name": "id",
-              "type": "string",
-              "required": true,
-              "description": "Hook identifier, prefixed `hook_`."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Name of the hook."
-            },
-            {
-              "name": "url",
-              "type": "string",
-              "required": true,
-              "description": "Endpoint Jblink calls."
-            },
-            {
-              "name": "type",
-              "type": "string",
-              "required": true,
-              "enum": [
-                "PRE_TRANSACTION",
-                "POST_TRANSACTION"
-              ],
-              "description": "When the hook runs."
-            },
-            {
-              "name": "active",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether the hook is called."
-            },
-            {
-              "name": "timeout",
-              "type": "integer",
-              "required": true,
-              "description": "Seconds Jblink waits for each call."
-            },
-            {
-              "name": "retry_count",
-              "type": "integer",
-              "required": true,
-              "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the hook was created."
-            },
-            {
-              "name": "last_run",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When the hook was last called; omitted until the first call."
-            },
-            {
-              "name": "last_success",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When a call last succeeded; omitted until one does."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/hooks",
-        "query": "?type=PRE_TRANSACTION",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": [
-            {
-              "id": "hook_01a225a9-0893-7dfb-893b-55da80594c2d",
-              "name": "probe-x",
-              "url": "https://example.com/h",
-              "type": "PRE_TRANSACTION",
-              "active": false,
-              "timeout": 30,
-              "retry_count": 3,
-              "created_at": "2026-11-29T04:56:04.445110Z"
-            },
-            {
-              "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-              "name": "fraud-screen (docs c)",
-              "url": "https://example.com/hooks/fraud-screen",
-              "type": "PRE_TRANSACTION",
-              "active": false,
-              "timeout": 10,
-              "retry_count": 2,
-              "created_at": "2026-12-10T01:27:08.738371Z"
-            }
-          ]
-        },
-        {
-          "status": 400,
-          "body": {
-            "code": "HOOK_INVALID",
-            "message": "type must be PRE_TRANSACTION or POST_TRANSACTION",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_INVALID",
-              "message": "type must be PRE_TRANSACTION or POST_TRANSACTION",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "HOOK_INVALID",
-        "when": "`type` is not `PRE_TRANSACTION` or `POST_TRANSACTION`."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_MASTER_KEY_REQUIRED",
-        "when": "An API key without the `hooks:*` scope called the endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
-      }
-    ],
-    "related": [
-      "create-hook",
-      "get-hook"
-    ]
-  },
-  {
-    "group": "Hooks",
-    "slug": "update-hook",
-    "title": "Update a hook",
-    "method": "PUT",
-    "path": "/hooks/{id}",
-    "summary": "Replace a hook's configuration.",
-    "description": "Replaces every field of the hook with the request, applying the same rules and defaults as creation. `id`, `created_at`, `last_run` and `last_success` are kept.",
-    "auth": "tenant",
-    "scope": "hooks:*",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The hook `id`."
-      }
-    ],
-    "query_params": [],
-    "body": [
-      {
-        "name": "name",
-        "type": "string",
-        "required": true,
-        "description": "A name for the hook."
-      },
-      {
-        "name": "url",
-        "type": "string",
-        "required": true,
-        "description": "Absolute `http` or `https` URL of a publicly reachable host. Private, loopback and link-local addresses are refused."
-      },
-      {
-        "name": "type",
-        "type": "string",
-        "required": true,
-        "enum": [
-          "PRE_TRANSACTION",
-          "POST_TRANSACTION"
-        ],
-        "description": "When the hook fires."
-      },
-      {
-        "name": "active",
-        "type": "boolean",
-        "required": false,
-        "default": "true",
-        "description": "Whether Jblink calls the hook."
-      },
-      {
-        "name": "timeout",
-        "type": "integer",
-        "required": false,
-        "default": "30",
-        "description": "Seconds to wait for each call, at most 60. Zero, negative or omitted means 30."
-      },
-      {
-        "name": "retry_count",
-        "type": "integer",
-        "required": false,
-        "default": "3",
-        "description": "Retries after a failed call, from 0 to 10."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns the updated Hook object.",
-      "fields": [
-        {
-          "name": "id",
-          "type": "string",
-          "required": true,
-          "description": "Hook identifier, prefixed `hook_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the hook."
-        },
-        {
-          "name": "url",
-          "type": "string",
-          "required": true,
-          "description": "Endpoint Jblink calls."
-        },
-        {
-          "name": "type",
-          "type": "string",
-          "required": true,
-          "enum": [
-            "PRE_TRANSACTION",
-            "POST_TRANSACTION"
-          ],
-          "description": "When the hook runs."
-        },
-        {
-          "name": "active",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether the hook is called."
-        },
-        {
-          "name": "timeout",
-          "type": "integer",
-          "required": true,
-          "description": "Seconds Jblink waits for each call."
-        },
-        {
-          "name": "retry_count",
-          "type": "integer",
-          "required": true,
-          "description": "Retries after a failed call (so at most `retry_count + 1` calls per transaction)."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the hook was created."
-        },
-        {
-          "name": "last_run",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When the hook was last called; omitted until the first call."
-        },
-        {
-          "name": "last_success",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When a call last succeeded; omitted until one does."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/hooks/hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-        "query": "",
-        "body": {
-          "name": "fraud-screen (docs c)",
-          "url": "https://example.com/hooks/fraud-screen-v2",
-          "type": "PRE_TRANSACTION",
-          "active": false,
-          "timeout": 15,
-          "retry_count": 3
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "id": "hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-            "name": "fraud-screen (docs c)",
-            "url": "https://example.com/hooks/fraud-screen-v2",
-            "type": "PRE_TRANSACTION",
-            "active": false,
-            "timeout": 15,
-            "retry_count": 3,
-            "created_at": "2026-12-10T01:27:08.738371Z"
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "code": "HOOK_NOT_FOUND",
-            "message": "hook not found",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_NOT_FOUND",
-              "message": "hook not found",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "code": "HOOK_INVALID",
-            "message": "timeout must be at most 60 seconds",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_INVALID",
-              "message": "timeout must be at most 60 seconds",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "HOOK_INVALID",
-        "when": "A field breaks the creation rules, or the body is not valid JSON (`invalid hook data`)."
-      },
-      {
-        "status": 404,
-        "code": "HOOK_NOT_FOUND",
-        "when": "No hook with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_MASTER_KEY_REQUIRED",
-        "when": "An API key without the `hooks:*` scope called the endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "This is a full replacement. Omitted optional fields revert to their defaults: leaving out `active` turns the hook back on, and leaving out `timeout` or `retry_count` resets them to 30 and 3."
-      },
-      {
-        "type": "warning",
-        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
-      }
-    ],
-    "related": [
-      "get-hook",
-      "create-hook"
-    ]
-  },
-  {
-    "group": "Hooks",
-    "slug": "delete-hook",
-    "title": "Delete a hook",
-    "method": "DELETE",
-    "path": "/hooks/{id}",
-    "summary": "Permanently delete a hook.",
-    "description": "Deletes the hook. Calls already queued for it are dropped instead of being sent.",
-    "auth": "tenant",
-    "scope": "hooks:*",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The hook `id`."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns a confirmation message.",
-      "fields": [
-        {
-          "name": "message",
-          "type": "string",
-          "required": true,
-          "description": "Always `hook deleted successfully`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/hooks/hook_01a25d8f-b4fe-7454-b0c4-fb30dc2c8b7a",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "message": "hook deleted successfully"
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "code": "HOOK_NOT_FOUND",
-            "message": "hook not found",
-            "details": null,
-            "error_detail": {
-              "code": "HOOK_NOT_FOUND",
-              "message": "hook not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "HOOK_NOT_FOUND",
-        "when": "No hook with this id exists in your tenant (or it was already deleted)."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_MASTER_KEY_REQUIRED",
-        "when": "An API key without the `hooks:*` scope called the endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "tip",
-        "text": "To pause a hook without losing its configuration, update it with `active: false` instead."
-      },
-      {
-        "type": "warning",
-        "text": "Errors from `/hooks` handlers use a bare envelope, `{code, message, details, error_detail}`, instead of the standard `{error, error_detail}`. Authentication and permission errors (401/403) still use the standard envelope."
-      }
-    ],
-    "related": [
-      "create-hook",
-      "update-hook"
-    ]
-  },
-  {
     "group": "API keys",
     "slug": "create-api-key",
     "title": "Create an API key",
@@ -3093,7 +2234,7 @@
         "name": "scopes",
         "type": "array<string>",
         "required": true,
-        "description": "One or more non-blank scopes. Scopes are `resource:action`. Resources: `ledgers`, `balances`, `accounts`, `identities`, `transactions`, `balance-monitors`, `hooks`, `api-keys`, `search`, `reconciliation`, `metadata`, `backup`, or `*` for all. Actions: `read` (GET), `write` (POST, PUT, PATCH), `delete` (DELETE), or `*`. Examples: `transactions:write`, `ledgers:*`, `*:read`, `*:*`."
+        "description": "One or more non-blank scopes. Scopes are `resource:action`. Resources: `ledgers`, `balances`, `accounts`, `identities`, `transactions`, `balance-monitors`, `api-keys`, `search`, `reconciliation`, `metadata`, `backup`, or `*` for all. Actions: `read` (GET), `write` (POST, PUT, PATCH), `delete` (DELETE), or `*`. Examples: `transactions:write`, `ledgers:*`, `*:read`, `*:*`."
       },
       {
         "name": "owner",
@@ -3289,10 +2430,6 @@
       {
         "type": "note",
         "text": "Escalation guard: a key can create keys only with scopes its own scopes cover (for example `ledgers:*` can grant `ledgers:read`, but `ledgers:read` cannot grant `ledgers:write`), and only for its own owner, expiring no later than itself. The master key may grant anything."
-      },
-      {
-        "type": "note",
-        "text": "Hooks need `hooks:*` exactly (or `*:*`); a narrower `hooks:` scope is accepted but does not open the hooks endpoints."
       }
     ],
     "related": [
@@ -3763,48 +2900,7 @@
                 "description": "Not part of the Jblink-compatible API"
               }
             ],
-            "paths": {
-              "/hooks/{id}": {
-                "get": {
-                  "tags": [
-                    "hooks-controller"
-                  ],
-                  "operationId": "get_2",
-                  "parameters": [
-                    {
-                      "name": "id",
-                      "in": "path",
-                      "required": true,
-                      "schema": {
-                        "type": "string"
-                      }
-                    }
-                  ],
-                  "responses": {
-                    "200": {
-                      "description": "OK",
-                      "content": {
-                        "application/json": {
-                          "schema": {
-                            "$ref": "#/components/schemas/HookResponse"
-                          }
-                        }
-                      }
-                    },
-                    "default": {
-                      "description": "Error (06 §1)",
-                      "content": {
-                        "application/json": {
-                          "schema": {
-                            "$ref": "#/components/schemas/BareErrorResponse"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
+            "paths": {},
             "components": {
               "securitySchemes": {
                 "X-Jblink-Key": {
@@ -3884,25 +2980,6 @@
         "type": "string",
         "required": false,
         "description": "The secret part of the master key to use, 16 to 72 printable ASCII characters without spaces. Generated when omitted (recommended). The full key is always `mk_<tenant_id>_<secret>`."
-      },
-      {
-        "name": "webhook_url",
-        "type": "string",
-        "required": false,
-        "description": "Where the tenant's webhooks are delivered. Must be an `http`/`https` URL of a public host."
-      },
-      {
-        "name": "webhook_secret",
-        "type": "string",
-        "required": false,
-        "description": "Secret used to sign webhooks and hook calls (`X-Jblink-Signature`). Stored encrypted and never returned."
-      },
-      {
-        "name": "webhook_headers",
-        "type": "object",
-        "required": false,
-        "default": "{}",
-        "description": "Extra headers (string to string) sent with every webhook delivery."
       },
       {
         "name": "settings",
@@ -3992,11 +3069,6 @@
         "query": "",
         "body": {
           "name": "Docs tenant c",
-          "webhook_url": "https://example.com/webhooks/ledger",
-          "webhook_secret": "whsec_<secret>",
-          "webhook_headers": {
-            "X-Env": "docs"
-          },
           "settings": {
             "rate_limit": {
               "rps": 50,
@@ -4028,17 +3100,6 @@
               }
             }
           }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "webhook_url must be an http or https URL of a public host",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "webhook_url must be an http or https URL of a public host",
-              "details": null
-            }
-          }
         }
       ]
     },
@@ -4046,7 +3107,7 @@
       {
         "status": 400,
         "code": "GEN_VALIDATION_ERROR",
-        "when": "`name` is blank or longer than 255 characters; `master_key` is not 16-72 printable ASCII characters; `webhook_url` is not a public http(s) URL; or a `webhook_secret` was sent but the server has no encryption key configured."
+        "when": "`name` is blank or longer than 255 characters, or `master_key` is not 16-72 printable ASCII characters."
       },
       {
         "status": 400,
@@ -4083,7 +3144,6 @@
       "get-tenant",
       "rotate-master-key",
       "create-api-key",
-      "webhooks",
       "rate-limits"
     ]
   },
@@ -4094,7 +3154,7 @@
     "method": "GET",
     "path": "/admin/tenants",
     "summary": "List tenants, newest first.",
-    "description": "Returns a page of tenants as a plain JSON array, newest first. Master keys and webhook secrets are never included.",
+    "description": "Returns a page of tenants as a plain JSON array, newest first. Master keys are never included.",
     "auth": "platform",
     "scope": null,
     "path_params": [],
@@ -4148,24 +3208,6 @@
               "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
             },
             {
-              "name": "webhook_url",
-              "type": "string",
-              "required": true,
-              "description": "Where tenant webhooks are delivered; `null` when unset."
-            },
-            {
-              "name": "webhook_secret_set",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether a webhook signing secret is stored. The secret itself is never returned."
-            },
-            {
-              "name": "webhook_headers",
-              "type": "object",
-              "required": true,
-              "description": "Extra headers sent with every webhook (string to string)."
-            },
-            {
               "name": "settings",
               "type": "object",
               "required": true,
@@ -4195,11 +3237,6 @@
               "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
               "name": "Docs tenant c",
               "status": "ACTIVE",
-              "webhook_url": "https://example.com/webhooks/ledger",
-              "webhook_secret_set": true,
-              "webhook_headers": {
-                "X-Env": "docs"
-              },
               "settings": {
                 "rate_limit": {
                   "rps": 50,
@@ -4212,11 +3249,6 @@
               "tenant_id": "tnt_01a25903-64d2-77bb-b809-c38f5096e9b5",
               "name": "Acme 1796789707903",
               "status": "ACTIVE",
-              "webhook_url": "https://example.com/webhooks/ledger",
-              "webhook_secret_set": true,
-              "webhook_headers": {
-                "X-Env": "local"
-              },
               "settings": {
                 "rate_limit": {
                   "rps": 50,
@@ -4299,7 +3331,7 @@
     "method": "GET",
     "path": "/admin/tenants/{id}",
     "summary": "Retrieve one tenant's configuration.",
-    "description": "Returns the tenant's status, webhook configuration and settings. The webhook secret is reported only as `webhook_secret_set`.",
+    "description": "Returns the tenant's status and settings. The master key is never returned.",
     "auth": "platform",
     "scope": null,
     "path_params": [
@@ -4339,24 +3371,6 @@
           "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
         },
         {
-          "name": "webhook_url",
-          "type": "string",
-          "required": true,
-          "description": "Where tenant webhooks are delivered; `null` when unset."
-        },
-        {
-          "name": "webhook_secret_set",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether a webhook signing secret is stored. The secret itself is never returned."
-        },
-        {
-          "name": "webhook_headers",
-          "type": "object",
-          "required": true,
-          "description": "Extra headers sent with every webhook (string to string)."
-        },
-        {
           "name": "settings",
           "type": "object",
           "required": true,
@@ -4383,11 +3397,6 @@
             "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
             "name": "Docs tenant c",
             "status": "ACTIVE",
-            "webhook_url": "https://example.com/webhooks/ledger",
-            "webhook_secret_set": true,
-            "webhook_headers": {
-              "X-Env": "docs"
-            },
             "settings": {
               "rate_limit": {
                 "rps": 50,
@@ -4449,7 +3458,7 @@
     "title": "Update a tenant",
     "method": "PATCH",
     "path": "/admin/tenants/{id}",
-    "summary": "Suspend or reactivate a tenant, or change its webhook and settings.",
+    "summary": "Suspend or reactivate a tenant, or change its settings.",
     "description": "Changes only the fields you send; absent fields stay as they are. Suspending a tenant makes every request with its credentials fail with 403 `TENANT_SUSPENDED` until it is set back to `ACTIVE`.",
     "auth": "platform",
     "scope": null,
@@ -4472,24 +3481,6 @@
           "SUSPENDED"
         ],
         "description": "New status."
-      },
-      {
-        "name": "webhook_url",
-        "type": "string",
-        "required": false,
-        "description": "New webhook URL (public http/https host). `\"\"` clears it."
-      },
-      {
-        "name": "webhook_secret",
-        "type": "string",
-        "required": false,
-        "description": "New webhook signing secret. `\"\"` clears it (deliveries are then unsigned)."
-      },
-      {
-        "name": "webhook_headers",
-        "type": "object",
-        "required": false,
-        "description": "Replaces the whole header map (string to string)."
       },
       {
         "name": "settings",
@@ -4559,24 +3550,6 @@
           "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
         },
         {
-          "name": "webhook_url",
-          "type": "string",
-          "required": true,
-          "description": "Where tenant webhooks are delivered; `null` when unset."
-        },
-        {
-          "name": "webhook_secret_set",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether a webhook signing secret is stored. The secret itself is never returned."
-        },
-        {
-          "name": "webhook_headers",
-          "type": "object",
-          "required": true,
-          "description": "Extra headers sent with every webhook (string to string)."
-        },
-        {
           "name": "settings",
           "type": "object",
           "required": true,
@@ -4596,7 +3569,6 @@
         "query": "",
         "body": {
           "status": "SUSPENDED",
-          "webhook_secret": "",
           "settings": {
             "rate_limit": {
               "rps": 20,
@@ -4613,11 +3585,6 @@
             "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
             "name": "Docs tenant c",
             "status": "SUSPENDED",
-            "webhook_url": "https://example.com/webhooks/ledger",
-            "webhook_secret_set": false,
-            "webhook_headers": {
-              "X-Env": "docs"
-            },
             "settings": {
               "rate_limit": {
                 "rps": 20,
@@ -4658,7 +3625,7 @@
       {
         "status": 400,
         "code": "GEN_VALIDATION_ERROR",
-        "when": "`status` is not `ACTIVE` or `SUSPENDED`, `webhook_url` is not a public http(s) URL, or a secret was sent but the server has no encryption key configured."
+        "when": "`status` is not `ACTIVE` or `SUSPENDED`."
       },
       {
         "status": 404,
@@ -4684,7 +3651,7 @@
     "callouts": [
       {
         "type": "warning",
-        "text": "`settings` and `webhook_headers` are replaced as a whole. To change one setting, send the full object with your change."
+        "text": "`settings` is replaced as a whole. To change one setting, send the full object with your change."
       },
       {
         "type": "note",

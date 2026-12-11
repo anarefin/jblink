@@ -29,7 +29,7 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | 05 | [05-api-contract.md](05-api-contract.md) | Every HTTP endpoint, with request and response shapes, filters and pagination |
 | 06 | [06-errors.md](06-errors.md) | Error envelope, error codes, exception hierarchy |
 | 07 | [07-security-and-tenancy.md](07-security-and-tenancy.md) | Multi-tenancy (RLS), JWT, API keys, scopes, PII tokenization, rate limiting |
-| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, fund lineage, account generator |
+| 08 | [08-integrations.md](08-integrations.md) | Ledger events, balance monitors, Typesense search, reconciliation, fund lineage, account generator |
 | 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, backup, deployment |
 | 10 | [10-project-structure-and-testing.md](10-project-structure-and-testing.md) | Code layout, conventions, testing strategy, delivery phases |
 | 11 | [11-integration-profile.md](11-integration-profile.md) | Guidance for API consumers: choosing sync or async per flow, hold-then-commit, retries and idempotency, hot accounts, reconciliation |
@@ -61,14 +61,14 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | D-2 | Webhooks, search indexing and hooks are fire-and-forget goroutines that run after commit, so they are lost if the process crashes (`transaction_execution.go:224-260`) | A **transactional outbox** (`outbox_events`) is written in the same DB transaction as the ledger change and delivered at least once. **Superseded by jledger tickets 1, 2 and 3** (webhooks, hooks and search removed); the outbox stays for internal work | 04 §8, 08 |
 | D-3 | Error codes are chosen by matching substrings of the error message (`api/errors.go:198-274`) | A typed `LedgerException` hierarchy, with each subclass carrying its code | 06 |
 | D-4 | Queue partitions have no ordering guarantee, because several workers can pull from the same partition (`cmd/workers.go:358-374`) | **Strict FIFO per partition**: each partition has exactly one consumer, guaranteed by a lease | 04 §4 |
-| D-5 | Hooks are stored in Redis (`internal/hooks/manager.go:34`) | Hooks are stored in PostgreSQL (`hooks` table) and cached in Redis. **Superseded by jledger ticket 2** (hooks removed) | 02, 08 |
+| D-5 | Hooks are stored in Redis (`internal/hooks/manager.go:34`) | Hooks are stored in PostgreSQL (`hooks` table) and cached in Redis. **Superseded by jledger ticket 03** (hooks removed, D-31) | 02, 08 |
 | D-6 | Coalescing cannot be disabled (`config/config.go:440`), and the hot-pair TTL is multiplied twice (`:497`) | Both settings honour their configured values. Durations use Spring `Duration` | 09 |
 | D-7 | Account creation looks up a balance even when `balance_id` is empty (`account.go:136`) | Looks up the balance only when `balance_id` is given. **Superseded by jledger ticket 5** (accounts removed) | 08 §8 |
 | D-8 | Single tenant, with one global master key | Multi-tenant. The master key is **per tenant**, and a platform-admin role manages tenants | 07 |
 | D-9 | Execution flags (`inflight`, `atomic`, `allow_overdraft`, `overdraft_limit`) live only in `meta_data` | Stored as real columns **and** mirrored into `meta_data` for API compatibility | 02 |
 | D-10 | Unique constraint `UNIQUE(indicator, currency)` is global | `UNIQUE(tenant_id, indicator, currency)`. Every uniqueness constraint is scoped to the tenant | 02 |
-| D-11 | Webhooks are signed with the server master secret | Signed with a per-tenant webhook secret, using the same algorithm and headers. **Superseded by jledger ticket 1** (webhooks removed) | 08 §1 |
-| D-12 | Pre-transaction hooks are queued and do not block the transaction (`internal/hooks/manager.go:300`) | Behaviour kept (non-blocking). Blocking pre-hooks MAY be added later behind `ledger.hooks.pre-blocking=true`. **The default matches Blnk**. **Superseded by jledger ticket 2** (hooks removed) | 08 §2 |
+| D-11 | Webhooks are signed with the server master secret | Signed with a per-tenant webhook secret, using the same algorithm and headers. **Superseded by jledger ticket 03** (webhooks removed, D-30) | 08 §1 |
+| D-12 | Pre-transaction hooks are queued and do not block the transaction (`internal/hooks/manager.go:300`) | Behaviour kept (non-blocking). Blocking pre-hooks MAY be added later behind `ledger.hooks.pre-blocking=true`. **The default matches Blnk**. **Superseded by jledger ticket 03** (hooks removed, D-31) | 08 §2 |
 | D-13 | Repeating a `reference` always gives 409 `TXN_DUPLICATE_REFERENCE` (`api/transactions.go:187-192`), so a client that timed out cannot safely retry | **Idempotent replay**: if the request fingerprint matches the stored row, respond **200** with that row and `Idempotent-Replayed: true`. If it differs, respond 409 `TXN_IDEMPOTENCY_MISMATCH`. Controlled by `ledger.transaction.idempotent-replay` (default `true`; `false` restores Blnk behaviour) | 03 §3.1 |
 | D-15 | Balances have no precision. `POST /balances` accepts `precision` (`api/model/balance.go:22`) and drops it, so transactions with different precisions mix incompatible minor units in one balance | `balances.precision` is fixed at creation, or by the first transaction (under the balance lock). A transaction with a different precision is rejected with `TXN_VALIDATION_ERROR`. An auto-created indicator takes the transaction's precision (ADR 0003) | 02 §2.4, 03 §4 |
 | D-14 | The `skip_queue` funds check ignores queued debits unless `enable_queued_checks` is on (`transaction_queue.go:107-120`, `model/model.go:160-212`), so a sync debit can overtake earlier queued debits on the same balance and make them fail | On the sync path the funds check **always** subtracts the source's queued debits, whatever `enable_queued_checks` says. The worker path is unchanged | 03 §6 |
@@ -80,6 +80,8 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | D-21 | `bulk_…` IDs on `POST /:id/metadata` are treated as transactions (`metadata.go:75`) | **Kept drift (Q2).** Only `txn`, `ldg`, `bln` and `idt` IDs are accepted; `bulk_…` returns 400 `META_UNSUPPORTED_ENTITY` | 05 |
 | D-22 | `GET …/detokenize/{field}` needs `identities:read` | **Kept drift (Q2) while identities exist:** both detokenize routes need `identities:write`. **Superseded by jledger ticket 4** (identities and tokenization removed), after which the drift is gone | 07 |
 | D-23 | An unset date is sent as Go's zero time `0001-01-01T00:00:00Z` (`model/transaction.go:82-84`) | **jledger Q17.** An unset date is left out of every response (balance `inflight_expires_at`, transaction `scheduled_for` / `inflight_expiry_date` / `inflight_commit_date`, API key `last_used_at`, reconciliation `started_at` / `completed_at`, identity `dob` and the rest). A set date is written unchanged, as RFC 3339 UTC | 05 |
+| D-30 | Webhooks: each tenant event is POSTed, signed, to the tenant's webhook URL (`internal/webhook`); tenants carry `webhook_url` and `webhook_secret` | **Removed (jledger Q13, ticket 03).** Jblink pushes nothing to tenant URLs. Tenants have no webhook settings: `webhook_url`, `webhook_secret` and `webhook_headers` sent to `/admin/tenants` are ignored, like any unknown JSON body field, and responses no longer carry them. The events are still produced in the commit transaction, into a no-op `LedgerEventSink` until ticket 10 adds the `ledger_events` log and its pull feed. Migration V103.1 drops the tenant columns and deletes undelivered WEBHOOK outbox rows | 05, 08 §1 |
+| D-31 | Hooks: `/hooks` registers URLs called before and after each transaction (`internal/hooks`) | **Removed (jledger Q13, ticket 03).** Every `/hooks` route answers 404 `GEN_NOT_FOUND` (an API key gets 403 `AUTH_UNKNOWN_RESOURCE`, as for any unknown resource). The `hooks` scope resource and the codes `AUTH_MASTER_KEY_REQUIRED`, `HOOK_NOT_FOUND`, `HOOK_INVALID` and `HOOK_OPERATION_FAILED` are gone. V103.1 drops the `hooks` table and deletes undelivered HOOK outbox rows | 05, 08 §2 |
 
 ## 5. Glossary
 
@@ -95,8 +97,7 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | **Queue copy** | The worker-applied child row (`<ref>_q`) of a QUEUED parent |
 | **Leg** | One child of a split (multi-source or multi-destination) transaction |
 | **Snapshot** | A daily copy of a balance's state, used to speed up balance-at-time queries |
-| **Monitor** | A threshold rule on a balance field that fires a webhook |
-| **Hook** | A tenant-registered HTTP callback that runs before or after a transaction |
+| **Monitor** | A threshold rule on a balance field; it records when its condition becomes true |
 | **Lineage** | Tracking of which funding provider's money sits in a balance, through shadow balances |
 | **Tenant** | An isolated customer of the platform. Every row belongs to exactly one tenant |
 

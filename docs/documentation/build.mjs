@@ -20,7 +20,7 @@ for (const e of eps) {
   if (!e.examples?.responses?.length) problems.push(`${e.slug}: no example responses`);
   if (/blnk/i.test(JSON.stringify(e))) problems.push(`${e.slug}: contains forbidden word`);
 }
-const guides = ['introduction', 'authentication', 'core-concepts', 'errors', 'pagination', 'idempotency', 'rate-limits', 'webhooks', 'recipes'];
+const guides = ['introduction', 'authentication', 'core-concepts', 'errors', 'pagination', 'idempotency', 'rate-limits', 'recipes'];
 for (const e of eps) for (const r of e.related || []) if (!slugs.has(r) && !guides.includes(r) && r !== 'commit-inflight') problems.push(`${e.slug}: related -> unknown ${r}`);
 for (const m of tpl.matchAll(/href="#([a-z0-9-]+)"/g)) if (!slugs.has(m[1]) && !guides.includes(m[1])) problems.push(`template link -> unknown #${m[1]}`);
 
@@ -55,7 +55,6 @@ const ERRORS = [
   ['AUTH_METRICS_TOKEN_REQUIRED', 401, 'The metrics endpoint needs its bearer token (operators only).'],
   ['AUTH_INSUFFICIENT_PERMISSIONS', 403, 'The key lacks the scope named in the message.'],
   ['AUTH_UNKNOWN_RESOURCE', 403, 'The path maps to no known resource or is not canonical.'],
-  ['AUTH_MASTER_KEY_REQUIRED', 403, 'Hooks management needs the master key, a `tenant_admin` JWT or `hooks:*`.'],
   ['AUTH_CROSS_OWNER_ACCESS', 403, 'An API key tried to manage keys of another owner.'],
   ['AUTH_SCOPE_ESCALATION', 403, 'An API key tried to create a key with scopes it does not hold.'],
   ['AUTH_METRICS_DISABLED', 403, 'Metrics are disabled on this server (operators only).'],
@@ -108,9 +107,6 @@ const ERRORS = [
   ['META_ENTITY_NOT_FOUND', 404, 'No object with this ID.'],
   ['META_UNSUPPORTED_ENTITY', 400, 'Metadata cannot be updated for this ID prefix.'],
   ['META_INVALID_ENTITY_ID', 400, 'The ID is malformed.'],
-  ['HOOK_NOT_FOUND', 404, 'No such hook.'],
-  ['HOOK_INVALID', 400, 'The hook definition is invalid.'],
-  ['HOOK_OPERATION_FAILED', 500, 'The hook could not be saved.'],
   ['QUEUE_BACKPRESSURE', 503, 'The transaction queue is under pressure; back off and retry with the same reference.'],
   ['SRCH_QUERY_INVALID', 400, 'The search body is invalid.'],
   ['SRCH_FAILED', 500, 'The search failed. Returned as `503` when search is not enabled on the server.'],

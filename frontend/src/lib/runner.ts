@@ -208,7 +208,6 @@ export const SEED_STEPS: { name: string; why: string }[] = [
   { name: 'Mocked account number', why: 'Ask the backend for a fake bank account number.' },
   { name: 'Create account (new balance)', why: 'A bank-style account for Jane.' },
   { name: 'Create read-only key', why: 'An API key that can only read ledgers/balances (to test 403s).' },
-  { name: 'Create hook (inactive)', why: 'A webhook definition (inactive, so it never fires).' },
   { name: 'Create matching rule', why: 'A reconciliation rule: match on amount + reference.' },
 ];
 

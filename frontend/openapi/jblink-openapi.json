@@ -397,135 +397,6 @@
     }
    }
   },
-  "/hooks/{id}": {
-   "get": {
-    "tags": [
-     "hooks-controller"
-    ],
-    "operationId": "get_2",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HookResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BareErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "put": {
-    "tags": [
-     "hooks-controller"
-    ],
-    "operationId": "update_2",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/HookRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HookResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BareErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "delete": {
-    "tags": [
-     "hooks-controller"
-    ],
-    "operationId": "delete_1",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BareErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/balances/{id}/identity": {
    "put": {
     "tags": [
@@ -1898,87 +1769,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/hooks": {
-   "get": {
-    "tags": [
-     "hooks-controller"
-    ],
-    "operationId": "list_3",
-    "parameters": [
-     {
-      "name": "type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/HookResponse"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BareErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "tags": [
-     "hooks-controller"
-    ],
-    "operationId": "create_2",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/HookRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
-      "description": "Created",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HookResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BareErrorResponse"
         }
        }
       }
@@ -4098,79 +3888,6 @@
      }
     }
    },
-   "HookRequest": {
-    "properties": {
-     "name": {
-      "type": "string"
-     },
-     "url": {
-      "type": "string"
-     },
-     "type": {
-      "type": "string"
-     },
-     "active": {
-      "type": "boolean"
-     },
-     "timeout": {
-      "type": "integer",
-      "format": "int32"
-     },
-     "retry_count": {
-      "type": "integer",
-      "format": "int32"
-     }
-    }
-   },
-   "HookResponse": {
-    "properties": {
-     "id": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "url": {
-      "type": "string"
-     },
-     "type": {
-      "type": "string"
-     },
-     "active": {
-      "type": "boolean"
-     },
-     "timeout": {
-      "type": "integer",
-      "format": "int32"
-     },
-     "retry_count": {
-      "type": "integer",
-      "format": "int32"
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "last_run": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "last_success": {
-      "type": "string",
-      "format": "date-time"
-     }
-    },
-    "required": [
-     "active",
-     "created_at",
-     "id",
-     "name",
-     "retry_count",
-     "timeout",
-     "type",
-     "url"
-    ]
-   },
    "UpdateBalanceIdentityRequest": {
     "properties": {
      "identity_id": {
@@ -5050,18 +4767,6 @@
      "master_key": {
       "type": "string"
      },
-     "webhook_url": {
-      "type": "string"
-     },
-     "webhook_secret": {
-      "type": "string"
-     },
-     "webhook_headers": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "string"
-      }
-     },
      "settings": {
       "type": "object",
       "additionalProperties": {}
@@ -5203,18 +4908,6 @@
       "type": "string",
       "pattern": "ACTIVE|SUSPENDED"
      },
-     "webhook_url": {
-      "type": "string"
-     },
-     "webhook_secret": {
-      "type": "string"
-     },
-     "webhook_headers": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "string"
-      }
-     },
      "settings": {
       "type": "object",
       "additionalProperties": {}
@@ -5232,18 +4925,6 @@
      "status": {
       "type": "string"
      },
-     "webhook_url": {
-      "type": "string"
-     },
-     "webhook_secret_set": {
-      "type": "boolean"
-     },
-     "webhook_headers": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "string"
-      }
-     },
      "settings": {
       "type": "object",
       "additionalProperties": {}
@@ -5258,10 +4939,7 @@
      "name",
      "settings",
      "status",
-     "tenant_id",
-     "webhook_headers",
-     "webhook_secret_set",
-     "webhook_url"
+     "tenant_id"
     ]
    },
    "TransactionLineageResponse": {
@@ -5533,28 +5211,6 @@
     },
     "required": [
      "error_detail"
-    ]
-   },
-   "BareErrorResponse": {
-    "type": "object",
-    "description": "06 §1 bare error form of the hook endpoints",
-    "properties": {
-     "code": {
-      "type": "string"
-     },
-     "message": {
-      "type": "string"
-     },
-     "details": {},
-     "error_detail": {
-      "$ref": "#/components/schemas/ErrorDetail"
-     }
-    },
-    "required": [
-     "code",
-     "details",
-     "error_detail",
-     "message"
     ]
    }
   },

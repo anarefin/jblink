@@ -87,12 +87,8 @@ A daily copy of a balance's state, used to answer what the balance was at a past
 _Avoid_: Checkpoint
 
 **Monitor**:
-A threshold rule on one balance field that notifies the tenant when it holds.
+A threshold rule on one balance field that records when its condition holds.
 _Avoid_: Alert, trigger
-
-**Hook**:
-A tenant-registered HTTP callback that runs before or after a transaction.
-_Avoid_: Webhook (that is the tenant's event feed), callback
 
 **Lineage**:
 The record of which funding provider's money sits in a balance.

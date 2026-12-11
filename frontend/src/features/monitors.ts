@@ -39,16 +39,16 @@ export const monitors: FeatureSpec = {
 
 A condition has four parts: a \`field\` (which number to look at, usually \`balance\`), an \`operator\` (\`>\`, \`<\`, \`>=\`, \`<=\`, \`=\` or \`!=\`), a \`value\` in normal units, and a \`precision\`. Jblink compares in minor units, so \`value: 5000\` with \`precision: 100\` is stored as \`precise_value: 500000\` and compared with the balance's stored integer. Use the balance's own precision.
 
-The **trigger** decides how often it fires. \`edge\` (the default) fires once when the condition becomes true and stays quiet until it has been false again. \`level\` fires on every balance change for as long as the condition holds. A monitor is checked after each transaction that touches the balance. When it fires, Jblink emits a \`balance.monitor\` webhook event, which you can see on the **Hooks** page.`,
+The **trigger** decides how often it fires. \`edge\` (the default) fires once when the condition becomes true and stays quiet until it has been false again. \`level\` fires on every balance change for as long as the condition holds. A monitor is checked after each transaction that touches the balance. When an \`edge\` monitor fires, it records that in \`condition_state\` (read it with GET). Jblink no longer sends webhooks, so nothing is pushed to a URL.`,
   diagram: `  monitor: Alice.balance  >  5000.00   (precise_value 500000)
 
   Alice balance:  4000 ──▶ 5200 ──▶ 5600 ──▶ 4800 ──▶ 5100
   condition:      false    TRUE     TRUE     false    TRUE
   edge fires:              ●                          ●
   level fires:             ●        ●                 ●`,
-  concepts: ['balance-monitor', 'balance', 'precision', 'minor-units', 'hook', 'inflight'],
+  concepts: ['balance-monitor', 'balance', 'precision', 'minor-units', 'inflight'],
   folders: ['11'],
-  related: ['balances', 'hooks', 'transactions'],
+  related: ['balances', 'transactions'],
   endpoints: [
     {
       id: 'create',
@@ -136,7 +136,7 @@ The **trigger** decides how often it fires. \`edge\` (the default) fires once wh
           label: 'Callback URL',
           in: 'body',
           kind: 'text',
-          help: 'A URL stored with the monitor for your own systems. Notifications go out as balance.monitor webhook events (see Hooks).',
+          help: 'A URL stored with the monitor for your own systems. Jblink never calls it and never shows it again.',
           example: 'https://example.com/monitor',
           advanced: true,
         },

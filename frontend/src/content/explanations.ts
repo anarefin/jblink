@@ -306,22 +306,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 400 APIKEY_INVALID create key with unknown scope':
     'Scopes must be resource:action with a known resource. "nope" is not one, so the key is refused with 400 APIKEY_INVALID "invalid scope: nope:read".',
 
-  // ── 15 Hooks ─────────────────────────────────────────────────────────────────────────────
-  'Create hook (inactive)':
-    'Registers a PRE_TRANSACTION callback with timeout and retries. It is created with active: false so it never actually calls example.com during the tests.',
-  'Get hook': 'Reads the hook back by its hook_ id.',
-  'Update hook':
-    'PUT replaces the whole hook definition: new url, type POST_TRANSACTION, timeout 15 and retry_count 2.',
-  'List hooks by type': 'Lists hooks filtered by type=POST_TRANSACTION, which now includes the updated hook.',
-  'NEG 400 HOOK_INVALID create hook without name':
-    'A hook must have a name. Hook errors use the "bare" envelope, with code and message at the top level: 400 HOOK_INVALID "name is required".',
-  'NEG 400 HOOK_INVALID create hook with relative url':
-    'Jblink must be able to call the hook, so url must be an absolute http(s) URL of a public host. "not-a-url" is refused with 400 HOOK_INVALID.',
-  'NEG 400 HOOK_INVALID create hook with unreadable body':
-    'The body "garbage" is not JSON. Hook endpoints report even an unreadable body as 400 HOOK_INVALID, not GEN_MALFORMED_REQUEST.',
-  'NEG 404 HOOK_NOT_FOUND get unknown hook': 'The hook_ id was never created, so the answer is 404 HOOK_NOT_FOUND.',
-  'NEG 404 HOOK_NOT_FOUND update unknown hook': 'You cannot update a hook that does not exist: 404 HOOK_NOT_FOUND.',
-
   // ── 16 Reconciliation ────────────────────────────────────────────────────────────────────
   'Create matching rule':
     'Defines when an external record matches a ledger transaction: amount equal within 1% drift, and reference exactly equal. It gets a rule_ id with 2 criteria.',
@@ -369,10 +353,10 @@ export const SCENARIO_WHY: Record<string, string> = {
 
   // ── 18 Platform admin ────────────────────────────────────────────────────────────────────
   'Create tenant':
-    'The platform admin creates a new isolated tenant with webhook settings and a custom rate limit (50 rps, burst 100). Its master key is shown once in this response, and the tenant starts ACTIVE.',
+    'The platform admin creates a new isolated tenant with a custom rate limit (50 rps, burst 100). Its master key is shown once in this response, and the tenant starts ACTIVE.',
   'List tenants': 'Lists tenants page by page. The new tenant is included.',
   'Get tenant':
-    'Reads the tenant back. The webhook secret is stored encrypted and is never returned.',
+    'Reads the tenant back. It has no webhook settings, because Jblink no longer sends webhooks.',
   'Suspend tenant':
     'PATCH status SUSPENDED switches the tenant off. From now on its master key and API keys get 403 TENANT_SUSPENDED.',
   'Rotate master key':
@@ -402,8 +386,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Delete monitor': 'Deletes the balance monitor created earlier and answers with a message.',
   'NEG 404 BAL_MONITOR_NOT_FOUND delete monitor again':
     'The monitor is already gone, so a second delete answers 404 BAL_MONITOR_NOT_FOUND. Deletes here are not silently idempotent.',
-  'Delete hook': 'Deletes the hook created earlier.',
-  'NEG 404 HOOK_NOT_FOUND delete hook again': 'The hook was already deleted, so deleting it again is 404 HOOK_NOT_FOUND.',
   'Delete matching rule': 'Deletes the reconciliation matching rule created earlier.',
   'NEG 404 RECON_RULE_NOT_FOUND delete rule again': 'The rule was already deleted, so a second delete is 404 RECON_RULE_NOT_FOUND.',
   'NEG 409 GEN_CONFLICT delete identity in use is refused':

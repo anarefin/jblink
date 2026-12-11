@@ -108,11 +108,6 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     why: 'The scope table could not map the path to a known resource, so an API key cannot be judged and is refused. Odd paths (with ;, %, .., or a double slash) are refused for every caller.',
     fix: 'Check the path. Use a plain, canonical route from the feature page, or use the "Tenant master key", which is not limited by scopes.',
   },
-  AUTH_MASTER_KEY_REQUIRED: {
-    status: 403,
-    why: 'Hook endpoints are special: an API key may use them only if it has the hooks:* scope (or *:*). Scopes like hooks:read alone are not enough.',
-    fix: 'Use the "Tenant master key" for /hooks, or create an API key with hooks:* on the API keys page.',
-  },
   AUTH_CROSS_OWNER_ACCESS: {
     status: 403,
     why: 'An API key tried to list, create or revoke API keys for a different owner. A key may manage only its own owner\'s keys.',
@@ -142,7 +137,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   APIKEY_INVALID: {
     status: 400,
-    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, accounts, identities, transactions, balance-monitors, hooks, api-keys, search, reconciliation, metadata, backup or *) and action (read, write, delete or *), or expires_at is in the past.',
+    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, accounts, identities, transactions, balance-monitors, api-keys, search, reconciliation, metadata, backup or *) and action (read, write, delete or *), or expires_at is in the past.',
     fix: 'Fix the scope list, for example ["ledgers:read", "balances:write"], and set expires_at to a future RFC 3339 time.',
   },
 
@@ -386,23 +381,6 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     status: 400,
     why: 'The path segment does not look like an id at all. Ids are a lower-case prefix, an underscore, then the id (e.g. bln_01a2…).',
     fix: 'Put a full id in the path: POST /bln_…/metadata.',
-  },
-
-  // ── Hooks ────────────────────────────────────────────────────────────────────────────────
-  HOOK_NOT_FOUND: {
-    status: 404,
-    why: 'No hook with this hook_ id exists, for example because it was already deleted.',
-    fix: 'Copy an id from GET /hooks on the Hooks page.',
-  },
-  HOOK_INVALID: {
-    status: 400,
-    why: 'The hook definition is invalid or unreadable: name, url or type missing, url not an absolute public http(s) URL, type not PRE_TRANSACTION or POST_TRANSACTION, or timeout or retry_count out of range. Hook errors use the "bare" envelope with code and message at the top level.',
-    fix: 'Send {"name": "…", "url": "https://example.com/hook", "type": "PRE_TRANSACTION"} as valid JSON.',
-  },
-  HOOK_OPERATION_FAILED: {
-    status: 500,
-    why: 'Reserved for a hook storage failure. The current backend does not send it.',
-    fix: 'Retry, and check the backend logs if it happens.',
   },
 
   // ── Queue, search, admin ─────────────────────────────────────────────────────────────────

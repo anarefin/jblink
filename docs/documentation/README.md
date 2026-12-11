@@ -10,7 +10,7 @@
 | `template.html` | Page layout, styles, guide pages and the renderer. |
 | `data/a.json` | Ledgers, Balances, Balance monitors, Identities, Accounts, Metadata |
 | `data/b.json` | Transactions, Inflight |
-| `data/c.json` | Reconciliation, Search, Hooks, API keys, System, Platform administration |
+| `data/c.json` | Reconciliation, Search, API keys, System, Platform administration |
 | `SCHEMA.md` | The shape of an endpoint entry in `data/*.json`. |
 | `build.mjs` | Merges template + data into `index.html` and runs checks. |
 

@@ -2,7 +2,7 @@
   "_generated": "by scripts/import-postman.mjs from docs/postman/jblink.postman_collection.json — do not edit",
   "collection": {
     "prerequest": "// {{run}} keeps references and names unique; set here too so single-folder runs work.\nif (!pm.collectionVariables.get('run')) pm.collectionVariables.set('run', String(Date.now()));\nif (!pm.collectionVariables.get('now')) pm.collectionVariables.set('now', new Date().toISOString().replace(/\\.\\d+Z$/, 'Z'));",
-    "test": "// Shared checks for every request.\nconst maxMs = Number(pm.variables.get('max_ms') || 2000);\npm.test(`[shared] responds within ${maxMs} ms`, () => pm.expect(pm.response.responseTime).to.be.below(maxMs));\nconst reqPath = '/' + pm.request.url.path.join('/');\nif (pm.response.text() && reqPath !== '/metrics') {\n  pm.test('[shared] JSON content type', () => pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^application\\/([a-z.0-9-]+\\+)?json/));\n}\n// Negative cases: 'NEG <status> [ERROR_CODE] description'.\nconst neg = pm.info.requestName.match(/^NEG (\\d{3})(?: ([A-Z][A-Z0-9_]+))?/);\nif (neg) {\n  pm.test(`[shared] status is ${neg[1]}`, () => pm.response.to.have.status(Number(neg[1])));\n  let body = null;\n  try { body = pm.response.json(); } catch (e) { /* asserted below */ }\n  pm.test('[shared] error envelope: error_detail {code, message, details}', () => {\n    pm.expect(body, 'JSON object body').to.be.an('object');\n    pm.expect(body.error_detail).to.be.an('object');\n    pm.expect(body.error_detail.code).to.be.a('string').and.not.be.empty;\n    pm.expect(body.error_detail.message).to.be.a('string');\n    pm.expect(body.error_detail).to.have.property('details');\n  });\n  if (body && reqPath.startsWith('/hooks') && neg[1] !== '401') {\n    pm.test('[shared] bare hook envelope (06 §1)', () => pm.expect(body).to.include.keys('code', 'message', 'details'));\n  } else if (body) {\n    pm.test(\"[shared] standard envelope has 'error' or 'errors'\", () => pm.expect(Object.keys(body)).to.include.oneOf(['error', 'errors']));\n  }\n  if (neg[2]) pm.test(`[shared] error code ${neg[2]}`, () => pm.expect(body && body.error_detail && body.error_detail.code).to.eql(neg[2]));\n}",
+    "test": "// Shared checks for every request.\nconst maxMs = Number(pm.variables.get('max_ms') || 2000);\npm.test(`[shared] responds within ${maxMs} ms`, () => pm.expect(pm.response.responseTime).to.be.below(maxMs));\nconst reqPath = '/' + pm.request.url.path.join('/');\nif (pm.response.text() && reqPath !== '/metrics') {\n  pm.test('[shared] JSON content type', () => pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^application\\/([a-z.0-9-]+\\+)?json/));\n}\n// Negative cases: 'NEG <status> [ERROR_CODE] description'.\nconst neg = pm.info.requestName.match(/^NEG (\\d{3})(?: ([A-Z][A-Z0-9_]+))?/);\nif (neg) {\n  pm.test(`[shared] status is ${neg[1]}`, () => pm.response.to.have.status(Number(neg[1])));\n  let body = null;\n  try { body = pm.response.json(); } catch (e) { /* asserted below */ }\n  pm.test('[shared] error envelope: error_detail {code, message, details}', () => {\n    pm.expect(body, 'JSON object body').to.be.an('object');\n    pm.expect(body.error_detail).to.be.an('object');\n    pm.expect(body.error_detail.code).to.be.a('string').and.not.be.empty;\n    pm.expect(body.error_detail.message).to.be.a('string');\n    pm.expect(body.error_detail).to.have.property('details');\n  });\n  if (body) {\n    pm.test(\"[shared] standard envelope has 'error' or 'errors'\", () => pm.expect(Object.keys(body)).to.include.oneOf(['error', 'errors']));\n  }\n  if (neg[2]) pm.test(`[shared] error code ${neg[2]}`, () => pm.expect(body && body.error_detail && body.error_detail.code).to.eql(neg[2]));\n}",
     "variables": {
       "run": "",
       "poll_count": "",
@@ -29,7 +29,6 @@
       "account_id": "",
       "api_key": "",
       "api_key_id": "",
-      "hook_id": "",
       "rule_id": "",
       "upload_id": "",
       "recon_id": "",
@@ -3639,213 +3638,6 @@
       ]
     },
     {
-      "id": "15",
-      "name": "Hooks",
-      "fullName": "15 Hooks",
-      "deps": [
-        "01"
-      ],
-      "requests": [
-        {
-          "id": "15.01",
-          "folder": "15",
-          "name": "Create hook (inactive)",
-          "title": "Create hook (inactive)",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/hooks",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/pre\",\n  \"type\": \"PRE_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 10,\n  \"retry_count\": 3\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "hook_id"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('hook_id', pm.response.json().id);\n{\n  pm.test('hook_ id, inactive', () => { const b = pm.response.json(); pm.expect(b.id).to.match(/^hook_/); pm.expect(b.active).to.eql(false); });\n}",
-          "checks": [
-            "status is 201",
-            "hook_ id, inactive"
-          ]
-        },
-        {
-          "id": "15.02",
-          "folder": "15",
-          "name": "Get hook",
-          "title": "Get hook",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/hooks/{{hook_id}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('same hook', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('hook_id')));\n}",
-          "checks": [
-            "status is 200",
-            "same hook"
-          ]
-        },
-        {
-          "id": "15.03",
-          "folder": "15",
-          "name": "Update hook",
-          "title": "Update hook",
-          "kind": "happy",
-          "method": "PUT",
-          "path": "/hooks/{{hook_id}}",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/post\",\n  \"type\": \"POST_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 15,\n  \"retry_count\": 2\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('updated fields', () => { const b = pm.response.json(); pm.expect(b.type).to.eql('POST_TRANSACTION'); pm.expect(b.timeout).to.eql(15); pm.expect(b.retry_count).to.eql(2); });\n}",
-          "checks": [
-            "status is 200",
-            "updated fields"
-          ]
-        },
-        {
-          "id": "15.04",
-          "folder": "15",
-          "name": "List hooks by type",
-          "title": "List hooks by type",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/hooks?type=POST_TRANSACTION",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('only POST_TRANSACTION', () => pm.response.json().forEach(h => pm.expect(h.type).to.eql('POST_TRANSACTION')));\n}",
-          "checks": [
-            "status is 200",
-            "only POST_TRANSACTION"
-          ]
-        },
-        {
-          "id": "15.05",
-          "folder": "15",
-          "name": "NEG 400 HOOK_INVALID create hook without name",
-          "title": "create hook without name",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/hooks",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "HOOK_INVALID"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "15.06",
-          "folder": "15",
-          "name": "NEG 400 HOOK_INVALID create hook with relative url",
-          "title": "create hook with relative url",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/hooks",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"url\": \"not-a-url\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "HOOK_INVALID"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "15.07",
-          "folder": "15",
-          "name": "NEG 400 HOOK_INVALID create hook with unreadable body",
-          "title": "create hook with unreadable body",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/hooks",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "garbage",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "HOOK_INVALID"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "15.08",
-          "folder": "15",
-          "name": "NEG 404 HOOK_NOT_FOUND get unknown hook",
-          "title": "get unknown hook",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/hooks/hook_{{unknown}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "HOOK_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "15.09",
-          "folder": "15",
-          "name": "NEG 404 HOOK_NOT_FOUND update unknown hook",
-          "title": "update unknown hook",
-          "kind": "unhappy",
-          "method": "PUT",
-          "path": "/hooks/hook_{{unknown}}",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"ghost\",\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "HOOK_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        }
-      ]
-    },
-    {
       "id": "16",
       "name": "Reconciliation",
       "fullName": "16 Reconciliation",
@@ -4421,7 +4213,7 @@
           "credential": "platform",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"webhook_url\": \"https://example.com/webhooks/ledger\",\n  \"webhook_secret\": \"whsec_dev_only\",\n  \"webhook_headers\": {\n    \"X-Env\": \"local\"\n  },\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
+          "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
           "expect": {
             "status": [
               201
@@ -4475,10 +4267,10 @@
             ]
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('secret stored, not shown', () => pm.expect(pm.response.json().webhook_secret_set).to.eql(true));",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('no webhook settings (jledger ticket 03)', () => pm.expect(pm.response.json()).to.not.have.any.keys('webhook_url', 'webhook_secret_set', 'webhook_headers'));",
           "checks": [
             "status is 200",
-            "secret stored, not shown"
+            "no webhook settings (jledger ticket 03)"
           ]
         },
         {
@@ -4783,7 +4575,6 @@
         "04",
         "11",
         "14",
-        "15",
         "16"
       ],
       "requests": [
@@ -4831,47 +4622,6 @@
         {
           "id": "19.03",
           "folder": "19",
-          "name": "Delete hook",
-          "title": "Delete hook",
-          "kind": "happy",
-          "method": "DELETE",
-          "path": "/hooks/{{hook_id}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('hook deleted successfully'));\n}",
-          "checks": [
-            "status is 200",
-            "message"
-          ]
-        },
-        {
-          "id": "19.04",
-          "folder": "19",
-          "name": "NEG 404 HOOK_NOT_FOUND delete hook again",
-          "title": "delete hook again",
-          "kind": "unhappy",
-          "method": "DELETE",
-          "path": "/hooks/{{hook_id}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "HOOK_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "19.05",
-          "folder": "19",
           "name": "Delete matching rule",
           "title": "Delete matching rule",
           "kind": "happy",
@@ -4892,7 +4642,7 @@
           ]
         },
         {
-          "id": "19.06",
+          "id": "19.04",
           "folder": "19",
           "name": "NEG 404 RECON_RULE_NOT_FOUND delete rule again",
           "title": "delete rule again",
@@ -4911,7 +4661,7 @@
           "checks": []
         },
         {
-          "id": "19.07",
+          "id": "19.05",
           "folder": "19",
           "name": "NEG 409 GEN_CONFLICT delete identity in use is refused",
           "title": "delete identity in use is refused",
@@ -4930,7 +4680,7 @@
           "checks": []
         },
         {
-          "id": "19.08",
+          "id": "19.06",
           "folder": "19",
           "name": "NEG 404 IDT_NOT_FOUND delete unknown identity",
           "title": "delete unknown identity",
@@ -4949,7 +4699,7 @@
           "checks": []
         },
         {
-          "id": "19.09",
+          "id": "19.07",
           "folder": "19",
           "name": "Revoke API key",
           "title": "Revoke API key",
@@ -4970,7 +4720,7 @@
           ]
         },
         {
-          "id": "19.10",
+          "id": "19.08",
           "folder": "19",
           "name": "Revoke again is idempotent",
           "title": "Revoke again is idempotent",
@@ -4991,7 +4741,7 @@
           ]
         },
         {
-          "id": "19.11",
+          "id": "19.09",
           "folder": "19",
           "name": "NEG 404 APIKEY_NOT_FOUND revoke with another owner",
           "title": "revoke with another owner",
@@ -5010,7 +4760,7 @@
           "checks": []
         },
         {
-          "id": "19.12",
+          "id": "19.10",
           "folder": "19",
           "name": "NEG 401 AUTH_INVALID_API_KEY revoked key is rejected",
           "title": "revoked key is rejected",

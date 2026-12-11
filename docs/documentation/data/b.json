@@ -575,7 +575,7 @@
       },
       {
         "type": "tip",
-        "text": "Queued is the default. The 201 returns the `QUEUED` transfer, which stays `QUEUED`. Get the outcome from the `transaction.applied`, `transaction.inflight` or `transaction.rejected` webhook, or poll `GET /transactions/reference/{reference}_q` (404 means not processed yet)."
+        "text": "Queued is the default. The 201 returns the `QUEUED` transfer, which stays `QUEUED`. To get the outcome, poll `GET /transactions/reference/{reference}_q` (404 means not processed yet)."
       },
       {
         "type": "warning",
@@ -597,7 +597,6 @@
       "commit-or-void-inflight",
       "refund-transaction",
       "idempotency",
-      "webhooks",
       "create-balance"
     ]
   },
@@ -2384,7 +2383,7 @@
     "callouts": [
       {
         "type": "tip",
-        "text": "Polling is the fallback; prefer webhooks. If you poll `{reference}_q`, back off exponentially (for example 200 ms doubling up to 5 s) and stop at a timeout you choose. A rejected copy carries its reason in `meta_data.jblink_rejection_reason`."
+        "text": "This is how you learn the outcome of a queued transaction. Jblink no longer sends webhooks (jledger ticket 03). Poll `{reference}_q` with exponential back-off (for example 200 ms doubling up to 5 s) and stop at a timeout you choose. A rejected copy carries its reason in `meta_data.jblink_rejection_reason`."
       },
       {
         "type": "note",
@@ -2394,7 +2393,6 @@
     "related": [
       "record-transaction",
       "get-transaction",
-      "webhooks",
       "recover-queued-transactions"
     ]
   },
@@ -3625,7 +3623,7 @@
     "method": "POST",
     "path": "/transactions/bulk",
     "summary": "Record up to 10,000 transactions in one request.",
-    "description": "Each item is a Record a transaction body. The batch size is checked first, then every item is validated in order; if any item is invalid nothing is written. Items are then processed serially, in order, under one batch ID (`bulk_...`) that becomes each item's `parent_transaction`; each item also gets `meta_data.sequence` (1-based). With `run_async: true` the request returns 202 at once and the outcome arrives by webhook.",
+    "description": "Each item is a Record a transaction body. The batch size is checked first, then every item is validated in order; if any item is invalid nothing is written. Items are then processed serially, in order, under one batch ID (`bulk_...`) that becomes each item's `parent_transaction`; each item also gets `meta_data.sequence` (1-based). With `run_async: true` the request returns 202 at once; read the items back by reference to learn the outcome.",
     "auth": "tenant",
     "scope": "transactions:write",
     "path_params": [],
@@ -3656,7 +3654,7 @@
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Return 202 immediately and process in the background. The result is delivered as a `bulk_transaction.applied`, `bulk_transaction.inflight` or `bulk_transaction.failed` webhook."
+        "description": "Return 202 immediately and process in the background. Jblink no longer sends webhooks (jledger ticket 03). Read the items back by reference to learn the outcome."
       },
       {
         "name": "skip_queue",
@@ -3833,7 +3831,7 @@
       },
       {
         "type": "tip",
-        "text": "For salary runs and other large disbursements, use `run_async: true` and handle the `bulk_transaction.*` webhook."
+        "text": "For salary runs and other large disbursements, use `run_async: true` and poll the items by reference."
       },
       {
         "type": "note",
@@ -3844,7 +3842,6 @@
       "record-transaction",
       "bulk-commit-inflight",
       "bulk-void-inflight",
-      "webhooks",
       "dry-run-transaction"
     ]
   },
@@ -4339,8 +4336,7 @@
     ],
     "related": [
       "get-transaction-by-reference",
-      "record-transaction",
-      "webhooks"
+      "record-transaction"
     ]
   },
   {

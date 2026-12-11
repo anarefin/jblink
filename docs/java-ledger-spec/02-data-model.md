@@ -18,15 +18,12 @@ CREATE TABLE ledger.tenants (
   name             TEXT NOT NULL,
   status           TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
   master_key_hash  TEXT,                            -- bcrypt; per-tenant master key (D-8)
-  webhook_url      TEXT,
-  webhook_secret   TEXT,                            -- encrypted at rest (D-11)
-  webhook_headers  JSONB NOT NULL DEFAULT '{}',
   tokenization_key_ref TEXT,                        -- KMS key id or encrypted DEK
   settings         JSONB NOT NULL DEFAULT '{}',     -- per-tenant overrides (e.g. enable_queued_checks)
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
-This table is **not** under RLS. Only the platform-admin role can access it.
+This table is **not** under RLS. Only the platform-admin role can access it. V103.1 (jledger ticket 03, D-30) dropped the `webhook_url`, `webhook_secret` and `webhook_headers` columns.
 
 ### 2.2 ledgers (`sql/1708676327.sql`)
 ```sql
@@ -266,21 +263,8 @@ CREATE INDEX ON ledger.api_keys (tenant_id, owner_id);
 ```
 `api_keys` is read **before** the tenant is known, during authentication. A `SECURITY DEFINER` function `ledger.find_api_key_by_prefix(prefix)` performs that lookup outside RLS. Every other access goes through RLS.
 
-### 2.12 hooks (new, D-5)
-```sql
-CREATE TABLE ledger.hooks (
-  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tenant_id TEXT NOT NULL REFERENCES ledger.tenants,
-  hook_id TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL, url TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('PRE_TRANSACTION','POST_TRANSACTION')),
-  active BOOLEAN NOT NULL DEFAULT TRUE,
-  timeout_seconds INT NOT NULL DEFAULT 30,
-  retry_count INT NOT NULL DEFAULT 3 CHECK (retry_count BETWEEN 0 AND 10),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  last_run TIMESTAMPTZ, last_success TIMESTAMPTZ
-);
-```
+### 2.12 hooks
+The table was dropped by V103.1. Removed by jledger ticket 03 (D-30/D-31).
 
 ### 2.13 Reconciliation tables (`sql/1721922047.sql`, `1765154909.sql`)
 ```sql
@@ -327,7 +311,7 @@ CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRI
 CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | INDEX | HOOK | LINEAGE | MONITOR_EVAL
+  event_type TEXT NOT NULL,        -- ENQUEUE | INDEX | LINEAGE | MONITOR_EVAL | INFLIGHT_TIMER (WEBHOOK, HOOK removed by V103.1)
   aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
   aggregate_id TEXT NOT NULL,
   dedup_key TEXT,                  -- e.g. lineage: transaction_id; index refresh: coll:id

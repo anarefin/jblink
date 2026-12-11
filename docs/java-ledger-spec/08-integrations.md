@@ -1,12 +1,7 @@
 # 08: Integrations and Secondary Features
 
-## 1. Webhooks
-Port of `webhooks.go`.
-- **Destination:** the tenant's `webhook_url`, with the tenant's `webhook_headers`. There is one global URL per tenant, as in Jblink. Balance-monitor callbacks also go to this URL.
-- **Body:** `{"event": "<name>", "data": <entity JSON>}`. The signature is described in 07 §9.
-- **Delivery:** outbox, then the `ledger:q:webhook` queue (concurrency 20), then an HTTP POST through Spring `RestClient` on the JDK `HttpClient` (connect timeout 5 s, read timeout 30 s).
-  - Non-2xx and I/O errors are retried with exponential backoff (1 s → 1 h cap, 10 attempts). After that the delivery is dead-lettered and `ledger.webhook.failed` is counted.
-- **Ordering:** best effort per aggregate (04 §8). Consumers MUST deduplicate on `data.transaction_id` + `event`.
+## 1. Ledger events
+Webhooks were removed by jledger ticket 03 (D-30). The writers still produce the events below in the same DB transaction as the change, but they go to `LedgerEventSink` (a no-op until jledger ticket 10 adds the `ledger_events` pull feed). Nothing is sent over HTTP. Consumers poll the ledger instead (11 §6).
 - **Event catalogue:**
 
 | Event | Trigger | Source |
@@ -22,13 +17,7 @@ Port of `webhooks.go`.
 | `ledger.metadata.updated`, `balance.metadata.updated`, `identity.metadata.updated`, `transaction.metadata.updated` | Metadata endpoint | `metadata.go:89-101` |
 
 ## 2. Hooks (pre and post transaction)
-Port of `internal/hooks/`, with D-5 and D-12.
-- **CRUD** goes through the `hooks` table (02 §2.12). The list of active hooks per (tenant, type) is cached in Redis (`RMapCache`, TTL 5 m, evicted on change).
-- **Payload:** `{transaction_id, hook_type, timestamp, data:<transaction>}`.
-- **Headers:** `X-Jblink-Signature`, `X-Jblink-Timestamp`, `X-Hook-ID`, `X-Hook-Type`.
-- **Expected response:** `{success, message, data}`. The response does not change the transaction; it is used only to update `last_success`.
-- **Execution:** outbox (`event_type=HOOK`), then the hook queue. Each hook uses its own `timeout` and `retry_count`. `last_run` and `last_success` are updated afterwards.
-- **PRE_TRANSACTION** is enqueued at the start of execution and **does not block** the transaction, matching Jblink. An optional future mode `ledger.hooks.pre-blocking=true` would call pre-hooks synchronously with the timeout and reject on `success=false`. It is out of scope for v1, but the interface (`PreTransactionHook` SPI) must allow it.
+Removed by jledger ticket 03 (D-30/D-31). Jblink has no hooks and no pre-transaction hook step.
 
 ## 3. Balance monitors
 Port of `balance.go:79-172` and `database/balance.go:1469`.
@@ -44,7 +33,7 @@ SET condition_state = :newState, state_version = :balanceVersion, state_changed_
 WHERE monitor_id = :id AND state_version < :balanceVersion
 RETURNING condition_state_before   -- via CTE capturing old value
 ```
-  Fire only when the update succeeded and the old state was false and the new state is true. Because webhooks are outboxed, the CAS and the webhook outbox row go in **one DB transaction**. This removes Jblink's "release the state if the enqueue fails" path.
+  Fire only when the update succeeded and the old state was false and the new state is true. The CAS and the `balance.monitor` ledger event go in **one DB transaction**; the event goes to `LedgerEventSink`, a no-op until jledger ticket 10, so today a monitor only records its edge state. This removes Jblink's "release the state if the enqueue fails" path.
 - **Payload:** the monitor (without `call_back_url`), plus the balance snapshot that triggered it.
 
 ## 4. Search (Typesense)
@@ -54,7 +43,7 @@ Port of `internal/search/`, `index_task.go`, `cmd/server.go:110-269`.
   - Big integers are indexed as **strings** plus an `int64`/`float` sort field where they fit; port Jblink's schema definitions exactly.
   - `created_at` is indexed as an int64 epoch.
 - **Schema migration:** on start-up, the leader instance creates or patches the collections with 5 retries and exponential backoff from 2 s.
-- **Indexing:** outbox `INDEX` events go to the `ledger:q:index` queue (concurrency shared with the webhook pool, weight 1:3).
+- **Indexing:** outbox `INDEX` events go to the `ledger:q:index` queue (its own concurrency setting).
   - The batch import uses `action=upsert`. For a transaction, its balances are indexed first, then the transaction.
   - **Refresh mode** (metadata updates): the task carries only `(collection, id)`, and the worker re-reads Postgres. Tasks are deduped by `index:refresh:{tenant}:{coll}:{id}`.
 - **Memory backpressure:** a Typesense 503 or out-of-memory response becomes `SearchBackpressureException`. The task is retried every `backpressure-retry-interval` (5 s), and the retry does **not** count as an attempt.

@@ -126,10 +126,6 @@
       "value": ""
     },
     {
-      "key": "hook_id",
-      "value": ""
-    },
-    {
       "key": "rule_id",
       "value": ""
     },
@@ -243,9 +239,7 @@
           "    pm.expect(body.error_detail.message).to.be.a('string');",
           "    pm.expect(body.error_detail).to.have.property('details');",
           "  });",
-          "  if (body && reqPath.startsWith('/hooks') && neg[1] !== '401') {",
-          "    pm.test('[shared] bare hook envelope (06 §1)', () => pm.expect(body).to.include.keys('code', 'message', 'details'));",
-          "  } else if (body) {",
+          "  if (body) {",
           "    pm.test(\"[shared] standard envelope has 'error' or 'errors'\", () => pm.expect(Object.keys(body)).to.include.oneOf(['error', 'errors']));",
           "  }",
           "  if (neg[2]) pm.test(`[shared] error code ${neg[2]}`, () => pm.expect(body && body.error_detail && body.error_detail.code).to.eql(neg[2]));",
@@ -4295,225 +4289,6 @@
       ]
     },
     {
-      "name": "15 Hooks",
-      "item": [
-        {
-          "name": "Create hook (inactive)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('hook_id', pm.response.json().id);",
-                  "{",
-                  "  pm.test('hook_ id, inactive', () => { const b = pm.response.json(); pm.expect(b.id).to.match(/^hook_/); pm.expect(b.active).to.eql(false); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/pre\",\n  \"type\": \"PRE_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 10,\n  \"retry_count\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Get hook",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('same hook', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('hook_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/hooks/{{hook_id}}"
-          }
-        },
-        {
-          "name": "Update hook",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('updated fields', () => { const b = pm.response.json(); pm.expect(b.type).to.eql('POST_TRANSACTION'); pm.expect(b.timeout).to.eql(15); pm.expect(b.retry_count).to.eql(2); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks/{{hook_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"fraud-check-{{run}}\",\n  \"url\": \"https://example.com/hooks/post\",\n  \"type\": \"POST_TRANSACTION\",\n  \"active\": false,\n  \"timeout\": 15,\n  \"retry_count\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "List hooks by type",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('only POST_TRANSACTION', () => pm.response.json().forEach(h => pm.expect(h.type).to.eql('POST_TRANSACTION')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/hooks?type=POST_TRANSACTION"
-          }
-        },
-        {
-          "name": "NEG 400 HOOK_INVALID create hook without name",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 HOOK_INVALID create hook with relative url",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"url\": \"not-a-url\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 HOOK_INVALID create hook with unreadable body",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks",
-            "body": {
-              "mode": "raw",
-              "raw": "garbage",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 HOOK_NOT_FOUND get unknown hook",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/hooks/hook_{{unknown}}"
-          }
-        },
-        {
-          "name": "NEG 404 HOOK_NOT_FOUND update unknown hook",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/hooks/hook_{{unknown}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"ghost\",\n  \"url\": \"https://example.com/h\",\n  \"type\": \"PRE_TRANSACTION\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ],
-      "description": "Hook URLs must resolve to a public address: localhost and private IPs are refused."
-    },
-    {
       "name": "16 Reconciliation",
       "item": [
         {
@@ -5195,7 +4970,7 @@
             "url": "{{base_url}}/admin/tenants",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"webhook_url\": \"https://example.com/webhooks/ledger\",\n  \"webhook_secret\": \"whsec_dev_only\",\n  \"webhook_headers\": {\n    \"X-Env\": \"local\"\n  },\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
+              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5246,7 +5021,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('secret stored, not shown', () => pm.expect(pm.response.json().webhook_secret_set).to.eql(true));"
+                  "pm.test('no webhook settings (jledger ticket 03)', () => pm.expect(pm.response.json()).to.not.have.any.keys('webhook_url', 'webhook_secret_set', 'webhook_headers'));"
                 ]
               }
             }
@@ -5631,36 +5406,6 @@
             "method": "DELETE",
             "header": [],
             "url": "{{base_url}}/balance-monitors/{{monitor_id}}"
-          }
-        },
-        {
-          "name": "Delete hook",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('message', () => pm.expect(pm.response.json().message).to.eql('hook deleted successfully'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/hooks/{{hook_id}}"
-          }
-        },
-        {
-          "name": "NEG 404 HOOK_NOT_FOUND delete hook again",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/hooks/{{hook_id}}"
           }
         },
         {

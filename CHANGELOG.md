@@ -12,3 +12,4 @@ All notable changes to Jblink are recorded here. The format follows [Keep a Chan
 - An unset date is now left out of every response instead of being sent as `0001-01-01T00:00:00Z` or `null`. This covers, for example, balance `inflight_expires_at`, API key `last_used_at` and reconciliation `started_at` / `completed_at`. Set dates are unchanged (D-23).
 
 ### Removed
+- Webhooks (D-30) and hooks (D-31), jledger ticket 03: `/hooks` routes answer 404 `GEN_NOT_FOUND`, tenants no longer take or return `webhook_url`, `webhook_secret` or `webhook_headers`, and nothing is sent to tenant URLs. Migration V103.1 drops the `hooks` table and the tenant webhook columns and deletes their pending outbox rows.
