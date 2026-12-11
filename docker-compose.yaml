@@ -1,7 +1,6 @@
 # Laptop deployment of the ledger (09 §5, A-13). `docker compose up` starts PostgreSQL 18,
 # Redis 8 (AOF everysec), MinIO and the ledger app (api + worker profiles), which applies the Flyway
-# migrations itself at start-up (LEDGER_MIGRATE_ON_STARTUP). Typesense is available with
-# `--profile search`.
+# migrations itself at start-up (LEDGER_MIGRATE_ON_STARTUP).
 #
 # Test console UI (frontend/, Next.js): `docker compose --profile ui up -d --build`, then open
 # http://localhost:3001. Plain `docker compose up` stays backend-only.
@@ -70,15 +69,6 @@ services:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
 
-  typesense:
-    image: typesense/typesense:30.2
-    profiles: ["search"]
-    command: ["--data-dir", "/data", "--api-key", "${TYPESENSE_API_KEY:-ledger_typesense_dev}"]
-    volumes:
-      - typesense-data:/data
-    ports:
-      - "127.0.0.1:8108:8108"
-
   ledger:
     build: .
     image: jblink/ledger:local
@@ -103,10 +93,6 @@ services:
       JBLINK_MONITORING_DSN: ${JBLINK_MONITORING_DSN:-http://jaeger:4318}
       # Jaeger takes traces only; metrics reach Prometheus by scraping /metrics.
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
-      # 08 §4 search: empty (the default) keeps it off. With `--profile search`, set
-      # JBLINK_TYPESENSE_DNS=http://typesense:8108 to index into and search the typesense service.
-      JBLINK_TYPESENSE_DNS: ${JBLINK_TYPESENSE_DNS:-}
-      JBLINK_TYPESENSE_KEY: ${TYPESENSE_API_KEY:-ledger_typesense_dev}
       # 08 §9 backups: GET /backup writes to the ledger-backups volume, GET /backup-s3 streams to
       # the MinIO bucket below, which the app creates on first use (the Chainguard MinIO image
       # has no shell or mc for an init job). Laptop-only credentials, the MinIO root user.
@@ -200,5 +186,4 @@ volumes:
   postgres-data:
   redis-data:
   minio-data:
-  typesense-data:
   ledger-backups:

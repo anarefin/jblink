@@ -255,7 +255,7 @@ class ObservabilityIT {
   // --- health (09 §2) ---
 
   @Test
-  void readinessCoversTheDatabaseAndRedisButNotTypesenseWhenSearchIsOff() {
+  void readinessCoversTheDatabaseAndRedisButNotTypesense() {
     HealthEndpointGroup readiness = healthGroups.get("readiness");
     assertThat(readiness.isMember("db")).isTrue();
     assertThat(readiness.isMember("redis")).isTrue();

@@ -55,7 +55,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestAuthMiddleware_ReadScopedKeysCanPOSTQueryRoutes` | `ScopeMatrixTest.readScopedKeysCanPostQueryRoutes`, `ScopeMatrixApiTest.readOnlyPostQueriesNeedOnlyRead` | Ported |
 | `Valid API key with read permission`, `Insufficient permissions`, `Comprehensive key for …` | `ScopeMatrixApiTest.eachResourceAndActionNeedsItsOwnScope` (every resource × method) | Ported |
 | `Comprehensive key for POST /hooks` | `ScopeMatrixApiTest.hooksNeedTheMasterKeyOrAHooksWildcardScope` | Changed: hooks need the master key or `hooks:*` (07 §5), so per-action hook scopes get `AUTH_MASTER_KEY_REQUIRED` |
-| `Comprehensive key for POST /refund-transaction`, `GET /multi-search` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
+| `Comprehensive key for POST /refund-transaction` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
 | `Unknown resource type` | `ScopeMatrixApiTest.anUnknownResourceIsRefused`, `ApiKeysIT.badKeysGetJblinkStyleAuthErrors` | Ported |
 | `metadata:write scoped key allows POST /:id/metadata` and the wildcard variants | `ScopeMatrixTest.metadataWritersMayPostEntityMetadata`, `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
 | `scoped key without metadata:write gets insufficient permissions not unknown resource` | `ScopeMatrixTest.scopedKeyWithoutMetadataWriteGetsInsufficientPermissionsNotUnknownResource` | Ported |
@@ -509,6 +509,8 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `internal/search/*_test.go`, `index_task_test.go`, `index_batch_ordering_test.go`, `api/search_api_test.go` (ticket 33)
 
+> **Removed by jledger ticket 04 (D-104.1).** Search is gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that no `INDEX` events are written.
+
 | Go scenario | Java test | Status |
 |---|---|---|
 | `TestIsMemoryBackpressure` (all cases) | `TypesenseExceptionTest` | Ported; a 503 is backpressure too (08 §4) |
@@ -674,6 +676,8 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
 
 ## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
+
+> **Removed by jledger ticket 04 (D-104.2).** Accounts are gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that the table is dropped.
 
 | Go scenario | Java test | Status |
 |---|---|---|

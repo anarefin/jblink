@@ -100,7 +100,7 @@ export interface FeatureSpec {
   folders: string[];
   endpoints: EndpointSpec[];
   browse?: BrowseSpec;
-  /** Optional dependency banner (e.g. search needs the Typesense profile). */
-  requires?: { kind: 'search' | 'tokenization' | 'platform'; message: string };
+  /** Optional dependency banner (e.g. tokenization needs a key). */
+  requires?: { kind: 'tokenization' | 'platform'; message: string };
   related?: string[]; // other feature slugs
 }

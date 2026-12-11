@@ -276,7 +276,7 @@ The **reference** is your idempotency key. Send the same body again and you get 
     'error-envelope',
   ],
   folders: ['05', '06'],
-  related: ['balances', 'holds', 'bulk-refunds', 'search'],
+  related: ['balances', 'holds', 'bulk-refunds'],
   endpoints: [
     {
       id: 'fund',

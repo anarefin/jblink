@@ -13,3 +13,5 @@ All notable changes to Jblink are recorded here. The format follows [Keep a Chan
 - An unset date is now left out of every response instead of being sent as `0001-01-01T00:00:00Z` or `null`. This covers, for example, balance `inflight_expires_at`, API key `last_used_at` and reconciliation `started_at` / `completed_at`. Set dates are unchanged (D-23).
 
 ### Removed
+- Typesense search: `POST /search/{collection}`, `POST /multi-search`, `POST`/`GET /search/reindex`, the `INDEX` outbox events, the `--ledger.command=reindex` mode, the `typesense` readiness check, `ledger.search.*`, the `JBLINK_TYPESENSE_*` variables and the compose `typesense` service. The routes answer 404 `GEN_NOT_FOUND`; `reindex` is refused at start-up. Pending `INDEX` outbox rows are deleted (D-104.1).
+- Accounts and the account-number generator: `/accounts`, `/accounts/{id}`, `/accounts/filter`, `GET /mocked-account`, `ledger.account-number-generation.*`, the `ACC_*` and `SRCH_*` error codes and the `accounts` / `search` API-key scopes. The routes answer 404 `GEN_NOT_FOUND`; migration V104.1 drops the `accounts` table (D-104.2).

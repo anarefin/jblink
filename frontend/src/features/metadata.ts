@@ -92,7 +92,7 @@ after    {"owner": "alice", "tier": "gold"}`,
       path: '/{entityId}/metadata',
       summary: 'The same call with a free-text id, for trying ids of other types or malformed ids.',
       details:
-        'Only `ldg_`, `bln_`, `idt_` and `txn_` ids are supported. Accounts (`acc_`) and every other prefix answer 400 META_UNSUPPORTED_ENTITY; an id that is not `prefix_value` answers 400 META_INVALID_ENTITY_ID.',
+        'Only `ldg_`, `bln_`, `idt_` and `txn_` ids are supported. Every other prefix answers 400 META_UNSUPPORTED_ENTITY; an id that is not `prefix_value` answers 400 META_INVALID_ENTITY_ID.',
       successStatus: 200,
       tips: COMMON_TIPS,
       fields: [

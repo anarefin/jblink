@@ -9,7 +9,6 @@ export type EntityKind =
   | 'balance'
   | 'identity'
   | 'transaction'
-  | 'account'
   | 'monitor'
   | 'rule'
   | 'upload'
@@ -24,7 +23,6 @@ export const ENTITY_PREFIX: Record<EntityKind, string> = {
   balance: 'bln_',
   identity: 'idt_',
   transaction: 'txn_',
-  account: 'acc_',
   monitor: 'mon_',
   rule: 'rule_',
   upload: 'upload_',
@@ -40,7 +38,6 @@ export const ENTITY_LABEL: Record<EntityKind, string> = {
   balance: 'Balance',
   identity: 'Identity',
   transaction: 'Transaction',
-  account: 'Account',
   monitor: 'Balance monitor',
   rule: 'Matching rule',
   upload: 'Recon upload',
@@ -79,8 +76,6 @@ function labelFor(o: Record<string, unknown>, kind: EntityKind, id: string): str
     }
     case 'identity':
       return person || s('organization_name') || id;
-    case 'account':
-      return s('name') ?? `${s('bank_name') ?? 'Account'} ${s('number') ?? ''}`.trim();
     default:
       return s('name') ?? s('description') ?? s('reference') ?? id;
   }
@@ -93,7 +88,6 @@ const PRIMARY_ID_FIELDS = [
   'reconciliation_id',
   'upload_id',
   'monitor_id',
-  'account_id',
   'rule_id',
   'api_key_id',
   'balance_id',

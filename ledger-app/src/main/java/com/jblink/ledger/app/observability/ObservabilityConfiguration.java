@@ -4,11 +4,9 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.tracing.otel.bridge.Slf4JEventListener;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 
 /**
  * Tracing and logging glue (09 §2). Spans are always created, so every log line of a request
@@ -26,14 +24,6 @@ public class ObservabilityConfiguration {
   @Bean
   Slf4JEventListener otelSlf4JEventListener() {
     return new Slf4JEventListener(TRACE_ID, SPAN_ID);
-  }
-
-  /** {@code typesense} joins readiness only when search is on (09 §2). */
-  @Bean(TypesenseHealthIndicator.NAME)
-  @ConditionalOnExpression("!'${ledger.search.typesense.url:}'.isBlank()")
-  TypesenseHealthIndicator typesenseHealthIndicator(Environment environment) {
-    return new TypesenseHealthIndicator(
-        environment.getRequiredProperty(ReadinessGroupEnvironmentPostProcessor.TYPESENSE_URL));
   }
 
   /** Readiness member {@code outboxLag} (09 §2), from the {@code ledger.outbox.lag} timers. */

@@ -53,24 +53,6 @@
         "200": "string"
       }
     },
-    "GET /accounts": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "array<#AccountResponse>"
-      }
-    },
-    "GET /accounts/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "#AccountResponse"
-      }
-    },
     "GET /admin/tenants": {
       "success": [
         "200"
@@ -280,15 +262,6 @@
         "200": "#LedgerResponse"
       }
     },
-    "GET /mocked-account": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "map<string>"
-      }
-    },
     "GET /reconciliation/{id}": {
       "success": [
         "200"
@@ -296,15 +269,6 @@
       "auth": true,
       "responses": {
         "200": "#ReconciliationResponse"
-      }
-    },
-    "GET /search/reindex": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "object"
       }
     },
     "GET /transactions": {
@@ -352,26 +316,6 @@
       "request": "#UpdateTenantRequest",
       "responses": {
         "200": "#TenantResponse"
-      }
-    },
-    "POST /accounts": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "#CreateAccountRequest",
-      "responses": {
-        "201": "#AccountResponse"
-      }
-    },
-    "POST /accounts/filter": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#FilterRequest",
-      "responses": {
-        "200": "object"
       }
     },
     "POST /admin/tenants": {
@@ -523,16 +467,6 @@
         "200": "object"
       }
     },
-    "POST /multi-search": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "string",
-      "responses": {
-        "200": "object"
-      }
-    },
     "POST /reconciliation/matching-rules": {
       "success": [
         "201"
@@ -583,26 +517,6 @@
       "responses": {
         "200": "#TransactionPreviewResponse",
         "201": "#TransactionResponse"
-      }
-    },
-    "POST /search/reindex": {
-      "success": [
-        "202"
-      ],
-      "auth": true,
-      "request": "string",
-      "responses": {
-        "202": "object"
-      }
-    },
-    "POST /search/{collection}": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "string",
-      "responses": {
-        "201": "object"
       }
     },
     "POST /transactions": {
@@ -752,38 +666,6 @@
     }
   },
   "schemas": {
-    "AccountResponse": {
-      "properties": {
-        "account_id": "string",
-        "balance": "#BalanceResponse",
-        "balance_id": "string",
-        "bank_name": "string",
-        "created_at": "string:date-time",
-        "currency": "string",
-        "identity": "#IdentityResponse",
-        "identity_id": "string",
-        "ledger": "#LedgerResponse",
-        "ledger_id": "string",
-        "meta_data": "map<any>",
-        "name": "string",
-        "number": "string"
-      },
-      "required": [
-        "account_id",
-        "balance",
-        "balance_id",
-        "bank_name",
-        "created_at",
-        "currency",
-        "identity",
-        "identity_id",
-        "ledger",
-        "ledger_id",
-        "meta_data",
-        "name",
-        "number"
-      ]
-    },
     "Amounts": {
       "properties": {
         "balance": "integer",
@@ -1059,19 +941,6 @@
         "operator": "string",
         "precision": "number",
         "value": "number"
-      },
-      "required": []
-    },
-    "CreateAccountRequest": {
-      "properties": {
-        "balance_id": "string",
-        "bank_name": "string",
-        "currency": "string",
-        "identity_id": "string",
-        "ledger_id": "string",
-        "meta_data": "map<any>",
-        "name": "string",
-        "number": "string"
       },
       "required": []
     },

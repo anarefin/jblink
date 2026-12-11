@@ -324,15 +324,6 @@ class JblinkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("management.tracing.export.otlp.enabled")).isEqualTo("true");
   }
 
-  @Test
-  void mapsTheTypesenseAddress() {
-    StandardEnvironment env = environment(Map.of("JBLINK_TYPESENSE_DNS", "http://typesense:8108"));
-
-    processor.postProcessEnvironment(env, new SpringApplication());
-
-    assertThat(env.getProperty("ledger.search.typesense.url")).isEqualTo("http://typesense:8108");
-  }
-
   // Ruling 7, 09 §1.1: the local key provider's 32-byte secret, kept byte for byte.
   @Test
   void mapsTheTokenizationSecret() {

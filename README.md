@@ -29,7 +29,6 @@ Prerequisites: Docker with Compose v2. No local JDK is needed, because the image
 
 ```sh
 docker compose up --build            # postgres:18.7, redis:8.12, MinIO, ledger app
-docker compose --profile search up   # the same, plus Typesense 30.2
 ```
 
 What starts (`docker-compose.yaml`):
@@ -39,7 +38,6 @@ What starts (`docker-compose.yaml`):
 | `postgres` | PostgreSQL 18.7. On first start, `ops/postgres/init/01-ledger-owner.sh` creates the `ledger_owner` role |
 | `redis` | Redis 8.12 with AOF (`appendfsync everysec`) for queue durability |
 | `minio` | S3-compatible object store. `GET /backup-s3` (platform admin) streams `pg_dump` output to bucket `ledger-backups`, created on first use; `GET /backup` writes to the `ledger-backups` volume. Console on :9001 |
-| `typesense` | Search, only under the `search` profile |
 | `frontend` | Test console UI on :3001, only under the `ui` profile (see below) |
 | `ledger` | The API and the workers (`SPRING_PROFILES_ACTIVE=api,worker`) on port 5001. With `LEDGER_MIGRATE_ON_STARTUP=true` it applies the Flyway migrations as `ledger_owner` at start-up, then serves as `ledger_app` |
 
@@ -110,7 +108,7 @@ In other environments, set `SPRING_DATA_REDIS_SENTINEL_MASTER` (the name the Sen
 
 ```sh
 curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics  # Prometheus scrape
-curl localhost:5001/actuator/health/readiness   # db, redis (+ typesense when search is on)
+curl localhost:5001/actuator/health/readiness   # db, redis, outboxLag
 JBLINK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d  # Jaeger UI on :16686
 docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :3000
 ```
@@ -126,10 +124,10 @@ docker compose --profile monitoring up -d       # Prometheus :9090, Grafana :300
   `principal`, `trace_id` and `span_id`. Never log credentials, PII or identity request bodies.
 
 The credentials in the compose file are **laptop-only defaults**: never use them anywhere else.
-The Postgres, Redis, MinIO and Typesense ports are bound to loopback (`127.0.0.1`) only, and only
+The Postgres, Redis and MinIO ports are bound to loopback (`127.0.0.1`) only, and only
 the app port 5001 is published on all interfaces. Override the defaults through environment
 variables or a git-ignored `.env` file: `POSTGRES_PASSWORD`, `LEDGER_OWNER_PASSWORD`, `LEDGER_DB_APP_PASSWORD`,
-`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `TYPESENSE_API_KEY`.
+`LEDGER_DB_ADMIN_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`.
 `docker compose down -v` deletes the volumes. Do this after changing `LEDGER_OWNER_PASSWORD`,
 because the init script only runs on an empty data directory, and if start-up fails with a Flyway
 checksum mismatch on a database migrated by an older build.
@@ -171,8 +169,6 @@ uses those two to set the passwords of the roles it creates.
   `mk_<tenant_id>_<JBLINK_SERVER_SECRET_KEY>`.
 - **CLI:** `java -jar ledger.jar --ledger.command=create-tenant --name=Acme [--master-key-out=key.txt]`
   creates a tenant and exits, writing the master key to the file (mode 600) or to stdout.
-- **Search reindex:** `java -jar ledger.jar --ledger.command=reindex [--tenant=<id>] [--batch-size=1000]`
-  rebuilds the Typesense documents from Postgres and exits non-zero unless it completed.
 - **Hash chain:** with `ledger.transaction.hashchain.enabled=true` workers seal every transaction
   into its tenant's SHA-256 chain. `java -jar ledger.jar --ledger.command=verify-chain
   [--tenant=<id>]` replays each chain from genesis and exits 0, or 2 naming the tenant,

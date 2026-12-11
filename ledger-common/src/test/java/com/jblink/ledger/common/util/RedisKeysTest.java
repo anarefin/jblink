@@ -37,8 +37,6 @@ class RedisKeysTest {
     assertThat(RedisKeys.Global.webhookDeadLetters()).isEqualTo("ledger:q:webhook:dlq");
     assertThat(RedisKeys.Global.hookStream()).isEqualTo("ledger:q:hook");
     assertThat(RedisKeys.Global.hookDelayed()).isEqualTo("ledger:q:hook-delayed");
-    assertThat(RedisKeys.Global.indexStream()).isEqualTo("ledger:q:index");
-    assertThat(RedisKeys.Global.searchSchemaLock()).isEqualTo("ledger:lock:job:search-schema");
   }
 
   // The key strings are deployed state: pinned, so a refactor cannot move them by accident.

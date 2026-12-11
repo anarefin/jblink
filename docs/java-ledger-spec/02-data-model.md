@@ -96,7 +96,9 @@ CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
 - As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`, `bal_allocation_strategy`). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
 - **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'JBLINK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.JBLINK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
 
-### 2.5 accounts
+### 2.5 accounts (removed)
+> **Removed by jledger ticket 04 (D-104.2 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+
 ```sql
 CREATE TABLE ledger.accounts (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -327,10 +329,10 @@ CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRI
 CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | INDEX | HOOK | LINEAGE | MONITOR_EVAL
+  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | HOOK | LINEAGE | MONITOR_EVAL (INDEX removed, D-104.1)
   aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
   aggregate_id TEXT NOT NULL,
-  dedup_key TEXT,                  -- e.g. lineage: transaction_id; index refresh: coll:id
+  dedup_key TEXT,                  -- e.g. lineage: transaction_id
   payload JSONB NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','completed','failed')),
   attempts INT NOT NULL DEFAULT 0,

@@ -21,13 +21,11 @@ public final class Scopes {
       Set.of(
           "ledgers",
           "balances",
-          "accounts",
           "identities",
           "transactions",
           "balance-monitors",
           "hooks",
           "api-keys",
-          "search",
           "reconciliation",
           "metadata",
           "backup");
