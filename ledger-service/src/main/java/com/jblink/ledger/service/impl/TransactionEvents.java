@@ -1,11 +1,9 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.util.IdGenerator;
-import com.jblink.ledger.service.domain.WebhookEvents;
+import com.jblink.ledger.service.domain.LedgerEventNames;
 import com.jblink.ledger.service.model.MetadataUpdated;
-import com.jblink.ledger.service.outbox.OutboxEventType;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.event.EventListener;
@@ -14,11 +12,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The ledger's own webhook events (ticket 26; 08 §1, D-2): {@code transaction.<status>}, {@code
- * ledger.created}, {@code balance.created} and {@code <entity>.metadata.updated}, one {@code
- * WEBHOOK} row each in the transaction of the change. A row carries the event name and the entity's
- * id only; the webhook dispatcher renders {@code data} from the committed entity. Its dedup key is
- * {@code <event>:<entity id>}, so a replayed write never queues a second delivery.
+ * The ledger's own events (08 §1): {@code transaction.<status>}, {@code ledger.created}, {@code
+ * balance.created} and {@code <entity>.metadata.updated}, each handed to the {@link
+ * LedgerEventSink} in the transaction of the change. An event carries its name and the entity's id;
+ * its dedup key is {@code <event>:<entity id>}, so a replayed write reports it once.
+ *
+ * <p>jledger ticket 03 removed the {@code WEBHOOK} outbox rows these used to be; ticket 10 makes
+ * the sink write {@code ledger_events}.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -29,45 +29,46 @@ class TransactionEvents {
    */
   static final String TRANSACTION_AGGREGATE = "transaction";
 
-  /**
-   * Not {@code balance}: ENQUEUE events are ordered on {@code (balance, source id)}, and a webhook
-   * must never hold back a partition's tasks.
-   */
+  /** Not {@code balance}, the aggregate of ENQUEUE outbox events. */
   static final String BALANCE_AGGREGATE = "balance_event";
 
   static final String LEDGER_AGGREGATE = "ledger";
 
-  private final OutboxWrites writes;
+  private final LedgerEventSink sink;
   private final IdGenerator ids;
   private final Clock clock;
 
-  TransactionEvents(OutboxWrites writes, IdGenerator ids, Clock clock) {
-    this.writes = writes;
+  TransactionEvents(LedgerEventSink sink, IdGenerator ids, Clock clock) {
+    this.sink = sink;
     this.ids = ids;
     this.clock = clock;
   }
 
-  /** {@code transaction.<status>} of each row written together; one fast-path publish. */
-  List<Long> transactions(List<PreparedTransaction> rows) {
-    List<Long> written = new ArrayList<>(rows.size());
-    rows.forEach(r -> written.add(transactionRow(r)));
-    return writes.publish(written);
+  /** {@code transaction.<status>} of each row written together. */
+  void transactions(List<PreparedTransaction> rows) {
+    rows.forEach(this::transactionRow);
   }
 
-  long balanceCreated(String balanceId) {
-    Map<String, Object> payload = OutboxWrites.payload(WebhookEvents.BALANCE_CREATED);
+  void balanceCreated(String balanceId) {
+    Map<String, Object> payload = OutboxWrites.payload(LedgerEventNames.BALANCE_CREATED);
     payload.put("balance_id", balanceId);
-    return writes.publish(
-        writes.webhook(
-            WebhookEvents.BALANCE_CREATED, BALANCE_AGGREGATE, balanceId, payload, balanceId));
+    sink.emit(
+        LedgerEventNames.BALANCE_CREATED,
+        BALANCE_AGGREGATE,
+        balanceId,
+        LedgerEventNames.BALANCE_CREATED + ":" + balanceId,
+        payload);
   }
 
-  long ledgerCreated(String ledgerId) {
-    Map<String, Object> payload = OutboxWrites.payload(WebhookEvents.LEDGER_CREATED);
+  void ledgerCreated(String ledgerId) {
+    Map<String, Object> payload = OutboxWrites.payload(LedgerEventNames.LEDGER_CREATED);
     payload.put("ledger_id", ledgerId);
-    return writes.publish(
-        writes.webhook(
-            WebhookEvents.LEDGER_CREATED, LEDGER_AGGREGATE, ledgerId, payload, ledgerId));
+    sink.emit(
+        LedgerEventNames.LEDGER_CREATED,
+        LEDGER_AGGREGATE,
+        ledgerId,
+        LedgerEventNames.LEDGER_CREATED + ":" + ledgerId,
+        payload);
   }
 
   /**
@@ -78,7 +79,7 @@ class TransactionEvents {
    */
   @EventListener
   public void metadataUpdated(MetadataUpdated updated) {
-    String event = WebhookEvents.metadataUpdated(updated.entity());
+    String event = LedgerEventNames.metadataUpdated(updated.entity());
     String eventId = ids.next("evt");
     Map<String, Object> payload = OutboxWrites.payload(event);
     payload.put("entity", updated.entity());
@@ -86,32 +87,27 @@ class TransactionEvents {
     payload.put("event_id", eventId);
     payload.put("timestamp", clock.instant().toString());
     payload.put("meta_data", updated.metaData());
-    writes.publish(
-        writes.insert(
-            OutboxEventType.WEBHOOK,
-            aggregateOf(updated.entity()),
-            updated.entityId(),
-            event + ":" + eventId,
-            payload));
+    sink.emit(
+        event, aggregateOf(updated.entity()), updated.entityId(), event + ":" + eventId, payload);
   }
 
-  private long transactionRow(PreparedTransaction row) {
-    String event = WebhookEvents.forStatus(row.status());
+  private void transactionRow(PreparedTransaction row) {
+    String event = LedgerEventNames.forStatus(row.status());
     Map<String, Object> payload = OutboxWrites.payload(event);
     payload.put("transaction_id", row.transactionId());
     String parent = row.parentTransaction();
     if (parent != null) {
       payload.put("parent_transaction_id", parent);
     }
-    return writes.webhook(
+    sink.emit(
         event,
         TRANSACTION_AGGREGATE,
         parent == null ? row.transactionId() : parent,
-        payload,
-        row.transactionId());
+        event + ":" + row.transactionId(),
+        payload);
   }
 
-  /** The aggregate of an entity's metadata events: that of its other webhooks. */
+  /** The aggregate of an entity's metadata events: that of its other events. */
   private static String aggregateOf(String entity) {
     return switch (entity) {
       case "transaction" -> TRANSACTION_AGGREGATE;

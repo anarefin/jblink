@@ -148,8 +148,7 @@ class AuthFailureRateLimitIT {
   }
 
   private CreatedTenant tenant() {
-    return tenants.create(
-        new NewTenant("af-" + UUID.randomUUID(), null, null, null, Map.of(), Map.of()));
+    return tenants.create(new NewTenant("af-" + UUID.randomUUID(), null, Map.of()));
   }
 
   /**

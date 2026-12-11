@@ -8,16 +8,10 @@ import org.jspecify.annotations.Nullable;
  *
  * @param masterKey the master-key secret to use; generated when {@code null}
  */
-public record NewTenant(
-    String name,
-    @Nullable String masterKey,
-    @Nullable String webhookUrl,
-    @Nullable String webhookSecret,
-    Map<String, String> webhookHeaders,
-    Map<String, Object> settings) {
+public record NewTenant(String name, @Nullable String masterKey, Map<String, Object> settings) {
 
   public static NewTenant named(String name, @Nullable String masterKey) {
-    return new NewTenant(name, masterKey, null, null, Map.of(), Map.of());
+    return new NewTenant(name, masterKey, Map.of());
   }
 
   @Override

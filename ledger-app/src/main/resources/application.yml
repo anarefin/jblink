@@ -36,7 +36,6 @@ ledger:
       period: 1m
   tenancy:
     # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up.
-    # at-rest-encryption-key (base64, 32 bytes) seals tenant webhook secrets.
     master-key-bcrypt-cost: 10
     # 07 §3: a tenant whose QUEUED rows without a child reach this gets 503 QUEUE_BACKPRESSURE for
     # further queued requests (0 = off).
@@ -140,8 +139,6 @@ ledger:
       move-interval: 500ms
       batch-size: 500
       leader-lease: 10s
-    # 08 §1: consumers of ledger:q:webhook per worker (JBLINK_QUEUE_WEBHOOK_CONCURRENCY).
-    webhook-concurrency: 20
     # 08 §3, 04 §9 balance monitors (ticket 28): every balance write commits a MONITOR_EVAL outbox
     # row with the balance as of that write; the relay evaluates its monitors, at most concurrency
     # at once per instance (a delivery waiting longer than acquire-timeout is retried). Monitors
@@ -149,27 +146,6 @@ ledger:
     monitor:
       concurrency: 32
       acquire-timeout: 5s
-  # 08 §1, 07 §9 webhooks (ticket 26): every catalogued event is a WEBHOOK outbox row committed with
-  # its change; the relay renders {event, data} and adds it to ledger:q:webhook; worker consumers
-  # POST it to the tenant's webhook_url with its webhook_headers, X-Jblink-Timestamp and
-  # X-Jblink-Signature = hex(HMAC_SHA256(webhook_secret, timestamp + "." + body)). A non-2xx answer or
-  # an I/O error is retried from ledger:q:webhook-delayed (backoff-base doubling up to backoff-max);
-  # the max-attempts-th failure goes to ledger:q:webhook:dlq and counts ledger.webhook.failed.
-  webhook:
-    connect-timeout: 5s
-    read-timeout: 30s
-    max-attempts: 10
-    backoff-base: 1s
-    backoff-max: 1h
-  hooks:
-    # 08 §2 (ticket 27): consumers of ledger:q:hook per worker; a failed call is retried up to the
-    # hook's own retry_count after backoff-base doubling to backoff-max. visibility-timeout stays
-    # above the 60 s maximum hook timeout. pre-blocking=true (D-12) is not supported yet.
-    concurrency: 10
-    backoff-base: 1s
-    backoff-max: 1m
-    visibility-timeout: 90s
-    pre-blocking: false
   outbox:
     # 04 §8 relay: claims due events every poll-interval, batch-size at a time, each claim held for
     # lease; max-attempts failures park an event as failed. Completed events are kept retention.

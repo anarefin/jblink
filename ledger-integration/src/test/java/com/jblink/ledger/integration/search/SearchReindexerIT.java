@@ -135,7 +135,7 @@ class SearchReindexerIT {
   }
 
   static Tenant tenant(String id) {
-    return new Tenant(id, id, TenantStatus.ACTIVE, null, false, Map.of(), Map.of(), Instant.now());
+    return new Tenant(id, id, TenantStatus.ACTIVE, Map.of(), Instant.now());
   }
 
   // 05 §10: a tenant reindex runs in the background and walks every collection in import order.

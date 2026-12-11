@@ -36,7 +36,7 @@ import tools.jackson.databind.JsonNode;
  *       {@code Authorization: Bearer <JWT>}, required everywhere except {@code GET /} and {@code
  *       GET /health} (API-7);
  *   <li>the 06 §1 error envelope as every operation's {@code default} response, with the legacy
- *       {@code errors} key, and the bare form on the hook endpoints;
+ *       {@code errors} key;
  *   <li>the {@value #EXTENSION_TAG} tag on the platform-admin paths ({@code /admin/**}), which are
  *       not part of Jblink's surface (07 §1) and take the platform credential instead.
  * </ul>
@@ -58,7 +58,6 @@ public class OpenApiConfiguration {
   static final String PLATFORM_KEY = "X-Platform-Key";
   static final String ERROR = "ErrorResponse";
   static final String ERROR_DETAIL = "ErrorDetail";
-  static final String BARE_ERROR = "BareErrorResponse";
 
   private static final Set<String> PUBLIC_PATHS = Set.of("/", "/health");
 
@@ -128,7 +127,6 @@ public class OpenApiConfiguration {
       Components components = openApi.getComponents();
       components.addSchemas(ERROR_DETAIL, errorDetail());
       components.addSchemas(ERROR, errorEnvelope());
-      components.addSchemas(BARE_ERROR, bareErrorEnvelope());
       components.getSchemas().remove(QUERY_MAP);
       components.getSchemas().values().forEach(OpenApiConfiguration::anyValuedMaps);
       if (openApi.getPaths() == null) {
@@ -168,7 +166,6 @@ public class OpenApiConfiguration {
       responses = new ApiResponses();
       operation.setResponses(responses);
     }
-    String error = path.equals("/hooks") || path.startsWith("/hooks/") ? BARE_ERROR : ERROR;
     responses.addApiResponse(
         "default",
         new ApiResponse()
@@ -177,7 +174,7 @@ public class OpenApiConfiguration {
                 new Content()
                     .addMediaType(
                         org.springframework.http.MediaType.APPLICATION_JSON_VALUE,
-                        new MediaType().schema(ref(error)))));
+                        new MediaType().schema(ref(ERROR)))));
   }
 
   /**
@@ -239,15 +236,5 @@ public class OpenApiConfiguration {
         .addProperty("errors", legacy)
         .addProperty("error_detail", ref(ERROR_DETAIL))
         .required(List.of("error_detail"));
-  }
-
-  private static Schema<?> bareErrorEnvelope() {
-    return new ObjectSchema()
-        .description("06 §1 bare error form of the hook endpoints")
-        .addProperty("code", new StringSchema())
-        .addProperty("message", new StringSchema())
-        .addProperty("details", new Schema<>())
-        .addProperty("error_detail", ref(ERROR_DETAIL))
-        .required(List.of("code", "message", "details", "error_detail"));
   }
 }

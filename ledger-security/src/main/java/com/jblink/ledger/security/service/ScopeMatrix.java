@@ -44,9 +44,6 @@ public final class ScopeMatrix {
           "/transactions/filter",
           "/multi-search");
 
-  private static final String HOOKS = "hooks";
-  private static final String HOOKS_ALL = "hooks:*";
-
   private ScopeMatrix() {}
 
   /**
@@ -78,13 +75,6 @@ public final class ScopeMatrix {
     Optional<String> resource = resourceFor(path);
     if (resource.isEmpty()) {
       return Decision.deny(ErrorCode.AUTH_UNKNOWN_RESOURCE, "Unknown resource type");
-    }
-    if (resource.get().equals(HOOKS)) {
-      return key.scopes().stream().anyMatch(s -> Scopes.covers(s, HOOKS_ALL))
-          ? Decision.GRANTED
-          : Decision.deny(
-              ErrorCode.AUTH_MASTER_KEY_REQUIRED,
-              "this endpoint requires the master key or the hooks:* scope");
     }
     Optional<String> action = actionFor(method, path);
     boolean allowed =

@@ -39,13 +39,6 @@ public final class ErrorEnvelope {
     return body;
   }
 
-  /** Hook endpoints: {@code {code, message, details, error_detail}}. */
-  public static Map<String, Object> bare(ErrorCode code, String message, @Nullable Object details) {
-    Map<String, Object> body = detail(code, message, details);
-    body.put(ERROR_DETAIL, detail(code, message, details));
-    return body;
-  }
-
   /** Backup endpoints: {@code {"error": {code, message, details}, "error_detail": {…}}}. */
   public static Map<String, Object> nested(
       ErrorCode code, String message, @Nullable Object details) {

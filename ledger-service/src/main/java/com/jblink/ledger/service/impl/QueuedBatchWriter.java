@@ -8,17 +8,13 @@ import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.CoalescingRepository;
-import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.SiblingFailurePolicy;
 import com.jblink.ledger.service.config.CoalescingProperties;
-import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Transaction;
-import com.jblink.ledger.service.outbox.OutboxEventType;
-import com.jblink.ledger.service.outbox.OutboxEventsWritten;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -34,7 +30,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,8 +47,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       what is still pending at that point); a sibling that fails is rejected on its own or left
  *       queued, as {@link SiblingFailurePolicy} decides, and a left one stops its source's later
  *       siblings;
- *   <li>writes every balance (version-checked, chunked), every queue copy and every rejection's
- *       outbox event, here, together.
+ *   <li>writes every balance (version-checked, chunked) and every queue copy, and emits every
+ *       rejection's event, here, together.
  * </ol>
  *
  * A failure of the leader, or of the batch as such, throws and rolls everything back; the caller
@@ -104,37 +99,31 @@ public class QueuedBatchWriter {
 
   private final TransactionRepository transactions;
   private final CoalescingRepository coalescing;
-  private final OutboxEventRepository outbox;
-  private final OutboxProperties outboxProperties;
+  private final LedgerEventSink sink;
   private final QueuedDebits queuedDebits;
   private final CoalescingProperties properties;
   private final IdGenerator ids;
-  private final ApplicationEventPublisher events;
   private final InflightTimerRecorder inflightTimers;
   private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
-  public QueuedBatchWriter(
+  QueuedBatchWriter(
       TransactionRepository transactions,
       CoalescingRepository coalescing,
-      OutboxEventRepository outbox,
-      OutboxProperties outboxProperties,
+      LedgerEventSink sink,
       QueuedDebits queuedDebits,
       CoalescingProperties properties,
       IdGenerator ids,
-      ApplicationEventPublisher events,
       InflightTimerRecorder inflightTimers,
       SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
     this.coalescing = coalescing;
-    this.outbox = outbox;
-    this.outboxProperties = outboxProperties;
+    this.sink = sink;
     this.queuedDebits = queuedDebits;
     this.properties = properties;
     this.ids = ids;
-    this.events = events;
     this.inflightTimers = inflightTimers;
     this.searchIndex = searchIndex;
   }
@@ -231,7 +220,7 @@ public class QueuedBatchWriter {
     for (TransactionEntity row : saved) {
       searchIndex.transactionWritten(row.getTransactionId(), row.getSource(), row.getDestination());
     }
-    // Ticket 26: transaction.applied / .inflight of every copy the batch applied.
+    // transaction.applied / .inflight of every copy the batch applied.
     List<PreparedTransaction> appliedRows = new ArrayList<>();
     appliedRows.add(leaderCopy);
     appliedRows.addAll(appliedCopies);
@@ -256,15 +245,7 @@ public class QueuedBatchWriter {
                         u.inflightDebitBalance())))
             .toList());
 
-    List<Long> eventIds = new ArrayList<>();
-    for (PreparedTransaction copy : rejectedCopies) {
-      eventIds.add(rejectionEvent(copy));
-    }
-    if (!eventIds.isEmpty()) {
-      events.publishEvent(new OutboxEventsWritten(eventIds));
-    }
-    // Ticket 27: the rejected copies' POST_TRANSACTION hook rows (the applied ones came above).
-    ledgerEvents.postTransactionHooks(rejectedCopies);
+    rejectedCopies.forEach(this::rejectionEvent);
 
     Transaction leaderRow = TransactionRows.toModel(saved.get(0), false);
     List<Transaction> applied = new ArrayList<>();
@@ -372,18 +353,18 @@ public class QueuedBatchWriter {
     return existing;
   }
 
-  private long rejectionEvent(PreparedTransaction copy) {
+  /** {@code transaction.rejected}, to the {@link LedgerEventSink} (jledger ticket 03). */
+  private void rejectionEvent(PreparedTransaction copy) {
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("event", QueuedRejectionWriter.EVENT);
     payload.put("transaction_id", copy.transactionId());
     payload.put("parent_transaction_id", copy.parentTransaction());
-    return outbox.insert(
-        OutboxEventType.WEBHOOK.name(),
+    sink.emit(
+        QueuedRejectionWriter.EVENT,
         QueuedRejectionWriter.AGGREGATE_TYPE,
         copy.transactionId(),
         QueuedRejectionWriter.EVENT + ":" + copy.transactionId(),
-        payload,
-        outboxProperties.maxAttempts());
+        payload);
   }
 
   /** The batch's balances in memory, as {@link TransactionWriter} checks and moves them. */

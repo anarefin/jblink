@@ -32,11 +32,6 @@ class RedisKeysTest {
     assertThat(RedisKeys.Global.rateLimitIp("10.0.0.1")).isEqualTo("ledger:ratelimit:ip:10.0.0.1");
     assertThat(RedisKeys.Global.rateLimitPrincipal("p")).isEqualTo("ledger:ratelimit:principal:p");
     // The 26-40 queue keys moved here unchanged (they are deployed state).
-    assertThat(RedisKeys.Global.webhookStream()).isEqualTo("ledger:q:webhook");
-    assertThat(RedisKeys.Global.webhookDelayed()).isEqualTo("ledger:q:webhook-delayed");
-    assertThat(RedisKeys.Global.webhookDeadLetters()).isEqualTo("ledger:q:webhook:dlq");
-    assertThat(RedisKeys.Global.hookStream()).isEqualTo("ledger:q:hook");
-    assertThat(RedisKeys.Global.hookDelayed()).isEqualTo("ledger:q:hook-delayed");
     assertThat(RedisKeys.Global.indexStream()).isEqualTo("ledger:q:index");
     assertThat(RedisKeys.Global.searchSchemaLock()).isEqualTo("ledger:lock:job:search-schema");
   }
@@ -56,7 +51,5 @@ class RedisKeysTest {
     assertThat(RedisKeys.sweeperClaim("t", "i")).isEqualTo("ledger:t:sweeper:i");
     assertThat(RedisKeys.rateLimit("t", "p")).isEqualTo("ledger:t:ratelimit:p");
     assertThat(RedisKeys.apiKeysSuspended("t")).isEqualTo("ledger:t:apikeys-suspended");
-    assertThat(RedisKeys.activeHooks("t", "PRE_TRANSACTION"))
-        .isEqualTo("ledger:t:hooks:active:PRE_TRANSACTION");
   }
 }

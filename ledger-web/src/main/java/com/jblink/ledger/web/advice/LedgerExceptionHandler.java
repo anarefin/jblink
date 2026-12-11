@@ -54,15 +54,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * exception type, never from message text (D-3). Unexpected exceptions become {@code GEN_INTERNAL}
  * with the fixed message {@code "internal server error"}; the cause is logged with the request ID.
  * It is the only advice (an ArchUnit rule): a controller annotated {@link ErrorShape} gets its
- * ledger errors in the bare (hooks) or nested (backup) shape of 06 §1 instead of the standard one.
+ * ledger errors in the nested (backup) shape of 06 §1 instead of the standard one.
  */
 @RestControllerAdvice
 public class LedgerExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(LedgerExceptionHandler.class);
-
-  /** Hooks (06 §1): a body that cannot be read as a hook. */
-  static final String INVALID_HOOK_DATA = "invalid hook data";
 
   @ExceptionHandler(LedgerException.class)
   ResponseEntity<Map<String, Object>> ledger(LedgerException e, HttpServletRequest request) {
@@ -79,10 +76,6 @@ public class LedgerExceptionHandler {
     if (e instanceof ResourceLockedException) {
       // 04 §2: nothing was persisted, so the client may retry the identical request at once.
       response.header(HttpHeaders.RETRY_AFTER, "1");
-    }
-    if (shape == ErrorShape.Shape.BARE) {
-      return response.body(
-          ErrorEnvelope.bare(e.code(), ErrorEnvelope.clientMessage(e), e.details()));
     }
     if (shape == ErrorShape.Shape.NESTED) {
       return response.body(
@@ -149,12 +142,7 @@ public class LedgerExceptionHandler {
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  ResponseEntity<Map<String, Object>> unreadable(
-      HttpMessageNotReadableException e, HttpServletRequest request) {
-    if (shapeOf(request) == ErrorShape.Shape.BARE) {
-      return ResponseEntity.status(ErrorCode.HOOK_INVALID.status())
-          .body(ErrorEnvelope.bare(ErrorCode.HOOK_INVALID, INVALID_HOOK_DATA, null));
-    }
+  ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException e) {
     // A body cut off by RequestSizeLimitFilter surfaces here, wrapped by the JSON parser.
     for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
       if (cause instanceof PayloadTooLargeException tooLarge) {

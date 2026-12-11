@@ -38,7 +38,6 @@ class ErrorCodeTest {
     "RECON_UPLOAD_HOST_NOT_ALLOWED, 400",
     "RECON_START_FAILED, 500",
     "META_INVALID_ENTITY_ID, 400",
-    "HOOK_OPERATION_FAILED, 500",
     "QUEUE_BACKPRESSURE, 503",
     "SRCH_REINDEX_IN_PROGRESS, 409",
     "SRCH_REINDEX_NOT_STARTED, 404",
@@ -53,8 +52,8 @@ class ErrorCodeTest {
   @Test
   void theFullCatalogueIsDefined() {
     // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
-    // TENANT_SUSPENDED.
-    assertThat(ErrorCode.values()).hasSize(82);
+    // TENANT_SUSPENDED; jledger ticket 03 removed AUTH_MASTER_KEY_REQUIRED and the three HOOK_*.
+    assertThat(ErrorCode.values()).hasSize(78);
   }
 
   @ParameterizedTest

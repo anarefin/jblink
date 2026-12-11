@@ -5,10 +5,11 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The webhook event catalogue (08 §1). Transaction events follow the row's status (Jblink {@code
- * getEventFromStatus}, {@code webhooks.go:49}); later features add their names here.
+ * The ledger event catalogue: Blnk's event names (08 §1), kept for the {@code ledger_events} log of
+ * jledger ticket 10. Transaction events follow the row's status (Jblink {@code getEventFromStatus},
+ * {@code webhooks.go:49}).
  */
-public final class WebhookEvents {
+public final class LedgerEventNames {
 
   public static final String TRANSACTION_PREFIX = "transaction.";
   public static final String TRANSACTION_UNKNOWN = "transaction.unknown";
@@ -18,7 +19,7 @@ public final class WebhookEvents {
   public static final String METADATA_UPDATED_SUFFIX = ".metadata.updated";
   public static final String BALANCE_MONITOR = "balance.monitor";
 
-  private WebhookEvents() {}
+  private LedgerEventNames() {}
 
   /** {@code transaction.<status>}, or {@code transaction.unknown} without a status. */
   public static String forStatus(@Nullable TransactionStatus status) {

@@ -18,15 +18,6 @@
         "200": "map<any>"
       }
     },
-    "DELETE /hooks/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "map<string>"
-      }
-    },
     "DELETE /identities/{id}": {
       "success": [
         "200"
@@ -206,24 +197,6 @@
       ],
       "responses": {
         "200": "#HealthResponse"
-      }
-    },
-    "GET /hooks": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "array<#HookResponse>"
-      }
-    },
-    "GET /hooks/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "#HookResponse"
       }
     },
     "GET /identities": {
@@ -442,16 +415,6 @@
       "request": "#FilterRequest",
       "responses": {
         "200": "object"
-      }
-    },
-    "POST /hooks": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "#HookRequest",
-      "responses": {
-        "201": "#HookResponse"
       }
     },
     "POST /identities": {
@@ -700,16 +663,6 @@
         "200": "map<string>"
       }
     },
-    "PUT /hooks/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#HookRequest",
-      "responses": {
-        "200": "#HookResponse"
-      }
-    },
     "PUT /identities/{id}": {
       "success": [
         "200"
@@ -946,20 +899,6 @@
         "version"
       ]
     },
-    "BareErrorResponse": {
-      "properties": {
-        "code": "string",
-        "details": "any",
-        "error_detail": "#ErrorDetail",
-        "message": "string"
-      },
-      "required": [
-        "code",
-        "details",
-        "error_detail",
-        "message"
-      ]
-    },
     "BulkAcceptedResponse": {
       "properties": {
         "batch_id": "string",
@@ -1127,10 +1066,7 @@
       "properties": {
         "master_key": "string",
         "name": "string",
-        "settings": "map<any>",
-        "webhook_headers": "map<string>",
-        "webhook_secret": "string",
-        "webhook_url": "string"
+        "settings": "map<any>"
       },
       "required": [
         "name"
@@ -1244,41 +1180,6 @@
       },
       "required": [
         "status"
-      ]
-    },
-    "HookRequest": {
-      "properties": {
-        "active": "boolean",
-        "name": "string",
-        "retry_count": "integer:int32",
-        "timeout": "integer:int32",
-        "type": "string",
-        "url": "string"
-      },
-      "required": []
-    },
-    "HookResponse": {
-      "properties": {
-        "active": "boolean",
-        "created_at": "string:date-time",
-        "id": "string",
-        "last_run": "string:date-time",
-        "last_success": "string:date-time",
-        "name": "string",
-        "retry_count": "integer:int32",
-        "timeout": "integer:int32",
-        "type": "string",
-        "url": "string"
-      },
-      "required": [
-        "active",
-        "created_at",
-        "id",
-        "name",
-        "retry_count",
-        "timeout",
-        "type",
-        "url"
       ]
     },
     "IdentityFieldsRequest": {
@@ -1621,20 +1522,14 @@
         "name": "string",
         "settings": "map<any>",
         "status": "string",
-        "tenant_id": "string",
-        "webhook_headers": "map<string>",
-        "webhook_secret_set": "boolean",
-        "webhook_url": "string"
+        "tenant_id": "string"
       },
       "required": [
         "created_at",
         "name",
         "settings",
         "status",
-        "tenant_id",
-        "webhook_headers",
-        "webhook_secret_set",
-        "webhook_url"
+        "tenant_id"
       ]
     },
     "TransactionLineageResponse": {
@@ -1751,10 +1646,7 @@
     "UpdateTenantRequest": {
       "properties": {
         "settings": "map<any>",
-        "status": "string",
-        "webhook_headers": "map<string>",
-        "webhook_secret": "string",
-        "webhook_url": "string"
+        "status": "string"
       },
       "required": []
     },

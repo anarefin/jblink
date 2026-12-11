@@ -21,11 +21,6 @@ public @interface ErrorShape {
   /** The 06 §1 shapes beside the standard one. */
   enum Shape {
     /**
-     * Hooks (Jblink {@code respondBareAPIError}): {@code {code, message, details, error_detail}};
-     * an unreadable body is {@code HOOK_INVALID "invalid hook data"}.
-     */
-    BARE,
-    /**
      * Backup (Jblink {@code respondNestedAPIError}): {@code {"error": {code, message, details},
      * "error_detail": {…}}}.
      */

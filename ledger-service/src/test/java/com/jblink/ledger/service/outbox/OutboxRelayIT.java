@@ -354,7 +354,7 @@ class OutboxRelayIT {
 
     assertThat(meters.get(OutboxRelay.PENDING_METRIC).tag("event_type", "ENQUEUE").gauge().value())
         .isGreaterThanOrEqualTo(1);
-    assertThat(meters.get(OutboxRelay.PENDING_METRIC).tag("event_type", "WEBHOOK").gauge())
+    assertThat(meters.get(OutboxRelay.PENDING_METRIC).tag("event_type", "MONITOR_EVAL").gauge())
         .isNotNull();
   }
 

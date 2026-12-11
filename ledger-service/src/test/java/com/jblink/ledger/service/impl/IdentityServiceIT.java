@@ -17,7 +17,6 @@ import com.jblink.ledger.service.IdentityService;
 import com.jblink.ledger.service.IdentityService.Mode;
 import com.jblink.ledger.service.MetadataService;
 import com.jblink.ledger.service.TenantService;
-import com.jblink.ledger.service.WebhookBodies;
 import com.jblink.ledger.service.model.Identity;
 import com.jblink.ledger.service.model.IdentityFields;
 import com.jblink.ledger.service.model.MetadataUpdated;
@@ -66,7 +65,6 @@ class IdentityServiceIT {
   @Autowired MetadataService metadata;
   @Autowired TenantService tenants;
   @Autowired Events events;
-  @Autowired WebhookBodies webhooks;
 
   String tenant;
 
@@ -85,51 +83,12 @@ class IdentityServiceIT {
     assertThat(created.dob()).isEqualTo(LocalDate.of(1990, 1, 2));
     assertThat(created.metaData()).containsEntry("k", "v");
     assertThat(as(() -> identities.get(created.identityId()))).isEqualTo(created);
-    assertThat(outbox(created.identityId()))
+    assertThat(RecordingLedgerEventSink.of(created.identityId()))
         .singleElement()
-        .satisfies(row -> {
-          assertThat(row).contains("identity.created").contains(created.identityId());
-          assertThat(row).doesNotContain("John");
+        .satisfies(e -> {
+          assertThat(e.event()).isEqualTo("identity.created");
+          assertThat(e.payload().toString()).contains(created.identityId()).doesNotContain("John");
         });
-  }
-
-  // 08 §1 (ticket 26): the identity.created and identity.metadata.updated bodies carry the identity
-  // as stored, so a tokenized field is sent as its token.
-  @Test
-  void identityWebhooksRenderTheStoredIdentity() {
-    String id = as(() -> identities.create(person("John", "Doe", Map.of()))).identityId();
-    tokenize(id, "first_name");
-
-    String created =
-        as(() -> webhooks.render(Map.of("event", "identity.created", "identity_id", id)));
-    assertThat(created)
-        .contains("\"event\":\"identity.created\"")
-        .contains("\"identity_id\":\"" + id + "\"")
-        .contains("\"last_name\":\"Doe\"")
-        .contains("FPT:")
-        .doesNotContain("John");
-
-    as(() -> metadata.update(id, Map.of("tier", "gold")));
-    List<String> rows =
-        query(
-            "SELECT payload::text FROM ledger.outbox_events WHERE tenant_id = ?"
-                + " AND aggregate_id = ? AND payload->>'event' = 'identity.metadata.updated'",
-            tenant,
-            id);
-    assertThat(rows).hasSize(1);
-    String updated =
-        as(() ->
-            webhooks.render(
-                Map.of(
-                    "event",
-                    "identity.metadata.updated",
-                    "entity",
-                    "identity",
-                    "entity_id",
-                    id,
-                    "meta_data",
-                    Map.of("tier", "gold"))));
-    assertThat(updated).contains("\"identity_id\":\"" + id + "\"").contains("gold");
   }
 
   @Test
@@ -520,16 +479,6 @@ class IdentityServiceIT {
   private void assertCode(Supplier<?> call, ErrorCode code) {
     assertThatThrownBy(() -> TenantContext.callAs(tenant, call::get))
         .isInstanceOfSatisfying(LedgerException.class, e -> assertThat(e.code()).isEqualTo(code));
-  }
-
-  private List<String> outbox(String identityId) {
-    return query(
-        "SELECT event_type || ' ' || aggregate_type || ' ' || payload::text"
-            + " FROM ledger.outbox_events WHERE tenant_id = ? AND aggregate_id = ?"
-            // Search-index events (ticket 33) are covered by SearchIndexEventsIT.
-            + " AND event_type <> 'INDEX'",
-        tenant,
-        identityId);
   }
 
   private static String keyRef(String tenantId) {

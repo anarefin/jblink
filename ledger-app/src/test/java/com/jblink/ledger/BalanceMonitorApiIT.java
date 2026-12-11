@@ -1,29 +1,19 @@
 package com.jblink.ledger;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static io.restassured.RestAssured.given;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import com.jblink.ledger.integration.webhook.WebhookSigner;
 import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,9 +22,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
- * Ticket 28 over HTTP (05 §4, 08 §1, §3): the {@code /balance-monitors} contract, and a monitor
- * firing end to end, from a transfer's {@code MONITOR_EVAL} row through the relay to a signed
- * {@code balance.monitor} delivery at the tenant's webhook URL. Ports Jblink {@code
+ * Ticket 28 over HTTP (05 §4, 08 §3): the {@code /balance-monitors} contract, and a monitor firing
+ * end to end, from a transfer's {@code MONITOR_EVAL} row through the relay to its recorded
+ * condition state (jledger ticket 03 removed the webhook delivery). Ports Jblink {@code
  * api/balance_monitor_{e2e,trigger_api,defects_e2e}_test.go}.
  */
 @SpringBootTest(
@@ -42,44 +32,26 @@ import org.springframework.test.annotation.DirtiesContext;
     properties = {
       "ledger.security.platform-admin-key=" + BalanceMonitorApiIT.PLATFORM_KEY,
       "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.tenancy.at-rest-encryption-key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=monitor-it",
       "ledger.queue.delayed.move-interval=100ms"
     })
-@Import({com.jblink.ledger.testsupport.LedgerContainersConfiguration.class, LoopbackOutbound.class})
+@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 @DirtiesContext
 class BalanceMonitorApiIT {
 
   static final String PLATFORM_KEY = "platform-it-key-monitors-0123456789";
-  static final String SECRET = "whsec_monitors";
-  static final WireMockServer RECEIVER = new WireMockServer(options().dynamicPort());
-
-  static {
-    RECEIVER.start();
-  }
-
-  @AfterAll
-  static void stopReceiver() {
-    RECEIVER.stop();
-  }
-
   @LocalServerPort int port;
 
   String master;
-  String path;
   String ledger;
   String watched;
   String other;
 
   @BeforeEach
   void tenant() {
-    path = "/hooks/" + UUID.randomUUID();
-    RECEIVER.stubFor(post(urlPathEqualTo(path)).willReturn(aResponse().withStatus(200)));
     Map<String, Object> body = new HashMap<>();
     body.put("name", "monitors-" + UUID.randomUUID());
-    body.put("webhook_url", "http://localhost:" + RECEIVER.port() + path);
-    body.put("webhook_secret", SECRET);
     master =
         given()
             .port(port)
@@ -245,62 +217,20 @@ class BalanceMonitorApiIT {
     as().get("/balance-monitors/" + id).then().statusCode(404);
   }
 
-  // 08 §1, §3, TestBalanceMonitorEdge_EndToEnd / _WebhookPayload: three transfers take the balance
-  // to -6, -12, -18; an edge monitor "balance < -10" fires once, signed, with the snapshot.
+  // 08 §3, TestBalanceMonitorEdge_EndToEnd: three transfers take the balance to -6, -12, -18; an
+  // edge monitor "balance < -10" records that it fired. jledger ticket 03: nothing is delivered.
   @Test
-  void anEdgeMonitorFiresOneSignedBalanceMonitorWebhookWithTheSnapshot() {
+  void anEdgeMonitorRecordsThatItFiredFromTheRelayedEvaluation() {
     String id = create(monitor(watched, "balance", "<", -10, 100, null));
-    String level = create(monitor(watched, "balance", "<", -10, 100, "level"));
     for (int i = 0; i < 3; i++) {
       transfer(watched, other, 6);
     }
 
-    List<JsonPath> alerts =
-        await().atMost(Duration.ofSeconds(30)).until(this::monitorAlerts, a -> a.size() >= 3);
-    // Give a stray duplicate time to arrive before counting.
-    await().pollDelay(Duration.ofSeconds(2)).until(() -> true);
-    alerts = monitorAlerts();
-
-    List<JsonPath> edge =
-        alerts.stream().filter(a -> id.equals(a.getString("data.monitor_id"))).toList();
-    List<JsonPath> levels =
-        alerts.stream().filter(a -> level.equals(a.getString("data.monitor_id"))).toList();
-    assertThat(edge).hasSize(1);
-    assertThat(levels).hasSize(2);
-
-    JsonPath fired = edge.getFirst();
-    assertThat(fired.getString("data.balance_id")).isEqualTo(watched);
-    assertThat(fired.getString("data.trigger")).isEqualTo("edge");
-    assertThat(fired.getBoolean("data.condition_state")).isTrue();
-    assertThat(fired.getLong("data.condition.precise_value")).isEqualTo(-1000L);
-    assertThat(fired.getLong("data.balance.balance")).isEqualTo(-1200L);
-    assertThat(fired.getLong("data.balance.version")).isEqualTo(3L);
-    assertThat(fired.prettify()).doesNotContain("call_back_url").doesNotContain("cb.example");
-
-    for (LoggedRequest r : received()) {
-      assertThat(
-              WebhookSigner.verify(
-                  SECRET,
-                  Long.parseLong(r.getHeader(WebhookSigner.TIMESTAMP_HEADER)),
-                  r.getBodyAsString(),
-                  r.getHeader(WebhookSigner.SIGNATURE_HEADER)))
-          .isTrue();
-    }
-  }
-
-  private List<JsonPath> monitorAlerts() {
-    return received().stream()
-        .map(r -> JsonPath.from(r.getBodyAsString()))
-        .filter(j -> "balance.monitor".equals(j.getString("event")))
-        .toList();
-  }
-
-  private List<LoggedRequest> received() {
-    return RECEIVER.getAllServeEvents().stream()
-        .map(e -> e.getRequest())
-        .filter(r -> r.getUrl().equals(path))
-        .map(LoggedRequest.class::cast)
-        .toList();
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .until(
+            () -> as().get("/balance-monitors/" + id).then().extract().path("condition_state"),
+            Boolean.TRUE::equals);
   }
 
   private String create(Map<String, Object> body) {

@@ -148,12 +148,7 @@ class AccountServiceIT {
     assertThat(balance.currency()).isEqualTo("USD");
     assertThat(created.ledgerId()).isEqualTo(ledger);
     assertThat(created.currency()).isEqualTo("USD");
-    assertThat(
-            query(
-                "SELECT payload->>'event' FROM ledger.outbox_events"
-                    + " WHERE tenant_id = ? AND aggregate_id = ? AND event_type = 'WEBHOOK'",
-                tenant,
-                created.balanceId()))
+    assertThat(RecordingLedgerEventSink.names(created.balanceId()))
         .containsExactly("balance.created");
   }
 

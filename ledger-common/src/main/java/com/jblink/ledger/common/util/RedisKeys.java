@@ -111,11 +111,6 @@ public final class RedisKeys {
     return tenant(tenantId, "monitors:" + balanceId);
   }
 
-  /** The cached active hooks of one type (ticket 27, 08 §2); {@code type} is the hook type. */
-  public static String activeHooks(String tenantId, String type) {
-    return tenant(tenantId, "hooks:active:" + type);
-  }
-
   /** The progress of the tenant's latest search reindex (08 §4, ticket 34). */
   public static String reindexProgress(String tenantId) {
     return tenant(tenantId, "reindex:progress");
@@ -158,31 +153,6 @@ public final class RedisKeys {
 
     // ------------------------------------------------ queues of tickets 26-40 (entries name their
     // tenant, ruling 9)
-
-    /** The webhook delivery stream ({@code JBLINK_QUEUE_WEBHOOK}; ticket 26). */
-    public static String webhookStream() {
-      return ROOT + "q:webhook";
-    }
-
-    /** The backoff ZSET of failed webhook deliveries waiting for their next attempt. */
-    public static String webhookDelayed() {
-      return ROOT + "q:webhook-delayed";
-    }
-
-    /** Webhook deliveries that failed their last attempt. */
-    public static String webhookDeadLetters() {
-      return ROOT + "q:webhook:dlq";
-    }
-
-    /** The hook call stream; pre- and post-transaction calls share it (ticket 27). */
-    public static String hookStream() {
-      return ROOT + "q:hook";
-    }
-
-    /** The backoff ZSET of failed hook calls waiting for their next attempt. */
-    public static String hookDelayed() {
-      return ROOT + "q:hook-delayed";
-    }
 
     /** The search indexing stream (ticket 33). */
     public static String indexStream() {
