@@ -1,0 +1,102 @@
+# Redis high availability for the laptop stack (ADR 0004). This file is an override, so use it on
+# top of the main compose file:
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.redis-ha.yaml up -d --build
+#
+# What it adds:
+#   redis              the primary, as in docker-compose.yaml (AOF everysec), announced by hostname
+#   redis-replica      a copy of the primary, kept up to date by asynchronous replication
+#   redis-sentinel-1..3  watch the primary and promote the replica when it is down for 5 s
+#   ledger             connects through the Sentinels (SPRING_DATA_REDIS_SENTINEL_*) instead of a
+#                      fixed redis:6379 URL, so it follows a failover without a restart
+#
+# Failover drill (README, "Redis high availability"): `docker compose stop redis`, wait about 10 s,
+# and queued transactions keep being applied on the promoted replica.
+#
+# There is deliberately no `min-replicas-to-write` here. With only one replica, the promoted
+# primary would have no replica of its own and would refuse every write until the old primary came
+# back. In production, run two or more replicas before turning it on (ADR 0004).
+
+x-redis-server: &redis-server
+  image: redis:8.12
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+
+x-redis-sentinel: &redis-sentinel
+  image: redis:8.12
+  # Sentinel rewrites its config file, so start from a copy in the container's own volume.
+  entrypoint:
+    - sh
+    - -c
+    - cp /etc/redis-sentinel/sentinel.conf /data/sentinel.conf && exec redis-server /data/sentinel.conf --sentinel
+  volumes:
+    - ./ops/redis/sentinel.conf:/etc/redis-sentinel/sentinel.conf:ro
+  healthcheck:
+    test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  redis:
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --replica-announce-ip
+      - redis
+
+  redis-replica:
+    <<: *redis-server
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --replicaof
+      - redis
+      - "6379"
+      - --replica-announce-ip
+      - redis-replica
+    volumes:
+      - redis-replica-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis-sentinel-1:
+    <<: *redis-sentinel
+    ports:
+      - "127.0.0.1:26379:26379"
+
+  redis-sentinel-2:
+    <<: *redis-sentinel
+
+  redis-sentinel-3:
+    <<: *redis-sentinel
+
+  ledger:
+    environment:
+      # Redisson uses the Sentinel settings ahead of the inherited SPRING_DATA_REDIS_URL, so that
+      # URL is left in place. Do not blank it: Redisson rejects an empty URL at start-up.
+      SPRING_DATA_REDIS_SENTINEL_MASTER: jblink-redis
+      SPRING_DATA_REDIS_SENTINEL_NODES: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+    depends_on:
+      redis-sentinel-1:
+        condition: service_healthy
+      redis-sentinel-2:
+        condition: service_healthy
+      redis-sentinel-3:
+        condition: service_healthy
+
+volumes:
+  redis-replica-data:

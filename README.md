@@ -72,6 +72,33 @@ The browser never talks to the backend directly (CORS is off there): it calls th
 environment variables (`JBLINK_API_URL`, `JBLINK_PLATFORM_KEY`, `JBLINK_DEFAULT_SECRET`,
 `JBLINK_METRICS_TOKEN`). Port 3000 is left to Grafana.
 
+### Redis high availability (ADR 0004)
+
+By default there is one Redis. If it stops, no money is lost (Postgres is the record, and the
+sweeper sends queued work again), but queued transactions wait until Redis is back. To try failover
+locally, add the HA override. It starts a replica of Redis and three Sentinels, which promote the
+replica when the primary is down, and points the ledger at the Sentinels:
+
+```sh
+docker compose -f docker-compose.yaml -f docker-compose.redis-ha.yaml up -d --build
+redis-cli -p 26379 sentinel get-master-addr-by-name jblink-redis   # which Redis is primary: "redis"
+```
+
+Failover drill:
+
+1. Run some transactions: `cd api-tests && node run.mjs --folder 05,06,07`.
+2. Stop the primary: `docker compose -f docker-compose.yaml -f docker-compose.redis-ha.yaml stop redis`.
+3. About 5 to 10 seconds later the Sentinel query above answers `redis-replica`, the new primary.
+   `curl localhost:5001/actuator/health/readiness` stays `UP`; the app follows on its own.
+4. Run the transactions again; they pass.
+5. `docker compose -f docker-compose.yaml -f docker-compose.redis-ha.yaml start redis`. The old
+   primary comes back as a replica of the new one (`redis-cli info replication` shows `role:slave`).
+
+In other environments, set `SPRING_DATA_REDIS_SENTINEL_MASTER` (the name the Sentinels monitor) and
+`SPRING_DATA_REDIS_SENTINEL_NODES` (comma-separated `host:port` of the Sentinels). Those win over
+`SPRING_DATA_REDIS_URL`. Run two or more replicas before turning on `min-replicas-to-write`; ADR
+0004 explains why.
+
 ### Observability (09 §2, §5)
 
 ```sh
@@ -111,7 +138,7 @@ error if either is missing:
 | Setting | Native name | Jblink name |
 |---|---|---|
 | Datasource URL | `SPRING_DATASOURCE_URL` (plus `_USERNAME`, `_PASSWORD`) | `JBLINK_DATA_SOURCE_DNS` (a `postgres://user:pass@host:port/db` DSN) |
-| Redis address | `SPRING_DATA_REDIS_URL` | `JBLINK_REDIS_DNS` (`host:port`, a `redis://`/`rediss://` URL, or a comma-separated cluster list) |
+| Redis address | `SPRING_DATA_REDIS_URL`, or `SPRING_DATA_REDIS_SENTINEL_MASTER` with `SPRING_DATA_REDIS_SENTINEL_NODES` for Sentinel failover | `JBLINK_REDIS_DNS` (`host:port`, a `redis://`/`rediss://` URL, or a comma-separated cluster list) |
 
 A Jblink `.env` file works unchanged. `JBLINK_SERVER_PORT`, `JBLINK_DATA_SOURCE_DNS`, `JBLINK_REDIS_DNS`,
 `JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB` (`ledger.http.max-request-body-size`, default 5MB) and

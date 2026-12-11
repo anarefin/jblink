@@ -154,4 +154,4 @@ Load tests with Gatling or k6 live in `perf/`, and run in CI nightly against Tes
   - `minReplicas` 2. PodDisruptionBudgets. Flyway runs as a pre-install/pre-upgrade Job.
   - Graceful shutdown: `server.shutdown=graceful`, `spring.lifecycle.timeout-per-shutdown-phase=30s`. Workers stop taking new messages, finish or requeue in-flight ones, and release their partition leases.
 - **Postgres:** managed PG 18 with PITR. The `ledger_app` and `ledger_admin` roles are described in 02 §3.
-- **Redis:** Redis 8 with persistence (AOF everysec) for queue durability, plus Sentinel or Cluster for HA. Redis loss is survivable because of the outbox, the sweeper and recovery, but it adds latency.
+- **Redis:** Redis 8 with persistence (AOF everysec) for queue durability, plus Sentinel or Cluster for HA. Redis loss is survivable because of the outbox, the sweeper and recovery, but it adds latency. Decided in ADR 0004: Sentinel (`spring.data.redis.sentinel.*`, three Sentinels, at least one replica), reads on the primary; `docker-compose.redis-ha.yaml` runs it locally.

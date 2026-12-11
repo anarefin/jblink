@@ -5,3 +5,5 @@ The spec (04 §3.1) assumed Redisson's `RReliableQueue` for queued transactions,
 ## Considered Options
 - Redisson PRO `RReliableQueue`: rejected because it needs a paid licence.
 - A hand-rolled list pattern (`BLMOVE` plus a processing list and a reaper): rejected because Streams already provide pending-entry tracking, consumer groups and claiming.
+
+Redis availability (a replica and Sentinel failover) is decided in ADR 0004.
