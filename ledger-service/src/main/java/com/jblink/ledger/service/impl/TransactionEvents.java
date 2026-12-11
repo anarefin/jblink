@@ -2,6 +2,8 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.domain.LedgerEventNames;
+import com.jblink.ledger.service.model.Balance;
+import com.jblink.ledger.service.model.Ledger;
 import com.jblink.ledger.service.model.MetadataUpdated;
 import java.time.Clock;
 import java.util.List;
@@ -49,9 +51,25 @@ class TransactionEvents {
     rows.forEach(this::transactionRow);
   }
 
-  void balanceCreated(String balanceId) {
+  /**
+   * {@code transaction.rejected} of a queue copy the worker rejected (03 §14). Ordered on the copy
+   * itself (ticket 15), unlike the copy's other events, which follow the queued parent.
+   */
+  void rejected(PreparedTransaction copy) {
+    String event = LedgerEventNames.forStatus(copy.status());
+    sink.emit(
+        event,
+        TRANSACTION_AGGREGATE,
+        copy.transactionId(),
+        event + ":" + copy.transactionId(),
+        transactionPayload(event, copy));
+  }
+
+  void balanceCreated(Balance balance) {
+    String balanceId = balance.balanceId();
     Map<String, Object> payload = OutboxWrites.payload(LedgerEventNames.BALANCE_CREATED);
     payload.put("balance_id", balanceId);
+    payload.put("data", EntitySnapshots.balance(balance));
     sink.emit(
         LedgerEventNames.BALANCE_CREATED,
         BALANCE_AGGREGATE,
@@ -60,9 +78,11 @@ class TransactionEvents {
         payload);
   }
 
-  void ledgerCreated(String ledgerId) {
+  void ledgerCreated(Ledger ledger) {
+    String ledgerId = ledger.ledgerId();
     Map<String, Object> payload = OutboxWrites.payload(LedgerEventNames.LEDGER_CREATED);
     payload.put("ledger_id", ledgerId);
+    payload.put("data", EntitySnapshots.ledger(ledger));
     sink.emit(
         LedgerEventNames.LEDGER_CREATED,
         LEDGER_AGGREGATE,
@@ -93,6 +113,16 @@ class TransactionEvents {
 
   private void transactionRow(PreparedTransaction row) {
     String event = LedgerEventNames.forStatus(row.status());
+    String parent = row.parentTransaction();
+    sink.emit(
+        event,
+        TRANSACTION_AGGREGATE,
+        parent == null ? row.transactionId() : parent,
+        event + ":" + row.transactionId(),
+        transactionPayload(event, row));
+  }
+
+  private static Map<String, Object> transactionPayload(String event, PreparedTransaction row) {
     Map<String, Object> payload = OutboxWrites.payload(event);
     payload.put("transaction_id", row.transactionId());
     String parent = row.parentTransaction();
@@ -101,12 +131,7 @@ class TransactionEvents {
     }
     // jledger 10: the transaction as committed, kept with the event.
     payload.put("data", TransactionSnapshots.of(row));
-    sink.emit(
-        event,
-        TRANSACTION_AGGREGATE,
-        parent == null ? row.transactionId() : parent,
-        event + ":" + row.transactionId(),
-        payload);
+    return payload;
   }
 
   /** The aggregate of an entity's metadata events: that of its other events. */

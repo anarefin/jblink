@@ -112,8 +112,12 @@ export function EventFeedPanel() {
             >
               <option value="">all events</option>
               <option value="transaction.applied">transaction.applied</option>
+              <option value="transaction.void">transaction.void</option>
+              <option value="transaction.rejected">transaction.rejected</option>
               <option value="ledger.created">ledger.created</option>
               <option value="balance.created">balance.created</option>
+              <option value="bulk_transaction.applied">bulk_transaction.applied</option>
+              <option value="balance.monitor">balance.monitor</option>
             </select>
           </label>
           <div className="ml-auto flex gap-2">

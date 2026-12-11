@@ -40,14 +40,12 @@ import org.springframework.transaction.annotation.Transactional;
  * everything the request was validated against: an earlier child under the same reference
  * (replayed, IF-8), the leg still INFLIGHT and not voided, and the remainder; then moves the
  * amounts with the version-checked update, inserts the APPLIED or VOID child, emits its {@code
- * transaction.<status>} event to the {@link LedgerEventSink} (jledger ticket 03) and writes its
- * {@code MONITOR_EVAL} outbox rows (ticket 28).
+ * transaction.<status>} event with the child as committed through {@link LedgerEvents} (jledger
+ * ticket 11) and writes its {@code MONITOR_EVAL} outbox rows (ticket 28).
  */
 @Service
 @Transactional
 public class InflightActionWriter {
-
-  static final String AGGREGATE_TRANSACTION = "transaction";
 
   /** What {@link #settle} wrote, or found already written ({@code replayed}). */
   public record Settled(Transaction child, boolean replayed) {}
@@ -56,7 +54,6 @@ public class InflightActionWriter {
   private final InflightRepository inflight;
   private final BalanceRepository balances;
   private final BalanceWriteRepository balanceWrites;
-  private final LedgerEventSink sink;
   private final IdGenerator ids;
   private final Clock clock;
   private final LedgerEvents ledgerEvents;
@@ -67,7 +64,6 @@ public class InflightActionWriter {
       InflightRepository inflight,
       BalanceRepository balances,
       BalanceWriteRepository balanceWrites,
-      LedgerEventSink sink,
       IdGenerator ids,
       Clock clock,
       LedgerEvents ledgerEvents,
@@ -78,7 +74,6 @@ public class InflightActionWriter {
     this.inflight = inflight;
     this.balances = balances;
     this.balanceWrites = balanceWrites;
-    this.sink = sink;
     this.ids = ids;
     this.clock = clock;
   }
@@ -172,7 +167,9 @@ public class InflightActionWriter {
       }
       throw e;
     }
-    events(child, action);
+    // transaction.applied / transaction.void with the child as committed (jledger 11, D-111.1),
+    // ordered on the hold so its commits and void are reported in the order they happened.
+    ledgerEvents.transaction(child);
     // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
     ledgerEvents.monitorEvaluations(
         child.transactionId(),
@@ -219,24 +216,6 @@ public class InflightActionWriter {
         leg.inflightExpiryDate(),
         leg.inflightCommitDate(),
         metaData);
-  }
-
-  /**
-   * {@code transaction.applied} / {@code transaction.void}; the monitor runs are written by {@link
-   * LedgerEvents#monitorEvaluations} (ticket 28).
-   */
-  private void events(PreparedTransaction child, InflightAction action) {
-    String event = action == InflightAction.COMMIT ? "transaction.applied" : "transaction.void";
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("event", event);
-    payload.put("transaction_id", child.transactionId());
-    // Ordered per hold, so a hold's commits and void are reported in the order they happened.
-    sink.emit(
-        event,
-        AGGREGATE_TRANSACTION,
-        child.parentTransaction() == null ? child.transactionId() : child.parentTransaction(),
-        child.transactionId(),
-        payload);
   }
 
   private record Write(BalanceEntity balance, BalanceAmounts amounts) {}
