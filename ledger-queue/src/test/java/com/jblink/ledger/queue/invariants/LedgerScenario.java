@@ -210,7 +210,7 @@ final class LedgerScenario {
 
   private Optional<String> verifyChain() {
     return as(() -> {
-      while (chain.seal(Instant.now().plusSeconds(1), 1000) > 0) {
+      while (chain.seal(Instant.now().plus(Duration.ofDays(1)), 1000) > 0) {
         // seal everything written so far
       }
       ChainReport report = chain.verify();
