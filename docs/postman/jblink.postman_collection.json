@@ -150,6 +150,58 @@
       "value": ""
     },
     {
+      "key": "pat_ledger",
+      "value": ""
+    },
+    {
+      "key": "pat_employer",
+      "value": ""
+    },
+    {
+      "key": "pat_emp_1",
+      "value": ""
+    },
+    {
+      "key": "pat_emp_2",
+      "value": ""
+    },
+    {
+      "key": "pat_emp_3",
+      "value": ""
+    },
+    {
+      "key": "pat_emp_4",
+      "value": ""
+    },
+    {
+      "key": "pat_chunk_1_debit",
+      "value": ""
+    },
+    {
+      "key": "pat_chunk_2_debit",
+      "value": ""
+    },
+    {
+      "key": "pat_cust_usd",
+      "value": ""
+    },
+    {
+      "key": "pat_cust_bdt",
+      "value": ""
+    },
+    {
+      "key": "pat_fx_usd_before",
+      "value": ""
+    },
+    {
+      "key": "pat_fx_bdt_before",
+      "value": ""
+    },
+    {
+      "key": "pat_fx_batch",
+      "value": ""
+    },
+    {
       "key": "unknown",
       "value": "01a22565-59ce-718a-98dc-a5996f66ebba"
     }
@@ -5751,6 +5803,996 @@
         }
       ],
       "description": "Deletes the throwaway resources. Ledgers, balances and transactions stay as seed data (the ledger is append-only)."
+    },
+    {
+      "name": "20 Patterns: clearing batch & FX",
+      "description": "Two usage patterns built only on existing endpoints. Salary run through @clearing-<run>: docs/clearing-batch-pattern.md. FX as paired single-currency legs through @fx-<CCY>: docs/fx-paired-legs.md.",
+      "item": [
+        {
+          "name": "Create patterns ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_ledger', pm.response.json().ledger_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Patterns {{run}}\",\n  \"meta_data\": {\n    \"purpose\": \"clearing-batch and FX patterns\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salary run: create employer balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_employer', pm.response.json().balance_id);",
+                  "pm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employer\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salary run: create employee 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_emp_1', pm.response.json().balance_id);",
+                  "pm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-1\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salary run: create employee 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_emp_2', pm.response.json().balance_id);",
+                  "pm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-2\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salary run: create employee 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_emp_3', pm.response.json().balance_id);",
+                  "pm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-3\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salary run: create employee 4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_emp_4', pm.response.json().balance_id);",
+                  "pm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-4\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salary run: fund employer 1000.00 from @World",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"payroll-{{run}}-funding\",\n  \"description\": \"Salary run: fund employer 1000.00 from @World\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_employer}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chunk 1: debit the employer once into @clearing-{{run}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('APPLIED, one debit of the chunk total', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(Number(b.precise_amount)).to.eql(30000); });",
+                  "pm.test('debits the employer', () => pm.expect(b.source).to.eql(pm.collectionVariables.get('pat_employer')));",
+                  "pm.collectionVariables.set('pat_chunk_1_debit', b.transaction_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"payroll-{{run}}-chunk-1\",\n  \"description\": \"Chunk 1: debit the employer once into @clearing-{{run}}\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 1,\n    \"recipients\": 2\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chunk 1: fan out from @clearing-{{run}} (bulk)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('applied, 2 credits', () => { pm.expect(b.status).to.eql('applied'); pm.expect(b.transaction_count).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-1\",\n      \"description\": \"Salary employee 1\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_1}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 200.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-2\",\n      \"description\": \"Salary employee 2\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_2}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chunk 1 retry: the same debit replays, nothing is debited twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Idempotent-Replayed header', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));",
+                  "pm.test('same transaction', () => pm.expect(pm.response.json().transaction_id).to.eql(pm.collectionVariables.get('pat_chunk_1_debit')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"payroll-{{run}}-chunk-1\",\n  \"description\": \"Chunk 1 retry: the same debit replays, nothing is debited twice\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 1,\n    \"recipients\": 2\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 409 TXN_DUPLICATE_REFERENCE Chunk 1 retry: a re-sent fan-out pays nobody twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-1\",\n      \"description\": \"Salary employee 1\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_1}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 200.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-2\",\n      \"description\": \"Salary employee 2\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_2}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Bulk items are recorded without replay: a reference already used is refused, so a retried chunk can never credit a recipient twice. Retry only the items after the one that failed."
+          }
+        },
+        {
+          "name": "Chunk 2: debit the employer once into @clearing-{{run}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('APPLIED, one debit of the chunk total', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(Number(b.precise_amount)).to.eql(50000); });",
+                  "pm.test('debits the employer', () => pm.expect(b.source).to.eql(pm.collectionVariables.get('pat_employer')));",
+                  "pm.collectionVariables.set('pat_chunk_2_debit', b.transaction_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 500.0,\n  \"reference\": \"payroll-{{run}}-chunk-2\",\n  \"description\": \"Chunk 2: debit the employer once into @clearing-{{run}}\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 2,\n    \"recipients\": 2\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chunk 2: fan out from @clearing-{{run}} (bulk)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('applied, 2 credits', () => { pm.expect(b.status).to.eql('applied'); pm.expect(b.transaction_count).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 250.0,\n      \"reference\": \"payroll-{{run}}-chunk-2-emp-3\",\n      \"description\": \"Salary employee 3\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_3}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 2\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 250.0,\n      \"reference\": \"payroll-{{run}}-chunk-2-emp-4\",\n      \"description\": \"Salary employee 4\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_4}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 2\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Check: the employer was debited once per chunk",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data;",
+                  "pm.test('exactly two debits: 300.00 and 500.00', () => { pm.expect(rows.length).to.eql(2); pm.expect(rows.map(t => Number(t.precise_amount)).sort((a, b) => a - b)).to.eql([30000, 50000]); });",
+                  "pm.test('one per chunk', () => pm.expect(rows.map(t => t.meta_data.chunk).sort()).to.eql([1, 2]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"source\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_employer}}\"\n    },\n    {\n      \"field\": \"status\",\n      \"operator\": \"eq\",\n      \"value\": \"APPLIED\"\n    }\n  ],\n  \"logical_operator\": \"and\",\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Check: employer balance is 200.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('1000.00 in, 800.00 out', () => { pm.expect(Number(b.credit_balance)).to.eql(100000); pm.expect(Number(b.debit_balance)).to.eql(80000); pm.expect(Number(b.balance)).to.eql(20000); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{pat_employer}}"
+          }
+        },
+        {
+          "name": "Check: every employee was credited once",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const byId = Object.fromEntries(pm.response.json().data.map(b => [b.balance_id, Number(b.balance)]));",
+                  "const want = { pat_emp_1: 10000, pat_emp_2: 20000, pat_emp_3: 25000, pat_emp_4: 25000 };",
+                  "pm.test('salaries 100.00, 200.00, 250.00, 250.00', () => Object.entries(want).forEach(([v, amt]) => pm.expect(byId[pm.collectionVariables.get(v)], v).to.eql(amt)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"balance_id\",\n      \"operator\": \"in\",\n      \"values\": [\n        \"{{pat_emp_1}}\",\n        \"{{pat_emp_2}}\",\n        \"{{pat_emp_3}}\",\n        \"{{pat_emp_4}}\"\n      ]\n    }\n  ],\n  \"include_count\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Check: @clearing-{{run}} ends at zero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('800.00 through, 0 left', () => { pm.expect(Number(b.credit_balance)).to.eql(80000); pm.expect(Number(b.debit_balance)).to.eql(80000); pm.expect(Number(b.balance)).to.eql(0); });",
+                  "pm.test('lives in the general ledger', () => pm.expect(b.ledger_id).to.eql('general_ledger_id'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@clearing-{{run}}/currency/USD"
+          }
+        },
+        {
+          "name": "FX: create customer USD wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_cust_usd', pm.response.json().balance_id);",
+                  "pm.test('USD, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('USD'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"customer\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "FX: create customer BDT wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pat_cust_bdt', pm.response.json().balance_id);",
+                  "pm.test('BDT, starts at zero', () => { const b = pm.response.json(); pm.expect(b.currency).to.eql('BDT'); pm.expect(Number(b.balance)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"BDT\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"customer\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "FX: fund the USD wallet 100.00 from @World",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"fx-{{run}}-funding\",\n  \"description\": \"FX: fund the USD wallet 100.00 from @World\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_cust_usd}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "FX: read position @fx-USD before",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 or 404 (first run)', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "pm.collectionVariables.set('pat_fx_usd_before', pm.response.code === 200 ? Number(pm.response.json().balance) : 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@fx-USD/currency/USD",
+            "description": "Position balances are shared by every run, so the checks below compare against this reading."
+          }
+        },
+        {
+          "name": "FX: read position @fx-BDT before",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 or 404 (first run)', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "pm.collectionVariables.set('pat_fx_bdt_before', pm.response.code === 200 ? Number(pm.response.json().balance) : 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@fx-BDT/currency/BDT",
+            "description": "Position balances are shared by every run, so the checks below compare against this reading."
+          }
+        },
+        {
+          "name": "FX: convert 100.00 USD to 11050.00 BDT as one atomic bulk",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('both legs applied', () => { pm.expect(b.status).to.eql('applied'); pm.expect(b.transaction_count).to.eql(2); });",
+                  "pm.collectionVariables.set('pat_fx_batch', b.batch_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"fx-{{run}}-usd\",\n      \"description\": \"FX leg 1: USD into the USD position\",\n      \"source\": \"{{pat_cust_usd}}\",\n      \"destination\": \"@fx-USD\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-bdt\"\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"BDT\",\n      \"amount\": 11050.0,\n      \"reference\": \"fx-{{run}}-bdt\",\n      \"description\": \"FX leg 2: BDT out of the BDT position\",\n      \"source\": \"@fx-BDT\",\n      \"destination\": \"{{pat_cust_bdt}}\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-usd\"\n      },\n      \"allow_overdraft\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "FX: the two legs share the batch and name each other",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data;",
+                  "const by = Object.fromEntries(rows.map(t => [t.currency, t]));",
+                  "pm.test('one USD leg and one BDT leg', () => { pm.expect(rows.length).to.eql(2); pm.expect(Object.keys(by).sort()).to.eql(['BDT', 'USD']); });",
+                  "pm.test('amounts in minor units', () => { pm.expect(Number(by.USD.precise_amount)).to.eql(10000); pm.expect(Number(by.BDT.precise_amount)).to.eql(1105000); });",
+                  "pm.test('rate and counter leg in meta_data', () => { pm.expect(by.USD.meta_data.fx_rate).to.eql('110.50'); pm.expect(by.USD.meta_data.counter_leg_reference).to.eql(by.BDT.reference); pm.expect(by.BDT.meta_data.counter_leg_reference).to.eql(by.USD.reference); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/filter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "FX: @fx-USD position is long 100.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('moved by 10000', () => pm.expect(Number(b.balance)).to.eql(Number(pm.collectionVariables.get('pat_fx_usd_before')) + (10000)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@fx-USD/currency/USD"
+          }
+        },
+        {
+          "name": "FX: @fx-BDT position is short 11050.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('moved by -1105000', () => pm.expect(Number(b.balance)).to.eql(Number(pm.collectionVariables.get('pat_fx_bdt_before')) + (-1105000)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@fx-BDT/currency/BDT"
+          }
+        },
+        {
+          "name": "FX: the BDT wallet received 11050.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('balance 11050.00', () => pm.expect(Number(b.balance)).to.eql(1105000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{pat_cust_bdt}}"
+          }
+        },
+        {
+          "name": "FX: fund the USD wallet 50.00 for a second conversion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 50.0,\n  \"reference\": \"fx-{{run}}-funding-2\",\n  \"description\": \"FX: fund the USD wallet 50.00 for a second conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_cust_usd}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS FX: a failing BDT leg rolls back the USD leg",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('names the BDT leg', () => pm.expect(b.error).to.include('transactions[1]'));",
+                  "pm.test('batch id returned', () => pm.expect(b.batch_id).to.match(/^bulk_/));",
+                  "pm.test('the applied USD leg was refunded', () => pm.expect(b.error).to.include('1 applied transaction(s) from this batch have been refunded'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/bulk",
+            "description": "Leg 2 debits @fx-BDT without allow_overdraft. The position is short (never above zero), so the funds check refuses it. Leg 1 had already been applied and is refunded by the atomic rollback, so neither leg changes a balance.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 50.0,\n      \"reference\": \"fx-{{run}}-fail-usd\",\n      \"description\": \"FX leg 1: USD into the USD position\",\n      \"source\": \"{{pat_cust_usd}}\",\n      \"destination\": \"@fx-USD\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}-fail\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-fail-bdt\"\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"BDT\",\n      \"amount\": 5525.0,\n      \"reference\": \"fx-{{run}}-fail-bdt\",\n      \"description\": \"FX leg 2: BDT out of the BDT position\",\n      \"source\": \"@fx-BDT\",\n      \"destination\": \"{{pat_cust_bdt}}\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}-fail\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-fail-usd\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "FX: after the failed conversion the USD wallet still holds 50.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('balance 50.00', () => pm.expect(Number(b.balance)).to.eql(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{pat_cust_usd}}"
+          }
+        },
+        {
+          "name": "FX: after the failed conversion the BDT wallet is unchanged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('balance 11050.00', () => pm.expect(Number(b.balance)).to.eql(1105000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{pat_cust_bdt}}"
+          }
+        },
+        {
+          "name": "FX: after the failed conversion @fx-USD is unchanged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('moved by 10000', () => pm.expect(Number(b.balance)).to.eql(Number(pm.collectionVariables.get('pat_fx_usd_before')) + (10000)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/indicator/@fx-USD/currency/USD"
+          }
+        }
+      ]
     }
   ]
 }

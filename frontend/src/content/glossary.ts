@@ -206,6 +206,20 @@ export const GLOSSARY: Term[] = [
     example: '{ "atomic": true, "skip_queue": true, "transactions": [ { … }, { … } ] }',
   },
   {
+    id: 'clearing-batch',
+    term: 'Clearing batch (salary run)',
+    short: 'A usage pattern for paying many people from one balance: debit the source once per chunk into `@clearing-<run>`, then fan out to the recipients with one bulk request.',
+    long: 'The source is locked once per chunk instead of once per recipient, and the fan-out all starts from one clearing balance, so the queue can coalesce it. Every step has a reference (`payroll-<run>-chunk-<n>`, `payroll-<run>-chunk-<n>-emp-<i>`): re-sending the chunk debit replays it, and a re-sent fan-out item is refused as `TXN_DUPLICATE_REFERENCE`, so nobody is paid twice. When the run is done, `@clearing-<run>` is back at zero. No special endpoint is involved; see `docs/clearing-batch-pattern.md` and Postman folder 20.',
+    example: '"source": "bln_employer", "destination": "@clearing-2026-12", "amount": 300  →  bulk: "@clearing-2026-12" → each employee',
+  },
+  {
+    id: 'fx-paired-legs',
+    term: 'FX paired legs',
+    short: 'A usage pattern for currency conversion: two single-currency legs in one atomic bulk, through the position balances `@fx-USD` and `@fx-BDT`.',
+    long: 'Jblink never converts currencies. Leg 1 moves USD from the customer into `@fx-USD`, leg 2 moves BDT out of `@fx-BDT` to the customer, and `atomic: true` means both apply or neither does. The rate and the other leg\'s reference go in each leg\'s `meta_data`. The `@fx-<CCY>` balances are the FX book: a positive balance is a long position in that currency, a negative one a short position. See `docs/fx-paired-legs.md` and Postman folder 20.',
+    example: '{ "atomic": true, "transactions": [ { "source": "bln_cust_usd", "destination": "@fx-USD", "currency": "USD", … }, { "source": "@fx-BDT", "destination": "bln_cust_bdt", "currency": "BDT", … } ] }',
+  },
+  {
     id: 'distribution',
     term: 'Distribution (split)',
     short: 'Splitting one transfer across several destinations (or sources), each with a share.',
