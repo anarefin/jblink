@@ -12,12 +12,9 @@ import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -28,32 +25,22 @@ import org.springframework.context.annotation.Import;
  * rule scenarios of Jblink {@code api/reconciliation_api_test.go} and the service cases of {@code
  * reconciliation_rules_test.go} (create, update, delete).
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + MatchingRulesIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(LedgerContainersConfiguration.class)
 class MatchingRulesIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-matching-rules-1";
   static final String UUID_V7 =
       "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
   @LocalServerPort int port;
 
-  String master;
-
-  @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-  }
+  /** The caller with every role: the default for the tests that are not about authorisation. */
+  static final String MASTER = TestCallers.ALL;
 
   // reconciliation_rules_test TestRecon_CreateMatchingRule: success assigns id and timestamps
   @Test
   void createReturns201WithTheRuleAsStored() {
-    create(master, rule())
+    create(MASTER, rule())
         .statusCode(201)
         .body("rule_id", matchesPattern("rule_" + UUID_V7))
         .body("name", equalTo("amount and reference"))
@@ -76,7 +63,7 @@ class MatchingRulesIT {
         "{\"name\":\"r\",\"criteria\":[{\"field\":\"amount\",\"operator\":\"equals\","
             + "\"allowable_drift\":0.123456789012345678}]}";
     String raw =
-        as(master)
+        as(MASTER)
             .contentType(ContentType.JSON)
             .body(body)
             .post("/reconciliation/matching-rules")
@@ -92,38 +79,38 @@ class MatchingRulesIT {
   void anInvalidRuleIs400RuleInvalidAndAMalformedBodyIs400() {
     Map<String, Object> noName = rule();
     noName.remove("name");
-    assertError(create(master, noName), 400, "RECON_RULE_INVALID")
+    assertError(create(MASTER, noName), 400, "RECON_RULE_INVALID")
         .body("error", equalTo("rule name is required"));
-    assertError(create(master, Map.of("name", "r")), 400, "RECON_RULE_INVALID")
+    assertError(create(MASTER, Map.of("name", "r")), 400, "RECON_RULE_INVALID")
         .body("error", equalTo("at least one matching criteria is required"));
     assertError(
             create(
-                master, Map.of("name", "r", "criteria", List.of(crit("narration", "equals", 0)))),
+                MASTER, Map.of("name", "r", "criteria", List.of(crit("narration", "equals", 0)))),
             400,
             "RECON_RULE_INVALID")
         .body("error", equalTo("invalid field"));
     assertError(
-            create(master, Map.of("name", "r", "criteria", List.of(crit("amount", "regex", 0)))),
+            create(MASTER, Map.of("name", "r", "criteria", List.of(crit("amount", "regex", 0)))),
             400,
             "RECON_RULE_INVALID")
         .body("error", equalTo("invalid operator"));
     assertError(
-            create(master, Map.of("name", "r", "criteria", List.of(crit("amount", "equals", 1.5)))),
+            create(MASTER, Map.of("name", "r", "criteria", List.of(crit("amount", "equals", 1.5)))),
             400,
             "RECON_RULE_INVALID")
         .body(
             "error",
             equalTo("drift for amount must be between 0 and 1 (fraction, e.g. 0.01 = 1%)"));
     assertError(
-        create(master, Map.of("name", "r", "criteria", List.of(crit("date", "equals", -1)))),
+        create(MASTER, Map.of("name", "r", "criteria", List.of(crit("date", "equals", -1)))),
         400,
         "RECON_RULE_INVALID");
     assertError(
         create(
-            master, Map.of("name", "r", "criteria", List.of(crit("description", "contains", 101)))),
+            MASTER, Map.of("name", "r", "criteria", List.of(crit("description", "contains", 101)))),
         400,
         "RECON_RULE_INVALID");
-    as(master)
+    as(MASTER)
         .contentType(ContentType.JSON)
         .body("invalid json")
         .post("/reconciliation/matching-rules")
@@ -134,11 +121,11 @@ class MatchingRulesIT {
   // TestRecon_UpdateMatchingRule: preserves created_at, advances updated_at
   @Test
   void updateReplacesTheRuleKeepsCreatedAtAndAdvancesUpdatedAt() {
-    JsonPath created = create(master, rule()).statusCode(201).extract().jsonPath();
+    JsonPath created = create(MASTER, rule()).statusCode(201).extract().jsonPath();
     String id = created.getString("rule_id");
 
     JsonPath updated =
-        as(master)
+        as(MASTER)
             .contentType(ContentType.JSON)
             .body(Map.of("name", "date only", "criteria", List.of(crit("date", "equals", 3600))))
             .put("/reconciliation/matching-rules/" + id)
@@ -157,7 +144,7 @@ class MatchingRulesIT {
 
     // the same validation applies
     assertError(
-        as(master)
+        as(MASTER)
             .contentType(ContentType.JSON)
             .body(Map.of("name", "", "criteria", List.of(crit("date", "equals", 1))))
             .put("/reconciliation/matching-rules/" + id)
@@ -170,20 +157,20 @@ class MatchingRulesIT {
   @Test
   void updatingAnUnknownRuleIs404() {
     assertError(
-        as(master)
+        as(MASTER)
             .contentType(ContentType.JSON)
             .body(rule())
             .put("/reconciliation/matching-rules/rule_nonexistent")
             .then(),
         404,
         "RECON_RULE_NOT_FOUND");
-    as(master)
+    as(MASTER)
         .contentType(ContentType.JSON)
         .body(rule())
         .put("/reconciliation/matching-rules/")
         .then()
         .statusCode(404);
-    as(master)
+    as(MASTER)
         .contentType(ContentType.JSON)
         .body("invalid json")
         .put("/reconciliation/matching-rules/rule_x")
@@ -194,57 +181,31 @@ class MatchingRulesIT {
   // TestRecon_DeleteMatchingRule; TestDeleteMatchingRule: Missing rule ID / non-existent rule
   @Test
   void deleteAnswersTheJblinkMessageAndASecondDeleteIs404() {
-    String id = create(master, rule()).statusCode(201).extract().path("rule_id");
+    String id = create(MASTER, rule()).statusCode(201).extract().path("rule_id");
 
-    as(master)
+    as(MASTER)
         .delete("/reconciliation/matching-rules/" + id)
         .then()
         .statusCode(200)
         .body("message", equalTo("Matching rule deleted successfully"));
     assertError(
-        as(master).delete("/reconciliation/matching-rules/" + id).then(),
+        as(MASTER).delete("/reconciliation/matching-rules/" + id).then(),
         404,
         "RECON_RULE_NOT_FOUND");
-    as(master).delete("/reconciliation/matching-rules/").then().statusCode(404);
+    as(MASTER).delete("/reconciliation/matching-rules/").then().statusCode(404);
   }
 
-  // 07 §1–§3: another tenant's rule does not exist for this one
+  // 07 §5, ADR 0005: rule changes need reconciliation:write / reconciliation:delete, which the
+  // ops_recon role grants; reader and poster are refused.
   @Test
-  void anotherTenantsRuleIsNotFound() {
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-    String id = create(master, rule()).statusCode(201).extract().path("rule_id");
-
-    assertError(
-        as(other)
-            .contentType(ContentType.JSON)
-            .body(rule())
-            .put("/reconciliation/matching-rules/" + id)
-            .then(),
-        404,
-        "RECON_RULE_NOT_FOUND");
-    assertError(
-        as(other).delete("/reconciliation/matching-rules/" + id).then(),
-        404,
-        "RECON_RULE_NOT_FOUND");
-    as(master)
-        .contentType(ContentType.JSON)
-        .body(rule())
-        .put("/reconciliation/matching-rules/" + id)
-        .then()
-        .statusCode(200);
-  }
-
-  // 07 §5: rule changes need reconciliation:write; DELETE maps to reconciliation:delete
-  @Test
-  void ruleChangesNeedTheReconciliationScope() {
-    String read = apiKey(List.of("reconciliation:read"));
-    String write = apiKey(List.of("reconciliation:write"));
-    String delete = apiKey(List.of("reconciliation:delete"));
-    String ledgers = apiKey(List.of("ledgers:write"));
+  void ruleChangesNeedTheOpsReconRole() {
+    String read = TestCallers.READER;
+    String post = TestCallers.POSTER;
+    String recon = TestCallers.OPS_RECON;
 
     assertError(create(read, rule()), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
-    assertError(create(ledgers, rule()), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
-    String id = create(write, rule()).statusCode(201).extract().path("rule_id");
+    assertError(create(post, rule()), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
+    String id = create(recon, rule()).statusCode(201).extract().path("rule_id");
     assertError(
         as(read)
             .contentType(ContentType.JSON)
@@ -253,17 +214,21 @@ class MatchingRulesIT {
             .then(),
         403,
         "AUTH_INSUFFICIENT_PERMISSIONS");
-    as(write)
+    as(recon)
         .contentType(ContentType.JSON)
         .body(rule())
         .put("/reconciliation/matching-rules/" + id)
         .then()
         .statusCode(200);
     assertError(
-        as(write).delete("/reconciliation/matching-rules/" + id).then(),
+        as(read).delete("/reconciliation/matching-rules/" + id).then(),
         403,
         "AUTH_INSUFFICIENT_PERMISSIONS");
-    as(delete).delete("/reconciliation/matching-rules/" + id).then().statusCode(200);
+    assertError(
+        as(post).delete("/reconciliation/matching-rules/" + id).then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
+    as(recon).delete("/reconciliation/matching-rules/" + id).then().statusCode(200);
   }
 
   private static Map<String, Object> rule() {
@@ -289,32 +254,17 @@ class MatchingRulesIT {
     return c;
   }
 
-  private ValidatableResponse create(String key, Map<String, Object> body) {
-    return as(key)
+  private ValidatableResponse create(String caller, Map<String, Object> body) {
+    return as(caller)
         .contentType(ContentType.JSON)
         .body(body)
         .post("/reconciliation/matching-rules")
         .then();
   }
 
-  private String apiKey(List<String> scopes) {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "ci");
-    body.put("owner", "owner_" + UUID.randomUUID());
-    body.put("scopes", scopes);
-    body.put("expires_at", Instant.now().plus(1, ChronoUnit.DAYS).toString());
-    return as(master)
-        .contentType(ContentType.JSON)
-        .body(body)
-        .post("/api-keys")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("key");
-  }
-
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key);
+  /** A request as the caller {@code spiffeId}, without a content type. */
+  private RequestSpecification as(String spiffeId) {
+    return given().port(port).header(TestCallers.HEADER, TestCallers.xfcc(spiffeId));
   }
 
   private static ValidatableResponse assertError(

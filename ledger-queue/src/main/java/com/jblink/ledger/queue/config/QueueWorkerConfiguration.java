@@ -7,13 +7,11 @@ import com.jblink.ledger.queue.consumer.PartitionWorker;
 import com.jblink.ledger.queue.consumer.QueueInspector;
 import com.jblink.ledger.queue.consumer.RetryRejectPolicy;
 import com.jblink.ledger.queue.consumer.RetryStream;
-import com.jblink.ledger.queue.consumer.TenantQueueSettings;
 import com.jblink.ledger.queue.scheduler.DelayedMover;
 import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.queue.scheduler.DelayedQueueProperties;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
-import com.jblink.ledger.service.TenantService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.observation.ObservationRegistry;
@@ -59,7 +57,6 @@ public class QueueWorkerConfiguration {
       QueuedTransactionRejecter rejecter,
       DeadLetterQueue deadLetters,
       @Qualifier("retryDelayQueue") DelayedQueue retryDelays,
-      TenantService tenants,
       LockContentionListener contention,
       QueueRetryProperties retry,
       Clock clock,
@@ -70,8 +67,6 @@ public class QueueWorkerConfiguration {
         rejecter,
         deadLetters,
         retryDelays,
-        new TenantQueueSettings(
-            tenants, retry.insufficientFundRetries(), retry.tenantSettingsTtl(), clock),
         contention,
         retry,
         clock,

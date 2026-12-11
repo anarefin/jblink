@@ -12,16 +12,13 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.IdempotencyMismatchException;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -43,7 +40,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +58,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, TransactionReplayIT.Meters.class})
 class TransactionReplayIT {
 
@@ -71,7 +67,6 @@ class TransactionReplayIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired TransactionPreparer preparer;
   @Autowired TransactionApplier applier;
   @Autowired MeterRegistry meters;
@@ -86,15 +81,13 @@ class TransactionReplayIT {
     }
   }
 
-  String tenant;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("replay", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance();
     dst = balance();
   }
@@ -156,11 +149,8 @@ class TransactionReplayIT {
   void aStoredRowWithoutAFingerprintIsAMismatch() {
     String reference = ref();
     NewTransaction request = txn("1", reference, "x", Map.of());
-    as(() ->
-        applier.apply(
-            tenant,
-            preparer.prepare(request, TransactionStatus.APPLIED),
-            TransactionApplier.Path.SYNC));
+    applier.apply(
+        preparer.prepare(request, TransactionStatus.APPLIED), TransactionApplier.Path.SYNC);
     assertThat(storedFingerprint(reference)).isNull();
 
     assertThatThrownBy(() -> submit(request)).isInstanceOf(IdempotencyMismatchException.class);
@@ -194,10 +184,7 @@ class TransactionReplayIT {
     List<Future<RecordedTransaction>> results = new ArrayList<>();
     try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
       for (int i = 0; i < n; i++) {
-        results.add(
-            pool.submit(() ->
-                TenantContext.callAs(
-                    tenant, () -> transactions.submit(txn("1", reference, "x", Map.of())))));
+        results.add(pool.submit(() -> transactions.submit(txn("1", reference, "x", Map.of()))));
       }
     }
     List<RecordedTransaction> answers = new ArrayList<>();
@@ -232,7 +219,7 @@ class TransactionReplayIT {
   }
 
   private RecordedTransaction submit(NewTransaction t) {
-    return as(() -> transactions.submit(t));
+    return transactions.submit(t);
   }
 
   private NewTransaction txn(
@@ -289,16 +276,11 @@ class TransactionReplayIT {
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, "USD", null, null, Map.of())).balanceId();
   }
 
   private static long rowsWith(String reference) {

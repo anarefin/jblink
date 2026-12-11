@@ -6,7 +6,6 @@ import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.InflightActionQueue;
 import com.jblink.ledger.service.InflightService;
@@ -92,25 +91,23 @@ public class InflightServiceImpl implements InflightService {
 
   @Override
   public InflightActionResult act(InflightActionRequest request) {
-    String tenant = TenantContext.require();
     MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, request.transactionId());
     try {
       List<InflightLegs.Leg> found = legs.of(request.transactionId());
-      return request.skipQueue() ? actNow(tenant, request, found) : enqueue(tenant, request, found);
+      return request.skipQueue() ? actNow(request, found) : enqueue(request, found);
     } finally {
       MDC.remove(TransactionServiceImpl.MDC_TRANSACTION_ID);
     }
   }
 
   /** IF-9: settle every leg now; the answer is the first leg's child. */
-  private InflightActionResult actNow(
-      String tenant, InflightActionRequest request, List<InflightLegs.Leg> found) {
+  private InflightActionResult actNow(InflightActionRequest request, List<InflightLegs.Leg> found) {
     Transaction first =
         settleEachNow(
             request,
             found,
             (leg, requested, childReference) ->
-                settleLeg(tenant, leg.row(), request.action(), requested, childReference, true));
+                settleLeg(leg.row(), request.action(), requested, childReference, true));
     return InflightActionResult.applied(first);
   }
 
@@ -169,7 +166,7 @@ public class InflightServiceImpl implements InflightService {
    * and enqueued, one pending action per transaction.
    */
   private InflightActionResult enqueue(
-      String tenant, InflightActionRequest request, List<InflightLegs.Leg> found) {
+      InflightActionRequest request, List<InflightLegs.Leg> found) {
     InflightLegs.Leg representative = found.getFirst();
     BigInteger requested =
         InflightLegs.requested(
@@ -184,7 +181,6 @@ public class InflightServiceImpl implements InflightService {
     preValidate(request.action(), requested, found);
     InflightActionTask task =
         new InflightActionTask(
-            tenant,
             request.transactionId(),
             request.action(),
             // IF-5: the worker converts amount at each leg's precision, as actNow does.
@@ -276,7 +272,7 @@ public class InflightServiceImpl implements InflightService {
 
   @Override
   public TaskOutcome runQueued(InflightActionTask task) {
-    return TenantContext.callAs(task.tenantId(), () -> runBound(task));
+    return runBound(task);
   }
 
   private TaskOutcome runBound(InflightActionTask task) {
@@ -302,7 +298,6 @@ public class InflightServiceImpl implements InflightService {
         try {
           Transaction child =
               settleLeg(
-                  task.tenantId(),
                   leg.row(),
                   task.action(),
                   InflightLegs.requested(
@@ -339,7 +334,7 @@ public class InflightServiceImpl implements InflightService {
 
   @Override
   public TaskOutcome runTimer(InflightTimer timer) {
-    return TenantContext.callAs(timer.tenantId(), () -> runTimerBound(timer));
+    return runTimerBound(timer);
   }
 
   /**
@@ -379,7 +374,7 @@ public class InflightServiceImpl implements InflightService {
     if (actions != null) {
       for (InflightLegs.Leg leg : found) {
         for (String target : legs.actionTargets(leg.row())) {
-          if (actions.pending(timer.tenantId(), target)) {
+          if (actions.pending(target)) {
             return TaskOutcome.failed(
                 new ConflictException(ErrorCode.GEN_CONFLICT, MANUAL_PENDING));
           }
@@ -395,8 +390,7 @@ public class InflightServiceImpl implements InflightService {
         if (legs.replay(childReference, legId, timer.action(), null).isPresent()) {
           continue;
         }
-        Transaction child =
-            settleLeg(timer.tenantId(), leg.row(), timer.action(), null, childReference, false);
+        Transaction child = settleLeg(leg.row(), timer.action(), null, childReference, false);
         if (first == null) {
           first = child;
         }
@@ -435,19 +429,15 @@ public class InflightServiceImpl implements InflightService {
    * reference taken concurrently (the unique index decided) is answered by the replay rule.
    */
   private Transaction settleLeg(
-      String tenant,
       PreparedTransaction leg,
       InflightAction action,
       @Nullable BigInteger requested,
       @Nullable String childReference,
       boolean skipQueue) {
-    try (BalanceLocker.Held actionLock =
-            acquire(List.of(InflightKeys.lock(tenant, leg.transactionId())));
+    try (BalanceLocker.Held actionLock = acquire(List.of(InflightKeys.lock(leg.transactionId())));
         BalanceLocker.Held balanceLocks =
             // Jledger 14 (D-114): a hot balance is locked on the shard the writer starts on.
-            acquire(
-                hotLocks.keys(
-                    tenant, leg.transactionId(), List.of(leg.source(), leg.destination())))) {
+            acquire(hotLocks.keys(leg.transactionId(), List.of(leg.source(), leg.destination())))) {
       InflightActionWriter.Settled settled;
       try {
         settled = writer.settle(leg, action, requested, childReference, skipQueue);

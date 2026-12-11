@@ -3,10 +3,7 @@ package com.jblink.ledger.service.outbox;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.ServiceTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.OutboxService;
-import com.jblink.ledger.service.TenantService;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -21,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -43,17 +41,12 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.outbox.fast-path-concurrency=0"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.outbox.fast-path-concurrency=0"})
 @Import({LedgerContainersConfiguration.class, OutboxRelayIT.Beans.class})
 class OutboxRelayIT {
 
   @Autowired OutboxRelay relay;
   @Autowired OutboxService outbox;
-  @Autowired TenantService tenants;
   @Autowired ScriptedDispatcher dispatcher;
   @Autowired MeterRegistry meters;
 
@@ -70,12 +63,14 @@ class OutboxRelayIT {
     }
   }
 
-  /** Fails the events matching {@link #failWhen}; records the order and tenant of the rest. */
+  /**
+   * Fails the events matching {@link #failWhen}; records the order of the rest, by dedup key
+   * without the test's run prefix.
+   */
   static final class ScriptedDispatcher implements OutboxDispatcher {
     volatile Predicate<OutboxEvent> failWhen = e -> false;
     volatile Predicate<OutboxEvent> deferWhen = e -> false;
     final List<String> deliveredKeys = new CopyOnWriteArrayList<>();
-    final Map<String, String> boundTenant = new ConcurrentHashMap<>();
 
     @Override
     public OutboxEventType type() {
@@ -92,30 +87,29 @@ class OutboxRelayIT {
       }
       String key = event.dedupKey();
       if (key != null) {
-        deliveredKeys.add(key);
-        boundTenant.put(key, TenantContext.current().orElse("<none>"));
+        deliveredKeys.add(key.substring(key.indexOf('|') + 1));
       }
     }
   }
 
-  String tenant;
+  /** Prefixes this test's aggregates and dedup keys: the outbox table is shared by every test. */
+  private final String run = UUID.randomUUID().toString().substring(0, 8) + "|";
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("outbox", null)).tenant().tenantId();
+  void setUp() {
     dispatcher.failWhen = e -> false;
     dispatcher.deferWhen = e -> false;
     dispatcher.deliveredKeys.clear();
   }
 
   @Test
-  void aDeliveredEventIsCompletedWithItsTenantBound() {
+  void aDeliveredEventIsCompletedAndItsLagTimed() {
     long id = insert("agg", "k1", 5);
 
     relay.relayOnce();
 
     assertThat(status(id)).isEqualTo("completed");
-    assertThat(dispatcher.boundTenant).containsEntry("k1", tenant);
+    assertThat(dispatcher.deliveredKeys).contains("k1");
     assertThat(meters.find(OutboxRelay.LAG_METRIC).tag("event_type", "ENQUEUE").timer())
         .isNotNull()
         .satisfies(t -> assertThat(t.count()).isPositive());
@@ -367,13 +361,12 @@ class OutboxRelayIT {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
-                "INSERT INTO ledger.outbox_events (tenant_id, event_type, aggregate_type,"
+                "INSERT INTO ledger.outbox_events (event_type, aggregate_type,"
                     + " aggregate_id, dedup_key, payload, max_attempts)"
-                    + " VALUES (?, 'ENQUEUE', 'balance', ?, ?, '{}'::jsonb, ?) RETURNING id")) {
-      ps.setString(1, tenant);
-      ps.setString(2, aggregate);
-      ps.setString(3, dedupKey);
-      ps.setInt(4, maxAttempts);
+                    + " VALUES ('ENQUEUE', 'balance', ?, ?, '{}'::jsonb, ?) RETURNING id")) {
+      ps.setString(1, run + aggregate);
+      ps.setString(2, run + dedupKey);
+      ps.setInt(3, maxAttempts);
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         return rs.getLong(1);

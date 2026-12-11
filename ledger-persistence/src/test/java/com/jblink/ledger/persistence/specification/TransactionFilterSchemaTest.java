@@ -85,7 +85,7 @@ class TransactionFilterSchemaTest {
 
   @Test
   void columnsOutsideTheWhitelistAreRefused() {
-    for (String field : List.of("hash", "tenant_id", "request_fingerprint", "chain_hash", "id")) {
+    for (String field : List.of("hash", "request_fingerprint", "chain_hash", "id")) {
       assertThat(problems(FilterCondition.of(field, FilterOperator.EQ, "x")))
           .extracting(FilterProblem::message)
           .containsExactly("invalid field '" + field + "' for table 'transactions'");

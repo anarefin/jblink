@@ -38,11 +38,10 @@ public final class Refunds {
   }
 
   /**
-   * The lock {@code refund:{tenant}:{txnId}} (04 §2) that serializes refunds of one transaction,
-   * under the tenant's key prefix (ruling 9).
+   * The lock {@code refund:{txnId}} (04 §2) that serializes refunds of one transaction (ruling 9).
    */
-  public static String lock(String tenantId, String transactionId) {
-    return RedisKeys.refundLock(tenantId, transactionId);
+  public static String lock(String transactionId) {
+    return RedisKeys.refundLock(transactionId);
   }
 
   /** Only APPLIED and VOID transactions are refunded (03 §8). */

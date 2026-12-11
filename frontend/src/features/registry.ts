@@ -7,15 +7,14 @@ import { holds } from './holds';
 import { bulkRefunds } from './bulk-refunds';
 import { monitors } from './monitors';
 import { metadata } from './metadata';
-import { apiKeys } from './api-keys';
 import { reconciliation } from './reconciliation';
 import { admin } from './admin';
 import { events } from './events';
 
 /** Every feature page, in sidebar order within its group. */
-export const FEATURES: FeatureSpec[] = [system, ledgers, balances, transactions, holds, bulkRefunds, monitors, metadata, events, reconciliation, apiKeys, admin];
+export const FEATURES: FeatureSpec[] = [system, ledgers, balances, transactions, holds, bulkRefunds, monitors, metadata, events, reconciliation, admin];
 
-export const GROUP_ORDER: FeatureSpec['group'][] = ['Start here', 'Core ledger', 'Money movement', 'Operations', 'Platform'];
+export const GROUP_ORDER: FeatureSpec['group'][] = ['Start here', 'Core ledger', 'Money movement', 'Operations', 'Admin'];
 
 export const featureBySlug = Object.fromEntries(FEATURES.map((f) => [f.slug, f]));
 

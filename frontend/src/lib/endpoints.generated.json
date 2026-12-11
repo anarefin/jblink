@@ -48,82 +48,7 @@
     "path": "/admin/self-recon/run",
     "summary": "",
     "tag": "admin-self-recon-controller",
-    "params": [
-      {
-        "name": "tenant",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/admin/tenants",
-    "summary": "",
-    "tag": "admin-tenant-controller",
-    "params": [
-      {
-        "name": "limit",
-        "in": "query",
-        "required": false
-      },
-      {
-        "name": "offset",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/admin/tenants",
-    "summary": "",
-    "tag": "admin-tenant-controller",
     "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
-    "path": "/admin/tenants/{id}",
-    "summary": "",
-    "tag": "admin-tenant-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "PATCH",
-    "path": "/admin/tenants/{id}",
-    "summary": "",
-    "tag": "admin-tenant-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": true
-  },
-  {
-    "method": "POST",
-    "path": "/admin/tenants/{id}/rotate-master-key",
-    "summary": "",
-    "tag": "admin-tenant-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
     "hasBody": false
   },
   {
@@ -131,54 +56,7 @@
     "path": "/admin/verify-chain",
     "summary": "",
     "tag": "admin-chain-controller",
-    "params": [
-      {
-        "name": "tenant",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/api-keys",
-    "summary": "",
-    "tag": "api-key-controller",
-    "params": [
-      {
-        "name": "owner",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/api-keys",
-    "summary": "",
-    "tag": "api-key-controller",
     "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "DELETE",
-    "path": "/api-keys/{id}",
-    "summary": "",
-    "tag": "api-key-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      },
-      {
-        "name": "owner",
-        "in": "query",
-        "required": false
-      }
-    ],
     "hasBody": false
   },
   {

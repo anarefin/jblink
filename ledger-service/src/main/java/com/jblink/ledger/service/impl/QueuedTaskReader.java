@@ -10,9 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 04 §3.3 step 2 in a read-only transaction of the bound tenant: the QUEUED parent a task names,
- * and whether it already has a terminal child. The apply itself runs in {@link TransactionWriter}
- * under the balance lock, where the copy's reference is checked again (CG-2).
+ * 04 §3.3 step 2 in a read-only transaction: the QUEUED parent a task names, and whether it already
+ * has a terminal child. The apply itself runs in {@link TransactionWriter} under the balance lock,
+ * where the copy's reference is checked again (CG-2).
  */
 @Service
 @Transactional(readOnly = true)
@@ -39,7 +39,7 @@ public class QueuedTaskReader {
     this.transactions = transactions;
   }
 
-  /** The parent {@code parentTransactionId}, if the bound tenant has it. */
+  /** The parent {@code parentTransactionId}, if it exists. */
   public Optional<QueuedWork> load(String parentTransactionId) {
     return transactions
         .findByTransactionId(parentTransactionId)

@@ -1,10 +1,8 @@
 package com.jblink.ledger.queue.scheduler;
 
-import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.common.time.BusinessTimezone;
 import com.jblink.ledger.service.EodService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
-import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.schedule.EodSchedule;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -12,7 +10,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.util.function.Supplier;
 import net.javacrumbs.shedlock.core.ClockProvider;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
@@ -22,13 +20,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * The per-tenant end of day (03 §12, 02 §2.9; jledger 17, D-117.1): every worker ticks every {@code
- * ledger.snapshots.tick} under a ShedLock lock ({@value #LOCK_NAME}), so one node at a time walks
- * the tenants. For each tenant the cron {@code ledger.snapshots.cron} is read in the tenant's
- * timezone; every business date after the tenant's last closed one, up to the one its latest fire
+ * The end of day (03 §12, 02 §2.9; jledger 17, D-117.1): every worker ticks every {@code
+ * ledger.snapshots.tick} under a ShedLock lock ({@value #LOCK_NAME}), so one node at a time closes
+ * the day. The cron {@code ledger.snapshots.cron} is read in the ledger's business timezone ({@link
+ * BusinessTimezone}); every business date after the last closed one, up to the one the latest fire
  * has made due, is closed oldest first ({@link EodSchedule#dueDates}): {@link EodService#close}
  * takes the EOD snapshots and runs the integrity check. Keyed by business date, not by fire, an
- * outage of several days or a fire that daylight saving skipped loses no date; at most {@code
+ * outage of several days or a fire that daylight saving skipped loses no date. With no date closed
+ * yet, the first is the one the first fire after the ledger opened closes. At most {@code
  * ledger.snapshots.max-catch-up-days} are caught up, and an older gap is logged and counted. A
  * closed business date is never run again, so a second tick writes nothing.
  */
@@ -38,7 +37,7 @@ public class BalanceSnapshotJob {
 
   /**
    * Counter: business dates left unclosed because the catch-up gap exceeded {@code
-   * ledger.snapshots.max-catch-up-days}; per tenant (no PII).
+   * ledger.snapshots.max-catch-up-days} (no PII).
    */
   public static final String SKIPPED_METRIC = LedgerMetrics.EOD_SKIPPED_DATES;
 
@@ -48,8 +47,9 @@ public class BalanceSnapshotJob {
   private static final Logger log = LoggerFactory.getLogger(BalanceSnapshotJob.class);
 
   private final LockingTaskExecutor locks;
-  private final TenantService tenants;
   private final EodService eod;
+  private final BusinessTimezone timezone;
+  private final Supplier<Instant> openedAt;
   private final EodSchedule schedule;
   private final int batchSize;
   private final Duration lockAtMostFor;
@@ -60,8 +60,9 @@ public class BalanceSnapshotJob {
 
   public BalanceSnapshotJob(
       LockingTaskExecutor locks,
-      TenantService tenants,
       EodService eod,
+      BusinessTimezone timezone,
+      Supplier<Instant> openedAt,
       EodSchedule schedule,
       int batchSize,
       Duration lockAtMostFor,
@@ -69,8 +70,9 @@ public class BalanceSnapshotJob {
       Clock clock) {
     this(
         locks,
-        tenants,
         eod,
+        timezone,
+        openedAt,
         schedule,
         batchSize,
         lockAtMostFor,
@@ -81,13 +83,16 @@ public class BalanceSnapshotJob {
   }
 
   /**
-   * @param maxCatchUpDays the most business dates one tenant catches up after an outage; older
-   *     unclosed dates are logged (WARN) and counted in {@value #SKIPPED_METRIC}
+   * @param openedAt when the ledger opened (its general ledger was created): no business date
+   *     before the first fire after it is closed
+   * @param maxCatchUpDays the most business dates caught up after an outage; older unclosed dates
+   *     are logged (WARN) and counted in {@value #SKIPPED_METRIC}
    */
   public BalanceSnapshotJob(
       LockingTaskExecutor locks,
-      TenantService tenants,
       EodService eod,
+      BusinessTimezone timezone,
+      Supplier<Instant> openedAt,
       EodSchedule schedule,
       int batchSize,
       Duration lockAtMostFor,
@@ -96,8 +101,9 @@ public class BalanceSnapshotJob {
       int maxCatchUpDays,
       MeterRegistry meters) {
     this.locks = locks;
-    this.tenants = tenants;
     this.eod = eod;
+    this.timezone = timezone;
+    this.openedAt = openedAt;
     this.schedule = schedule;
     this.batchSize = batchSize;
     this.lockAtMostFor = lockAtMostFor;
@@ -129,7 +135,7 @@ public class BalanceSnapshotJob {
     try {
       result =
           locks.executeWithLock(
-              this::snapshotAllTenants,
+              this::snapshot,
               // ShedLock's own clock: the lock lives in real time even when the EOD clock does not.
               new LockConfiguration(ClockProvider.now(), LOCK_NAME, lockAtMostFor, lockAtLeastFor));
     } catch (RuntimeException | Error e) {
@@ -145,43 +151,35 @@ public class BalanceSnapshotJob {
     return written == null ? 0 : written;
   }
 
-  private Integer snapshotAllTenants() {
-    int[] written = {0};
-    Instant now = clock.instant();
-    tenants.forEachTenant(tenant -> {
-      try {
-        written[0] += TenantContext.callAs(tenant.tenantId(), () -> closeDue(tenant, now));
-      } catch (RuntimeException e) {
-        log.warn("EOD of tenant {} failed: {}", tenant.tenantId(), e.toString());
-      }
-    });
-    if (written[0] > 0) {
-      log.info("EOD job wrote {} snapshots", written[0]);
+  private Integer snapshot() {
+    int written = 0;
+    try {
+      written = closeDue(clock.instant());
+    } catch (RuntimeException e) {
+      log.warn("EOD failed: {}", e.toString());
     }
-    return written[0];
+    if (written > 0) {
+      log.info("EOD job wrote {} snapshots", written);
+    }
+    return written;
   }
 
   /**
-   * Closes, oldest first, every business date of the bound tenant due since its last closed one. A
-   * failure stops the catch-up there, so dates always close in order.
+   * Closes, oldest first, every business date due since the last closed one. A failure stops the
+   * catch-up there, so dates always close in order.
    */
-  private int closeDue(Tenant tenant, Instant now) {
+  private int closeDue(Instant now) {
     EodSchedule.Due due =
         schedule.dueDates(
-            ZoneId.of(tenant.timezone()),
-            now,
-            tenant.createdAt(),
-            eod.lastClosed().orElse(null),
-            maxCatchUpDays);
+            timezone.zone(), now, openedAt.get(), eod.lastClosed().orElse(null), maxCatchUpDays);
     if (due.skipped() > 0) {
       log.warn(
-          "tenant {}: EOD catch-up gap of {} business dates beyond the {}-day limit, not closed;"
+          "EOD catch-up gap of {} business dates beyond the {}-day limit, not closed;"
               + " closing from {}",
-          tenant.tenantId(),
           due.skipped(),
           maxCatchUpDays,
           due.dates().getFirst());
-      meters.counter(SKIPPED_METRIC, LedgerMetrics.withTenant()).increment((double) due.skipped());
+      meters.counter(SKIPPED_METRIC).increment((double) due.skipped());
     }
     int written = 0;
     for (LocalDate date : due.dates()) {

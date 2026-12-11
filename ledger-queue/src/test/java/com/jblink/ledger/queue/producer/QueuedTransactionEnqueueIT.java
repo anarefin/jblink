@@ -4,15 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.Partitions;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -43,18 +40,13 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = QueueTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.queue.number-of-queues=20"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.queue.number-of-queues=20"})
 @Import({LedgerContainersConfiguration.class, QueuedTransactionEnqueueIT.Meters.class})
 class QueuedTransactionEnqueueIT {
 
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
   @Autowired MeterRegistry meters;
 
@@ -66,12 +58,10 @@ class QueuedTransactionEnqueueIT {
     }
   }
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("enqueue", null)).tenant().tenantId();
+  void freshLedger() {
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
   }
 
@@ -89,7 +79,6 @@ class QueuedTransactionEnqueueIT {
             .atMost(Duration.ofSeconds(10))
             .until(() -> entryFor(stream, parent.transactionId()), t -> t != null);
     assertThat(task)
-        .containsEntry("tenant_id", tenant)
         .containsEntry("parent_transaction_id", parent.transactionId())
         .containsEntry("attempt", "0")
         .containsKeys("transaction_id", "enqueued_at");
@@ -143,6 +132,6 @@ class QueuedTransactionEnqueueIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

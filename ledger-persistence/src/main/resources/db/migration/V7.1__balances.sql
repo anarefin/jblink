@@ -2,7 +2,6 @@
 -- identity_id has no foreign key yet: ticket 29 adds it with the identity table (ruling 3).
 CREATE TABLE ledger.balances (
   id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tenant_id               TEXT NOT NULL REFERENCES ledger.tenants,
   balance_id              TEXT NOT NULL UNIQUE,
   ledger_id               TEXT NOT NULL REFERENCES ledger.ledgers (ledger_id),
   identity_id             TEXT,
@@ -33,14 +32,14 @@ CREATE TABLE ledger.balances (
   CONSTRAINT bal_if_eq CHECK (inflight_balance = inflight_credit_balance - inflight_debit_balance),
   CONSTRAINT bal_allocation_strategy
     CHECK (allocation_strategy IN ('FIFO', 'LIFO', 'PROPORTIONAL')),
-  -- D-10: tenant-scoped. NULL indicators never collide.
-  CONSTRAINT uq_indicator_currency UNIQUE (tenant_id, indicator, currency)
+  -- D-10. NULL indicators never collide.
+  CONSTRAINT uq_indicator_currency UNIQUE (indicator, currency)
 );
-CREATE INDEX balances_tenant_created_at_idx ON ledger.balances (tenant_id, created_at DESC);
+CREATE INDEX balances_created_at_idx ON ledger.balances (created_at DESC);
 CREATE INDEX balances_identity_id_idx ON ledger.balances (identity_id);
 CREATE INDEX balances_ledger_id_idx ON ledger.balances (ledger_id);
-CREATE INDEX balances_tenant_currency_identity_idx
-  ON ledger.balances (tenant_id, currency, identity_id);
+CREATE INDEX balances_currency_identity_idx
+  ON ledger.balances (currency, identity_id);
 CREATE INDEX balances_meta_data_idx ON ledger.balances USING GIN (meta_data);
 
 -- 01 §3.2 and D-15: currency never changes, and a fixed precision is never changed or unset.
@@ -62,6 +61,5 @@ CREATE TRIGGER balances_guard_immutable
   BEFORE UPDATE ON ledger.balances
   FOR EACH ROW EXECUTE FUNCTION ledger.balances_guard_immutable();
 
-SELECT ledger.apply_tenant_rls('ledger.balances');
 GRANT SELECT, INSERT, UPDATE ON ledger.balances TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.balances_id_seq TO ledger_app;

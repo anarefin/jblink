@@ -4,17 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.config.HotLaneProperties;
 import com.jblink.ledger.queue.consumer.LockContentionListener;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.Partitions;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -40,11 +37,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = QueueTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.queue.number-of-queues=4"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.queue.number-of-queues=4"})
 @Import(LedgerContainersConfiguration.class)
 class HotLaneDisabledIT {
 
@@ -54,53 +47,42 @@ class HotLaneDisabledIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
 
   @Test
   void switchedOffEveryTaskGoesToItsPartition() {
-    String tenant = tenants.create(NewTenant.named("cold", null)).tenant().tenantId();
     Supplier<String> balance =
-        () ->
-            TenantContext.callAs(
-                tenant,
-                () -> {
-                  String ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
-                  return balances
-                      .create(new NewBalance(ledger, "USD", 100L, null, Map.of()))
-                      .balanceId();
-                });
+        () -> {
+          String ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
+          return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
+        };
     String src = balance.get();
     String dst = balance.get();
     redisson
-        .getBucket(
-            HotPairs.stateKey(tenant, HotPairs.pairKey(src, dst, "USD")), StringCodec.INSTANCE)
+        .getBucket(HotPairs.stateKey(HotPairs.pairKey(src, dst, "USD")), StringCodec.INSTANCE)
         .set("hot", Duration.ofMinutes(1));
 
     Transaction parent =
-        TenantContext.callAs(
-            tenant,
-            () ->
-                transactions.record(
-                    new NewTransaction(
-                        BigDecimal.ONE,
-                        null,
-                        100,
-                        "ref_" + UUID.randomUUID(),
-                        "cold",
-                        "USD",
-                        src,
-                        dst,
-                        true,
-                        BigDecimal.ZERO,
-                        false,
-                        false,
-                        false,
-                        null,
-                        null,
-                        null,
-                        null,
-                        Map.of())));
+        transactions.record(
+            new NewTransaction(
+                BigDecimal.ONE,
+                null,
+                100,
+                "ref_" + UUID.randomUUID(),
+                "cold",
+                "USD",
+                src,
+                dst,
+                true,
+                BigDecimal.ZERO,
+                false,
+                false,
+                false,
+                null,
+                null,
+                null,
+                null,
+                Map.of()));
 
     String partition = Partitions.stream(Partitions.of(src, 4));
     await().atMost(Duration.ofSeconds(10)).until(() -> on(partition, parent.transactionId()));

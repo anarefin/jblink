@@ -3,6 +3,7 @@ package com.jblink.ledger.security.service;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.service.domain.Scopes;
 import com.jblink.ledger.service.model.Caller;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,8 +13,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The one central authorization table (07 §5), a port of Jblink {@code api/middleware/auth.go}
  * ({@code getResourceFromPath}, {@code isReadQueryPath}) and {@code scope.go} ({@code
- * methodToAction}). Every authenticated tenant request is decided here; there are no scattered
- * annotations.
+ * methodToAction}). Every authenticated request is decided here; there are no scattered
+ * annotations. A caller's scopes are those its roles grant ({@link Caller#scopes()}); {@code
+ * /admin/**} needs {@link com.jblink.ledger.service.domain.Role#ADMIN}.
  */
 public final class ScopeMatrix {
 
@@ -38,10 +40,12 @@ public final class ScopeMatrix {
 
   /**
    * First path segments of features removed in jledger tickets 02 to 05 (backup, hooks, search,
-   * accounts, identities and tokenization). Nothing serves them any more.
+   * accounts, identities and tokenization) and by the single-tenant mTLS model of ADR 0005 (API
+   * keys). Nothing serves them any more.
    */
   private static final Set<String> REMOVED_ROOTS =
       Set.of(
+          "api-keys",
           "backup",
           "backup-s3",
           "hooks",
@@ -59,6 +63,11 @@ public final class ScopeMatrix {
       Map.of(
           "balances", Set.of("lineage", "identity"),
           "transactions", Set.of("lineage"));
+
+  /** The admin sub-resources removed by ADR 0005: {@code /admin/tenants/**}. */
+  private static final Set<String> REMOVED_ADMIN = Set.of("tenants");
+
+  private static final String ADMIN = "admin";
 
   private static final Decision REMOVED =
       Decision.deny(ErrorCode.GEN_NOT_FOUND, "resource not found");
@@ -80,31 +89,39 @@ public final class ScopeMatrix {
   }
 
   /**
-   * Decides {@code method path} for {@code caller}; the master key may do anything. {@code path} is
+   * Decides {@code method path} for {@code caller} by the scopes its roles grant. {@code path} is
    * the decoded path within the application, as the dispatcher routes it. A path that is not in
-   * canonical form (see {@link #isCanonical}) is refused to every caller: fail closed. A route
-   * removed by jledger tickets 02 to 05 (see {@link #isRemovedRoute}) answers 404 {@code
-   * GEN_NOT_FOUND} to every caller, whatever its scopes, as if it had never existed.
+   * canonical form (see {@link #isCanonical}) is refused to every caller: fail closed. A removed
+   * route (see {@link #isRemovedRoute}) answers 404 {@code GEN_NOT_FOUND} to every caller, whatever
+   * its roles, as if it had never existed. {@code /admin} and {@code /admin/**} need the admin
+   * role.
    */
   public static Decision decide(Caller caller, String method, String path) {
+    return decide(caller.scopes(), caller.isAdmin(), method, path);
+  }
+
+  /** {@link #decide(Caller, String, String)} on bare scopes, for the scope table's own tests. */
+  static Decision decide(Collection<String> scopes, boolean admin, String method, String path) {
     if (!isCanonical(path)) {
       return Decision.deny(ErrorCode.AUTH_UNKNOWN_RESOURCE, "Unknown resource type");
     }
     if (isRemovedRoute(path)) {
       return REMOVED;
     }
-    if (!(caller instanceof Caller.ApiKey key)) {
-      return Decision.GRANTED;
+    if (isAdminPath(path)) {
+      return admin
+          ? Decision.GRANTED
+          : Decision.deny(
+              ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, "Insufficient permissions for admin");
     }
     Optional<String> resource = resourceFor(path);
     if (resource.isEmpty()) {
       return Decision.deny(ErrorCode.AUTH_UNKNOWN_RESOURCE, "Unknown resource type");
     }
     Optional<String> action = actionFor(method, path);
-    boolean allowed =
-        action.isPresent() && Scopes.permits(key.scopes(), resource.get(), action.get());
+    boolean allowed = action.isPresent() && Scopes.permits(scopes, resource.get(), action.get());
     if (!allowed && "POST".equals(method) && isReadQueryPath(path)) {
-      allowed = Scopes.permits(key.scopes(), resource.get(), Scopes.WRITE);
+      allowed = Scopes.permits(scopes, resource.get(), Scopes.WRITE);
     }
     if (allowed) {
       return Decision.GRANTED;
@@ -112,6 +129,11 @@ public final class ScopeMatrix {
     return Decision.deny(
         ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
         "Insufficient permissions for " + resource.get() + ":" + action.orElse(method));
+  }
+
+  /** Whether {@code path} (canonical) is {@code /admin} or under it. */
+  public static boolean isAdminPath(String path) {
+    return stripLeadingSlash(path).split("/", -1)[0].equals(ADMIN);
   }
 
   /** The resource of the first path segment, with the 07 §5 special cases. */
@@ -163,12 +185,16 @@ public final class ScopeMatrix {
   }
 
   /**
-   * Whether {@code path} (canonical) belongs to a feature removed in jledger tickets 02 to 05: any
-   * path under a removed root, or a removed sub-resource of a balance or transaction.
+   * Whether {@code path} (canonical) belongs to a removed feature: any path under a removed root
+   * (jledger tickets 02 to 05, and {@code /api-keys}), under {@code /admin/tenants} (ADR 0005), or
+   * a removed sub-resource of a balance or transaction.
    */
   public static boolean isRemovedRoute(String path) {
     String[] parts = stripLeadingSlash(path).split("/", -1);
     if (REMOVED_ROOTS.contains(parts[0])) {
+      return true;
+    }
+    if (parts[0].equals(ADMIN) && parts.length > 1 && REMOVED_ADMIN.contains(parts[1])) {
       return true;
     }
     Set<String> removed = REMOVED_SUB_RESOURCES.get(parts[0]);

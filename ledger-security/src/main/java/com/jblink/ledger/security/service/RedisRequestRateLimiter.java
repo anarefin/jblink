@@ -4,7 +4,6 @@ import com.jblink.ledger.security.config.RateLimitProperties;
 import io.github.bucket4j.BandwidthBuilder;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
-import io.github.bucket4j.EstimationProbe;
 import io.github.bucket4j.TokensInheritanceStrategy;
 import io.github.bucket4j.distributed.BucketProxy;
 import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
@@ -18,8 +17,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Bucket4j buckets in Redis through Redisson (07 §6), shared by every instance. A bucket is kept
- * for {@link RateLimitProperties#bucketExpiry()} after its last use. A changed limit (a tenant's
- * new settings) replaces the stored configuration on the next request.
+ * for {@link RateLimitProperties#bucketExpiry()} after its last use. A changed limit replaces the
+ * stored configuration on the next request.
  */
 @Component
 public class RedisRequestRateLimiter implements RequestRateLimiter {
@@ -42,19 +41,6 @@ public class RedisRequestRateLimiter implements RequestRateLimiter {
     return probe.isConsumed()
         ? Optional.empty()
         : Optional.of(Duration.ofNanos(probe.getNanosToWaitForRefill()));
-  }
-
-  @Override
-  public Optional<Duration> peek(String key, RateLimit limit) {
-    EstimationProbe probe = bucket(key, limit).estimateAbilityToConsume(1);
-    return probe.canBeConsumed()
-        ? Optional.empty()
-        : Optional.of(Duration.ofNanos(probe.getNanosToWaitForRefill()));
-  }
-
-  @Override
-  public void refund(String key, RateLimit limit) {
-    bucket(key, limit).addTokens(1);
   }
 
   private BucketProxy bucket(String key, RateLimit limit) {

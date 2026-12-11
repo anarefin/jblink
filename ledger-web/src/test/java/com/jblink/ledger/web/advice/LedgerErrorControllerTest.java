@@ -1,5 +1,6 @@
 package com.jblink.ledger.web.advice;
 
+import static com.jblink.ledger.web.TestCallers.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.common.exception.PayloadTooLargeException;
@@ -13,7 +14,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
@@ -24,17 +24,12 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @Import({SecurityConfiguration.class, WebHttpConfiguration.class})
 class LedgerErrorControllerTest {
 
-  /** The security filter chain authenticates master keys through it. */
-  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
-
-  @MockitoBean com.jblink.ledger.service.ApiKeyService apiKeyService;
-
   @Autowired MockMvcTester mvc;
 
   @ParameterizedTest
   @CsvSource({
     "400, GEN_BAD_REQUEST",
-    "401, AUTH_MISSING_API_KEY",
+    "401, AUTH_MISSING_PRINCIPAL",
     "403, AUTH_INSUFFICIENT_PERMISSIONS",
     "404, GEN_NOT_FOUND",
     "405, GEN_NOT_FOUND",
@@ -45,7 +40,11 @@ class LedgerErrorControllerTest {
     "503, GEN_INTERNAL",
   })
   void containerStatusesMapOntoTheCatalogue(int status, String code) {
-    assertThat(mvc.get().uri("/error").requestAttr(RequestDispatcher.ERROR_STATUS_CODE, status))
+    assertThat(
+            mvc.get()
+                .uri("/error")
+                .with(admin())
+                .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, status))
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"%s\"}}".formatted(code));
   }
@@ -55,6 +54,7 @@ class LedgerErrorControllerTest {
     assertThat(
             mvc.get()
                 .uri("/error")
+                .with(admin())
                 .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500)
                 .requestAttr(
                     RequestDispatcher.ERROR_EXCEPTION,
@@ -70,6 +70,7 @@ class LedgerErrorControllerTest {
     assertThat(
             mvc.get()
                 .uri("/error")
+                .with(admin())
                 .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500)
                 .requestAttr(
                     RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("secret")))

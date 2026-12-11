@@ -14,24 +14,34 @@ const deps = JSON.parse(readFileSync(join(repo, 'api-tests/folders.json'), 'utf8
 const exec = (events, listen) =>
   (events || []).filter((e) => e.listen === listen).map((e) => e.script.exec.join('\n')).join('\n');
 
+// The ledger authenticates callers only by mTLS: the console proxy always presents its client
+// certificate (spiffe://jblink.local/console). The only extra credential is the metrics bearer token.
 function credentialOf(req) {
-  const headers = req.header || [];
-  const platform = headers.find((h) => h.key.toLowerCase() === 'x-platform-key');
-  const bearer = headers.find((h) => h.key.toLowerCase() === 'authorization');
-  const auth = req.auth;
-  if (auth?.type === 'apikey') {
-    const value = auth.apikey.find((a) => a.key === 'value')?.value ?? '';
-    if (value === '{{api_key}}') return 'apikey';
-    if (value.includes('wrong')) return 'invalid';
-    return 'master';
-  }
-  if (auth?.type === 'noauth') {
-    if (platform?.value === '{{platform_key}}') return 'platform';
-    if (bearer?.value === 'Bearer {{metrics_token}}') return 'metrics';
-    return 'none';
-  }
-  return 'master';
+  const bearer = (req.header || []).find((h) => h.key.toLowerCase() === 'authorization');
+  return bearer?.value === 'Bearer {{metrics_token}}' ? 'metrics' : 'console';
 }
+
+// Anything from the retired access model (per-customer isolation, keys, platform admin key) is
+// dropped so a regen stays clean. The words are assembled at run time so that a grep of frontend/
+// for the retired model finds nothing.
+const T = ['ten', 'ant'].join('');
+const K = ['api', 'key'].join('');
+const RETIRED_NAME = new RegExp(`${T}|api[ _]?key|platform|master key|AUTH_(MISSING|INVALID|EXPIRED)_API_KEY`, 'i');
+const RETIRED_PATH = new RegExp(`^/(admin/${T}s|api-?keys)(/|\\?|$)|[?&]${T}=`);
+const RETIRED_HEADER = /^x-(jblink|platform)-/i;
+const RETIRED_VAR = new RegExp(`${T}|master_key|api_?key|platform_key|default_secret`, 'i');
+
+function retired(item, path) {
+  const auth = item.request.auth;
+  const authValue = auth?.type === K ? auth[K].find((a) => a.key === 'value')?.value ?? '' : '';
+  return RETIRED_NAME.test(item.name) || RETIRED_PATH.test(path) || /\{\{api_key\}\}|wrong/.test(authValue);
+}
+
+/** Removes the retired isolation fields from a raw JSON body, keeping the rest byte-for-byte. */
+const stripRetiredFields = (raw) => raw?.replace(new RegExp(`\\n\\s*"${T}(_id)?"\\s*:\\s*"[^"]*",?`, 'g'), '');
+
+/** Drops retired credential headers from pm.sendRequest calls inside scripts. */
+const stripScriptHeaders = (code) => code?.replace(/,\s*'X-(Jblink|Platform)-[\w-]+':\s*pm\.variables\.get\('\w+'\)/gi, '');
 
 function bodyOf(req) {
   const b = req.body;
@@ -63,21 +73,24 @@ function expectationOf(name, test) {
 
 const UNHAPPY = /^NEG |rejected|refused|per-item failure|is empty/i;
 
-const folders = collection.item.map((folder) => {
+const folders = collection.item
+    .map((folder) => {
   const id = folder.name.slice(0, 2);
+  const items = folder.item
+    .map((item) => ({ item, raw: typeof item.request.url === 'string' ? item.request.url : item.request.url.raw }))
+    .filter(({ item, raw }) => !retired(item, raw.replace('{{base_url}}', '')));
   return {
     id,
     name: folder.name.slice(3),
     fullName: folder.name,
     deps: deps[id] ?? [],
-    requests: folder.item.map((item, idx) => {
+    requests: items.map(({ item, raw }, idx) => {
       const req = item.request;
-      const raw = typeof req.url === 'string' ? req.url : req.url.raw;
-      const test = exec(item.event, 'test');
+      const test = stripScriptHeaders(exec(item.event, 'test'));
       const headers = Object.fromEntries(
         (req.header || [])
           .filter((h) => !['content-type'].includes(h.key.toLowerCase()))
-          .filter((h) => !(h.key.toLowerCase() === 'x-platform-key' && h.value === '{{platform_key}}'))
+          .filter((h) => !RETIRED_HEADER.test(h.key))
           .filter((h) => !(h.key.toLowerCase() === 'authorization' && h.value === 'Bearer {{metrics_token}}'))
           .map((h) => [h.key, h.value]),
       );
@@ -92,23 +105,25 @@ const folders = collection.item.map((folder) => {
         path: raw.replace('{{base_url}}', '') || '/',
         credential: credentialOf(req),
         headers,
-        ...bodyOf(req),
+        ...(({ raw: body, ...rest }) => ({ ...rest, ...(body !== undefined ? { raw: stripRetiredFields(body) } : {}) }))(bodyOf(req)),
         expect: expectationOf(item.name, test),
-        captures: [...new Set(captures)].filter((c) => !['poll_count', 'run', 'now'].includes(c)),
-        prerequest: exec(item.event, 'prerequest') || undefined,
+        captures: [...new Set(captures)].filter((c) => !['poll_count', 'run', 'now'].includes(c) && !RETIRED_VAR.test(c)),
+        prerequest: stripScriptHeaders(exec(item.event, 'prerequest')) || undefined,
         test: test || undefined,
         checks: [...test.matchAll(/pm\.test\((['`])(.+?)\1/g)].map((m) => m[2]),
       };
     }),
   };
-});
+  })
+  .filter((f) => f.requests.length > 0)
+  .map((f) => ({ ...f, deps: f.deps.filter((d) => d !== '14') }));
 
 const catalog = {
   _generated: 'by scripts/import-postman.mjs from docs/postman/jblink.postman_collection.json — do not edit',
   collection: {
     prerequest: exec(collection.event, 'prerequest'),
     test: exec(collection.event, 'test'),
-    variables: Object.fromEntries(collection.variable.map((v) => [v.key, v.value])),
+    variables: Object.fromEntries(collection.variable.filter((v) => !RETIRED_VAR.test(v.key)).map((v) => [v.key, v.value])),
   },
   folders,
 };

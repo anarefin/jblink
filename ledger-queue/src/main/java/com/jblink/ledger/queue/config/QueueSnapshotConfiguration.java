@@ -1,10 +1,10 @@
 package com.jblink.ledger.queue.config;
 
+import com.jblink.ledger.common.time.BusinessTimezone;
 import com.jblink.ledger.queue.scheduler.BalanceSnapshotJob;
 import com.jblink.ledger.queue.scheduler.ExportRecoveryJob;
 import com.jblink.ledger.service.EodService;
 import com.jblink.ledger.service.ExportService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.schedule.EodSchedule;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -23,9 +23,9 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Ticket 31 (03 §12, 09 §5), jledger 17: the per-tenant EOD job, {@code @Scheduled} on the worker
- * profile and ShedLock-guarded through ShedLock's Redis provider (the {@code shedlock-spring} and
- * {@code shedlock-provider-redis-spring} dependencies of this module) on the Redisson-backed {@link
+ * Ticket 31 (03 §12, 09 §5), jledger 17: the EOD job, {@code @Scheduled} on the worker profile and
+ * ShedLock-guarded through ShedLock's Redis provider (the {@code shedlock-spring} and {@code
+ * shedlock-provider-redis-spring} dependencies of this module) on the Redisson-backed {@link
  * RedisConnectionFactory}. Lock keys are {@value #KEY_PREFIX}{@code :}{@value #ENVIRONMENT}{@code
  * :<name>} (ruling 9: global keys start with {@code ledger:}).
  */
@@ -60,15 +60,17 @@ public class QueueSnapshotConfiguration {
   @Bean
   BalanceSnapshotJob balanceSnapshotJob(
       LockingTaskExecutor locks,
-      TenantService tenants,
       EodService eod,
+      BusinessTimezone timezone,
       SnapshotJobProperties properties,
       Clock clock,
       ObjectProvider<MeterRegistry> meters) {
     return new BalanceSnapshotJob(
         locks,
-        tenants,
         eod,
+        timezone,
+        // When the ledger opened: the general ledger's creation, seeded by the baseline migration.
+        () -> eod.openedAt().orElseGet(clock::instant),
         EodSchedule.of(properties.cron()),
         properties.batchSize(),
         properties.lockAtMostFor(),
@@ -80,7 +82,7 @@ public class QueueSnapshotConfiguration {
 
   /** Marks exports left unfinished by a dead node as failed (ledger.export.stale-after). */
   @Bean
-  ExportRecoveryJob exportRecoveryJob(TenantService tenants, ExportService exports) {
-    return new ExportRecoveryJob(tenants, exports);
+  ExportRecoveryJob exportRecoveryJob(ExportService exports) {
+    return new ExportRecoveryJob(exports);
   }
 }

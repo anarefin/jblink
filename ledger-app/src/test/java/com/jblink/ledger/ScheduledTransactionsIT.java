@@ -9,7 +9,6 @@ import com.jblink.ledger.queue.consumer.PartitionWorker;
 import com.jblink.ledger.queue.scheduler.DelayedMover;
 import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.testsupport.MutableClock;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
@@ -42,9 +41,7 @@ import org.springframework.test.annotation.DirtiesContext;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + ScheduledTransactionsIT.PLATFORM_KEY,
       "ledger.security.metrics-bearer-token=" + ScheduledTransactionsIT.METRICS_TOKEN,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.rebalance-interval=300ms"
     })
@@ -55,7 +52,6 @@ import org.springframework.test.annotation.DirtiesContext;
 @DirtiesContext
 class ScheduledTransactionsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-scheduled-0123456789";
   static final String METRICS_TOKEN = "metrics-it-token-scheduled-3e1a";
 
   @LocalServerPort int port;
@@ -63,7 +59,6 @@ class ScheduledTransactionsIT {
   @Autowired MutableClock clock;
   @Autowired RedissonClient redisson;
 
-  String master;
   String ledger;
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -77,9 +72,8 @@ class ScheduledTransactionsIT {
   }
 
   @BeforeEach
-  void tenant() {
+  void ledger() {
     clock.set(Instant.now());
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -272,6 +266,6 @@ class ScheduledTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

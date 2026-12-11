@@ -4,7 +4,6 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ResourceLockedException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.service.ReversalService;
 import com.jblink.ledger.service.config.TransactionProperties;
@@ -23,10 +22,10 @@ import org.springframework.stereotype.Service;
 /**
  * {@code POST /transactions/{id}/reverse} (jledger 06, D-106). Shares the refund machinery: the
  * target is resolved as a refund unit ({@link RefundTargets}), and the work runs under the same
- * lock {@code refund:{tenant}:{txnId}}, held across the "not yet reversed or refunded" check and
- * the commit, so a transaction is corrected once whichever endpoint is called. The tenant-scoped
- * unique reference {@code <id>_reversal} is the database backstop. The reversal is applied through
- * {@link TransactionApplier} on the sync path (balance locks, version checks).
+ * lock {@code refund:{txnId}}, held across the "not yet reversed or refunded" check and the commit,
+ * so a transaction is corrected once whichever endpoint is called. The unique reference {@code
+ * <id>_reversal} is the database backstop. The reversal is applied through {@link
+ * TransactionApplier} on the sync path (balance locks, version checks).
  */
 @Service
 public class ReversalServiceImpl implements ReversalService {
@@ -57,13 +56,12 @@ public class ReversalServiceImpl implements ReversalService {
 
   @Override
   public Transaction reverse(String transactionId) {
-    String tenant = TenantContext.require();
     RefundTargets.Targets found = targets.resolve(transactionId);
     if (found.parent()) {
       throw Reversals.parentNotReversible(transactionId);
     }
     String unitId = found.units().getFirst();
-    try (BalanceLocker.Held lock = acquire(Refunds.lock(tenant, unitId))) {
+    try (BalanceLocker.Held lock = acquire(Refunds.lock(unitId))) {
       RefundTargets.Unit unit = targets.unit(unitId);
       TransactionEntity original = unit.effective();
       if (Reversals.isReversal(original.getReference(), original.getParentTransaction())) {
@@ -83,7 +81,7 @@ public class ReversalServiceImpl implements ReversalService {
               original.getTransactionId());
       Transaction written;
       try {
-        written = applier.apply(tenant, row, TransactionApplier.Path.SYNC);
+        written = applier.apply(row, TransactionApplier.Path.SYNC);
       } catch (ConflictException e) {
         if (e.code() == ErrorCode.TXN_DUPLICATE_REFERENCE) {
           throw Reversals.alreadyReversed(transactionId);

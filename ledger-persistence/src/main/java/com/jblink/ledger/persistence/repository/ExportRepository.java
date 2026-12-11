@@ -1,13 +1,9 @@
 package com.jblink.ledger.persistence.repository;
 
-import com.jblink.ledger.persistence.config.AdminDatabase;
 import jakarta.persistence.EntityManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,23 +12,17 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * {@code ledger.exports} and the streamed CSV reads (jledger 17, V117.1). Writes and the streamed
- * reads are native SQL under RLS (the bound tenant only); {@link #findAny} reads one export by id
- * over the {@code ledger_admin} pool for the platform admin, whose requests are bound to no tenant.
- */
+/** {@code ledger.exports} and the streamed CSV reads (jledger 17, V117.1), as native SQL. */
 @Repository
 public class ExportRepository {
 
   /** One export job. */
   public record Row(
       String exportId,
-      String tenantId,
       LocalDate from,
       LocalDate to,
       List<String> kinds,
@@ -119,7 +109,7 @@ public class ExportRepository {
           .formatted(TIME);
 
   private static final String COLUMNS =
-      "export_id, tenant_id, CAST(from_date AS text), CAST(to_date AS text),"
+      "export_id, CAST(from_date AS text), CAST(to_date AS text),"
           + " array_to_string(kinds, ','), trigger, status, CAST(object_keys AS text),"
           + " CAST(row_counts AS text), error, created_at, started_at, completed_at";
 
@@ -127,14 +117,12 @@ public class ExportRepository {
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
   private final EntityManager entityManager;
-  private final JdbcClient admin;
 
-  public ExportRepository(EntityManager entityManager, AdminDatabase adminDatabase) {
+  public ExportRepository(EntityManager entityManager) {
     this.entityManager = entityManager;
-    this.admin = JdbcClient.create(adminDatabase.dataSource());
   }
 
-  /** Records a pending export of the bound tenant. */
+  /** Records a pending export. */
   public void insert(
       String exportId, LocalDate from, LocalDate to, List<String> kinds, String trigger) {
     entityManager
@@ -150,7 +138,7 @@ public class ExportRepository {
         .executeUpdate();
   }
 
-  /** The bound tenant's export {@code exportId}. */
+  /** The export {@code exportId}. */
   public Optional<Row> find(String exportId) {
     @SuppressWarnings("unchecked")
     List<Object[]> rows =
@@ -159,15 +147,6 @@ public class ExportRepository {
             .setParameter("id", exportId)
             .getResultList();
     return rows.stream().findFirst().map(ExportRepository::map);
-  }
-
-  /** Any tenant's export {@code exportId}, over the {@code ledger_admin} pool. */
-  public Optional<Row> findAny(String exportId) {
-    return admin
-        .sql("SELECT " + COLUMNS + " FROM ledger.exports WHERE export_id = ?")
-        .param(exportId)
-        .query(ExportRepository::mapRow)
-        .optional();
   }
 
   /**
@@ -219,8 +198,8 @@ public class ExportRepository {
   }
 
   /**
-   * Marks the bound tenant's exports {@code pending} or {@code running} since before {@code before}
-   * (by {@code started_at}, else {@code created_at}) {@code failed} with {@code error}.
+   * Marks the exports {@code pending} or {@code running} since before {@code before} (by {@code
+   * started_at}, else {@code created_at}) {@code failed} with {@code error}.
    *
    * @return the export ids marked
    */
@@ -241,9 +220,9 @@ public class ExportRepository {
   }
 
   /**
-   * Streams the bound tenant's transactions created in {@code [from, to)} to {@code row}, oldest
-   * first, {@value #FETCH_SIZE} rows per round trip. Each row has {@link #TRANSACTION_COLUMNS}
-   * values, empty for null. Call inside a read-only transaction, so the cursor streams.
+   * Streams the transactions created in {@code [from, to)} to {@code row}, oldest first, {@value
+   * #FETCH_SIZE} rows per round trip. Each row has {@link #TRANSACTION_COLUMNS} values, empty for
+   * null. Call inside a read-only transaction, so the cursor streams.
    */
   public long streamTransactions(Instant from, Instant to, Consumer<String[]> row) {
     return stream(
@@ -255,9 +234,8 @@ public class ExportRepository {
   }
 
   /**
-   * Streams the bound tenant's balance snapshots: EOD snapshots of business dates {@code
-   * fromDate..toDate} and ad hoc snapshots taken in {@code [from, to)}. Each row has {@link
-   * #SNAPSHOT_COLUMNS} values.
+   * Streams the balance snapshots: EOD snapshots of business dates {@code fromDate..toDate} and ad
+   * hoc snapshots taken in {@code [from, to)}. Each row has {@link #SNAPSHOT_COLUMNS} values.
    */
   public long streamSnapshots(
       LocalDate fromDate, LocalDate toDate, Instant from, Instant to, Consumer<String[]> row) {
@@ -290,41 +268,19 @@ public class ExportRepository {
     return count;
   }
 
-  private static Row mapRow(ResultSet rs, int n) throws SQLException {
-    return new Row(
-        rs.getString(1),
-        rs.getString(2),
-        LocalDate.parse(rs.getString(3)),
-        LocalDate.parse(rs.getString(4)),
-        List.of(rs.getString(5).split(",")),
-        rs.getString(6),
-        rs.getString(7),
-        new LinkedHashMap<>(JSON.readValue(rs.getString(8), MAP)),
-        new LinkedHashMap<>(JSON.readValue(rs.getString(9), MAP)),
-        rs.getString(10),
-        rs.getObject(11, OffsetDateTime.class).toInstant(),
-        time(rs.getObject(12, OffsetDateTime.class)),
-        time(rs.getObject(13, OffsetDateTime.class)));
-  }
-
   private static Row map(Object[] r) {
     return new Row(
         (String) r[0],
-        (String) r[1],
+        LocalDate.parse((String) r[1]),
         LocalDate.parse((String) r[2]),
-        LocalDate.parse((String) r[3]),
-        List.of(((String) r[4]).split(",")),
+        List.of(((String) r[3]).split(",")),
+        (String) r[4],
         (String) r[5],
-        (String) r[6],
+        new LinkedHashMap<>(JSON.readValue((String) r[6], MAP)),
         new LinkedHashMap<>(JSON.readValue((String) r[7], MAP)),
-        new LinkedHashMap<>(JSON.readValue((String) r[8], MAP)),
-        (String) r[9],
-        EodRunRepository.instant(r[10]),
-        r[11] == null ? null : EodRunRepository.instant(r[11]),
-        r[12] == null ? null : EodRunRepository.instant(r[12]));
-  }
-
-  private static @Nullable Instant time(@Nullable OffsetDateTime t) {
-    return t == null ? null : t.toInstant();
+        (String) r[8],
+        EodRunRepository.instant(r[9]),
+        r[10] == null ? null : EodRunRepository.instant(r[10]),
+        r[11] == null ? null : EodRunRepository.instant(r[11]));
   }
 }

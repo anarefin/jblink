@@ -1,0 +1,54 @@
+# Default deny: no pod in namespace jblink accepts or opens connections unless another
+# NetworkPolicy allows it. The second policy then lets only the API gateway reach the ledger,
+# and lets every pod reach DNS and the Istio control plane (needed for the sidecar's certificates).
+# Add policies for Postgres, Redis and other dependencies of your platform.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: jblink
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ledger-from-gateway
+  namespace: jblink
+spec:
+  podSelector:
+    matchLabels:
+      app: jblink-ledger
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: api-gateway
+      ports:
+        - port: 5001
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-and-istiod
+  namespace: jblink
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+      ports:
+        - { port: 15012, protocol: TCP }

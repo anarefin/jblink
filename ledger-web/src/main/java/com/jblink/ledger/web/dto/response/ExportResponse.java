@@ -15,7 +15,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record ExportResponse(
     String exportId,
-    String tenantId,
     String from,
     String to,
     List<String> kinds,
@@ -32,7 +31,6 @@ public record ExportResponse(
   public static ExportResponse of(Export e) {
     return new ExportResponse(
         e.exportId(),
-        e.tenantId(),
         e.from().toString(),
         e.to().toString(),
         e.kinds(),

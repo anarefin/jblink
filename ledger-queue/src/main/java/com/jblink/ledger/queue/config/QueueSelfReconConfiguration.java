@@ -1,8 +1,8 @@
 package com.jblink.ledger.queue.config;
 
+import com.jblink.ledger.common.time.BusinessTimezone;
 import com.jblink.ledger.queue.scheduler.SelfReconJob;
 import com.jblink.ledger.service.SelfReconciliationService;
-import com.jblink.ledger.service.TenantService;
 import java.time.Clock;
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockProvider;
@@ -18,11 +18,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Jledger 12 (D-112.1): the self-reconciliation job, ticking on worker instances while {@code
- * ledger.self-recon.enabled=true} (the default), guarded per tenant and fire by ticket 31's
- * ShedLock Redis provider (locks {@code ledger:lock:shedlock:self-recon:<tenant>:<fire>}). The
- * provider beans are declared here as well, {@code @ConditionalOnMissingBean} with the same
- * settings as {@link QueueSnapshotConfiguration}, so the job still has them when the snapshot job
- * is switched off.
+ * ledger.self-recon.enabled=true} (the default), guarded per fire by ticket 31's ShedLock Redis
+ * provider (locks {@code ledger:lock:shedlock:self-recon:<fire>}). The provider beans are declared
+ * here as well, {@code @ConditionalOnMissingBean} with the same settings as {@link
+ * QueueSnapshotConfiguration}, so the job still has them when the snapshot job is switched off.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
@@ -51,14 +50,14 @@ public class QueueSelfReconConfiguration {
   @Bean
   SelfReconJob selfReconJob(
       LockingTaskExecutor locks,
-      TenantService tenants,
       SelfReconciliationService selfRecon,
+      BusinessTimezone timezone,
       SelfReconProperties properties,
       Clock clock) {
     return new SelfReconJob(
         locks,
-        tenants,
         selfRecon,
+        timezone,
         properties.cron(),
         properties.lockAtMostFor(),
         properties.lockAtLeastFor(),

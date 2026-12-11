@@ -7,8 +7,8 @@
     "path": "/reconciliation/upload",
     "summary": "Upload an external statement (CSV or JSON) to reconcile against the ledger.",
     "description": "Stores the entries of a bank, processor or partner statement under a new `upload_id`, which you then pass to `POST /reconciliation/start`. Send the file as `multipart/form-data`, or send a `url` (as a form field or a JSON body) and Jblink downloads it. The whole statement is stored or nothing is: one unreadable row rejects the upload.",
-    "auth": "tenant",
-    "scope": "reconciliation:write",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -139,7 +139,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -174,8 +174,8 @@
     "path": "/reconciliation/matching-rules",
     "summary": "Define how statement entries are matched to ledger transactions.",
     "description": "Creates a reusable rule made of one or more criteria. A statement entry matches a ledger transaction under this rule when every criterion passes. Reconciliation runs reference rules by `rule_id` and take a snapshot of them when they start, so later edits do not affect a run already started.",
-    "auth": "tenant",
-    "scope": "reconciliation:write",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -428,7 +428,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -455,8 +455,8 @@
     "path": "/reconciliation/matching-rules/{id}",
     "summary": "Replace a matching rule's name, description and criteria.",
     "description": "Replaces the whole rule: send every field you want to keep, including all criteria. `updated_at` changes; `rule_id` and `created_at` do not. Runs already started keep the snapshot taken when they started.",
-    "auth": "tenant",
-    "scope": "reconciliation:write",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [
       {
         "name": "id",
@@ -705,12 +705,12 @@
       {
         "status": 404,
         "code": "RECON_RULE_NOT_FOUND",
-        "when": "No matching rule with this id exists in your tenant."
+        "when": "No matching rule with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -732,8 +732,8 @@
     "path": "/reconciliation/matching-rules/{id}",
     "summary": "Permanently delete a matching rule.",
     "description": "Removes the rule so it can no longer be named in new runs. Runs that already started keep matching with their snapshot of it.",
-    "auth": "tenant",
-    "scope": "reconciliation:delete",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [
       {
         "name": "id",
@@ -786,12 +786,12 @@
       {
         "status": 404,
         "code": "RECON_RULE_NOT_FOUND",
-        "when": "No matching rule with this id exists in your tenant (or it was already deleted)."
+        "when": "No matching rule with this id exists (or it was already deleted)."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:delete` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -808,8 +808,8 @@
     "path": "/reconciliation/start",
     "summary": "Start an asynchronous reconciliation run over an uploaded statement.",
     "description": "Creates a run with status `started` and returns its id at once; a background worker then matches the statement entries against your applied ledger transactions. Poll `GET /reconciliation/{id}` until `status` is `completed` or `failed`. Unless `dry_run` is true, each matched ledger transaction gets the `meta_data` keys `reconciled`, `reconciliation_id`, `reconciled_at`, `external_txn_id` and `reconciliation_amount`.",
-    "auth": "tenant",
-    "scope": "reconciliation:write",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -946,7 +946,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -974,8 +974,8 @@
     "path": "/reconciliation/start-instant",
     "summary": "Reconcile statement entries sent inline, without a separate upload.",
     "description": "Stores the `external_transactions` you send under a generated upload id and starts a run on them, exactly like an upload followed by `POST /reconciliation/start`. Returns the run id at once; poll `GET /reconciliation/{id}` for the result. Use it for small batches (up to 10,000 entries) such as a notification from a payment processor.",
-    "auth": "tenant",
-    "scope": "reconciliation:write",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -1090,7 +1090,7 @@
           "external_transactions": [
             {
               "id": "ext-inv-2026-0042",
-              "amount": 1000.0,
+              "amount": 1000,
               "currency": "USD",
               "reference": "inv-2026-0042",
               "description": "Initial funding",
@@ -1160,7 +1160,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:write` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -1183,8 +1183,8 @@
     "path": "/reconciliation/{id}",
     "summary": "Retrieve the status and counts of a reconciliation run.",
     "description": "Returns the run's current state. Poll it after starting a run: `status` moves from `started` to `in_progress` to `completed` or `failed`, and `completed_at` is set when the run finishes.",
-    "auth": "tenant",
-    "scope": "reconciliation:read",
+    "auth": "mtls",
+    "role": "ops_recon",
     "path_params": [
       {
         "name": "id",
@@ -1292,12 +1292,12 @@
       {
         "status": 404,
         "code": "RECON_NOT_FOUND",
-        "when": "No run with this id exists in your tenant."
+        "when": "No run with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `reconciliation:read` scope (or a covering wildcard) called this endpoint."
+        "when": "The caller's SPIFFE ID is not mapped to the `ops_recon` role (or `admin`)."
       }
     ],
     "related": [
@@ -1312,9 +1312,9 @@
     "method": "GET",
     "path": "/events",
     "summary": "Read your event log after a cursor, oldest first.",
-    "description": "Every change Jblink makes leaves one immutable event, written together with the change: an event exists if and only if the change happened. Events are numbered per tenant by `seq` (1, 2, 3, ... with no gaps). Pass the last `seq` you handled as `after` and store the returned `next_cursor` once you have processed the page. This is how you learn about changes; Jblink does not send webhooks.",
-    "auth": "tenant",
-    "scope": "events:read",
+    "description": "Every change Jblink makes leaves one immutable event, written together with the change: an event exists if and only if the change happened. Events are numbered by one ledger-wide `seq` (1, 2, 3, ... with no gaps). Pass the last `seq` you handled as `after` and store the returned `next_cursor` once you have processed the page. This is how you learn about changes; Jblink does not send webhooks.",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [
       {
@@ -1353,7 +1353,7 @@
               "name": "seq",
               "type": "integer",
               "required": true,
-              "description": "Position in your tenant's log, gap-free from 1."
+              "description": "Position's log, gap-free from 1."
             },
             {
               "name": "event_id",
@@ -1472,7 +1472,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `events:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -1491,495 +1491,6 @@
     ]
   },
   {
-    "group": "API keys",
-    "slug": "create-api-key",
-    "title": "Create an API key",
-    "method": "POST",
-    "path": "/api-keys",
-    "summary": "Create a scoped, expiring API key for an owner.",
-    "description": "Creates an API key limited to the scopes you list and valid until `expires_at`. The plaintext `key` is returned only in this response; store it securely and send it as `X-Jblink-Key`. Keys belong to an owner (for example a user or service id in your system), which governs who may list and revoke them.",
-    "auth": "tenant",
-    "scope": "api-keys:write",
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "name",
-        "type": "string",
-        "required": true,
-        "description": "A label for the key, up to 255 characters."
-      },
-      {
-        "name": "scopes",
-        "type": "array<string>",
-        "required": true,
-        "description": "One or more non-blank scopes. Scopes are `resource:action`. Resources: `ledgers`, `balances`, `transactions`, `balance-monitors`, `api-keys`, `reconciliation`, `metadata`, or `*` for all. Actions: `read` (GET), `write` (POST, PUT, PATCH), `delete` (DELETE), or `*`. Examples: `transactions:write`, `ledgers:*`, `*:read`, `*:*`."
-      },
-      {
-        "name": "owner",
-        "type": "string",
-        "required": false,
-        "description": "Owner id, up to 255 characters. Required with the master key. With an API key it defaults to, and must equal, the calling key's own owner."
-      },
-      {
-        "name": "expires_at",
-        "type": "string (date-time)",
-        "required": true,
-        "description": "When the key stops working (RFC 3339). Must be in the future; a key created by another API key cannot outlive it."
-      }
-    ],
-    "response": {
-      "status": 201,
-      "description": "Returns the API key, including its plaintext `key`.",
-      "fields": [
-        {
-          "name": "api_key_id",
-          "type": "string",
-          "required": true,
-          "description": "Key identifier, prefixed `api_key_`."
-        },
-        {
-          "name": "key",
-          "type": "string",
-          "required": true,
-          "description": "The secret to send as `X-Jblink-Key`. Returned only here."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the key."
-        },
-        {
-          "name": "owner_id",
-          "type": "string",
-          "required": true,
-          "description": "Owner the key belongs to."
-        },
-        {
-          "name": "scopes",
-          "type": "array<string>",
-          "required": true,
-          "description": "Granted scopes, `resource:action`."
-        },
-        {
-          "name": "expires_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the key stops working."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the key was created."
-        },
-        {
-          "name": "last_used_at",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When the key last authenticated a request; omitted if never. Updated at most about once a minute."
-        },
-        {
-          "name": "is_revoked",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether the key has been revoked."
-        },
-        {
-          "name": "revoked_at",
-          "type": "string (date-time)",
-          "required": false,
-          "description": "When the key was revoked. Present only on revoked keys."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/api-keys",
-        "query": "",
-        "body": {
-          "name": "reporting-service (docs c)",
-          "owner": "docs-c-user",
-          "scopes": [
-            "ledgers:read",
-            "balances:read",
-            "api-keys:*",
-            "reconciliation:read"
-          ],
-          "expires_at": "2030-01-01T00:00:00Z"
-        }
-      },
-      "responses": [
-        {
-          "status": 201,
-          "body": {
-            "api_key_id": "api_key_01a25d8f-ed67-7211-9524-7c3f0a7a924b",
-            "key": "<secret>",
-            "name": "reporting-service (docs c)",
-            "owner_id": "docs-c-user",
-            "scopes": [
-              "ledgers:read",
-              "balances:read",
-              "api-keys:*",
-              "reconciliation:read"
-            ],
-            "expires_at": "2030-01-01T00:00:00Z",
-            "created_at": "2026-12-10T01:27:23.239311Z",
-            "last_used_at": null,
-            "is_revoked": false
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "expires_at: must not be null; name: must not be blank; scopes: must not be empty.",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "expires_at: must not be null; name: must not be blank; scopes: must not be empty.",
-              "details": {
-                "expires_at": "must not be null",
-                "name": "must not be blank",
-                "scopes": "must not be empty"
-              }
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "owner is required",
-            "error_detail": {
-              "code": "APIKEY_OWNER_REQUIRED",
-              "message": "owner is required",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "cannot grant scopes broader than caller",
-            "error_detail": {
-              "code": "AUTH_SCOPE_ESCALATION",
-              "message": "cannot grant scopes broader than caller",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`name`, `scopes` or `expires_at` is missing or blank, `name`/`owner` exceeds 255 characters (`details` maps each field to its problem); `expires_at` is not in the future; or it is later than the calling key's own expiry."
-      },
-      {
-        "status": 400,
-        "code": "APIKEY_OWNER_REQUIRED",
-        "when": "The master key was used without `owner`."
-      },
-      {
-        "status": 400,
-        "code": "APIKEY_INVALID",
-        "when": "A scope is not a known `resource:action` (`invalid scope: nope:read`)."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_SCOPE_ESCALATION",
-        "when": "An API key tried to grant a scope it does not itself hold."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_CROSS_OWNER_ACCESS",
-        "when": "An API key named an `owner` other than its own."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `api-keys:write` scope (or a covering wildcard) called this endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "The plaintext `key` cannot be retrieved again. If it is lost, revoke the key and create a new one."
-      },
-      {
-        "type": "note",
-        "text": "Escalation guard: a key can create keys only with scopes its own scopes cover (for example `ledgers:*` can grant `ledgers:read`, but `ledgers:read` cannot grant `ledgers:write`), and only for its own owner, expiring no later than itself. The master key may grant anything."
-      }
-    ],
-    "related": [
-      "list-api-keys",
-      "revoke-api-key",
-      "authentication"
-    ]
-  },
-  {
-    "group": "API keys",
-    "slug": "list-api-keys",
-    "title": "List API keys",
-    "method": "GET",
-    "path": "/api-keys",
-    "summary": "List the API keys of one owner.",
-    "description": "Returns every key of the owner, newest first, including revoked and expired ones. The plaintext key is never included. Not paginated.",
-    "auth": "tenant",
-    "scope": "api-keys:read",
-    "path_params": [],
-    "query_params": [
-      {
-        "name": "owner",
-        "type": "string",
-        "required": false,
-        "description": "Owner whose keys to list. Required with the master key; with an API key it defaults to, and must equal, the key's own owner."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns an array of API key objects, without `key`.",
-      "fields": [
-        {
-          "name": "[]",
-          "type": "array<object>",
-          "required": true,
-          "description": "API key objects.",
-          "children": [
-            {
-              "name": "api_key_id",
-              "type": "string",
-              "required": true,
-              "description": "Key identifier, prefixed `api_key_`. Use it to revoke the key."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Name of the key."
-            },
-            {
-              "name": "owner_id",
-              "type": "string",
-              "required": true,
-              "description": "Owner the key belongs to."
-            },
-            {
-              "name": "scopes",
-              "type": "array<string>",
-              "required": true,
-              "description": "Granted scopes, `resource:action`."
-            },
-            {
-              "name": "expires_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the key stops working."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the key was created."
-            },
-            {
-              "name": "last_used_at",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When the key last authenticated a request; omitted if never. Updated at most about once a minute."
-            },
-            {
-              "name": "is_revoked",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether the key has been revoked."
-            },
-            {
-              "name": "revoked_at",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "When the key was revoked. Present only on revoked keys."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/api-keys",
-        "query": "?owner=docs-c-user",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": [
-            {
-              "api_key_id": "api_key_01a25d8f-ed67-7211-9524-7c3f0a7a924b",
-              "name": "reporting-service (docs c)",
-              "owner_id": "docs-c-user",
-              "scopes": [
-                "ledgers:read",
-                "balances:read",
-                "api-keys:*",
-                "reconciliation:read"
-              ],
-              "expires_at": "2030-01-01T00:00:00Z",
-              "created_at": "2026-12-10T01:27:23.239311Z",
-              "last_used_at": "2026-12-10T01:27:23.696344Z",
-              "is_revoked": false
-            }
-          ]
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "owner is required",
-            "error_detail": {
-              "code": "APIKEY_OWNER_REQUIRED",
-              "message": "owner is required",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "cannot manage API keys for another owner",
-            "error_detail": {
-              "code": "AUTH_CROSS_OWNER_ACCESS",
-              "message": "cannot manage API keys for another owner",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "APIKEY_OWNER_REQUIRED",
-        "when": "The master key was used without `owner`."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_CROSS_OWNER_ACCESS",
-        "when": "An API key asked for another owner's keys."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `api-keys:read` scope (or a covering wildcard) called this endpoint."
-      }
-    ],
-    "callouts": [],
-    "related": [
-      "create-api-key",
-      "revoke-api-key"
-    ]
-  },
-  {
-    "group": "API keys",
-    "slug": "revoke-api-key",
-    "title": "Revoke an API key",
-    "method": "DELETE",
-    "path": "/api-keys/{id}",
-    "summary": "Revoke an API key so it can no longer authenticate.",
-    "description": "Marks the key revoked; requests using it are refused with 401 `AUTH_INVALID_API_KEY`. The key stays in `GET /api-keys` with `is_revoked: true` and `revoked_at`. Revoking an already revoked key also answers 204.",
-    "auth": "tenant",
-    "scope": "api-keys:delete",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The `api_key_id` to revoke."
-      }
-    ],
-    "query_params": [
-      {
-        "name": "owner",
-        "type": "string",
-        "required": false,
-        "description": "Owner of the key. Required with the master key; with an API key it defaults to, and must equal, the key's own owner."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 204,
-      "description": "The key was revoked. No body.",
-      "fields": []
-    },
-    "examples": {
-      "request": {
-        "path": "/api-keys/api_key_01a25d8f-ed67-7211-9524-7c3f0a7a924b",
-        "query": "?owner=docs-c-user",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 204,
-          "body": null
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "API key not found",
-            "error_detail": {
-              "code": "APIKEY_NOT_FOUND",
-              "message": "API key not found",
-              "details": null
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "owner is required",
-            "error_detail": {
-              "code": "APIKEY_OWNER_REQUIRED",
-              "message": "owner is required",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "APIKEY_OWNER_REQUIRED",
-        "when": "The master key was used without `owner`."
-      },
-      {
-        "status": 404,
-        "code": "APIKEY_NOT_FOUND",
-        "when": "No key with this id exists, or (with the master key) it belongs to a different owner than `owner`."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_CROSS_OWNER_ACCESS",
-        "when": "An API key tried to revoke another owner's key."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key without the `api-keys:delete` scope (or a covering wildcard) called this endpoint."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Revocation takes effect immediately across all server instances."
-      }
-    ],
-    "related": [
-      "list-api-keys",
-      "create-api-key"
-    ]
-  },
-  {
     "group": "System",
     "slug": "server-status",
     "title": "Server status",
@@ -1988,7 +1499,7 @@
     "summary": "Check that the Jblink server is running.",
     "description": "A lightweight liveness check that needs no credentials and touches no dependencies. It answers the JSON string `\"server running...\"`.",
     "auth": "public",
-    "scope": null,
+    "role": null,
     "path_params": [],
     "query_params": [],
     "body": [],
@@ -2030,7 +1541,7 @@
     "summary": "Check whether the server can reach its database.",
     "description": "Public health probe. Answers 200 `{\"status\": \"UP\"}` when the database is reachable and 503 `{\"status\": \"DOWN\"}` when it is not.",
     "auth": "public",
-    "scope": null,
+    "role": null,
     "path_params": [],
     "query_params": [],
     "body": [],
@@ -2089,9 +1600,9 @@
     "method": "GET",
     "path": "/v3/api-docs",
     "summary": "Download the machine-readable OpenAPI 3.1 description of the API.",
-    "description": "Returns the OpenAPI 3.1 document generated from the running server, listing every operation, its request and response schemas and credentials. Use it to generate clients or import the API into tools such as Postman. Public, but switched off on production deployments, where it answers 404.",
+    "description": "Returns the OpenAPI 3.1 document generated from the running server, listing every operation and its request and response schemas. Use it to generate clients or import the API into tools such as Postman. It needs no role, but the connection still goes through mTLS like every other call. Switched off on production deployments, where it answers 404.",
     "auth": "public",
-    "scope": null,
+    "role": null,
     "path_params": [],
     "query_params": [],
     "body": [],
@@ -2118,12 +1629,6 @@
           "description": "Base URLs."
         },
         {
-          "name": "security",
-          "type": "array<object>",
-          "required": true,
-          "description": "Default credentials: `X-Jblink-Key` or `BearerJWT`."
-        },
-        {
           "name": "tags",
           "type": "array<object>",
           "required": true,
@@ -2139,7 +1644,7 @@
           "name": "components",
           "type": "object",
           "required": true,
-          "description": "Shared `schemas` and `securitySchemes` (`X-Jblink-Key`, `BearerJWT`, `X-Platform-Key`)."
+          "description": "Shared `schemas`."
         }
       ]
     },
@@ -2165,14 +1670,6 @@
                 "description": "Generated server url"
               }
             ],
-            "security": [
-              {
-                "X-Jblink-Key": []
-              },
-              {
-                "BearerJWT": []
-              }
-            ],
             "tags": [
               {
                 "name": "extension",
@@ -2181,26 +1678,7 @@
             ],
             "paths": {},
             "components": {
-              "securitySchemes": {
-                "X-Jblink-Key": {
-                  "type": "apiKey",
-                  "description": "API key, or tenant master key mk_<tenant_id>_<secret>",
-                  "name": "X-Jblink-Key",
-                  "in": "header"
-                },
-                "BearerJWT": {
-                  "type": "http",
-                  "description": "JWT; the tenant comes from a claim",
-                  "scheme": "bearer",
-                  "bearerFormat": "JWT"
-                },
-                "X-Platform-Key": {
-                  "type": "apiKey",
-                  "description": "Platform-admin key (07 §1), for /admin/** only",
-                  "name": "X-Platform-Key",
-                  "in": "header"
-                }
-              }
+              "schemas": {}
             }
           }
         },
@@ -2236,884 +1714,17 @@
     ]
   },
   {
-    "group": "Platform administration",
-    "slug": "create-tenant",
-    "title": "Create a tenant",
-    "method": "POST",
-    "path": "/admin/tenants",
-    "summary": "Create an isolated tenant and receive its master key.",
-    "description": "Creates a tenant with status `ACTIVE`, its general ledger and its hash-chain state, and returns the tenant's master key. The plaintext master key is returned only here (and by key rotation); the tenant sends it as `X-Jblink-Key` and can use it to create scoped API keys.",
-    "auth": "platform",
-    "scope": null,
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "name",
-        "type": "string",
-        "required": true,
-        "description": "Display name, up to 255 characters. Leading and trailing spaces are trimmed."
-      },
-      {
-        "name": "timezone",
-        "type": "string",
-        "required": false,
-        "default": "Asia/Dhaka",
-        "description": "The tenant's IANA zone ID, for example `Asia/Dhaka`, `Asia/Kolkata` or `Europe/London`. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary. Offsets such as `+06:00` are refused with 400 `TENANT_INVALID_TIMEZONE`."
-      },
-      {
-        "name": "master_key",
-        "type": "string",
-        "required": false,
-        "description": "The secret part of the master key to use, 16 to 72 printable ASCII characters without spaces. Generated when omitted (recommended). The full key is always `mk_<tenant_id>_<secret>`."
-      },
-      {
-        "name": "settings",
-        "type": "object",
-        "required": false,
-        "default": "{}",
-        "description": "Per-tenant settings that override server defaults.",
-        "children": [
-          {
-            "name": "rate_limit",
-            "type": "object",
-            "required": false,
-            "description": "Request rate limit for this tenant, overriding the server default. If only `burst` is set, `rps` = burst / 2; if only `rps` is set, `burst` = 2 x rps.",
-            "children": [
-              {
-                "name": "rps",
-                "type": "number",
-                "required": false,
-                "description": "Tokens refilled per second."
-              },
-              {
-                "name": "burst",
-                "type": "integer",
-                "required": false,
-                "description": "Bucket size: the most requests allowed at once."
-              }
-            ]
-          },
-          {
-            "name": "enable_queued_checks",
-            "type": "boolean",
-            "required": false,
-            "description": "When true, the funds check of a queued transaction also subtracts the source balance's other pending queued debits. Overrides the server default."
-          },
-          {
-            "name": "insufficient_fund_retries",
-            "type": "boolean",
-            "required": false,
-            "description": "When true, queued transactions that fail for insufficient funds are retried instead of rejected at once. Overrides the server default."
-          }
-        ]
-      }
-    ],
-    "response": {
-      "status": 201,
-      "description": "Returns the tenant with its plaintext master key.",
-      "fields": [
-        {
-          "name": "tenant_id",
-          "type": "string",
-          "required": true,
-          "description": "Tenant identifier, prefixed `tnt_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Display name."
-        },
-        {
-          "name": "status",
-          "type": "string",
-          "required": true,
-          "enum": [
-            "ACTIVE",
-            "SUSPENDED"
-          ],
-          "description": "Always `ACTIVE` for a new tenant."
-        },
-        {
-          "name": "master_key",
-          "type": "string",
-          "required": true,
-          "description": "The tenant master key, `mk_<tenant_id>_<secret>`. Returned only here."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the tenant was created."
-        },
-        {
-          "name": "timezone",
-          "type": "string",
-          "required": true,
-          "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/admin/tenants",
-        "query": "",
-        "body": {
-          "name": "Docs tenant c",
-          "settings": {
-            "rate_limit": {
-              "rps": 50,
-              "burst": 100
-            }
-          },
-          "timezone": "Asia/Dhaka"
-        }
-      },
-      "responses": [
-        {
-          "status": 201,
-          "body": {
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-            "name": "Docs tenant c",
-            "status": "ACTIVE",
-            "master_key": "mk_tnt_01a25d90-2b50-7912-8626-b64f083d813e_<secret>",
-            "created_at": "2026-12-10T01:27:39.170654Z",
-            "timezone": "Asia/Dhaka"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "name: must not be blank.",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "name: must not be blank.",
-              "details": {
-                "name": "must not be blank"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`name` is blank or longer than 255 characters, or `master_key` is not 16-72 printable ASCII characters."
-      },
-      {
-        "status": 400,
-        "code": "GEN_MALFORMED_REQUEST",
-        "when": "The body is not valid JSON."
-      },
-      {
-        "status": 400,
-        "code": "TENANT_INVALID_TIMEZONE",
-        "when": "`timezone` is not an IANA zone ID (for example `+06:00`, `UTC+6` or a misspelt region)."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Store the `master_key` securely: it grants full access to the tenant and cannot be shown again. If it is lost, rotate it."
-      },
-      {
-        "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
-      }
-    ],
-    "related": [
-      "get-tenant",
-      "rotate-master-key",
-      "create-api-key",
-      "rate-limits"
-    ]
-  },
-  {
-    "group": "Platform administration",
-    "slug": "list-tenants",
-    "title": "List tenants",
-    "method": "GET",
-    "path": "/admin/tenants",
-    "summary": "List tenants, newest first.",
-    "description": "Returns a page of tenants as a plain JSON array, newest first. Master keys are never included.",
-    "auth": "platform",
-    "scope": null,
-    "path_params": [],
-    "query_params": [
-      {
-        "name": "limit",
-        "type": "integer",
-        "required": false,
-        "default": "20",
-        "description": "Number of tenants to return, 1 to 100."
-      },
-      {
-        "name": "offset",
-        "type": "integer",
-        "required": false,
-        "default": "0",
-        "description": "Number of tenants to skip, 0 or more."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns an array of Tenant objects.",
-      "fields": [
-        {
-          "name": "[]",
-          "type": "array<object>",
-          "required": true,
-          "description": "Tenant objects.",
-          "children": [
-            {
-              "name": "tenant_id",
-              "type": "string",
-              "required": true,
-              "description": "Tenant identifier, prefixed `tnt_`."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Display name."
-            },
-            {
-              "name": "status",
-              "type": "string",
-              "required": true,
-              "enum": [
-                "ACTIVE",
-                "SUSPENDED"
-              ],
-              "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
-            },
-            {
-              "name": "settings",
-              "type": "object",
-              "required": true,
-              "description": "Per-tenant settings, as stored."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the tenant was created."
-            },
-            {
-              "name": "timezone",
-              "type": "string",
-              "required": true,
-              "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/admin/tenants",
-        "query": "?limit=2&offset=0",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": [
-            {
-              "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-              "name": "Docs tenant c",
-              "status": "ACTIVE",
-              "settings": {
-                "rate_limit": {
-                  "rps": 50,
-                  "burst": 100
-                }
-              },
-              "created_at": "2026-12-10T01:27:39.170654Z",
-              "timezone": "Asia/Dhaka"
-            },
-            {
-              "tenant_id": "tnt_01a25903-64d2-77bb-b809-c38f5096e9b5",
-              "name": "Acme 1796789707903",
-              "status": "ACTIVE",
-              "settings": {
-                "rate_limit": {
-                  "rps": 50,
-                  "burst": 100
-                }
-              },
-              "created_at": "2026-12-09T04:15:24.428614Z",
-              "timezone": "Asia/Dhaka"
-            }
-          ]
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "limit: must be less than or equal to 100.",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "limit: must be less than or equal to 100.",
-              "details": {
-                "limit": "must be less than or equal to 100"
-              }
-            }
-          }
-        },
-        {
-          "status": 403,
-          "body": {
-            "error": "insufficient permissions",
-            "error_detail": {
-              "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-              "message": "insufficient permissions",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`limit` is outside 1-100 or `offset` is negative."
-      },
-      {
-        "status": 400,
-        "code": "GEN_BAD_REQUEST",
-        "when": "`limit` or `offset` is not an integer."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
-      }
-    ],
-    "related": [
-      "get-tenant",
-      "create-tenant",
-      "pagination"
-    ]
-  },
-  {
-    "group": "Platform administration",
-    "slug": "get-tenant",
-    "title": "Get a tenant",
-    "method": "GET",
-    "path": "/admin/tenants/{id}",
-    "summary": "Retrieve one tenant's configuration.",
-    "description": "Returns the tenant's status and settings. The master key is never returned.",
-    "auth": "platform",
-    "scope": null,
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The `tenant_id`."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the Tenant object.",
-      "fields": [
-        {
-          "name": "tenant_id",
-          "type": "string",
-          "required": true,
-          "description": "Tenant identifier, prefixed `tnt_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Display name."
-        },
-        {
-          "name": "status",
-          "type": "string",
-          "required": true,
-          "enum": [
-            "ACTIVE",
-            "SUSPENDED"
-          ],
-          "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
-        },
-        {
-          "name": "settings",
-          "type": "object",
-          "required": true,
-          "description": "Per-tenant settings, as stored."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the tenant was created."
-        },
-        {
-          "name": "timezone",
-          "type": "string",
-          "required": true,
-          "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/admin/tenants/tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-            "name": "Docs tenant c",
-            "status": "ACTIVE",
-            "settings": {
-              "rate_limit": {
-                "rps": 50,
-                "burst": 100
-              }
-            },
-            "created_at": "2026-12-10T01:27:39.170654Z",
-            "timezone": "Asia/Dhaka"
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "tenant not found",
-            "error_detail": {
-              "code": "TENANT_NOT_FOUND",
-              "message": "tenant not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "TENANT_NOT_FOUND",
-        "when": "No tenant has this id."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
-      }
-    ],
-    "related": [
-      "update-tenant",
-      "list-tenants"
-    ]
-  },
-  {
-    "group": "Platform administration",
-    "slug": "update-tenant",
-    "title": "Update a tenant",
-    "method": "PATCH",
-    "path": "/admin/tenants/{id}",
-    "summary": "Suspend or reactivate a tenant, or change its timezone or settings.",
-    "description": "Changes only the fields you send; absent fields stay as they are. Suspending a tenant makes every request with its credentials fail with 403 `TENANT_SUSPENDED` until it is set back to `ACTIVE`.",
-    "auth": "platform",
-    "scope": null,
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The `tenant_id`."
-      }
-    ],
-    "query_params": [],
-    "body": [
-      {
-        "name": "status",
-        "type": "string",
-        "required": false,
-        "enum": [
-          "ACTIVE",
-          "SUSPENDED"
-        ],
-        "description": "New status."
-      },
-      {
-        "name": "timezone",
-        "type": "string",
-        "required": false,
-        "description": "A new IANA zone ID, for example `Asia/Kolkata`. Moves the tenant's day boundary for the next daily job. Offsets such as `+06:00` are refused with 400 `TENANT_INVALID_TIMEZONE`."
-      },
-      {
-        "name": "settings",
-        "type": "object",
-        "required": false,
-        "description": "Replaces the whole settings object; it is not merged with the current one.",
-        "children": [
-          {
-            "name": "rate_limit",
-            "type": "object",
-            "required": false,
-            "description": "Request rate limit for this tenant, overriding the server default. If only `burst` is set, `rps` = burst / 2; if only `rps` is set, `burst` = 2 x rps.",
-            "children": [
-              {
-                "name": "rps",
-                "type": "number",
-                "required": false,
-                "description": "Tokens refilled per second."
-              },
-              {
-                "name": "burst",
-                "type": "integer",
-                "required": false,
-                "description": "Bucket size: the most requests allowed at once."
-              }
-            ]
-          },
-          {
-            "name": "enable_queued_checks",
-            "type": "boolean",
-            "required": false,
-            "description": "When true, the funds check of a queued transaction also subtracts the source balance's other pending queued debits. Overrides the server default."
-          },
-          {
-            "name": "insufficient_fund_retries",
-            "type": "boolean",
-            "required": false,
-            "description": "When true, queued transactions that fail for insufficient funds are retried instead of rejected at once. Overrides the server default."
-          }
-        ]
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns the updated Tenant object.",
-      "fields": [
-        {
-          "name": "tenant_id",
-          "type": "string",
-          "required": true,
-          "description": "Tenant identifier, prefixed `tnt_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Display name."
-        },
-        {
-          "name": "status",
-          "type": "string",
-          "required": true,
-          "enum": [
-            "ACTIVE",
-            "SUSPENDED"
-          ],
-          "description": "Tenant status. Suspended tenants get 403 `TENANT_SUSPENDED` on every request."
-        },
-        {
-          "name": "settings",
-          "type": "object",
-          "required": true,
-          "description": "Per-tenant settings, as stored."
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the tenant was created."
-        },
-        {
-          "name": "timezone",
-          "type": "string",
-          "required": true,
-          "description": "The tenant's IANA zone ID, `Asia/Dhaka` unless set. Daily jobs (end-of-day snapshots, self-reconciliation) use it for the tenant's day boundary; timestamps in the API stay UTC."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/admin/tenants/tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-        "query": "",
-        "body": {
-          "status": "SUSPENDED",
-          "settings": {
-            "rate_limit": {
-              "rps": 20,
-              "burst": 40
-            },
-            "enable_queued_checks": true
-          }
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-            "name": "Docs tenant c",
-            "status": "SUSPENDED",
-            "settings": {
-              "rate_limit": {
-                "rps": 20,
-                "burst": 40
-              },
-              "enable_queued_checks": true
-            },
-            "created_at": "2026-12-10T01:27:39.170654Z",
-            "timezone": "Asia/Dhaka"
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "status: must be ACTIVE or SUSPENDED.",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "status: must be ACTIVE or SUSPENDED.",
-              "details": {
-                "status": "must be ACTIVE or SUSPENDED"
-              }
-            }
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "tenant not found",
-            "error_detail": {
-              "code": "TENANT_NOT_FOUND",
-              "message": "tenant not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`status` is not `ACTIVE` or `SUSPENDED`."
-      },
-      {
-        "status": 400,
-        "code": "TENANT_INVALID_TIMEZONE",
-        "when": "`timezone` is not an IANA zone ID (for example `+06:00`, `UTC+6` or a misspelt region)."
-      },
-      {
-        "status": 404,
-        "code": "TENANT_NOT_FOUND",
-        "when": "No tenant has this id."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "`settings` is replaced as a whole. To change one setting, send the full object with your change."
-      },
-      {
-        "type": "note",
-        "text": "The tenant's name cannot be changed, and its master key is changed only through `POST /admin/tenants/{id}/rotate-master-key`."
-      },
-      {
-        "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
-      }
-    ],
-    "related": [
-      "get-tenant",
-      "rotate-master-key",
-      "rate-limits"
-    ]
-  },
-  {
-    "group": "Platform administration",
-    "slug": "rotate-master-key",
-    "title": "Rotate a tenant master key",
-    "method": "POST",
-    "path": "/admin/tenants/{id}/rotate-master-key",
-    "summary": "Issue a new master key; the old one stops working immediately.",
-    "description": "Generates a new master key for the tenant and returns it. The previous master key is refused (401 `AUTH_INVALID_API_KEY`) from this moment on. API keys created by the tenant are not affected.",
-    "auth": "platform",
-    "scope": null,
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The `tenant_id`."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the new master key.",
-      "fields": [
-        {
-          "name": "master_key",
-          "type": "string",
-          "required": true,
-          "description": "The new key, `mk_<tenant_id>_<secret>`. Returned only here."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/admin/tenants/tnt_01a25d90-2b50-7912-8626-b64f083d813e/rotate-master-key",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "master_key": "mk_tnt_01a25d90-2b50-7912-8626-b64f083d813e_<secret>"
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "tenant not found",
-            "error_detail": {
-              "code": "TENANT_NOT_FOUND",
-              "message": "tenant not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "TENANT_NOT_FOUND",
-        "when": "No tenant has this id."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Rotation is immediate: update every system that uses the old master key before or right after rotating, or its requests will fail."
-      },
-      {
-        "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
-      }
-    ],
-    "related": [
-      "create-tenant",
-      "authentication"
-    ]
-  },
-  {
-    "group": "Platform administration",
+    "group": "Administration",
     "slug": "verify-chain",
     "title": "Verify the transaction hash chain",
     "method": "GET",
     "path": "/admin/verify-chain",
-    "summary": "Replay tenants' tamper-evident transaction hash chains and report any break.",
-    "description": "Recomputes each tenant's SHA-256 hash chain over its sealed transactions from the start and reports whether it is intact, and where it first diverges if not. Read-only. Answers 200 whether or not a chain is broken; check `verified`.",
-    "auth": "platform",
-    "scope": null,
+    "summary": "Replay the tamper-evident transaction hash chain and report any break.",
+    "description": "Recomputes the ledger's SHA-256 hash chain over its sealed transactions from the start and reports whether it is intact, and where it first diverges if not. There is one chain for the whole ledger. Read-only. Answers 200 whether or not the chain is broken; check `verified`.",
+    "auth": "mtls",
+    "role": "admin",
     "path_params": [],
-    "query_params": [
-      {
-        "name": "tenant",
-        "type": "string",
-        "required": false,
-        "description": "Verify only this tenant. Omitted or blank verifies every tenant."
-      }
-    ],
+    "query_params": [],
     "body": [],
     "response": {
       "status": 200,
@@ -3123,64 +1734,44 @@
           "name": "verified",
           "type": "boolean",
           "required": true,
-          "description": "True when every reported chain is intact."
+          "description": "True when the chain is intact."
         },
         {
-          "name": "tenants",
-          "type": "array<object>",
+          "name": "last_seq",
+          "type": "integer",
           "required": true,
-          "description": "One entry per tenant verified.",
-          "children": [
-            {
-              "name": "tenant_id",
-              "type": "string",
-              "required": true,
-              "description": "The tenant."
-            },
-            {
-              "name": "verified",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether this tenant's chain is intact."
-            },
-            {
-              "name": "last_seq",
-              "type": "integer",
-              "required": true,
-              "description": "Sequence number of the last sealed transaction (`0` when none is sealed)."
-            },
-            {
-              "name": "head_hash",
-              "type": "string",
-              "required": true,
-              "description": "Hex hash at the head of the chain (64 zeros when empty)."
-            },
-            {
-              "name": "broken_seq",
-              "type": "integer",
-              "required": true,
-              "description": "Sequence number of the first divergence; `null` when intact."
-            },
-            {
-              "name": "broken_transaction_id",
-              "type": "string",
-              "required": true,
-              "description": "Transaction at the first divergence; `null` when intact."
-            },
-            {
-              "name": "reason",
-              "type": "string",
-              "required": true,
-              "description": "Why the chain broke there; `null` when intact."
-            }
-          ]
+          "description": "Sequence number of the last sealed transaction (`0` when none is sealed)."
+        },
+        {
+          "name": "head_hash",
+          "type": "string",
+          "required": true,
+          "description": "Hex hash at the head of the chain (64 zeros when empty)."
+        },
+        {
+          "name": "broken_seq",
+          "type": "integer",
+          "required": true,
+          "description": "Sequence number of the first divergence; `null` when intact."
+        },
+        {
+          "name": "broken_transaction_id",
+          "type": "string",
+          "required": true,
+          "description": "Transaction at the first divergence; `null` when intact."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true,
+          "description": "Why the chain broke there; `null` when intact."
         }
       ]
     },
     "examples": {
       "request": {
         "path": "/admin/verify-chain",
-        "query": "?tenant=tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+        "query": "",
         "body": null
       },
       "responses": [
@@ -3188,28 +1779,11 @@
           "status": 200,
           "body": {
             "verified": true,
-            "tenants": [
-              {
-                "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
-                "verified": true,
-                "last_seq": 0,
-                "head_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-                "broken_seq": null,
-                "broken_transaction_id": null,
-                "reason": null
-              }
-            ]
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "tenant not found",
-            "error_detail": {
-              "code": "TENANT_NOT_FOUND",
-              "message": "tenant not found",
-              "details": null
-            }
+            "last_seq": 0,
+            "head_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "broken_seq": null,
+            "broken_transaction_id": null,
+            "reason": null
           }
         },
         {
@@ -3227,34 +1801,24 @@
     },
     "errors": [
       {
-        "status": 404,
-        "code": "TENANT_NOT_FOUND",
-        "when": "`tenant` names an unknown tenant."
-      },
-      {
         "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
+        "code": "AUTH_MISSING_PRINCIPAL",
+        "when": "No verified client certificate reached the ledger, for example the call skipped the mTLS proxy."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
       {
         "type": "note",
-        "text": "Transactions are sealed into the chain only when hash chaining is enabled on the server, and shortly after they are written. With it disabled every chain is empty: `last_seq` is 0 and `verified` is true."
+        "text": "Transactions are sealed into the chain only when hash chaining is enabled on the server, and shortly after they are written. With it disabled the chain is empty: `last_seq` is 0 and `verified` is true."
       },
       {
         "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
       }
     ],
     "related": [
@@ -3263,24 +1827,17 @@
     ]
   },
   {
-    "group": "Platform administration",
+    "group": "Administration",
     "slug": "run-self-recon",
     "title": "Run the self-reconciliation now",
     "method": "POST",
     "path": "/admin/self-recon/run",
-    "summary": "Recompute every balance of a tenant from its transactions and report any drift from the stored amounts.",
-    "description": "The ledger runs this check by itself every day (by default at 00:30 in each tenant's timezone, cron `ledger.self-recon.cron`, env `JBLINK_SELF_RECON_CRON`). This endpoint runs it now. For each balance (a hot balance counts as its row plus its shards) it recomputes `credit_balance` and `debit_balance` from APPLIED transactions and the inflight amounts from INFLIGHT holds minus their commits and voids, then compares them, and `balance` and `inflight_balance`, with what is stored. A clean run writes a `ledger.self_recon.completed` event to `GET /events`; a run with drift writes `ledger.self_recon.drift` listing the drifting balances and raises the metric `ledger.self_recon.drift`. Answers 200 either way; check `clean`.",
-    "auth": "platform",
-    "scope": null,
+    "summary": "Recompute every balance from its transactions and report any drift from the stored amounts.",
+    "description": "The ledger runs this check by itself every day (by default at 00:30 in the ledger's business timezone, cron `ledger.self-recon.cron`, env `JBLINK_SELF_RECON_CRON`). This endpoint runs it now. For each balance (a hot balance counts as its row plus its shards) it recomputes `credit_balance` and `debit_balance` from APPLIED transactions and the inflight amounts from INFLIGHT holds minus their commits and voids, then compares them, and `balance` and `inflight_balance`, with what is stored. A clean run writes a `ledger.self_recon.completed` event to `GET /events`; a run with drift writes `ledger.self_recon.drift` listing the drifting balances and raises the metric `ledger.self_recon.drift`. Answers 200 either way; check `clean`.",
+    "auth": "mtls",
+    "role": "admin",
     "path_params": [],
-    "query_params": [
-      {
-        "name": "tenant",
-        "type": "string",
-        "required": false,
-        "description": "The tenant to check. Required with the platform key. With a tenant master key it may be omitted (the key's own tenant is used) and must otherwise name that tenant."
-      }
-    ],
+    "query_params": [],
     "body": [],
     "response": {
       "status": 200,
@@ -3291,12 +1848,6 @@
           "type": "string",
           "required": true,
           "description": "Id of this run (`sr_…`); the matching event carries it too."
-        },
-        {
-          "name": "tenant_id",
-          "type": "string",
-          "required": true,
-          "description": "The tenant checked."
         },
         {
           "name": "trigger",
@@ -3351,7 +1902,7 @@
     "examples": {
       "request": {
         "path": "/admin/self-recon/run",
-        "query": "?tenant=tnt_01a25d90-2b50-7912-8626-b64f083d813e",
+        "query": "",
         "body": null
       },
       "responses": [
@@ -3359,7 +1910,6 @@
           "status": 200,
           "body": {
             "run_id": "sr_6b0f7c1e-3f55-4b8e-9d0e-2f4d1c9a7e21",
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
             "trigger": "manual",
             "scheduled_for": null,
             "started_at": "2026-12-11T06:00:00.120Z",
@@ -3374,7 +1924,6 @@
           "status": 200,
           "body": {
             "run_id": "sr_0c3d9a4b-8a71-4c3e-a1f2-5e6b7c8d9e10",
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
             "trigger": "manual",
             "scheduled_for": null,
             "started_at": "2026-12-11T06:05:00.120Z",
@@ -3400,17 +1949,6 @@
           }
         },
         {
-          "status": 400,
-          "body": {
-            "error": "tenant is required for the platform admin",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "tenant is required for the platform admin",
-              "details": null
-            }
-          }
-        },
-        {
           "status": 403,
           "body": {
             "error": "insufficient permissions",
@@ -3425,30 +1963,20 @@
     },
     "errors": [
       {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "The platform key was sent without `tenant`."
-      },
-      {
-        "status": 404,
-        "code": "TENANT_NOT_FOUND",
-        "when": "`tenant` names an unknown tenant (platform key)."
-      },
-      {
         "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No credential was sent."
+        "code": "AUTH_MISSING_PRINCIPAL",
+        "when": "No verified client certificate reached the ledger, for example the call skipped the mTLS proxy."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "An API key was sent (whatever its scopes), or a master key named another tenant in `tenant`."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
       {
         "type": "note",
-        "text": "Unlike the other platform-administration endpoints, this one also accepts a tenant's master key (or a JWT with the `tenant_admin` role), which checks its own tenant. API keys get 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
       },
       {
         "type": "note",
@@ -3461,24 +1989,18 @@
     ]
   },
   {
-    "group": "Platform administration",
+    "group": "Administration",
     "slug": "start-export",
     "title": "Export transactions and snapshots to CSV",
     "method": "POST",
     "path": "/admin/exports",
-    "summary": "Start a background CSV export of one tenant's transactions and balance snapshots to MinIO/S3.",
-    "description": "Records an export and answers 202 at once; the export then runs in the background and streams each kind as one CSV file into the configured bucket (`ledger.export.*`), so its memory use does not grow with the range. `from` and `to` are business dates in the tenant's timezone, both included: transactions created from `from` 00:00 to the end of `to` in that zone, the end-of-day snapshots of those dates, and ad hoc snapshots taken in that window. Poll `GET /admin/exports/{id}` for the result.",
-    "auth": "platform",
-    "scope": null,
+    "summary": "Start a background CSV export of the ledger's transactions and balance snapshots to MinIO/S3.",
+    "description": "Records an export and answers 202 at once; the export then runs in the background and streams each kind as one CSV file into the configured bucket (`ledger.export.*`), so its memory use does not grow with the range. `from` and `to` are business dates in the ledger's business timezone (`JBLINK_TIMEZONE`, default `UTC`), both included: transactions created from `from` 00:00 to the end of `to` in that zone, the end-of-day snapshots of those dates, and ad hoc snapshots taken in that window. Poll `GET /admin/exports/{id}` for the result.",
+    "auth": "mtls",
+    "role": "admin",
     "path_params": [],
     "query_params": [],
     "body": [
-      {
-        "name": "tenant",
-        "type": "string",
-        "required": true,
-        "description": "The tenant to export."
-      },
       {
         "name": "from",
         "type": "string",
@@ -3509,16 +2031,10 @@
           "description": "The export's id (`exp_…`)."
         },
         {
-          "name": "tenant_id",
-          "type": "string",
-          "required": true,
-          "description": "The tenant exported. An export covers exactly one tenant."
-        },
-        {
           "name": "from",
           "type": "string",
           "required": true,
-          "description": "First business date (`YYYY-MM-DD`, tenant timezone)."
+          "description": "First business date (`YYYY-MM-DD`, in the ledger's business timezone)."
         },
         {
           "name": "to",
@@ -3554,7 +2070,7 @@
           "name": "object_keys",
           "type": "object",
           "required": true,
-          "description": "Per kind, the object key of its CSV file (`<prefix>/<tenant>/<export id>/<kind>.csv`). Empty until done."
+          "description": "Per kind, the object key of its CSV file (`<prefix>/<export id>/<kind>.csv`). Empty until done."
         },
         {
           "name": "row_counts",
@@ -3593,7 +2109,6 @@
         "path": "/admin/exports",
         "query": "",
         "body": {
-          "tenant": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
           "from": "2026-12-01",
           "to": "2026-12-10",
           "kinds": [
@@ -3607,7 +2122,6 @@
           "status": 202,
           "body": {
             "export_id": "exp_7c9e6679-7425-40de-944b-e07fc1f90ae7",
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
             "from": "2026-12-01",
             "to": "2026-12-10",
             "kinds": [
@@ -3632,17 +2146,6 @@
               "details": null
             }
           }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "tenant not found",
-            "error_detail": {
-              "code": "TENANT_NOT_FOUND",
-              "message": "tenant not found",
-              "details": null
-            }
-          }
         }
       ]
     },
@@ -3650,7 +2153,7 @@
       {
         "status": 400,
         "code": "GEN_MISSING_PARAMETER",
-        "when": "`tenant`, `from` or `to` is missing."
+        "when": "`from` or `to` is missing."
       },
       {
         "status": 400,
@@ -3658,24 +2161,14 @@
         "when": "A date is not `YYYY-MM-DD`, `from` is after `to`, the range is too long, or a kind is unknown."
       },
       {
-        "status": 404,
-        "code": "TENANT_NOT_FOUND",
-        "when": "`tenant` names an unknown tenant."
-      },
-      {
         "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
+        "code": "AUTH_MISSING_PRINCIPAL",
+        "when": "No verified client certificate reached the ledger, for example the call skipped the mTLS proxy."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
@@ -3689,7 +2182,7 @@
       },
       {
         "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
       }
     ],
     "related": [
@@ -3698,15 +2191,15 @@
     ]
   },
   {
-    "group": "Platform administration",
+    "group": "Administration",
     "slug": "get-export",
     "title": "Get an export",
     "method": "GET",
     "path": "/admin/exports/{id}",
     "summary": "Read an export's status, and once done the object key and row count of each CSV file.",
     "description": "Answers with the export as stored: `pending` until a worker thread picks it up, `running` while it streams, then `done` with `object_keys` and `row_counts`, or `failed` with `error`.",
-    "auth": "platform",
-    "scope": null,
+    "auth": "mtls",
+    "role": "admin",
     "path_params": [
       {
         "name": "id",
@@ -3728,16 +2221,10 @@
           "description": "The export's id (`exp_…`)."
         },
         {
-          "name": "tenant_id",
-          "type": "string",
-          "required": true,
-          "description": "The tenant exported. An export covers exactly one tenant."
-        },
-        {
           "name": "from",
           "type": "string",
           "required": true,
-          "description": "First business date (`YYYY-MM-DD`, tenant timezone)."
+          "description": "First business date (`YYYY-MM-DD`, in the ledger's business timezone)."
         },
         {
           "name": "to",
@@ -3773,7 +2260,7 @@
           "name": "object_keys",
           "type": "object",
           "required": true,
-          "description": "Per kind, the object key of its CSV file (`<prefix>/<tenant>/<export id>/<kind>.csv`). Empty until done."
+          "description": "Per kind, the object key of its CSV file (`<prefix>/<export id>/<kind>.csv`). Empty until done."
         },
         {
           "name": "row_counts",
@@ -3818,7 +2305,6 @@
           "status": 200,
           "body": {
             "export_id": "exp_7c9e6679-7425-40de-944b-e07fc1f90ae7",
-            "tenant_id": "tnt_01a25d90-2b50-7912-8626-b64f083d813e",
             "from": "2026-12-01",
             "to": "2026-12-10",
             "kinds": [
@@ -3829,8 +2315,8 @@
             "status": "done",
             "bucket": "jblink-exports",
             "object_keys": {
-              "transactions": "exports/tnt_01a25d90-2b50-7912-8626-b64f083d813e/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7/transactions.csv",
-              "balance_snapshots": "exports/tnt_01a25d90-2b50-7912-8626-b64f083d813e/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7/balance_snapshots.csv"
+              "transactions": "exports/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7/transactions.csv",
+              "balance_snapshots": "exports/exp_7c9e6679-7425-40de-944b-e07fc1f90ae7/balance_snapshots.csv"
             },
             "row_counts": {
               "transactions": 1842,
@@ -3862,24 +2348,19 @@
       },
       {
         "status": 401,
-        "code": "AUTH_MISSING_API_KEY",
-        "when": "No `X-Platform-Key` header was sent."
-      },
-      {
-        "status": 401,
-        "code": "AUTH_INVALID_API_KEY",
-        "when": "The `X-Platform-Key` value is wrong."
+        "code": "AUTH_MISSING_PRINCIPAL",
+        "when": "No verified client certificate reached the ledger, for example the call skipped the mTLS proxy."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "A tenant credential (master key, API key or tenant JWT) was sent instead of the platform key."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
       {
         "type": "note",
-        "text": "Platform-administration endpoints take `X-Platform-Key: <platform key>` (or a JWT with the `platform_admin` role), not a tenant key. Tenant credentials, including master keys, get 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
       }
     ],
     "related": [

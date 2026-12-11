@@ -12,8 +12,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Jledger ticket 02 (Q14/15; D-102.1, D-102.2): the forward-only migration that removes lineage and
- * the backup API's database footprint.
+ * Jledger ticket 02 (Q14/15; D-102.1, D-102.2): the forward-only migration that removes lineage's
+ * database footprint.
  */
 class LineageBackupDropIT {
 
@@ -43,21 +43,6 @@ class LineageBackupDropIT {
     assertThat(queryAll("SELECT indexname FROM pg_indexes WHERE schemaname = 'ledger'"))
         .isNotEmpty()
         .doesNotContain("outbox_events_lineage_pending_idx");
-  }
-
-  // V39.1 granted ledger_admin read access to the Flyway history only for pg_dump.
-  @Test
-  void theBackupReadGrantIsRevoked() throws SQLException {
-    assertThat(
-            queryAll(
-                "SELECT has_table_privilege('ledger_admin', 'ledger.flyway_schema_history',"
-                    + " 'SELECT')::text"))
-        .containsExactly("false");
-    // The V1 default privileges still give ledger_admin the business tables.
-    assertThat(
-            queryAll(
-                "SELECT has_table_privilege('ledger_admin', 'ledger.outbox_events', 'SELECT')::text"))
-        .containsExactly("true");
   }
 
   private static List<String> queryAll(String sql) throws SQLException {

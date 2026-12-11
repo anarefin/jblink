@@ -36,36 +36,30 @@ class RedisAtomicBatchMarksIT {
 
   @Test
   void aTrackedBatchCompletesOnceWhenEveryItemIsRecordedAndEveryRowLanded() {
-    String tenant = "ten_" + UUID.randomUUID();
     String batch = "bulk_" + UUID.randomUUID();
-    marks.track(tenant, batch, 3);
-    marks.register(tenant, batch, List.of("txn_a"));
-    marks.register(tenant, batch, List.of("txn_b", "txn_c"));
+    marks.track(batch, 3);
+    marks.register(batch, List.of("txn_a"));
+    marks.register(batch, List.of("txn_b", "txn_c"));
 
-    assertThat(marks.landed(tenant, batch, "txn_a")).isEmpty();
-    assertThat(marks.landed(tenant, batch, "txn_b")).isEmpty();
-    assertThat(marks.landed(tenant, batch, "txn_c")).isEmpty(); // 2 of 3 items recorded
-    marks.register(tenant, batch, List.of()); // a sync item
-    assertThat(marks.landed(tenant, batch, null)).isEqualTo(OptionalInt.of(3));
-    assertThat(marks.landed(tenant, batch, null)).isEmpty();
+    assertThat(marks.landed(batch, "txn_a")).isEmpty();
+    assertThat(marks.landed(batch, "txn_b")).isEmpty();
+    assertThat(marks.landed(batch, "txn_c")).isEmpty(); // 2 of 3 items recorded
+    marks.register(batch, List.of()); // a sync item
+    assertThat(marks.landed(batch, null)).isEqualTo(OptionalInt.of(3));
+    assertThat(marks.landed(batch, null)).isEmpty();
   }
 
   @Test
   void aFailedOrUntrackedBatchNeverCompletes() {
-    String tenant = "ten_" + UUID.randomUUID();
     String failed = "bulk_" + UUID.randomUUID();
-    marks.track(tenant, failed, 1);
-    marks.register(tenant, failed, List.of("txn_a"));
-    marks.markFailed(tenant, failed);
-    assertThat(marks.landed(tenant, failed, "txn_a")).isEmpty();
+    marks.track(failed, 1);
+    marks.register(failed, List.of("txn_a"));
+    marks.markFailed(failed);
+    assertThat(marks.landed(failed, "txn_a")).isEmpty();
 
     String untracked = "bulk_" + UUID.randomUUID();
-    marks.register(tenant, untracked, List.of("txn_a"));
-    assertThat(marks.landed(tenant, untracked, "txn_a")).isEmpty();
-    assertThat(
-            redisson
-                .getKeys()
-                .countExists("ledger:" + tenant + ":atomic-batch-pending:" + untracked))
-        .isZero();
+    marks.register(untracked, List.of("txn_a"));
+    assertThat(marks.landed(untracked, "txn_a")).isEmpty();
+    assertThat(redisson.getKeys().countExists("ledger:atomic-batch-pending:" + untracked)).isZero();
   }
 }

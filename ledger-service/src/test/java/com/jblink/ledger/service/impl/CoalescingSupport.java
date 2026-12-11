@@ -1,22 +1,22 @@
 package com.jblink.ledger.service.impl;
 
+import static org.mockito.Mockito.doReturn;
+
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
 import com.jblink.ledger.service.SiblingFailurePolicy;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
+import com.jblink.ledger.service.config.QueuedChecksProperties;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
@@ -26,14 +26,14 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
- * Fixtures of the coalescing ITs (ticket 19): a tenant per test, USD balances at precision 100,
+ * Fixtures of the coalescing ITs (ticket 19): a ledger per test, USD balances at precision 100,
  * queued transfers, tasks processed as a partition consumer would, and a stand-in for ticket 15's
  * failure policy (an insufficient-funds or validation failure is rejected, anything else left).
  */
@@ -45,10 +45,9 @@ abstract class CoalescingSupport {
   @Autowired TransactionQueryService queries;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired TestSiblingPolicy siblingPolicy;
+  @MockitoSpyBean QueuedChecksProperties queuedChecks;
 
-  String tenant;
   String ledger;
 
   /** Rejects what ticket 15 rejects on a first try (400s), or leaves everything queued. */
@@ -56,7 +55,7 @@ abstract class CoalescingSupport {
     volatile boolean leaveQueued;
 
     @Override
-    public @Nullable Rejection onSiblingFailure(String tenantId, RuntimeException failure) {
+    public @Nullable Rejection onSiblingFailure(RuntimeException failure) {
       if (!leaveQueued && failure instanceof LedgerException le && le.code().status() == 400) {
         return new Rejection(le.getMessage(), "test");
       }
@@ -91,10 +90,11 @@ abstract class CoalescingSupport {
     }
   }
 
-  void tenant(Map<String, Object> settings) {
+  /** A fresh ledger, with {@code ledger.transaction.enable-queued-checks} on or off. */
+  void fixtures(boolean queuedChecks) {
     siblingPolicy.leaveQueued = false;
-    tenant = tenants.create(new NewTenant("coalesce", null, settings)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+    doReturn(queuedChecks).when(this.queuedChecks).enableQueuedChecks();
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   /** Processes the task of {@code parent} (a fresh copy id, as accepted). */
@@ -104,7 +104,7 @@ abstract class CoalescingSupport {
 
   TransactionTask task(Transaction parent) {
     return new TransactionTask(
-        tenant, "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null);
+        "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null);
   }
 
   /**
@@ -123,11 +123,11 @@ abstract class CoalescingSupport {
   }
 
   Transaction queue(Txn t) {
-    return as(() -> transactions.record(t.build()));
+    return transactions.record(t.build());
   }
 
   Transaction byReference(String reference) {
-    return as(() -> queries.getByReference(reference));
+    return queries.getByReference(reference);
   }
 
   @Nullable TransactionStatus copyStatus(Transaction parent) {
@@ -143,7 +143,7 @@ abstract class CoalescingSupport {
   }
 
   Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   String balance() {
@@ -151,18 +151,13 @@ abstract class CoalescingSupport {
   }
 
   String balance(String currency) {
-    return as(() -> balances.create(new NewBalance(ledger, currency, 100L, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, currency, 100L, null, Map.of())).balanceId();
   }
 
   String funded(String amount) {
     String id = balance();
-    as(() -> transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build()));
+    transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build());
     return id;
-  }
-
-  <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 
   static boolean insufficientFunds(TaskOutcome outcome) {

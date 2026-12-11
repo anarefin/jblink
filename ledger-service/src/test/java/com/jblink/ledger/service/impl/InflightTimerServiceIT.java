@@ -6,7 +6,6 @@ import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InProcessInflightActionQueue;
 import com.jblink.ledger.service.InProcessInflightTimerScheduler;
@@ -14,7 +13,6 @@ import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.InflightTimerRecovery;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.InflightAction;
@@ -22,7 +20,6 @@ import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.InflightTimer;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
@@ -41,11 +38,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +61,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, InflightTimerServiceIT.Meters.class})
 class InflightTimerServiceIT {
 
@@ -77,7 +74,6 @@ class InflightTimerServiceIT {
   @Autowired QueuedTransactionProcessor processor;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired InProcessInflightActionQueue queue;
   @Autowired InProcessInflightTimerScheduler scheduler;
   @Autowired MeterRegistry meters;
@@ -90,14 +86,14 @@ class InflightTimerServiceIT {
     }
   }
 
-  String tenant;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("timers", null)).tenant().tenantId();
-    String ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    queue.clear();
+    scheduler.clear();
+    String ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance(ledger);
     dst = balance(ledger);
   }
@@ -109,14 +105,13 @@ class InflightTimerServiceIT {
     Instant expiry = LATER;
     Instant commit = LATER.plusSeconds(60);
     Transaction hold =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("100", src, dst)
-                    .allowOverdraft()
-                    .inflight()
-                    .expiresAt(expiry)
-                    .commitsAt(commit)
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("100", src, dst)
+                .allowOverdraft()
+                .inflight()
+                .expiresAt(expiry)
+                .commitsAt(commit)
+                .build());
 
     assertThat(timerEvents(hold.transactionId()))
         .containsExactlyInAnyOrder(
@@ -128,9 +123,8 @@ class InflightTimerServiceIT {
   void aHoldWithoutDatesOrANonInflightRowRecordsNoTimer() {
     Transaction hold = hold(null, null);
     Transaction plain =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("1", src, dst).allowOverdraft().expiresAt(LATER).build()));
+        transactions.record(
+            TransactionServiceIT.txn("1", src, dst).allowOverdraft().expiresAt(LATER).build());
 
     assertThat(timerEvents(hold.transactionId())).isEmpty();
     assertThat(timerEvents(plain.transactionId())).isEmpty();
@@ -197,8 +191,7 @@ class InflightTimerServiceIT {
     Transaction voided = hold(null, LATER);
     now(voided.transactionId(), InflightAction.VOID, null);
     Transaction plain =
-        as(() ->
-            transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build()));
+        transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build());
     double skipped = count(InflightServiceImpl.TIMER_METRIC, "result", "already_processed");
 
     assertThat(fire(committed.transactionId(), InflightAction.VOID).kind())
@@ -237,18 +230,16 @@ class InflightTimerServiceIT {
   void aQueuedHoldsTimerTargetsItsQueueCopyAndLeavesOtherHolds() {
     Transaction other = hold(null, null);
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("100", src, dst)
-                    .allowOverdraft()
-                    .inflight()
-                    .skipQueue(false)
-                    .expiresAt(LATER)
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("100", src, dst)
+                .allowOverdraft()
+                .inflight()
+                .skipQueue(false)
+                .expiresAt(LATER)
+                .build());
     assertThat(timerEvents(parent.transactionId())).isEmpty();
     String copyId = "txn_" + UUID.randomUUID();
-    processor.process(
-        new TransactionTask(tenant, copyId, parent.transactionId(), Instant.now(), 0, null));
+    processor.process(new TransactionTask(copyId, parent.transactionId(), Instant.now(), 0, null));
     assertThat(timerEvents(copyId)).containsExactly(copyId + ":expiry|void|" + LATER);
 
     assertThat(fire(copyId, InflightAction.VOID).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
@@ -287,41 +278,25 @@ class InflightTimerServiceIT {
   @Test
   void aTimerWaitsForAPendingQueuedAction() {
     Transaction hold = hold(LATER, null);
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(),
-                InflightAction.COMMIT,
-                null,
-                BigInteger.valueOf(4000),
-                null,
-                false)));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(),
+            InflightAction.COMMIT,
+            null,
+            BigInteger.valueOf(4000),
+            null,
+            false));
 
     TaskOutcome deferred = fire(hold.transactionId(), InflightAction.VOID);
     assertThat(deferred.kind()).isEqualTo(TaskOutcome.Kind.FAILED);
     assertThat(children(hold.transactionId())).isEmpty();
 
-    assertThat(inflight.runQueued(queue.take(tenant).getFirst()).kind())
+    assertThat(inflight.runQueued(queue.take().getFirst()).kind())
         .isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(fire(hold.transactionId(), InflightAction.VOID).kind())
         .isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(children(hold.transactionId())).containsExactly("APPLIED", "VOID");
     assertBalances(-4000, 0, 4000, 0);
-  }
-
-  // 07 §2: a timer runs under its own tenant; another tenant's hold is invisible to it.
-  @Test
-  void aTimerOnlyTouchesItsOwnTenant() {
-    Transaction hold = hold(LATER, null);
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-
-    TaskOutcome outcome =
-        inflight.runTimer(
-            new InflightTimer(other, hold.transactionId(), InflightAction.VOID, Instant.now()));
-
-    assertThat(outcome.kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
-    assertThat(children(hold.transactionId())).isEmpty();
-    assertBalances(0, -10_000, 0, 10_000);
   }
 
   // 04 §5 hook for the sweeper (ticket 17): overdue timers without a resolving child are found in
@@ -335,18 +310,27 @@ class InflightTimerServiceIT {
     Transaction resolved = hold(past, null);
     now(resolved.transactionId(), InflightAction.VOID, null);
 
-    List<InflightTimer> found = as(() -> recovery.overdue(Instant.now().minusSeconds(60), 100));
+    Set<String> ours =
+        Set.of(
+            overdue.transactionId(),
+            overdueCommit.transactionId(),
+            notYet.transactionId(),
+            resolved.transactionId());
+    // The table is shared with other tests: look only at this test's holds.
+    List<InflightTimer> found =
+        recovery.overdue(Instant.now().minusSeconds(60), 10_000).stream()
+            .filter(t -> ours.contains(t.transactionId()))
+            .toList();
 
     assertThat(found)
         .extracting(InflightTimer::taskId)
         .containsExactlyInAnyOrder(
             overdue.transactionId() + ":expiry", overdueCommit.transactionId());
-    assertThat(found).allSatisfy(t -> assertThat(t.tenantId()).isEqualTo(tenant));
     assertThat(found).noneMatch(t -> t.transactionId().equals(notYet.transactionId()));
 
-    int requeued = as(() -> recovery.requeueOverdue(Instant.now().minusSeconds(60), 100));
-    assertThat(requeued).isEqualTo(2);
-    assertThat(scheduler.scheduled(tenant))
+    int requeued = recovery.requeueOverdue(Instant.now().minusSeconds(60), 10_000);
+    assertThat(requeued).isGreaterThanOrEqualTo(2);
+    assertThat(scheduler.scheduled())
         .extracting(InflightTimer::taskId)
         .contains(overdue.transactionId() + ":expiry", overdueCommit.transactionId());
   }
@@ -378,7 +362,7 @@ class InflightTimerServiceIT {
   }
 
   private TaskOutcome fire(String transactionId, InflightAction action) {
-    return inflight.runTimer(new InflightTimer(tenant, transactionId, action, Instant.now()));
+    return inflight.runTimer(new InflightTimer(transactionId, action, Instant.now()));
   }
 
   private Transaction hold(@Nullable Instant expiry, @Nullable Instant commit) {
@@ -390,25 +374,19 @@ class InflightTimerServiceIT {
     if (commit != null) {
       b.commitsAt(commit);
     }
-    return as(() -> transactions.record(b.build()));
+    return transactions.record(b.build());
   }
 
   private void now(String id, InflightAction action, @Nullable Long precise) {
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                id,
-                action,
-                null,
-                precise == null ? null : BigInteger.valueOf(precise),
-                null,
-                true)));
+    inflight.act(
+        new InflightActionRequest(
+            id, action, null, precise == null ? null : BigInteger.valueOf(precise), null, true));
   }
 
   private void assertBalances(
       long srcBalance, long srcInflight, long dstBalance, long dstInflight) {
-    Balance s = as(() -> balances.get(src, false));
-    Balance d = as(() -> balances.get(dst, false));
+    Balance s = balances.get(src, false);
+    Balance d = balances.get(dst, false);
     assertThat(s.balance()).as("source balance").isEqualTo(BigInteger.valueOf(srcBalance));
     assertThat(s.inflightBalance())
         .as("source inflight")
@@ -424,8 +402,7 @@ class InflightTimerServiceIT {
   }
 
   private String balance(String ledger) {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, "USD", null, null, Map.of())).balanceId();
   }
 
   /** {@code task_id|action|due_at} of the INFLIGHT_TIMER outbox rows of {@code transactionId}. */
@@ -475,9 +452,5 @@ class InflightTimerServiceIT {
     } catch (SQLException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

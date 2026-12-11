@@ -44,7 +44,7 @@ export function RequestConsole() {
                 setReq({
                   method: e.method as HttpMethod,
                   path: e.path.replace(/\{(\w+)\}/g, (_, n) => `{{${n}}}`),
-                  credential: e.path.startsWith('/admin') ? 'platform' : e.path === '/metrics' ? 'metrics' : credential,
+                  credential: e.path === '/metrics' ? 'metrics' : credential,
                   body: e.hasBody ? '{\n  \n}' : undefined,
                 });
               }}

@@ -11,13 +11,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The only writer of balance amounts (A-8, BAL-4; Jblink {@code database/balance.go:876}): a
- * native, version-checked {@code UPDATE} under RLS. {@code currency}, {@code indicator} and the
- * other key columns are never in the SET clause, so the row lock stays {@code FOR NO KEY UPDATE}
- * and does not conflict with the {@code FOR KEY SHARE} taken by transaction inserts. The derived
- * {@code balance} and {@code inflight_balance} are computed in the statement, and the CHECK
- * constraints enforce BAL-1..3. The {@code balances_guard_floor} trigger (V107.1, D-107) refuses an
- * update that lowers a balance's available amount below its floor, which is 0 unless {@link
- * #declareFloors} said otherwise in this database transaction.
+ * native, version-checked {@code UPDATE}. {@code currency}, {@code indicator} and the other key
+ * columns are never in the SET clause, so the row lock stays {@code FOR NO KEY UPDATE} and does not
+ * conflict with the {@code FOR KEY SHARE} taken by transaction inserts. The derived {@code balance}
+ * and {@code inflight_balance} are computed in the statement, and the CHECK constraints enforce
+ * BAL-1..3. The {@code balances_guard_floor} trigger (V107.1, D-107) refuses an update that lowers
+ * a balance's available amount below its floor, which is 0 unless {@link #declareFloors} said
+ * otherwise in this database transaction.
  *
  * <p>Version-check audit (jledger 07): {@link #updateAmounts} and {@link
  * CoalescingRepository#updateBalances} both carry {@code WHERE version = ?}, and every caller
@@ -73,8 +73,8 @@ public class BalanceWriteRepository {
   /**
    * Writes the four component sums and, when given, fixes a not-yet-set precision (D-15).
    *
-   * @return the rows changed: 1, or 0 when {@code expectedVersion} is stale (or the balance is not
-   *     the tenant's)
+   * @return the rows changed: 1, or 0 when {@code expectedVersion} is stale (or the balance does
+   *     not exist)
    */
   public int updateAmounts(
       String balanceId,

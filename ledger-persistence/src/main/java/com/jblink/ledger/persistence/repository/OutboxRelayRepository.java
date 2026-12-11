@@ -1,6 +1,5 @@
 package com.jblink.ledger.persistence.repository;
 
-import com.jblink.ledger.persistence.config.AdminDatabase;
 import com.jblink.ledger.persistence.entity.OutboxEventRow;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -13,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
@@ -21,15 +21,15 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The outbox relay's view of {@code ledger.outbox_events} (04 §8, port of Jblink {@code
- * database/lineage.go:279-380}), over the {@code ledger_admin} pool: the relay serves every tenant
- * and binds each row's tenant when it dispatches. Callers run inside {@link
- * AdminDatabase#TRANSACTION_MANAGER} transactions. Times come from the database clock.
+ * database/lineage.go:279-380}), as plain JDBC over the application datasource. Callers run inside
+ * the application's transactions, which the JDBC statements join. Times come from the database
+ * clock.
  */
 @Repository
 public class OutboxRelayRepository {
 
   private static final String COLUMNS =
-      "o.id, o.tenant_id, o.event_type, o.aggregate_type, o.aggregate_id, o.dedup_key, o.payload,"
+      "o.id, o.event_type, o.aggregate_type, o.aggregate_id, o.dedup_key, o.payload,"
           + " o.status, o.attempts, o.max_attempts, o.created_at";
 
   /**
@@ -42,7 +42,7 @@ public class OutboxRelayRepository {
       """
       NOT EXISTS (
           SELECT 1 FROM ledger.outbox_events p
-          WHERE p.tenant_id = c.tenant_id AND p.aggregate_type = c.aggregate_type
+          WHERE p.aggregate_type = c.aggregate_type
             AND p.aggregate_id = c.aggregate_id AND p.id < c.id
             AND p.status IN ('pending', 'processing')
             AND p.id NOT IN (SELECT id FROM candidates))
@@ -51,7 +51,7 @@ public class OutboxRelayRepository {
   static final String CLAIM_DUE =
       """
       WITH candidates AS (
-        SELECT id, tenant_id, aggregate_type, aggregate_id FROM ledger.outbox_events
+        SELECT id, aggregate_type, aggregate_id FROM ledger.outbox_events
         WHERE status IN ('pending', 'processing') AND next_attempt_at <= now()
           AND (locked_until IS NULL OR locked_until < now()) AND attempts < max_attempts
           AND event_type = ANY (string_to_array(?, ','))
@@ -71,7 +71,7 @@ public class OutboxRelayRepository {
   static final String CLAIM_IDS =
       """
       WITH candidates AS (
-        SELECT id, tenant_id, aggregate_type, aggregate_id FROM ledger.outbox_events
+        SELECT id, aggregate_type, aggregate_id FROM ledger.outbox_events
         WHERE id = ANY (CAST(string_to_array(?, ',') AS bigint[])) AND status = 'pending'
           AND (locked_until IS NULL OR locked_until < now()) AND attempts < max_attempts
           AND event_type = ANY (string_to_array(?, ','))
@@ -94,8 +94,8 @@ public class OutboxRelayRepository {
 
   private final JdbcClient jdbc;
 
-  public OutboxRelayRepository(AdminDatabase adminDatabase) {
-    this.jdbc = JdbcClient.create(adminDatabase.dataSource());
+  public OutboxRelayRepository(DataSource dataSource) {
+    this.jdbc = JdbcClient.create(dataSource);
   }
 
   /**
@@ -205,7 +205,6 @@ public class OutboxRelayRepository {
   private static OutboxEventRow map(ResultSet rs, int row) throws SQLException {
     return new OutboxEventRow(
         rs.getLong("id"),
-        rs.getString("tenant_id"),
         rs.getString("event_type"),
         rs.getString("aggregate_type"),
         rs.getString("aggregate_id"),

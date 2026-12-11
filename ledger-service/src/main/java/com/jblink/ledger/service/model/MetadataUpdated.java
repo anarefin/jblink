@@ -13,11 +13,7 @@ import java.util.Map;
  * @param metaData the merged {@code meta_data} this update stored
  */
 public record MetadataUpdated(
-    String tenantId,
-    String entity,
-    String entityId,
-    Map<String, Object> patch,
-    Map<String, Object> metaData) {
+    String entity, String entityId, Map<String, Object> patch, Map<String, Object> metaData) {
 
   public MetadataUpdated {
     patch = Collections.unmodifiableMap(new LinkedHashMap<>(patch));

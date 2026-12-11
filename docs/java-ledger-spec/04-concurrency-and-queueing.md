@@ -5,7 +5,7 @@
 | ID | Guarantee |
 |---|---|
 | CG-1 | **No double spend.** Every balance write happens under a distributed lock on all involved balances **and** an optimistic `version` check in the same DB transaction. Either one alone is enough for correctness. Together they give defence in depth (Jblink uses both: `transaction_execution.go:160,652`, `database/balance.go:876`) |
-| CG-2 | **Exactly-once effect per reference.** Insert uniqueness on `(tenant_id, reference)` is the final idempotency guard, so a replayed task with the same reference is a no-op. At the API, the same key gives clients a safe retry: a repeated `POST /transactions` with a matching fingerprint replays the stored row (D-13, 03 §3.1) |
+| CG-2 | **Exactly-once effect per reference.** Insert uniqueness on `reference` is the final idempotency guard, so a replayed task with the same reference is a no-op. At the API, the same key gives clients a safe retry: a repeated `POST /transactions` with a matching fingerprint replays the stored row (D-13, 03 §3.1) |
 | CG-3 | **At-least-once delivery** for queued transactions (webhooks and hooks were removed by jledger ticket 03, indexing by ticket 04). These go through the outbox and the reliable queue (D-2) |
 | CG-4 | **Per-partition FIFO (D-4).** Queued transactions with the same source balance are applied in acceptance order. A later `skip_queue` debit cannot spend funds that earlier queued debits on that source are waiting for (D-14, 03 §6), so sync traffic never makes an accepted queued debit fail |
 | CG-5 | **Durability first.** A QUEUED row is committed before any queue publish. Recovery (§6) re-drives anything that was lost |
@@ -13,7 +13,7 @@
 ## 2. Distributed locking (Redisson)
 Port of `internal/lock/lock.go`.
 
-- **Lock key:** `ledger:{tenantId}:lock:balance:{balanceId}` (ruling 9; the earlier `ledger:lock:{tenantId}:{balanceId}` form is retired, no live locks are migrated).
+- **Lock key:** `ledger:lock:balance:{balanceId}`. Redis keys carry no tenant segment, because Jblink is single-tenant (ADR 0005).
 - **Multi-lock:** deduplicate the keys, **sort them lexicographically** to avoid deadlock, then acquire them all or none. Use `RedissonMultiLock` built from `RLock`s in sorted order (not `RedissonRedLock`, which Redisson deprecates).
 - **Wait:** `tryLock(waitTime = ledger.transaction.lock-wait-timeout (3s), leaseTime = ledger.transaction.lock-duration (5m))`. Redisson's watchdog is **disabled** because an explicit lease is given; this matches Jblink's fixed TTL.
 - If the lock cannot be acquired in time → `ResourceLockedException` → 423 `GEN_RESOURCE_LOCKED`. In a worker this triggers a retry, or a rejection when `reject-lock-contention-immediately=true`.
@@ -21,9 +21,9 @@ Port of `internal/lock/lock.go`.
 - Lock waits are timed by `ledger.lock.wait`, tagged `path=sync|worker` (09 §2), so contention on hot balances shows up per path.
 - **Release:** in `finally`. Releasing a lock the caller no longer owns, for example after the lease expired, MUST be logged and counted, and MUST NOT throw. The DB `version` check (§1 CG-1) catches any resulting race.
 - **Other lock uses:**
-  - `refund:{tenant}:{txnId}`, which serializes refunds.
-  - `atomic-batch:{tenant}:{batchId}`.
-  - `inflight-action:{tenant}:{txnId}`.
+  - `ledger:lock:refund:{txnId}`, which serializes refunds.
+  - `ledger:lock:atomic-batch:{batchId}`.
+  - `ledger:lock:inflight-action:{txnId}`.
   - The leader-election locks for scheduled jobs. These use ShedLock with the Redis provider, or a Redisson lock.
 
 ## 3. Queued transaction pipeline
@@ -38,7 +38,7 @@ Port of `internal/lock/lock.go`.
 | `ledger:q:scheduled` | `RDelayedQueue` feeding the partition queues at `scheduled_for` | — |
 
 - **Partition:** `p = (fnv1a32(source_balance_id) mod N) + 1`, the same formula as Jblink (`queue.go:359-398`). Only the **source** balance ID is hashed. A hot **destination**, such as a fee GL, VAT GL or large merchant wallet, therefore receives from every partition, and from every sync request, and its lock is contended cluster-wide. Coalescing (§3.5) and the hot-pair lane (§3.6) reduce this. The structural remedies (separate fee legs, sharded GLs) are in 11 §4.
-- **Task payload:** `{tenant_id, transaction_id (queue copy), parent_transaction_id, enqueued_at, attempt}`. The worker re-reads the QUEUED parent from Postgres, so the payload is never the source of truth.
+- **Task payload:** `{transaction_id (queue copy), parent_transaction_id, enqueued_at, attempt}`. The worker re-reads the QUEUED parent from Postgres, so the payload is never the source of truth.
 - **Reliable delivery (decided, ADR 0001):** each partition is a **Redis Stream** read through Redisson `RStream` with one consumer group; the partition lease guarantees a single consumer. `XACK` acknowledges, `XAUTOCLAIM` (idle > visibility timeout) redelivers, and retry and DLQ are separate streams (`ledger:q:txn:{p}:retry`, `ledger:q:dlq`). Delayed messages live in a ZSET `ledger:q:delayed` scored by due epoch-ms, moved to the target stream by a leader-elected mover every 500 ms. The original text follows for history: use Redisson `RReliableQueue`, which has visibility timeout, acknowledgement, dead-letter and delayed messages, if the pinned Redisson version provides it under its licence terms. Otherwise implement the reliable-queue pattern with `RBlockingDeque` plus a per-consumer processing list, `BLMOVE`, and a reaper. **Decide this in Phase 0** after checking the current Redisson OSS feature set.
 
 ### 3.2 Publish via outbox
@@ -49,11 +49,10 @@ Port of `internal/lock/lock.go`.
 
 ### 3.3 Worker processing
 For each task:
-1. Set the tenant context (07 §2).
-2. Load the parent. If a terminal child already exists, acknowledge and stop.
-3. **Coalescing**, if enabled (§3.5).
-4. Apply the transaction (03 §4).
-5. Acknowledge on success. On failure, apply the retry policy (§3.4).
+1. Load the parent. If a terminal child already exists, acknowledge and stop.
+2. **Coalescing**, if enabled (§3.5).
+3. Apply the transaction (03 §4).
+4. Acknowledge on success. On failure, apply the retry policy (§3.4).
 
 ### 3.4 Retry and reject policy
 Port of `cmd/workers.go:79-166`.
@@ -92,7 +91,7 @@ Port of `transaction_coalescing.go`. It is on by default and **can be disabled (
 
 ### 3.6 Hot-pair lane (optional, `queue.enable-hot-lane`)
 Port of `internal/hotpairs/`. Each (source, destination) pair has a Redis state machine: `NORMAL → PROMOTING → HOT → COOLING_DOWN`.
-- **Keys:** `ledger:hot:{state|activity|contention}:{tenant}:{pair}`. Activity and contention keys use `hot-pair-ttl` (default 5 m); the state key uses 4× that.
+- **Keys:** `ledger:hot:{state|activity|contention}:{pair}`. Activity and contention keys use `hot-pair-ttl` (default 5 m); the state key uses 4× that.
 - **Promotion** happens after `hot-pair-lock-contention-threshold` (3) lock failures.
 - **Routing:** HOT pairs go to `ledger:q:txn:hot`, which has concurrency 1 and is therefore serialized.
 - **Fix (D-6):** the TTL is a `Duration`. It is not multiplied by a unit.
@@ -120,7 +119,6 @@ WHERE t.status = 'QUEUED' AND t.created_at < now() - :threshold
   AND NOT EXISTS (SELECT 1 FROM ledger.transactions c WHERE c.parent_transaction = t.transaction_id)
 ORDER BY t.created_at LIMIT :batch
 ```
-  This runs per tenant: iterate the tenants, or use the admin role with `BYPASSRLS` and set the tenant per row.
 - **Replay** goes through the normal executor. Reject on zero amount, too many attempts, a failed atomic batch, or an exceeded overdraft limit. "Reference already used" counts as done.
 - Attempts are tracked in `meta_data.recovery_attempts`, `recovery_status` and `recovery_last_attempt`. A `meta_data` update is allowed by the immutability trigger.
 - **Manual trigger:** `POST /transactions/recover?threshold=5m`. The minimum threshold is 2 m. Returns `{recovered, threshold}`.
@@ -143,7 +141,7 @@ WITH claimed AS (
 UPDATE ledger.outbox_events o SET status='processing', locked_until = now() + :lease
 FROM claimed WHERE o.id = claimed.id RETURNING o.*;
 ```
-  Poll every 1 s, batch 100, lease 30 s. These run as admin-role relays, setting the tenant per row.
+  Poll every 1 s, batch 100, lease 30 s. The relay runs as `ledger_app`, like the rest of the application.
 - **Dispatch by `event_type`:**
   - `ENQUEUE` publishes to Redisson.
   - `INDEX` publishes to the index queue (`ledger:q:index`). Batches are deduped by `index:refresh:<coll>:<id>`.
@@ -151,7 +149,7 @@ FROM claimed WHERE o.id = claimed.id RETURNING o.*;
   - `WEBHOOK` and `HOOK` were removed by jledger ticket 03 (D-103.1/D-103.2); V103.1 deleted their rows.
 - **On success:** `completed`, `processed_at = now()`.
 - **On failure:** `attempts + 1`, `next_attempt_at = now() + backoff(attempts)`, `last_error`. When `attempts = max_attempts`, the row becomes `failed`, is counted, and an alert fires.
-- **Ordering:** events for the same aggregate are dispatched in `id` order. The relay processes them per `(tenant_id, aggregate_id)` and keeps that order within a batch.
+- **Ordering:** events for the same aggregate are dispatched in `id` order. The relay processes them per `aggregate_id` and keeps that order within a batch.
 
 ## 9. Thread model
 - `spring.threads.virtual.enabled=true`. HTTP handlers, queue consumers and outbox dispatchers run on virtual threads.

@@ -10,7 +10,7 @@ test('events page: fetch next page advances the cursor until nothing is new', as
 
   // Make sure the log has at least one event: creating a ledger writes ledger.created.
   const created = await request.post('/api/jblink/ledgers', {
-    headers: { 'x-ui-cred': 'master', 'content-type': 'application/json' },
+    headers: { 'x-ui-cred': 'console', 'content-type': 'application/json' },
     data: { name: `events-e2e-${Date.now()}` },
   });
   expect(created.status()).toBe(201);

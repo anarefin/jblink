@@ -1,40 +1,36 @@
 import { connection } from 'next/server';
-import { backend, defaultTenant } from '@/lib/server/backend';
+import { backend } from '@/lib/server/backend';
+import { CertsMissingError, mtlsFetch } from '@/lib/server/mtls';
 
 /**
- * One call that tells the UI everything it needs to start: is the backend up and ready, which
- * tenant is the default one.
+ * One call that tells the UI everything it needs to start: are the console's certificates in
+ * place, and is the backend (reached through Envoy over mTLS) up and ready.
  */
 
-async function probe(path: string, init?: RequestInit) {
+type Probe = { res?: Response; error?: string; certsMissing?: boolean };
+
+async function probe(path: string): Promise<Probe> {
   try {
-    const r = await fetch(`${backend.url}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(4000), ...init });
-    return r;
-  } catch {
-    return undefined;
+    return { res: await mtlsFetch(path, { timeoutMs: 4000 }) };
+  } catch (e) {
+    return { error: (e as Error).message, certsMissing: e instanceof CertsMissingError };
   }
 }
 
 export async function GET() {
   await connection(); // always run per request — never prerender
   const checkedAt = new Date().toISOString();
+  const base = { apiUrl: backend.publicUrl, checkedAt };
   const health = await probe('/health');
-  const backendUp = !!health;
-  if (!backendUp) {
-    return Response.json({ backendUp, ready: false, apiUrl: backend.publicUrl, checkedAt, error: `Cannot reach ${backend.url}` });
-  }
-  const ready = (await probe('/actuator/health/readiness'))?.ok ?? false;
-  try {
-    const t = await defaultTenant(true);
+  if (!health.res) {
     return Response.json({
-      backendUp,
-      ready,
-      tenantId: t.id,
-      tenantName: t.name,
-      apiUrl: backend.publicUrl,
-      checkedAt,
+      ...base,
+      backendUp: false,
+      ready: false,
+      certsMissing: !!health.certsMissing,
+      error: health.certsMissing ? health.error : `Cannot reach ${backend.url} (Envoy): ${health.error}`,
     });
-  } catch (e) {
-    return Response.json({ backendUp, ready, apiUrl: backend.publicUrl, checkedAt, error: (e as Error).message });
   }
+  const ready = (await probe('/actuator/health/readiness')).res?.ok ?? false;
+  return Response.json({ ...base, backendUp: true, ready });
 }

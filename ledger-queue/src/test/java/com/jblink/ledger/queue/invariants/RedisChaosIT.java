@@ -59,7 +59,6 @@ import org.testcontainers.toxiproxy.ToxiproxyContainer;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=4",
       // A lock taken just as Redis went away is orphaned until its lease ends: keep that short.
       "ledger.transaction.lock-duration=3s",
@@ -114,9 +113,6 @@ class RedisChaosIT {
     registry.add("spring.datasource.password", () -> LedgerContainers.APP_PASSWORD);
     registry.add("spring.datasource.hikari.maximum-pool-size", () -> "12");
     registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
-    registry.add("ledger.datasource.admin.maximum-pool-size", () -> "2");
-    registry.add("ledger.datasource.admin.username", () -> LedgerContainers.ADMIN_USER);
-    registry.add("ledger.datasource.admin.password", () -> LedgerContainers.ADMIN_PASSWORD);
     registry.add(
         "spring.data.redis.url",
         () -> "redis://%s:%d".formatted(TOXIPROXY.getHost(), TOXIPROXY.getMappedPort(8666)));

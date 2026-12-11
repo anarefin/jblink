@@ -21,7 +21,7 @@ public interface InflightActionQueue {
    * Whether a queued action on {@code transactionId} is still pending (its marker is set). Timers
    * step back while one is (ticket 21), so the action accepted first applies first.
    */
-  default boolean pending(String tenantId, String transactionId) {
+  default boolean pending(String transactionId) {
     return false;
   }
 }

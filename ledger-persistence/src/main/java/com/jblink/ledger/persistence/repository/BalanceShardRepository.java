@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * The shard rows of hot balances (jledger 14, Q12, D-114), native SQL under RLS. Shards are created
- * by the {@code balances_create_shards} trigger and never exposed to callers; the {@code
+ * The shard rows of hot balances (jledger 14, Q12, D-114), native SQL. Shards are created by the
+ * {@code balances_create_shards} trigger and never exposed to callers; the {@code
  * balance_shards_guard_floor} trigger keeps the aggregate above the floor declared through {@link
  * BalanceWriteRepository#declareFloors}.
  *
@@ -25,7 +25,6 @@ import org.springframework.stereotype.Repository;
 public class BalanceShardRepository {
 
   /** One shard's component sums: a plain value, so reading it touches no table. */
-  @TouchesNoTenantTable
   public record ShardRow(
       int shardNo,
       BigInteger creditBalance,
@@ -84,7 +83,7 @@ public class BalanceShardRepository {
     this.entityManager = entityManager;
   }
 
-  /** The balance's shard count, or {@code null} when it is not hot (or not the tenant's). */
+  /** The balance's shard count, or {@code null} when it is not hot (or does not exist). */
   public @Nullable Integer shardCount(String balanceId) {
     List<?> rows =
         entityManager

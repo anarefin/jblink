@@ -13,9 +13,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * Balance monitors of the bound tenant (02 §2.6, ticket 28) through native SQL under RLS, including
- * the edge trigger's compare-and-swap (08 §3; Jblink {@code database/balance.go:1469} {@code
- * TransitionMonitorState}).
+ * Balance monitors (02 §2.6, ticket 28) through native SQL, including the edge trigger's
+ * compare-and-swap (08 §3; Jblink {@code database/balance.go:1469} {@code TransitionMonitorState}).
  */
 @Repository
 public class BalanceMonitorRepository {
@@ -122,7 +121,7 @@ public class BalanceMonitorRepository {
     return select("WHERE monitor_id = :id", monitorId).stream().findFirst();
   }
 
-  /** Every monitor of the tenant, oldest first. */
+  /** Every monitor, oldest first. */
   public List<BalanceMonitorRow> findAll() {
     return select("", null);
   }
@@ -132,7 +131,7 @@ public class BalanceMonitorRepository {
     return select("WHERE balance_id = :id", balanceId);
   }
 
-  /** {@link #UPDATE}; returns the rows changed (0 when the monitor is not the tenant's). */
+  /** {@link #UPDATE}; returns the rows changed (0 when there is no such monitor). */
   public int update(
       String monitorId,
       String balanceId,

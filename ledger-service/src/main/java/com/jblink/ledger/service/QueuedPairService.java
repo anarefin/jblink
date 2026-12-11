@@ -3,15 +3,15 @@ package com.jblink.ledger.service;
 import java.util.Optional;
 
 /**
- * What the hot-pair lane (04 §3.6, ticket 19) reads from Postgres, in the bound tenant: the
- * (source, destination, currency) pair of a queued transaction, and the pair's backlog.
+ * What the hot-pair lane (04 §3.6, ticket 19) reads from Postgres,: the (source, destination,
+ * currency) pair of a queued transaction, and the pair's backlog.
  */
 public interface QueuedPairService {
 
   /** A pair, with the currency as stored. */
   record Pair(String source, String destination, String currency) {}
 
-  /** The pair of queued transaction {@code transactionId}, if the bound tenant has it. */
+  /** The pair of queued transaction {@code transactionId}, if it exists. */
   Optional<Pair> pairOf(String transactionId);
 
   /**

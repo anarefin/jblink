@@ -8,47 +8,31 @@ ledger:
   http:
     # API-8: non-multipart bodies over this are refused with 413 (JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB).
     max-request-body-size: 5MB
-  datasource:
-    admin:
-      # ledger_admin (BYPASSRLS): the tenant admin API and master-key checks (07 §1). The URL
-      # defaults to spring.datasource.url.
-      username: ledger_admin
-      password: ${LEDGER_DB_ADMIN_PASSWORD:}
+  # ADR 0005: one business timezone (an IANA zone ID) for end of day, the daily jobs and statements.
+  business:
+    timezone: ${JBLINK_TIMEZONE:UTC}
   security:
     # JBLINK_SERVER_SECURE. false is honoured only under profile local, and fails start-up under prod.
     secure: true
-    # platform-admin-key (X-Platform-Key) has no default: set LEDGER_SECURITY_PLATFORM_ADMIN_KEY.
-    # Jledger 19 (D-119.1), JBLINK_AUTH_MODE: credentials (verify master keys, API keys, JWTs here)
-    # or gateway (verify none; trust the gateway's X-Jblink-Tenant / -Subject / -Roles / -Scopes
-    # headers, plus X-Jblink-Gateway-Secret when gateway-shared-secret / JBLINK_GATEWAY_SHARED_SECRET
-    # is set). Gateway mode needs the ledger reachable only through the gateway.
-    auth-mode: credentials
-    # Bearer JWTs (07 §4.2) are on when spring.security.oauth2.resourceserver.jwt.issuer-uri or
-    # jwk-set-uri is set; start-up then also requires issuer-uri and ...jwt.audiences.
-    jwt:
-      tenant-claim: ledger.tenant_id
-      roles-claim: roles
-      # scopes-claim: an optional claim listing Jblink-style resource:action scopes.
-  # 07 §6 (JBLINK_RATE_LIMIT_*): unset rps and burst mean no limit. A tenant's settings.rate_limit
-  # ({"rps": .., "burst": ..}) overrides them.
+    # ADR 0005: callers authenticate only by mTLS. The proxy in front of the ledger (Istio's Envoy
+    # sidecar, or Envoy in docker compose) verifies the client certificate and forwards it in
+    # X-Forwarded-Client-Cert, which is believed only from trusted-proxy-cidrs
+    # (JBLINK_TRUSTED_PROXY_CIDRS; default 127.0.0.1/32 and ::1/128, a sidecar on loopback).
+    # callers maps each SPIFFE ID to its roles (poster, reader, ops_recon, admin). It has no default:
+    # every deployment must list its callers (docker compose imports ops/ledger/callers.yml with
+    # SPRING_CONFIG_IMPORT), and start-up fails while the list is empty.
+    #   callers:
+    #     - spiffe-id: spiffe://jblink.local/gateway
+    #       roles: [poster, reader]
+  # 07 §6 (JBLINK_RATE_LIMIT_*): unset rps and burst mean no limit.
   rate-limit:
     bucket-expiry: 3h
-    # Pre-auth brute-force guard (07 §4.1): refused credentials (401) per client address
-    # (request remote address; X-Forwarded-For is not trusted). Over it: 429 before any
-    # credential is checked. limit=0 turns it off.
-    auth-failures:
-      limit: 20
-      period: 1m
-  tenancy:
-    # bootstrap.master-key (JBLINK_SERVER_SECRET_KEY) creates a default tenant at first start-up,
-    # named bootstrap.name (JBLINK_DEFAULT_TENANT_NAME, default "default") in bootstrap.timezone
-    # (JBLINK_DEFAULT_TENANT_TIMEZONE, an IANA zone ID, default Asia/Dhaka; jledger 09).
-    # Redisson's pool is sized by ledger.redis.pool.size / min-idle / idle-timeout
-    # (JBLINK_REDIS_POOL_SIZE, _MIN_IDLE_CONNS, _CONN_MAX_IDLE_TIME); unset keeps Redisson's.
-    master-key-bcrypt-cost: 10
-    # 07 §3: a tenant whose QUEUED rows without a child reach this gets 503 QUEUE_BACKPRESSURE for
-    # further queued requests (0 = off).
-    max-pending-per-tenant: 0
+  admission:
+    # 07 §3: once the QUEUED rows without a child reach this, further queued requests get 503
+    # QUEUE_BACKPRESSURE (0 = off).
+    max-pending: 0
+  # Redisson's pool is sized by ledger.redis.pool.size / min-idle / idle-timeout
+  # (JBLINK_REDIS_POOL_SIZE, _MIN_IDLE_CONNS, _CONN_MAX_IDLE_TIME); unset keeps Redisson's.
   transaction:
     # 04 §2 balance locks (JBLINK_TRANSACTION_LOCK_WAIT_TIMEOUT, JBLINK_TRANSACTION_LOCK_DURATION):
     # a skip_queue request waits this long for its locks, then answers 423 with Retry-After: 1.
@@ -58,7 +42,7 @@ ledger:
     # with the stored row (Idempotent-Replayed: true); false gives Jblink's 409 duplicate reference.
     idempotent-replay: true
     # 03 §6 (JBLINK_TRANSACTION_ENABLE_QUEUED_CHECKS): the worker's funds check also subtracts the
-    # source's other pending queued debits. A tenant's settings.enable_queued_checks overrides it.
+    # source's other pending queued debits.
     # The skip_queue path always subtracts them, whatever this says (D-14).
     enable-queued-checks: false
     # 04 §3.5 coalescing (JBLINK_TRANSACTION_ENABLE_COALESCING, _BATCH_SIZE, honoured when off, D-6):
@@ -68,22 +52,22 @@ ledger:
     batch-size: 1000
     disable-batch-reference-check: false
     # 03 §13, 09 §1.1 (ticket 32; JBLINK_TRANSACTION_HASHCHAIN_*): when enabled, worker instances
-    # seal every transaction row into its tenant's SHA-256 hash chain, polling every poll-interval
+    # seal every transaction row into the ledger's SHA-256 hash chain, polling every poll-interval
     # (ShedLock-guarded, ledger:lock:shedlock:hashchain). Only rows older than trailing-delay are
-    # sealed, batch-size per DB transaction, at most 50 batches per tenant per tick. Off, rows keep
-    # null chain columns. --ledger.command=verify-chain and GET /admin/verify-chain replay chains.
+    # sealed, batch-size per DB transaction, at most 50 batches per tick. Off, rows keep
+    # null chain columns. --ledger.command=verify-chain and GET /admin/verify-chain replay the chain.
     hashchain:
       enabled: false
       poll-interval: 5s
       batch-size: 1000
       trailing-delay: 30s
       lock-at-most-for: 10m
-      # Jledger 07 (D-107): a tick also verifies every tenant's chain at most this often. The result
+      # Jledger 07 (D-107): a tick also verifies the chain at most this often. The result
       # is the ledger.chain.verify_status gauge (1 OK, 0 mismatch, plus an ERROR log line).
       verify-interval: 1h
   # 03 §11, 04 §9 (ticket 23): POST /transactions/bulk. max-items bounds one request (BK-1);
   # async-max-concurrent run_async batches per node, beyond that 429 (BK-6); mark-ttl keeps an
-  # atomic batch's failed/rolled-back marks (ledger:{tenant}:atomic-batch*) past its queued items.
+  # atomic batch's failed/rolled-back marks (ledger:atomic-batch*) past its queued items.
   # max-legs bounds the legs of one request in all (a plain item is 1, a split item 1 per entry).
   bulk:
     max-items: 10000
@@ -99,7 +83,7 @@ ledger:
   queue:
     # 04 §3.6 hot-pair lane (ruling 8; JBLINK_QUEUE_*HOT*): a pair with lock-contention-threshold
     # lock failures within pair-ttl is promoted, once its partition backlog drained, to the one
-    # serialized consumer of queue-name. Keys ledger:{tenant}:hot:{state|activity|contention}:{pair}.
+    # serialized consumer of queue-name. Keys ledger:hot:{state|activity|contention}:{pair}.
     hot-lane:
       enabled: false
       queue-name: "ledger:q:txn:hot"
@@ -111,7 +95,7 @@ ledger:
     number-of-queues: 20
     # 04 §3.4, §4, ADR 0002 retry and reject. Business failures are rejected at once (a REJECTED
     # <ref>_q copy plus a transaction.rejected event); insufficient funds too unless
-    # insufficient-fund-retries (or tenants.settings.insufficient_fund_retries) is on. Retryable
+    # insufficient-fund-retries is on. Retryable
     # failures are retried partition-retry-inline-max times in place, then parked in
     # ledger:q:retry-delayed (exponential backoff with jitter, retry-base-delay to retry-max-delay)
     # and moved to ledger:q:txn:{p}:retry when due; rejected after max-retry-attempts (0 = never).
@@ -154,7 +138,7 @@ ledger:
     # 08 §3, 04 §9 balance monitors (ticket 28): every balance write commits a MONITOR_EVAL outbox
     # row with the balance as of that write; the relay evaluates its monitors, at most concurrency
     # at once per instance (a delivery waiting longer than acquire-timeout is retried). Monitors
-    # are cached under ledger:{tenant}:monitors:{balanceId} for 5m, evicted on change.
+    # are cached under ledger:monitors:{balanceId} for 5m, evicted on change.
     monitor:
       concurrency: 32
       acquire-timeout: 5s
@@ -175,9 +159,9 @@ ledger:
     lag-threshold: 5m
   recovery:
     # 04 §6 stuck-transaction recovery, leader-elected on worker instances (ledger:lock:job:recovery):
-    # every interval, per tenant, up to batch-size QUEUED rows older than stuck-threshold with no
+    # every interval, up to batch-size QUEUED rows older than stuck-threshold with no
     # child are replayed through the worker executor (zero amount, max-attempts or an exceeded
-    # overdraft limit is rejected). POST /transactions/recover?threshold= runs it for one tenant
+    # overdraft limit is rejected). POST /transactions/recover?threshold= runs it on demand
     # (minimum-threshold at least).
     # 04 §5 sweeper (ledger:lock:job:sweeper): every sweep-interval, SCHEDULED rows overdue by more
     # than scheduled-grace with no child are re-enqueued, each at most once per reenqueue-cooldown.
@@ -201,10 +185,10 @@ ledger:
       interval: 30s
       skew-threshold: 0.5
       batch-size: 100
-  # 03 §12, 02 §2.9 (ticket 31), jledger 17 (D-117.1): per-tenant end of day on worker instances.
+  # 03 §12, 02 §2.9 (ticket 31), jledger 17 (D-117.1): end of day on worker instances.
   # Every tick a worker holding the ShedLock lock (ledger:lock:shedlock:balance-snapshots) reads
-  # cron in each tenant's timezone; once its latest fire has made a business date due (the
-  # tenant-local day before the fire), the EOD snapshots of that date are taken (batch-size balances
+  # cron in the business timezone (ledger.business.timezone); once its latest fire has made a
+  # business date due (the local day before the fire), the EOD snapshots of that date are taken (batch-size balances
   # per statement, one consistent read) and the integrity check runs: balances sum to zero per
   # currency and the hash chain verifies. The result goes to eod_runs and ledger_events
   # (ledger.eod.completed / ledger.eod.integrity_failed). A closed date never runs again.
@@ -217,13 +201,13 @@ ledger:
     batch-size: 1000
     lock-at-most-for: 1h
     lock-at-least-for: 30s
-    # Each tick closes every business date since the tenant's last closed one, oldest first, each
+    # Each tick closes every business date since the last closed one, oldest first, each
     # snapshotted as of the end of that date (postings created later are left out). After an outage
     # longer than this many days the older dates are skipped with a WARN and counted in
     # ledger.eod.skipped_dates.
     max-catch-up-days: 31
   # Jledger 17 (D-117.2): CSV exports (POST /admin/exports) streamed to MinIO/S3 as multipart
-  # uploads of part-size parts, under <prefix>/<tenant>/<export id>/<kind>.csv in bucket (created
+  # uploads of part-size parts, under <prefix>/<export id>/<kind>.csv in bucket (created
   # when missing). after-eod exports each passed EOD run's business date. Without access-key the
   # AWS default credential chain is used.
   export:
@@ -242,8 +226,8 @@ ledger:
     stale-after: 1h
     recovery-tick: 5m
   # Jledger 12 (D-112.1): the daily self-reconciliation on worker instances. Every `tick` each
-  # worker checks whether `cron` (six-field Spring cron, seconds first) fired in each tenant's own
-  # timezone since its last tick; one worker per tenant and fire wins a ShedLock lock and runs it.
+  # worker checks whether `cron` (six-field Spring cron, seconds first) fired in the business
+  # timezone since its last tick; one worker per fire wins a ShedLock lock and runs it.
   # JBLINK_SELF_RECON_CRON / _ENABLED / _TICK. Demos: "0 * * * * *" (every minute).
   # POST /admin/self-recon/run runs it on demand, enabled or not.
   self-recon:
@@ -325,7 +309,6 @@ spring:
     out-of-order: true
     placeholders:
       app_password: ${LEDGER_DB_APP_PASSWORD:}
-      admin_password: ${LEDGER_DB_ADMIN_PASSWORD:}
 
 # 05 API-10 (ticket 40): the OpenAPI 3.1 document at /v3/api-docs, generated from the controllers
 # and public while enabled (off under prod, where the path answers 404). The contract test in

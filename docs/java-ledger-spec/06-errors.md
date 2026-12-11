@@ -19,7 +19,7 @@ public sealed abstract class LedgerException extends RuntimeException
   public Object details() { return null; }
 }
 public enum ErrorCode {
-  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., TENANT_SUSPENDED(403);
+  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., QUEUE_BACKPRESSURE(503);
   final int status;
 }
 ```
@@ -34,7 +34,7 @@ public enum ErrorCode {
   - `OptimisticLockingFailure` to `GEN_CONFLICT`.
   - Anything else to `GEN_INTERNAL`.
 - **Per-endpoint upgrades:** a controller that catches a generic `NotFoundException` re-throws it with the specific code, for example `TXN_NOT_FOUND` or `BAL_NOT_FOUND`. In practice repositories throw entity-specific exceptions directly.
-- Security errors (401/403) come from Spring Security's `AuthenticationEntryPoint` and `AccessDeniedHandler`, which write the same envelope.
+- Security errors (401/403, 07 §5) come from Spring Security's `AuthenticationEntryPoint` and `AccessDeniedHandler`, which write the same envelope.
 - Legacy codes are accepted only as **aliases**: `NOT_FOUND → GEN_NOT_FOUND`, `CONFLICT → GEN_CONFLICT`, `BAD_REQUEST`/`INVALID_INPUT → GEN_BAD_REQUEST`, `INTERNAL_SERVER_ERROR → GEN_INTERNAL`, `RATE_LIMITED → GEN_RATE_LIMITED`. They are never emitted.
 
 ## 3. Error catalogue
@@ -52,20 +52,11 @@ Port of `internal/apierror/codes.go:140-240`.
 | GEN_PAYLOAD_TOO_LARGE | 413 | The body or upload is too large |
 | GEN_RATE_LIMITED | 429 | Rate limit hit, or the async bulk concurrency cap was reached |
 | GEN_INTERNAL | 500 | An unexpected error |
-| AUTH_MISSING_API_KEY | 401 | No credential was sent |
-| AUTH_INVALID_API_KEY | 401 | Unknown key, or bcrypt mismatch |
-| AUTH_EXPIRED_API_KEY | 401 | The key is past `expires_at` |
-| AUTH_MISSING_PRINCIPAL | 401 | The principal could not be resolved |
-| AUTH_INVALID_BEARER_TOKEN | 401 | Bad JWT or metrics token |
+| AUTH_MISSING_PRINCIPAL | 401 | No caller identity: the `X-Forwarded-Client-Cert` header is missing, carries no SPIFFE ID, or came from an address outside `ledger.security.trusted-proxy-cidrs` (07 §2) |
 | AUTH_METRICS_TOKEN_REQUIRED | 401 | `/metrics` was called without a token |
-| AUTH_INSUFFICIENT_PERMISSIONS | 403 | The scope does not allow the resource and action |
+| AUTH_INSUFFICIENT_PERMISSIONS | 403 | The caller's SPIFFE ID is not in `ledger.security.callers`, or its roles do not allow the route (07 §4) |
 | AUTH_UNKNOWN_RESOURCE | 403 | The path maps to no known resource |
-| AUTH_CROSS_OWNER_ACCESS | 403 | An API key tried to manage another owner's keys |
-| AUTH_SCOPE_ESCALATION | 403 | A key tried to grant scopes it does not hold |
 | AUTH_METRICS_DISABLED | 403 | Secure mode is on and no metrics token is configured |
-| APIKEY_NOT_FOUND | 404 | |
-| APIKEY_OWNER_REQUIRED | 400 | The master key must name an `owner` |
-| APIKEY_INVALID | 400 | |
 | TXN_NOT_FOUND | 404 | |
 | TXN_INSUFFICIENT_FUNDS | 400 | Insufficient funds, insufficient inflight funds, or **overdraft limit exceeded** |
 | TXN_INVALID_AMOUNT | 400 | The amount is ≤ 0, has too many digits, or both amount fields were sent |
@@ -106,9 +97,8 @@ Port of `internal/apierror/codes.go:140-240`.
 | META_UNSUPPORTED_ENTITY | 400 | |
 | META_INVALID_ENTITY_ID | 400 | |
 | QUEUE_BACKPRESSURE | 503 | |
-| TENANT_NOT_FOUND *(new)* | 404 | Platform admin API only |
-| TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
-| TENANT_INVALID_TIMEZONE *(new, jledger 09)* | 400 | Platform admin API only: a tenant `timezone` that is not an IANA zone ID (D-109.1) |
+
+> Note (2026-12-11): the `TENANT_*` and `APIKEY_*` codes and the API-key and JWT `AUTH_*` codes were removed with tenancy and API keys by ADR 0005.
 
 ## 4. Message compatibility
 Jblink clients sometimes match on message text. Keep Jblink's messages for these cases:

@@ -25,36 +25,18 @@ class JblinkEnvironmentPostProcessorTest {
   }
 
   @Test
-  void mapsTheServerSecretKeyOntoTheBootstrapMasterKeyAndSecureFlag() {
+  void mapsTheSecureFlagAndTrustedProxyCidrs() {
     StandardEnvironment env =
         environment(
             Map.of(
-                "JBLINK_SERVER_SECRET_KEY",
-                "jblink-secret-key-1",
-                "JBLINK_SERVER_SECURE",
-                "false"));
+                "JBLINK_SERVER_SECURE", "false",
+                "JBLINK_TRUSTED_PROXY_CIDRS", " 172.29.0.10/32,10.0.0.0/8 "));
 
     processor.postProcessEnvironment(env, new SpringApplication());
 
-    assertThat(env.getProperty("ledger.tenancy.bootstrap.master-key"))
-        .isEqualTo("jblink-secret-key-1");
     assertThat(env.getProperty("ledger.security.secure")).isEqualTo("false");
-  }
-
-  // Jledger 19 (D-119.1): gateway authentication.
-  @Test
-  void mapsTheAuthModeAndGatewaySharedSecret() {
-    StandardEnvironment env =
-        environment(
-            Map.of(
-                "JBLINK_AUTH_MODE", " gateway ",
-                "JBLINK_GATEWAY_SHARED_SECRET", "gateway-secret-1"));
-
-    processor.postProcessEnvironment(env, new SpringApplication());
-
-    assertThat(env.getProperty("ledger.security.auth-mode")).isEqualTo("gateway");
-    assertThat(env.getProperty("ledger.security.gateway-shared-secret"))
-        .isEqualTo("gateway-secret-1");
+    assertThat(env.getProperty("ledger.security.trusted-proxy-cidrs"))
+        .isEqualTo("172.29.0.10/32,10.0.0.0/8");
   }
 
   @Test

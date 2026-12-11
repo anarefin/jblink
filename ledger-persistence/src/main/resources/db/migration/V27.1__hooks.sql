@@ -1,9 +1,8 @@
--- Ticket 27 (02 §2.12, D-5): pre- and post-transaction hooks, stored per tenant under the RLS
--- template (they were Redis-only in Jblink). Runs as ledger_owner.
+-- Ticket 27 (02 §2.12, D-5): pre- and post-transaction hooks, stored in Postgres (they were
+-- Redis-only in Jblink). Runs as ledger_owner.
 
 CREATE TABLE ledger.hooks (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tenant_id       TEXT NOT NULL REFERENCES ledger.tenants,
   hook_id         TEXT NOT NULL UNIQUE,
   name            TEXT NOT NULL,
   url             TEXT NOT NULL,
@@ -15,8 +14,7 @@ CREATE TABLE ledger.hooks (
   last_run        TIMESTAMPTZ,
   last_success    TIMESTAMPTZ
 );
--- The active hooks of one (tenant, type), read on a cache miss at every transaction.
-CREATE INDEX hooks_active_idx ON ledger.hooks (tenant_id, type, id) WHERE active;
-SELECT ledger.apply_tenant_rls('ledger.hooks');
+-- The active hooks of one type, read on a cache miss at every transaction.
+CREATE INDEX hooks_active_idx ON ledger.hooks (type, id) WHERE active;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ledger.hooks TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.hooks_id_seq TO ledger_app;

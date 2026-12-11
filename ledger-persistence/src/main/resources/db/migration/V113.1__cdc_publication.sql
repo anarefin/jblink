@@ -3,10 +3,10 @@
 -- publication jblink_cdc_events and routes each row to Kafka with its Outbox Event Router. The app
 -- writes nothing extra. Runs as ledger_owner.
 
--- The replication role. ops/postgres/init/02-jblink-cdc.sh creates it LOGIN REPLICATION BYPASSRLS
--- (only a superuser can grant REPLICATION). Where it is missing it is created here without login,
--- so the grants below always apply; a superuser enables it later with
---   ALTER ROLE jblink_cdc LOGIN REPLICATION BYPASSRLS PASSWORD '...';
+-- The replication role. ops/postgres/init/02-jblink-cdc.sh creates it LOGIN REPLICATION (only a
+-- superuser can grant REPLICATION). Where it is missing it is created here without login, so the
+-- grants below always apply; a superuser enables it later with
+--   ALTER ROLE jblink_cdc LOGIN REPLICATION PASSWORD '...';
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jblink_cdc') THEN
@@ -16,7 +16,6 @@ END
 $$;
 
 -- Debezium's initial snapshot reads the partitioned root; SELECT on the root covers its partitions.
--- The role bypasses RLS and so sees every tenant: consumers filter on tenant_id.
 GRANT USAGE ON SCHEMA ledger TO jblink_cdc;
 GRANT SELECT ON ledger.ledger_events TO jblink_cdc;
 

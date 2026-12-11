@@ -13,10 +13,9 @@ import org.springframework.stereotype.Repository;
 /**
  * The CDC replication slot's state (jledger 18, D-118.2) from {@code pg_replication_slots}, which
  * every role may read: whether a consumer (Debezium) is connected, and how many bytes of WAL the
- * slot holds that the consumer has not confirmed. Reads no tenant table.
+ * slot holds that the consumer has not confirmed. Reads no ledger table.
  */
 @Repository
-@TouchesNoTenantTable
 public class CdcSlotRepository {
 
   /** A slot's state; {@code lagBytes} is the WAL between now and its confirmed position. */

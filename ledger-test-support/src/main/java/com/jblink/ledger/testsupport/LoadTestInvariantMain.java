@@ -1,11 +1,15 @@
 package com.jblink.ledger.testsupport;
 
+import java.io.InputStream;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -15,51 +19,46 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import javax.net.ssl.KeyManager;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Jledger 19: runs the {@link InvariantChecker} against a running stack (the compose database)
- * after a load-test run. Gradle task {@code :ledger-test-support:loadTestInvariants}.
+ * Jledger 19: runs the {@link InvariantChecker} over the whole ledger of a running stack (the
+ * compose database) after a load-test run. Gradle task {@code
+ * :ledger-test-support:loadTestInvariants}.
  *
  * <p>Environment:
  *
  * <ul>
- *   <li>{@code TENANT_ID} (required): the tenant the run wrote.
  *   <li>{@code UNLIMITED_BALANCES}: comma-separated ids of funding balances posted with
  *       allow_overdraft (no floor).
- *   <li>{@code JDBC_URL}, {@code JDBC_USER}, {@code JDBC_PASSWORD}: a superuser connection (RLS is
- *       bypassed); default the compose postgres on localhost:5432.
+ *   <li>{@code JDBC_URL}, {@code JDBC_USER}, {@code JDBC_PASSWORD}: a connection that can read the
+ *       ledger schema; default the compose postgres superuser on localhost:5432.
  *   <li>{@code CHAIN_VERIFY_URL}: when set, the hash chain is verified through {@code GET
- *       /admin/verify-chain?tenant=} as the platform admin ({@code PLATFORM_KEY} in credentials
- *       mode, {@code GATEWAY_SECRET} in gateway mode); unset, the chain invariant is skipped.
+ *       /admin/verify-chain} on the mTLS proxy (ADR 0005), as the caller whose client certificate
+ *       and key are in the PKCS#12 file {@code CLIENT_P12} (password {@code CLIENT_P12_PASSWORD},
+ *       default {@code changeit}; it needs the admin role), trusting the PEM CA {@code CA_CERT}.
+ *       Unset, the chain invariant is skipped.
  *   <li>{@code DRAIN_TIMEOUT_SECONDS}: how long to wait for queued transactions to be processed
  *       before checking (default 300).
  * </ul>
  *
- * <p>Exits 0 when every invariant holds, 1 with the violations otherwise, 2 on a usage error.
+ * <p>Exits 0 when every invariant holds, 1 with the violations otherwise, 2 on an error.
  */
 public final class LoadTestInvariantMain {
 
   private LoadTestInvariantMain() {}
 
   public static void main(String[] args) throws Exception {
-    String tenants = envOrNull("TENANT_ID");
-    if (tenants == null) {
-      System.err.println("TENANT_ID is required (one id, or several comma-separated)");
-      System.exit(2);
-      return;
-    }
-    boolean allHold = true;
-    for (String tenant : java.util.regex.Pattern.compile(",").splitAsStream(tenants).toList()) {
-      if (!tenant.isBlank()) {
-        allHold &= check(tenant.trim());
-      }
-    }
-    System.exit(allHold ? 0 : 1);
+    System.exit(check() ? 0 : 1);
   }
 
-  /** Checks one tenant and prints the outcome; true when every invariant holds. */
-  private static boolean check(String tenant) throws Exception {
+  /** Checks the ledger and prints the outcome; true when every invariant holds. */
+  private static boolean check() throws Exception {
     String url = env("JDBC_URL", "jdbc:postgresql://localhost:5432/ledger");
     String user = env("JDBC_USER", "postgres");
     String password = env("JDBC_PASSWORD", "postgres_dev");
@@ -67,10 +66,10 @@ public final class LoadTestInvariantMain {
         () -> DriverManager.getConnection(url, user, password);
 
     long drainTimeout = Long.parseLong(env("DRAIN_TIMEOUT_SECONDS", "300"));
-    long pending = awaitDrained(source, tenant, Duration.ofSeconds(drainTimeout));
+    long pending = awaitDrained(source, Duration.ofSeconds(drainTimeout));
     System.out.println("queued transactions still unprocessed: " + pending);
 
-    InvariantChecker checker = InvariantChecker.forTenant(tenant).connection(source);
+    InvariantChecker checker = InvariantChecker.forLedger().connection(source);
     String unlimited = env("UNLIMITED_BALANCES", "");
     for (String id : java.util.regex.Pattern.compile(",").splitAsStream(unlimited).toList()) {
       if (!id.isBlank()) {
@@ -79,13 +78,13 @@ public final class LoadTestInvariantMain {
     }
     String chainUrl = envOrNull("CHAIN_VERIFY_URL");
     if (chainUrl != null) {
-      String key = env("PLATFORM_KEY", "ledger_platform_dev_key");
-      long unsealed = awaitSealed(source, tenant, Duration.ofSeconds(drainTimeout));
+      HttpClient http = mtlsClient();
+      long unsealed = awaitSealed(source, Duration.ofSeconds(drainTimeout));
       System.out.println("rows not yet sealed into the hash chain: " + unsealed);
       checker.chain(() ->
           unsealed > 0
               ? Optional.of(unsealed + " rows were not sealed within " + drainTimeout + "s")
-              : verifyChain(chainUrl, key, tenant));
+              : verifyChain(http, chainUrl));
       System.out.println("hash chain: verifying through " + chainUrl);
     } else {
       System.out.println("hash chain: not checked (chain off for this run)");
@@ -98,24 +97,21 @@ public final class LoadTestInvariantMain {
     }
     if (violations.isEmpty()) {
       System.out.println(
-          "INVARIANTS HOLD for tenant "
-              + tenant
-              + ": sum = 0, no floor breach, stored = recomputed"
+          "INVARIANTS HOLD: sum = 0, no floor breach, stored = recomputed"
               + (chainUrl == null ? "" : ", chain verified"));
       return true;
     }
-    System.out.println("INVARIANTS VIOLATED for tenant " + tenant + ":");
+    System.out.println("INVARIANTS VIOLATED:");
     violations.forEach(v -> System.out.println("  " + v));
     return false;
   }
 
   /** Waits until every QUEUED row has its processed copy; returns how many are still pending. */
-  static long awaitDrained(
-      InvariantChecker.ConnectionSource source, String tenant, Duration timeout)
+  static long awaitDrained(InvariantChecker.ConnectionSource source, Duration timeout)
       throws SQLException, InterruptedException {
     Instant deadline = Instant.now().plus(timeout);
     while (true) {
-      long pending = pending(source, tenant);
+      long pending = pending(source);
       if (pending == 0 || Instant.now().isAfter(deadline)) {
         return pending;
       }
@@ -125,15 +121,12 @@ public final class LoadTestInvariantMain {
   }
 
   /** Waits until the hash-chain sealer has sealed every row; returns how many are not. */
-  static long awaitSealed(InvariantChecker.ConnectionSource source, String tenant, Duration timeout)
+  static long awaitSealed(InvariantChecker.ConnectionSource source, Duration timeout)
       throws SQLException, InterruptedException {
     Instant deadline = Instant.now().plus(timeout);
     while (true) {
       long unsealed =
-          count(
-              source,
-              tenant,
-              "SELECT count(*) FROM ledger.transactions WHERE tenant_id = ? AND chain_seq IS NULL");
+          count(source, "SELECT count(*) FROM ledger.transactions WHERE chain_seq IS NULL");
       if (unsealed == 0 || Instant.now().isAfter(deadline)) {
         return unsealed;
       }
@@ -142,58 +135,79 @@ public final class LoadTestInvariantMain {
     }
   }
 
-  private static long count(InvariantChecker.ConnectionSource source, String tenant, String sql)
+  private static long count(InvariantChecker.ConnectionSource source, String sql)
       throws SQLException {
     try (Connection c = source.open();
-        PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
-      try (ResultSet rs = ps.executeQuery()) {
-        rs.next();
-        return rs.getLong(1);
-      }
+        PreparedStatement ps = c.prepareStatement(sql);
+        ResultSet rs = ps.executeQuery()) {
+      rs.next();
+      return rs.getLong(1);
     }
   }
 
-  private static long pending(InvariantChecker.ConnectionSource source, String tenant)
-      throws SQLException {
-    try (Connection c = source.open();
-        PreparedStatement ps =
-            c.prepareStatement(
-                "SELECT count(*) FROM ledger.transactions q WHERE q.tenant_id = ?"
-                    + " AND q.status = 'QUEUED' AND NOT EXISTS (SELECT 1 FROM"
-                    + " ledger.transactions c WHERE c.tenant_id = q.tenant_id"
-                    + " AND c.parent_transaction = q.transaction_id)")) {
-      ps.setString(1, tenant);
-      try (ResultSet rs = ps.executeQuery()) {
-        rs.next();
-        return rs.getLong(1);
-      }
-    }
+  private static long pending(InvariantChecker.ConnectionSource source) throws SQLException {
+    return count(
+        source,
+        "SELECT count(*) FROM ledger.transactions q WHERE q.status = 'QUEUED' AND NOT EXISTS"
+            + " (SELECT 1 FROM ledger.transactions c WHERE c.parent_transaction = q.transaction_id)");
   }
 
-  private static Optional<String> verifyChain(String baseUrl, String key, String tenant) {
-    try (HttpClient http = HttpClient.newHttpClient()) {
+  /**
+   * An HTTP client that presents {@code CLIENT_P12} and trusts {@code CA_CERT} (the dev
+   * certificates from {@code scripts/dev-certs.sh}); without them, the JDK defaults.
+   */
+  static HttpClient mtlsClient() throws Exception {
+    String p12 = envOrNull("CLIENT_P12");
+    String ca = envOrNull("CA_CERT");
+    if (p12 == null && ca == null) {
+      return HttpClient.newHttpClient();
+    }
+    KeyManager @Nullable [] keys = null;
+    if (p12 != null) {
+      char[] password = env("CLIENT_P12_PASSWORD", "changeit").toCharArray();
+      KeyStore keyStore = KeyStore.getInstance("PKCS12");
+      try (InputStream in = Files.newInputStream(Path.of(p12))) {
+        keyStore.load(in, password);
+      }
+      KeyManagerFactory kmf =
+          KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+      kmf.init(keyStore, password);
+      keys = kmf.getKeyManagers();
+    }
+    TrustManager @Nullable [] trust = null;
+    if (ca != null) {
+      KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+      trustStore.load(null, null);
+      try (InputStream in = Files.newInputStream(Path.of(ca))) {
+        int i = 0;
+        for (Certificate cert : CertificateFactory.getInstance("X.509").generateCertificates(in)) {
+          trustStore.setCertificateEntry("ca-" + i++, cert);
+        }
+      }
+      TrustManagerFactory tmf =
+          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      tmf.init(trustStore);
+      trust = tmf.getTrustManagers();
+    }
+    SSLContext tls = SSLContext.getInstance("TLS");
+    tls.init(keys, trust, null);
+    return HttpClient.newBuilder().sslContext(tls).build();
+  }
+
+  /**
+   * {@code GET /admin/verify-chain}: the flat {@code ChainVerificationResponse} ({@code verified},
+   * {@code last_seq}, {@code head_hash}, {@code broken_seq}, ...). Empty when verified.
+   */
+  private static Optional<String> verifyChain(HttpClient http, String url) {
+    try {
       HttpRequest request =
-          HttpRequest.newBuilder(
-                  URI.create(
-                      baseUrl + "?tenant=" + URLEncoder.encode(tenant, StandardCharsets.UTF_8)))
-              // Credentials mode reads the platform key; gateway mode (jledger 19) the role and
-              // the gateway secret. Each mode ignores the other's headers.
-              .header("X-Platform-Key", key)
-              .header("X-Jblink-Roles", "platform_admin")
-              .header("X-Jblink-Subject", "load-test-invariants")
-              .header("X-Jblink-Gateway-Secret", env("GATEWAY_SECRET", "ledger_gateway_dev_secret"))
-              .timeout(Duration.ofMinutes(5))
-              .GET()
-              .build();
+          HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(5)).GET().build();
       HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
       String body = response.body();
       if (response.statusCode() != 200) {
         return Optional.of("verify-chain answered " + response.statusCode() + ": " + body);
       }
-      return body.replace(" ", "").contains("\"verified\":true")
-          ? Optional.empty()
-          : Optional.of(body);
+      return VERIFIED.matcher(body).find() ? Optional.empty() : Optional.of(body);
     } catch (Exception e) {
       if (e instanceof InterruptedException) {
         Thread.currentThread().interrupt();
@@ -201,6 +215,9 @@ public final class LoadTestInvariantMain {
       return Optional.of("verify-chain call failed: " + e);
     }
   }
+
+  private static final java.util.regex.Pattern VERIFIED =
+      java.util.regex.Pattern.compile("\"verified\"\\s*:\\s*true");
 
   private static String env(String name, String fallback) {
     String value = envOrNull(name);

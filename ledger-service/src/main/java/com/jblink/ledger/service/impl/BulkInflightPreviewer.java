@@ -1,7 +1,6 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.model.BulkInflightItem;
 import com.jblink.ledger.service.model.BulkPreview;
 import com.jblink.ledger.service.model.InflightAction;
@@ -34,7 +33,6 @@ class BulkInflightPreviewer {
   }
 
   BulkPreview preview(InflightAction action, List<BulkInflightItem> items, boolean skipQueue) {
-    String tenant = TenantContext.require();
     List<String> notes = new ArrayList<>(List.of(BULK_INFLIGHT_NOTE));
     Set<String> ids = new HashSet<>();
     Set<String> repeated = new LinkedHashSet<>();
@@ -57,7 +55,7 @@ class BulkInflightPreviewer {
               item.transactionId(), action, item.amount(), item.preciseAmount(), null, skipQueue);
       TransactionPreview result;
       try {
-        result = inflight.project(tenant, one);
+        result = inflight.project(one);
       } catch (LedgerException e) {
         PreviewDraft d = new PreviewDraft();
         d.operation = action.wire();

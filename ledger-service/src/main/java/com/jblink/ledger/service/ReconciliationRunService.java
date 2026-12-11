@@ -9,16 +9,11 @@ import java.util.List;
  * (unless a dry run) and advances the checkpoint in one database transaction, so a step interrupted
  * by a crash leaves nothing behind and a restarted run resumes after the last checkpoint, without
  * double counting or matching an internal transaction twice.
- *
- * <p>Every method but {@link #openRuns} acts for the bound tenant.
  */
 public interface ReconciliationRunService {
 
-  /** An unfinished run and its tenant. */
-  record OpenRun(String tenantId, String reconciliationId) {}
-
-  /** Up to {@code limit} runs of any tenant still {@code started} or {@code in_progress}. */
-  List<OpenRun> openRuns(int limit);
+  /** The ids of up to {@code limit} runs still {@code started} or {@code in_progress}. */
+  List<String> openRuns(int limit);
 
   /** Moves the run to {@code in_progress}; {@code false} when it is unknown or finished. */
   boolean begin(String reconciliationId);

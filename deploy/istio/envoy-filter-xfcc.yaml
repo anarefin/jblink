@@ -1,0 +1,30 @@
+# The ledger reads the caller's identity from X-Forwarded-Client-Cert (XFCC). This makes the
+# ledger's sidecar drop any XFCC the caller sent and set its own with the verified peer URI
+# (SANITIZE_SET + uri: true), the same setting ops/envoy/envoy.yaml uses in docker compose.
+# The ledger must list the pod's sidecar address (127.0.0.6/32 on recent Istio, or the pod
+# loopback) in JBLINK_TRUSTED_PROXY_CIDRS.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: ledger-xfcc-sanitize-set
+  namespace: jblink
+spec:
+  workloadSelector:
+    labels:
+      app: jblink-ledger
+  configPatches:
+    - applyTo: NETWORK_FILTER
+      match:
+        context: SIDECAR_INBOUND
+        listener:
+          filterChain:
+            filter:
+              name: envoy.filters.network.http_connection_manager
+      patch:
+        operation: MERGE
+        value:
+          typed_config:
+            "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+            forward_client_cert_details: SANITIZE_SET
+            set_current_client_cert_details:
+              uri: true

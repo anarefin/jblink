@@ -9,10 +9,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Metadata history reads (jledger 06) in one read-only transaction of the bound tenant: RLS hides
- * other tenants' entities, so they are not found.
- */
+/** Metadata history reads (jledger 06) in one read-only transaction. */
 @Service
 @Transactional(readOnly = true)
 public class MetadataHistoryServiceImpl implements MetadataHistoryService {

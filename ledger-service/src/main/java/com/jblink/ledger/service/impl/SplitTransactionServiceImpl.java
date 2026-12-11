@@ -4,7 +4,6 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.SplitTransactionService;
 import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.SplitFingerprint;
@@ -77,7 +76,6 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
 
   @Override
   public SplitTransaction record(NewSplitTransaction request) {
-    String tenant = TenantContext.require();
     long started = System.nanoTime();
     try {
       NewTransaction base = request.transaction();
@@ -113,9 +111,9 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       }
 
       if (base.skipQueue()) {
-        applySync(tenant, original, legRows);
+        applySync(original, legRows);
       } else {
-        queue(tenant, legRows);
+        queue(legRows);
       }
 
       List<Distribution> written =
@@ -149,8 +147,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
    * transaction_queue.go:281}; ticket 23): APPLIED legs are refunded and INFLIGHT legs voided, and
    * then the leg's own error is raised.
    */
-  private void applySync(
-      String tenant, PreparedTransaction original, List<PreparedTransaction> legs) {
+  private void applySync(PreparedTransaction original, List<PreparedTransaction> legs) {
     List<String> applied = new ArrayList<>();
     List<String> held = new ArrayList<>();
     for (PreparedTransaction leg : legs) {
@@ -164,7 +161,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
         if (source.equals(destination)) {
           throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, SAME_BALANCE);
         }
-        applier.apply(tenant, leg.between(source, destination), TransactionApplier.Path.SYNC);
+        applier.apply(leg.between(source, destination), TransactionApplier.Path.SYNC);
       } catch (RuntimeException e) {
         if (original.atomic() && !(applied.isEmpty() && held.isEmpty())) {
           BatchRollback.Result reversed = rollback.reverse(applied, held, original.transactionId());
@@ -190,7 +187,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
    * is left for the worker, which refuses it (03 §4 step 11; the failure policy rejects it). Only
    * the legs are stored; the original is answered QUEUED or SCHEDULED.
    */
-  private void queue(String tenant, List<PreparedTransaction> legs) {
+  private void queue(List<PreparedTransaction> legs) {
     List<PreparedTransaction> resolved = new ArrayList<>();
     for (PreparedTransaction leg : legs) {
       String source = indicators.resolve(leg.source(), leg.currency(), leg.precision());
@@ -200,7 +197,7 @@ public class SplitTransactionServiceImpl implements SplitTransactionService {
       }
       resolved.add(leg.between(source, destination));
     }
-    for (var row : queued.acceptLegs(tenant, resolved)) {
+    for (var row : queued.acceptLegs(resolved)) {
       LedgerMetrics.counter(
               meters, TransactionServiceImpl.TOTAL_METRIC, "status", row.status().name())
           .increment();

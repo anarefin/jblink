@@ -22,7 +22,12 @@ public class InProcessInflightTimerScheduler implements InflightTimerScheduler {
     scheduled.add(timer);
   }
 
-  public List<InflightTimer> scheduled(String tenantId) {
-    return scheduled.stream().filter(t -> t.tenantId().equals(tenantId)).toList();
+  /** Every timer scheduled since the last {@link #clear}. */
+  public List<InflightTimer> scheduled() {
+    return List.copyOf(scheduled);
+  }
+
+  public void clear() {
+    scheduled.clear();
   }
 }

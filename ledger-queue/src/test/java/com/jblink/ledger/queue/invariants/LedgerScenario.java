@@ -2,14 +2,12 @@ package com.jblink.ledger.queue.invariants;
 
 import static org.awaitility.Awaitility.await;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BulkTransactionService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.ReversalService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.ChainReport;
 import com.jblink.ledger.service.model.InflightAction;
@@ -17,7 +15,6 @@ import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewBulkTransaction;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.InvariantChecker;
@@ -39,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
 
 /**
- * One tenant for the jledger 08 invariant and chaos suites: a funding balance {@code world} (posts
+ * One ledger for the jledger 08 invariant and chaos suites: a funding balance {@code world} (posts
  * with allow_overdraft, so it is unlimited) and {@code accounts} funded from it, each with floor 0.
  * Every operation goes through the public services, as the API would call them.
  */
@@ -48,10 +45,16 @@ final class LedgerScenario {
   static final String CURRENCY = "USD";
   static final long PRECISION = 100;
 
-  final String tenant;
+  /** The balances of the scenario's ledger; its parameter is the ledger id. */
+  private static final String OWN_BALANCES =
+      "(SELECT balance_id FROM ledger.balances WHERE ledger_id = ?)";
+
   final String ledger;
   final String world;
   final List<String> accounts = new ArrayList<>();
+
+  /** Every balance of this scenario: the closed set its money moves within. */
+  private final List<String> owned = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   private final TransactionService transactions;
   private final BulkTransactionService bulk;
@@ -67,8 +70,6 @@ final class LedgerScenario {
     this.reversals = ctx.getBean(ReversalService.class);
     this.balances = ctx.getBean(BalanceService.class);
     this.chain = ctx.getBean(HashChainService.class);
-    this.tenant =
-        ctx.getBean(TenantService.class).create(NewTenant.named(name, null)).tenant().tenantId();
     this.ledger =
         as(() -> ctx.getBean(LedgerService.class).create(new NewLedger("ops", Map.of())))
             .ledgerId();
@@ -83,9 +84,11 @@ final class LedgerScenario {
   }
 
   String balance() {
-    return as(() ->
-            balances.create(new NewBalance(ledger, CURRENCY, PRECISION, null, Map.of(), null)))
-        .balanceId();
+    String id =
+        as(() -> balances.create(new NewBalance(ledger, CURRENCY, PRECISION, null, Map.of(), null)))
+            .balanceId();
+    owned.add(id);
+    return id;
   }
 
   Transaction sync(String from, String to, long minor, boolean allowOverdraft) {
@@ -165,7 +168,9 @@ final class LedgerScenario {
 
   long unsettledQueuedParents() {
     return longQuery(
-        "SELECT count(*) FROM ledger.transactions p WHERE p.tenant_id = ? AND p.status = 'QUEUED'"
+        "SELECT count(*) FROM ledger.transactions p WHERE p.source IN "
+            + OWN_BALANCES
+            + " AND p.status = 'QUEUED'"
             + " AND NOT EXISTS (SELECT 1 FROM ledger.transactions c"
             + " WHERE c.parent_transaction = p.transaction_id)");
   }
@@ -173,7 +178,7 @@ final class LedgerScenario {
   /** The copies written for {@code parentId} (a queue copy each time a task was applied). */
   long copiesOf(String parentId) {
     return longQuery(
-        "SELECT count(*) FROM ledger.transactions WHERE tenant_id = ? AND parent_transaction = '"
+        "SELECT count(*) FROM ledger.transactions WHERE parent_transaction = '"
             + parentId.replace("'", "")
             + "'");
   }
@@ -181,30 +186,36 @@ final class LedgerScenario {
   /** The queue copy of {@code parentId}. */
   String copyOf(String parentId) {
     return strings(
-            "SELECT transaction_id FROM ledger.transactions WHERE tenant_id = ?"
-                + " AND parent_transaction = '"
+            "SELECT transaction_id FROM ledger.transactions WHERE parent_transaction = '"
                 + parentId.replace("'", "")
                 + "'")
         .getFirst();
   }
 
-  /** Everything money-relevant the tenant has: balances and transaction rows. */
+  /** Everything money-relevant the scenario has: balances and transaction rows. */
   List<String> state() {
     List<String> rows = new ArrayList<>();
     rows.addAll(
         strings(
             "SELECT balance_id || ':' || balance || ':' || credit_balance || ':' || debit_balance"
                 + " || ':' || inflight_credit_balance || ':' || inflight_debit_balance"
-                + " FROM ledger.balances WHERE tenant_id = ? ORDER BY balance_id"));
+                + " FROM ledger.balances WHERE ledger_id = ? ORDER BY balance_id"));
     rows.addAll(
         strings(
             "SELECT transaction_id || ':' || reference || ':' || status || ':' || precise_amount"
-                + " FROM ledger.transactions WHERE tenant_id = ? ORDER BY id"));
+                + " FROM ledger.transactions WHERE source IN "
+                + OWN_BALANCES
+                + " OR destination IN "
+                + OWN_BALANCES
+                + " ORDER BY id"));
     return rows;
   }
 
   InvariantChecker checker() {
-    return InvariantChecker.forTenant(tenant).unlimited(world).chain(this::verifyChain);
+    return InvariantChecker.forLedger()
+        .onlyBalances(owned)
+        .unlimited(world)
+        .chain(this::verifyChain);
   }
 
   private Optional<String> verifyChain() {
@@ -220,7 +231,7 @@ final class LedgerScenario {
   }
 
   <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 
   private long longQuery(String sql) {
@@ -230,7 +241,10 @@ final class LedgerScenario {
   private List<String> strings(String sql) {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
+      int params = (int) sql.chars().filter(ch -> ch == '?').count();
+      for (int i = 1; i <= params; i++) {
+        ps.setString(i, ledger);
+      }
       List<String> out = new ArrayList<>();
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {

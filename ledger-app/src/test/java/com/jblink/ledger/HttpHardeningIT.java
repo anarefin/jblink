@@ -43,8 +43,8 @@ class HttpHardeningIT {
         .header("Content-Security-Policy", "default-src 'none'")
         .header("Cache-Control", "no-store")
         .header("Strict-Transport-Security", nullValue())
-        .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"))
-        .body("error", equalTo("authentication required"));
+        .body("error_detail.code", equalTo("AUTH_MISSING_PRINCIPAL"))
+        .body("error", equalTo("no verified client certificate identity"));
   }
 
   @Test

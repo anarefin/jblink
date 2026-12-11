@@ -6,13 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.MatchingRuleService;
 import com.jblink.ledger.service.ReconciliationRunService;
 import com.jblink.ledger.service.ReconciliationService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.InstantExternalRecord;
@@ -20,7 +18,6 @@ import com.jblink.ledger.service.model.MatchingCriterion;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewMatchingRule;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Reconciliation;
 import com.jblink.ledger.service.model.StartReconciliation;
@@ -36,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,7 +49,6 @@ import org.springframework.context.annotation.Import;
     classes = ServiceTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.reconciliation.progress-interval=2",
       "ledger.reconciliation.max-instant-transactions=5"
     })
@@ -67,18 +62,18 @@ class ReconciliationServiceIT {
   @Autowired BalanceService balances;
   @Autowired TransactionService transactions;
   @Autowired TransactionQueryService queries;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
   String src;
   String dst;
+  // Matching reads every transaction of the ledger: a currency of its own keeps the shared
+  // database's other transactions out of this test's candidates.
+  final String currency = "T" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
   final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("recon", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance();
     dst = balance();
   }
@@ -101,17 +96,17 @@ class ReconciliationServiceIT {
     assertCode(
         () -> start("u", "one_to_one", List.of("rule_missing"), null),
         ErrorCode.RECON_RULE_NOT_FOUND);
-    assertCode(() -> as(() -> reconciliations.get("recon_missing")), ErrorCode.RECON_NOT_FOUND);
+    assertCode(() -> reconciliations.get("recon_missing"), ErrorCode.RECON_NOT_FOUND);
 
     String id = start("upload_none", "one_to_one", List.of(rule), " ");
-    Reconciliation r = as(() -> reconciliations.get(id));
+    Reconciliation r = reconciliations.get(id);
     assertThat(r.status()).isEqualTo("started");
     assertThat(r.uploadId()).isEqualTo("upload_none");
-    assertThat(runs.openRuns(1000)).contains(new ReconciliationRunService.OpenRun(tenant, id));
+    assertThat(runs.openRuns(1000)).contains(id);
     drive(id);
-    assertThat(as(() -> reconciliations.get(id)).status()).isEqualTo("completed");
-    assertThat(as(() -> runs.begin(id))).isFalse();
-    assertThat(as(() -> runs.processNext(id))).isFalse();
+    assertThat(reconciliations.get(id).status()).isEqualTo("completed");
+    assertThat(runs.begin(id)).isFalse();
+    assertThat(runs.processNext(id)).isFalse();
   }
 
   @Test
@@ -145,11 +140,11 @@ class ReconciliationServiceIT {
             null,
             false);
     drive(id);
-    Reconciliation r = as(() -> reconciliations.get(id));
+    Reconciliation r = reconciliations.get(id);
     assertThat(r.matchedTransactions()).isEqualTo(1);
     assertThat(r.unmatchedTransactions()).isEqualTo(2);
     assertThat(r.completedAt()).isNotNull();
-    assertThat(as(() -> queries.get(a)).metaData())
+    assertThat(queries.get(a).metaData())
         .containsEntry("reconciled", true)
         .containsEntry("external_txn_id", "e1")
         .containsEntry("reconciliation_id", id);
@@ -157,15 +152,15 @@ class ReconciliationServiceIT {
     String b = internal("55", Map.of());
     String dry = instant(List.of(ext("d", "55", "x")), null, List.of(rule), null, true);
     drive(dry);
-    assertThat(as(() -> reconciliations.get(dry)).matchedTransactions()).isEqualTo(1);
-    assertThat(as(() -> queries.get(b)).metaData()).doesNotContainKey("reconciled");
+    assertThat(reconciliations.get(dry).matchedTransactions()).isEqualTo(1);
+    assertThat(queries.get(b).metaData()).doesNotContainKey("reconciled");
   }
 
   @Test
   void oneToManyAndManyToOneMatchGroups() {
     String p1 = internal("40", Map.of("batch", "B"));
     String p2 = internal("60", Map.of("batch", "B"));
-    String rule = rule(c("amount", "equals", "0"));
+    String rule = rule(c("amount", "equals", "0"), c("currency", "equals", null));
     String grouped =
         instant(
             List.of(ext("e1", "100", "r"), ext("e2", "1", "r")),
@@ -174,11 +169,11 @@ class ReconciliationServiceIT {
             "meta_data.batch",
             false);
     drive(grouped);
-    Reconciliation g = as(() -> reconciliations.get(grouped));
+    Reconciliation g = reconciliations.get(grouped);
     assertThat(g.matchedTransactions()).isEqualTo(2);
     assertThat(g.unmatchedTransactions()).isEqualTo(1);
-    assertThat(as(() -> queries.get(p1)).metaData()).containsEntry("external_txn_id", "e1");
-    assertThat(as(() -> queries.get(p2)).metaData()).containsEntry("external_txn_id", "e1");
+    assertThat(queries.get(p1).metaData()).containsEntry("external_txn_id", "e1");
+    assertThat(queries.get(p2).metaData()).containsEntry("external_txn_id", "e1");
 
     String target = internal("90", Map.of());
     String many =
@@ -194,10 +189,10 @@ class ReconciliationServiceIT {
             "reference",
             false);
     drive(many);
-    Reconciliation m = as(() -> reconciliations.get(many));
+    Reconciliation m = reconciliations.get(many);
     assertThat(m.matchedTransactions()).isEqualTo(2);
     assertThat(m.unmatchedTransactions()).isEqualTo(3);
-    assertThat(as(() -> queries.get(target)).metaData()).containsEntry("reconciliation_id", many);
+    assertThat(queries.get(target).metaData()).containsEntry("reconciliation_id", many);
   }
 
   @Test
@@ -212,39 +207,30 @@ class ReconciliationServiceIT {
     superuser(
         "UPDATE ledger.reconciliations SET grouping_criteria = 'nope' WHERE reconciliation_id = ?",
         id);
-    assertThat(as(() -> runs.begin(id))).isTrue();
-    assertThatThrownBy(() -> as(() -> runs.processNext(id)))
-        .isInstanceOf(IllegalStateException.class);
+    assertThat(runs.begin(id)).isTrue();
+    assertThatThrownBy(() -> runs.processNext(id)).isInstanceOf(IllegalStateException.class);
     superuser("UPDATE ledger.reconciliations SET strategy = NULL WHERE reconciliation_id = ?", id);
-    assertThatThrownBy(() -> as(() -> runs.processNext(id)))
-        .isInstanceOf(IllegalStateException.class);
-    as(() -> {
-      runs.fail(id);
-      return null;
-    });
-    assertThat(as(() -> reconciliations.get(id)).status()).isEqualTo("failed");
-    assertThat(runs.openRuns(1000))
-        .doesNotContain(new ReconciliationRunService.OpenRun(tenant, id));
+    assertThatThrownBy(() -> runs.processNext(id)).isInstanceOf(IllegalStateException.class);
+    runs.fail(id);
+    assertThat(reconciliations.get(id).status()).isEqualTo("failed");
+    assertThat(runs.openRuns(1000)).doesNotContain(id);
   }
 
   // --- helpers ---
 
   void drive(String id) {
-    as(() -> {
-      if (runs.begin(id)) {
-        while (runs.processNext(id)) {
-          // next step
-        }
-        runs.complete(id);
+    if (runs.begin(id)) {
+      while (runs.processNext(id)) {
+        // next step
       }
-      return null;
-    });
+      runs.complete(id);
+    }
   }
 
   String start(
       String upload, @Nullable String strategy, List<String> ruleIds, @Nullable String grouping) {
-    return as(() ->
-        reconciliations.start(upload, new StartReconciliation(strategy, ruleIds, grouping, false)));
+    return reconciliations.start(
+        upload, new StartReconciliation(strategy, ruleIds, grouping, false));
   }
 
   String instant(
@@ -253,18 +239,17 @@ class ReconciliationServiceIT {
       List<String> ruleIds,
       @Nullable String grouping,
       boolean dryRun) {
-    return as(() ->
-        reconciliations.startInstant(
-            records, new StartReconciliation(strategy, ruleIds, grouping, dryRun)));
+    return reconciliations.startInstant(
+        records, new StartReconciliation(strategy, ruleIds, grouping, dryRun));
   }
 
   InstantExternalRecord ext(@Nullable String id, String amount, String reference) {
     return new InstantExternalRecord(
-        id, new BigDecimal(amount), "USD", reference, "line", now, "bank");
+        id, new BigDecimal(amount), currency, reference, "line", now, "bank");
   }
 
   String rule(MatchingCriterion... criteria) {
-    return as(() -> rules.create(new NewMatchingRule("r", null, List.of(criteria)))).ruleId();
+    return rules.create(new NewMatchingRule("r", null, List.of(criteria))).ruleId();
   }
 
   static MatchingCriterion c(String field, String operator, @Nullable String drift) {
@@ -273,37 +258,32 @@ class ReconciliationServiceIT {
   }
 
   String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, currency, null, null, Map.of())).balanceId();
   }
 
   String internal(String amount, Map<String, Object> meta) {
-    return as(() ->
-            transactions.record(
-                new NewTransaction(
-                    new BigDecimal(amount),
-                    null,
-                    100,
-                    "ref_" + UUID.randomUUID(),
-                    "internal",
-                    "USD",
-                    src,
-                    dst,
-                    true,
-                    BigDecimal.ZERO,
-                    false,
-                    false,
-                    true,
-                    null,
-                    null,
-                    null,
-                    null,
-                    meta)))
+    return transactions
+        .record(
+            new NewTransaction(
+                new BigDecimal(amount),
+                null,
+                100,
+                "ref_" + UUID.randomUUID(),
+                "internal",
+                currency,
+                src,
+                dst,
+                true,
+                BigDecimal.ZERO,
+                false,
+                false,
+                true,
+                null,
+                null,
+                null,
+                null,
+                meta))
         .transactionId();
-  }
-
-  <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 
   static void assertCode(Runnable call, ErrorCode code) {

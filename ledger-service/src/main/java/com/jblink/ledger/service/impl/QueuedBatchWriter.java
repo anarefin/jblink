@@ -137,7 +137,6 @@ public class QueuedBatchWriter {
    * @throws NothingToCoalesce no sibling could join
    */
   public Result write(
-      String tenantId,
       TransactionEntity leader,
       String leaderCopyId,
       List<TransactionEntity> siblings,
@@ -197,7 +196,7 @@ public class QueuedBatchWriter {
         balances.apply(copy);
         appliedCopies.add(copy);
       } catch (RuntimeException e) {
-        SiblingFailurePolicy.Rejection rejection = policy.onSiblingFailure(tenantId, e);
+        SiblingFailurePolicy.Rejection rejection = policy.onSiblingFailure(e);
         if (rejection == null) {
           stoppedSources.add(source);
           continue;

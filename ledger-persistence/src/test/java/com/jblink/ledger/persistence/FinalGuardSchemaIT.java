@@ -3,7 +3,6 @@ package com.jblink.ledger.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
@@ -30,8 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Ticket jledger 07 (Q7, D-54): Postgres is the final guard. These tests bypass the application and
  * write as {@code ledger_app} over plain JDBC, proving that the database alone refuses a balance
- * pushed below its floor, a duplicate {@code (tenant_id, reference)} and a stream message recorded
- * twice.
+ * pushed below its floor, a duplicate {@code reference} and a stream message recorded twice.
  */
 @SpringBootTest(
     classes = PersistenceTestApplication.class,
@@ -44,23 +42,15 @@ class FinalGuardSchemaIT {
   @Autowired ProcessedMessageRepository processed;
   @Autowired TransactionTemplate tx;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
   void seed() throws SQLException {
-    tenant = "tnt_" + UUID.randomUUID();
     ledger = "ldg_" + UUID.randomUUID();
     try (Connection c = LedgerContainers.superuserConnection();
-        PreparedStatement t =
-            c.prepareStatement("INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'g')");
         PreparedStatement l =
-            c.prepareStatement(
-                "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'g')")) {
-      t.setString(1, tenant);
-      t.executeUpdate();
-      l.setString(1, tenant);
-      l.setString(2, ledger);
+            c.prepareStatement("INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'g')")) {
+      l.setString(1, ledger);
       l.executeUpdate();
     }
   }
@@ -139,11 +129,11 @@ class FinalGuardSchemaIT {
   @Test
   void theRepositoryDeclaresFloorsForItsOwnUpdate() {
     String id = balance();
-    BalanceEntity b = inTenant(() -> balances.findByBalanceId(id).orElseThrow());
+    BalanceEntity b = inTx(() -> balances.findByBalanceId(id).orElseThrow());
     Map<String, BigInteger> floors = new HashMap<>();
     floors.put(id, BigInteger.valueOf(-30));
     int rows =
-        inTenant(() -> {
+        inTx(() -> {
           balanceWrites.declareFloors(floors);
           return balanceWrites.updateAmounts(
               id, b.getVersion(), BigInteger.ZERO, n(30), BigInteger.ZERO, BigInteger.ZERO, null);
@@ -153,7 +143,7 @@ class FinalGuardSchemaIT {
   }
 
   @Test
-  void aDuplicateReferenceIsRefusedPerTenant() throws SQLException {
+  void aDuplicateReferenceIsRefused() throws SQLException {
     String src = balance();
     String dst = balance();
     String reference = "ref_" + UUID.randomUUID();
@@ -168,8 +158,8 @@ class FinalGuardSchemaIT {
   @Test
   void aStreamMessageIsRecordedOnlyOnce() throws SQLException {
     String key = "txn_" + UUID.randomUUID();
-    assertThat(inTenant(() -> processed.record(key, "txn_copy"))).isTrue();
-    assertThat(inTenant(() -> processed.record(key, "txn_copy"))).isFalse();
+    assertThat(inTx(() -> processed.record(key, "txn_copy"))).isTrue();
+    assertThat(inTx(() -> processed.record(key, "txn_copy"))).isFalse();
     try (Connection c = app();
         PreparedStatement ps =
             c.prepareStatement(
@@ -181,15 +171,8 @@ class FinalGuardSchemaIT {
   }
 
   private Connection app() throws SQLException {
-    Connection c =
-        DriverManager.getConnection(
-            LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
-    try (PreparedStatement bind =
-        c.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
-      bind.setString(1, tenant);
-      bind.execute();
-    }
-    return c;
+    return DriverManager.getConnection(
+        LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
   }
 
   private static void floors(Connection c, String json) throws SQLException {
@@ -246,13 +229,13 @@ class FinalGuardSchemaIT {
   }
 
   private String balance() {
-    return inTenant(() ->
+    return inTx(() ->
             balances.saveAndFlush(new BalanceEntity("bln_" + UUID.randomUUID(), ledger, "USD")))
         .getBalanceId();
   }
 
-  private <T> T inTenant(Supplier<T> work) {
-    return TenantContext.callAs(tenant, () -> tx.execute(s -> work.get()));
+  private <T> T inTx(Supplier<T> work) {
+    return tx.execute(s -> work.get());
   }
 
   private static BigInteger n(long v) {

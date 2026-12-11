@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The items of a bulk batch, read in a read-only transaction of the bound tenant (03 §11). */
+/** The items of a bulk batch, read in a read-only transaction (03 §11). */
 @Service
 @Transactional(readOnly = true)
 public class BatchItems {

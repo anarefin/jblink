@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 
@@ -33,29 +32,19 @@ import org.springframework.context.annotation.Import;
  * /balances-snapshots}. Ports Jblink {@code api/balance_api_test.go} ({@code TestGetBalanceAtTime},
  * {@code TestTakeBalanceSnapshots}) and {@code database/balance_at_time_timezone_test.go}.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + BalanceHistoryIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(LedgerContainersConfiguration.class)
 class BalanceHistoryIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-history-0123456";
-
   @LocalServerPort int port;
 
-  String master;
   String balance;
   Instant now;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ownBalance() {
     String ledger =
-        as(master)
-            .contentType(ContentType.JSON)
+        as().contentType(ContentType.JSON)
             .body(Map.of("name", "history"))
             .post("/ledgers")
             .then()
@@ -63,8 +52,7 @@ class BalanceHistoryIT {
             .extract()
             .path("ledger_id");
     balance =
-        as(master)
-            .contentType(ContentType.JSON)
+        as().contentType(ContentType.JSON)
             .body(Map.of("ledger_id", ledger, "currency", "USD"))
             .post("/balances")
             .then()
@@ -108,12 +96,12 @@ class BalanceHistoryIT {
     transfer("@World", balance, 10, null);
     transfer(balance, "@Fees", 3, now.plus(Duration.ofDays(5)));
 
-    as(master)
-        .post("/balances-snapshots?batch_size=1")
+    as().post("/balances-snapshots?batch_size=100")
         .then()
         .statusCode(200)
         .body("message", equalTo("Snapshotting in progress. should be completed shortly"));
-    await().atMost(Duration.ofSeconds(10)).until(() -> snapshots(balance) == 1);
+    // The run covers every balance in the shared database, not only this test's.
+    await().atMost(Duration.ofSeconds(60)).until(() -> snapshots(balance) == 1);
 
     transfer("@World", balance, 4, now.minus(Duration.ofDays(1)));
     String t = now.plus(Duration.ofDays(1)).toString();
@@ -129,36 +117,25 @@ class BalanceHistoryIT {
 
   @Test
   void aMissingOrMalformedTimestampIs400AndAnUnknownBalance404() {
-    assertError(
-        as(master).get("/balances/" + balance + "/at").then(), 400, "BAL_INVALID_TIMESTAMP");
+    assertError(as().get("/balances/" + balance + "/at").then(), 400, "BAL_INVALID_TIMESTAMP");
     assertError(at(balance, "2024-01-01 10:00:00", null), 400, "BAL_INVALID_TIMESTAMP");
     assertError(at(balance, "yesterday", null), 400, "BAL_INVALID_TIMESTAMP");
     assertError(at("bln_missing", now.toString(), null), 404, "BAL_NOT_FOUND");
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-    assertError(
-        as(other)
-            .queryParam("timestamp", now.toString())
-            .get("/balances/" + balance + "/at")
-            .then(),
-        404,
-        "BAL_NOT_FOUND");
   }
 
   @Test
   void anInvalidBatchSizeIs400() {
     for (String size : List.of("0", "-1", "ten")) {
       assertError(
-          as(master).post("/balances-snapshots?batch_size=" + size).then(),
-          400,
-          "GEN_VALIDATION_ERROR");
+          as().post("/balances-snapshots?batch_size=" + size).then(), 400, "GEN_VALIDATION_ERROR");
     }
   }
 
   // 07 §5: balances-snapshots is the balances resource; POST needs balances:write.
   @Test
   void snapshottingNeedsBalancesWrite() {
-    String reader = apiKey(List.of("balances:read"));
-    String writer = apiKey(List.of("balances:write"));
+    String reader = TestCallers.READER;
+    String writer = TestCallers.POSTER;
 
     at(balance, now.toString(), null, reader).statusCode(200);
     assertError(
@@ -181,8 +158,7 @@ class BalanceHistoryIT {
     if (effective != null) {
       body.put("effective_date", effective.toString());
     }
-    as(master)
-        .contentType(ContentType.JSON)
+    as().contentType(ContentType.JSON)
         .body(body)
         .post("/transactions")
         .then()
@@ -191,40 +167,24 @@ class BalanceHistoryIT {
   }
 
   private ValidatableResponse at(String id, String timestamp, @Nullable String fromSource) {
-    return at(id, timestamp, fromSource, master);
+    return at(id, timestamp, fromSource, TestCallers.ALL);
   }
 
   private ValidatableResponse at(
-      String id, String timestamp, @Nullable String fromSource, String key) {
-    RequestSpecification request = as(key).queryParam("timestamp", timestamp);
+      String id, String timestamp, @Nullable String fromSource, String caller) {
+    RequestSpecification request = as(caller).queryParam("timestamp", timestamp);
     if (fromSource != null) {
       request = request.queryParam("from_source", fromSource);
     }
     return request.get("/balances/" + id + "/at").then();
   }
 
-  private String apiKey(List<String> scopes) {
-    return as(master)
-        .contentType(ContentType.JSON)
-        .body(
-            Map.of(
-                "name",
-                "history",
-                "owner",
-                "owner_" + UUID.randomUUID(),
-                "scopes",
-                scopes,
-                "expires_at",
-                Instant.now().plus(1, ChronoUnit.DAYS).toString()))
-        .post("/api-keys")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("key");
+  private RequestSpecification as() {
+    return as(TestCallers.ALL);
   }
 
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key);
+  private RequestSpecification as(String caller) {
+    return TestCallers.as(port, caller);
   }
 
   private static int snapshots(String balanceId) throws SQLException {

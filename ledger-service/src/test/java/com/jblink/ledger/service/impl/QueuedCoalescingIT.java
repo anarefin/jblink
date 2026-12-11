@@ -18,7 +18,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -41,7 +40,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
     classes = ServiceTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "logging.level.com.jblink.ledger.service.impl.QueuedBatchApplier=DEBUG"
     })
 @Import({LedgerContainersConfiguration.class, CoalescingSupport.Policy.class})
@@ -55,7 +53,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
   @BeforeEach
   void setUp() {
     reset(coalescing);
-    tenant(Map.of());
+    fixtures(false);
   }
 
   // TestHotLaneCoalescing_EndToEnd: the leader's task applies its queued sibling too.
@@ -188,9 +186,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
     Transaction original = queue(txn("4", a, b).allowOverdraft());
     Transaction leader = queue(txn("1", b, a).allowOverdraft());
     Transaction refund =
-        as(() ->
-            refunds.refund(
-                com.jblink.ledger.service.model.RefundRequest.of(original.transactionId())));
+        refunds.refund(com.jblink.ledger.service.model.RefundRequest.of(original.transactionId()));
     assertThat(refund.status()).isEqualTo(TransactionStatus.QUEUED);
 
     assertThat(process(leader).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
@@ -328,7 +324,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
   // turn (never those the batch already applied), as the single path would one by one.
   @Test
   void queuedChecksInABatchCountOnlyDebitsStillPending() {
-    tenant(Map.of("enable_queued_checks", true));
+    fixtures(true);
     String src = funded("100");
     String dst = balance();
     Transaction leader = queue(txn("30", src, dst));
@@ -347,7 +343,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
   // and the batch go on.
   @Test
   void aBatchedSiblingIsRefusedForItsSourcesPendingQueuedDebits() {
-    tenant(Map.of("enable_queued_checks", true));
+    fixtures(true);
     String dst = balance();
     String other = funded("100");
     String elsewhere = balance();
@@ -371,7 +367,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
   // the single path's failure; nothing is written.
   @Test
   void aLeaderFailingItsQueuedCheckFallsBackToItsOwnFailure() {
-    tenant(Map.of("enable_queued_checks", true));
+    fixtures(true);
     String src = funded("100");
     String dst = balance();
     Transaction leader = queue(txn("60", src, dst));
@@ -517,10 +513,9 @@ class QueuedCoalescingIT extends CoalescingSupport {
   }
 
   private List<TransactionEntity> children(Transaction parent) {
-    return as(() ->
-        rows.findAll().stream()
-            .filter(r -> parent.transactionId().equals(r.getParentTransaction()))
-            .toList());
+    return rows.findAll().stream()
+        .filter(r -> parent.transactionId().equals(r.getParentTransaction()))
+        .toList();
   }
 
   /** A QUEUED row like {@code template}, stored past the API's checks (and its refusals). */
@@ -550,8 +545,7 @@ class QueuedCoalescingIT extends CoalescingSupport {
             null,
             null,
             template.metaData());
-    return as(
-        () -> TransactionRows.toModel(rows.saveAndFlush(TransactionRows.toEntity(other)), false));
+    return TransactionRows.toModel(rows.saveAndFlush(TransactionRows.toEntity(other)), false);
   }
 
   private double batches(String result) {

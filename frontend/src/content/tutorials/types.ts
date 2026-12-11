@@ -16,7 +16,7 @@ export interface TutorialStep {
   capture?: Record<string, string>;
   /** Shown after running: explain what the response means. May read the parsed body and headers. */
   takeaway: (body: any, status: number, headers: Record<string, string>) => string; // eslint-disable-line @typescript-eslint/no-explicit-any
-  /** Side effect after an expected result (e.g. store an API key in the console). */
+  /** Side effect after an expected result (e.g. remember an id in the console). */
   onResult?: (body: any, status: number) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Shown (amber) when the status was not one we expected. */
   hint?: string;

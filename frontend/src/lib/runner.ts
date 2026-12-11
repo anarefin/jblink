@@ -22,7 +22,6 @@ export const folderById = new Map(catalog.folders.map((f) => [f.id, f]));
 export const varProducer: Record<string, { folder: string; request: CatalogRequest }> = {};
 for (const r of allRequests)
   for (const v of r.captures) if (!varProducer[v]) varProducer[v] = { folder: r.folder, request: r };
-varProducer.tenant_id = { folder: '01', request: allRequests.find((r) => r.name === 'Find default tenant')! };
 
 /**
  * The collection's non-empty initial values (e.g. evt_cursor = "0"), as Newman starts with them.
@@ -32,8 +31,8 @@ const COLLECTION_DEFAULTS: Record<string, string> = Object.fromEntries(
   Object.entries(catalog.collection.variables).filter(([, v]) => v !== ''),
 );
 
-/** "Environment" values the scripts may read. Secrets stay server-side; these are placeholders. */
-const ENV = { default_secret: '(server-side)', platform_key: '(server-side)', max_ms: '5000' };
+/** "Environment" values the scripts may read. */
+const ENV = { max_ms: '5000' };
 
 export function toApiRequest(item: CatalogRequest): ApiRequest {
   return {
@@ -136,9 +135,6 @@ export async function runScenario(item: CatalogRequest): Promise<ScenarioRun> {
       });
     }
     useConsole.getState().setVars(vars);
-    if (vars.api_key && vars.api_key !== useConsole.getState().apiKey && item.captures.includes('api_key')) {
-      useConsole.getState().setApiKey(vars.api_key, 'seed-reader (ledgers:read, balances:read)');
-    }
     last = {
       id: item.id,
       status: result.networkError ? 'failed' : tests.every((t) => t.passed) ? 'passed' : 'failed',
@@ -210,7 +206,6 @@ export async function runFolders(
 
 /** The catalog requests that create a useful demo data set, in dependency order. */
 export const SEED_STEPS: { name: string; why: string }[] = [
-  { name: 'Find default tenant', why: 'Find your tenant so every call is scoped to it.' },
   { name: 'Create ledger', why: 'A ledger is a book that groups balances.' },
   { name: 'Create balance: Alice USD', why: "Alice's USD wallet." },
   { name: 'Create balance: Bob USD', why: "Bob's USD wallet." },
@@ -221,7 +216,6 @@ export const SEED_STEPS: { name: string; why: string }[] = [
   { name: 'Create hold 3 (20.00)', why: 'A third hold, for trying bulk void.' },
   { name: 'Refundable payment @World -> Bob', why: 'A payment we can refund later.' },
   { name: 'Create monitor', why: 'Watch Alice — notify when her balance crosses a threshold.' },
-  { name: 'Create read-only key', why: 'An API key that can only read ledgers/balances (to test 403s).' },
   { name: 'Create matching rule', why: 'A reconciliation rule: match on amount + reference.' },
 ];
 

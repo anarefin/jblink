@@ -20,8 +20,8 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Matching rules (08 §5.2) as {@code ledger_app} under RLS. The criteria are stored as the JSONB
- * array {@code [{field, operator, value, pattern, allowable_drift}]}, drift as an exact decimal.
+ * Matching rules (08 §5.2) as {@code ledger_app}. The criteria are stored as the JSONB array {@code
+ * [{field, operator, value, pattern, allowable_drift}]}, drift as an exact decimal.
  */
 @Service
 @Transactional

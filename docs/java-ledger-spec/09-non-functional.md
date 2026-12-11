@@ -4,7 +4,7 @@
 - All settings are bound with `@ConfigurationProperties(prefix = "ledger")` to **records** validated with `@Validated`. Durations use `java.time.Duration` (for example `5m`) and sizes use `DataSize` (for example `5MB`).
 - **Compatibility:** every Jblink `JBLINK_*` environment variable is accepted through an `EnvironmentPostProcessor` that maps the legacy names onto the properties below. A Jblink `.env` file therefore works unchanged. The native Spring names (`LEDGER_…` relaxed binding) take precedence. A `jblink.json` file is **not** supported; use YAML instead.
 - **Required at start-up** (validation fails otherwise): the datasource URL and the Redis address.
-- **Per-tenant overrides:** a few settings can be overridden in `tenants.settings`: `enable-queued-checks`, `insufficient-fund-retries`, and rate limits.
+- **Single-tenant:** there are no per-tenant overrides; every setting applies to the whole ledger (ADR 0005).
 
 ### 1.1 Property map (Jblink → Spring)
 | Jblink env var | Spring property | Default |
@@ -13,8 +13,10 @@
 | JBLINK_SERVER_PORT | `server.port` | 5001 |
 | JBLINK_SERVER_SSL, JBLINK_SERVER_SSL_DOMAIN, JBLINK_SERVER_SSL_EMAIL, JBLINK_CERT_STORAGE_PATH | `server.ssl.*` (bundle). **ACME is not ported**; terminate TLS at ingress | off |
 | JBLINK_SERVER_SECURE | `ledger.security.secure` | true (false allowed only with profile `local`) |
-| JBLINK_SERVER_SECRET_KEY | Bootstrap master key for the **default tenant** created at first start-up: `ledger.tenancy.bootstrap.master-key` | — |
-| JBLINK_METRICS_BEARER_TOKEN | `ledger.security.metrics-bearer-token` | — |
+| JBLINK_METRICS_BEARER_TOKEN | `ledger.security.metrics-bearer-token` (metrics scrape token, 07 §8) | — |
+| JBLINK_TRUSTED_PROXY_CIDRS | `ledger.security.trusted-proxy-cidrs`: addresses of the mTLS proxy (Envoy / Istio sidecar) whose `X-Forwarded-Client-Cert` header is trusted (07 §2) | — |
+| *(new)* | `ledger.security.callers`: list of `{spiffe-id, roles}` mapping each caller's SPIFFE ID to its roles (07 §3) | — |
+| JBLINK_TIMEZONE | The business timezone (IANA zone ID) for EOD snapshots, daily jobs, self-recon, statements and export business dates | `UTC` |
 | JBLINK_SERVER_MAX_UPLOAD_SIZE_MB | `spring.servlet.multipart.max-file-size` / `max-request-size` | 256MB |
 | JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB | `ledger.http.max-request-body-size` | 5MB |
 | JBLINK_UPLOAD_DOMAIN_WHITELIST | `ledger.reconciliation.upload-domain-whitelist` | [] (deny all) |
@@ -30,7 +32,7 @@
 | JBLINK_REDIS_MIN_IDLE_CONNS | `ledger.redis.connection-minimum-idle-size` | 20 |
 | JBLINK_REDIS_CONN_MAX_IDLE_TIME | `ledger.redis.idle-connection-timeout` | 2m |
 | JBLINK_TYPESENSE_DNS / JBLINK_TYPESENSE_KEY / JBLINK_TYPESENSE_BACKPRESSURE_RETRY_INTERVAL | **Removed with search** (jledger ticket 04, D-104.1); ignored | — |
-| JBLINK_RATE_LIMIT_RPS / JBLINK_RATE_LIMIT_BURST | `ledger.rate-limit.rps` / `burst` | unset means unlimited (07 §6) |
+| JBLINK_RATE_LIMIT_RPS / JBLINK_RATE_LIMIT_BURST | `ledger.rate-limit.rps` / `burst` | unset means unlimited (07 §7) |
 | JBLINK_RATE_LIMIT_CLEANUP_INTERVAL_SEC | `ledger.rate-limit.bucket-expiry` | 3h |
 | JBLINK_SLACK_WEBHOOK_URL | `ledger.notifications.slack-webhook-url` | — |
 | JBLINK_TRANSACTION_BATCH_SIZE | `ledger.transaction.batch-size` (hard cap 10000) | 1000 |
@@ -74,12 +76,11 @@
 | *(new)* | `ledger.outbox.poll-interval` (1s), `.batch-size` (100), `.lease` (30s), `.max-attempts` (5), `.retention` (7d) | |
 | *(new)* | `ledger.recovery.interval` (30m), `.stuck-threshold` (2h), `.batch-size` (100), `.max-attempts` (3) Ticket 17 adds `.enabled` (true), `.minimum-threshold` (2m), `.sweep-interval` (1m), `.scheduled-grace` (2m), `.sweep-batch-size` (100), `.reenqueue-cooldown` (10m) and `ledger.outbox.lag-threshold` (5m, readiness `outboxLag`) | |
 | *(new)* | `ledger.hot-balances.rebalance.enabled` (true), `.interval` (30s), `.skew-threshold` (0.5), `.batch-size` (100): the leader-elected shard rebalancer on worker instances (jledger 15, D-115.2) | |
-| *(new)* | `ledger.tenancy.max-pending-per-tenant` (0 = off), `ledger.security.jwt.tenant-claim` (`ledger.tenant_id`) | |
 
 ## 2. Observability
 - **Logging:** SLF4J and Logback, with structured JSON (`logging.structured.format.console=ecs`) in non-local profiles.
-  - MDC keys: `request_id`, `tenant_id`, `principal`, `transaction_id`, `trace_id`, `span_id`.
-  - Never log PII, secrets or API keys. Jblink has no identity endpoints any more (D-105.1); no PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
+  - MDC keys: `request_id`, `principal` (the caller's SPIFFE ID, 07 §6), `transaction_id`, `trace_id`, `span_id`.
+  - Never log PII, secrets, tokens or private keys. Jblink has no identity endpoints any more (D-105.1); no PII in `meta_data` (Q8): products own personal data; Jblink stores no identities.
 - **Tracing:** Micrometer Tracing with an OpenTelemetry bridge and OTLP export. W3C propagation.
   - Spans: HTTP, JDBC (datasource-micrometer), Redisson, queue consume, and outbox dispatch.
   - The trace context is propagated through queue payloads using the `traceparent` field.
@@ -87,7 +88,7 @@
 
 | Metric | Type | Tags |
 |---|---|---|
-| `ledger.transaction.total` / `.rejected.total` | counter | tenant, status, reason |
+| `ledger.transaction.total` / `.rejected.total` | counter | status, reason |
 | `ledger.transaction.duration` | timer | path=queued\|direct |
 | `ledger.transaction.batch.size` / `.total` | distribution / counter | |
 | `ledger.queue.enqueued.total`, `ledger.queue.backpressure.rejected.total` | counter | queue |
@@ -101,11 +102,10 @@
 | `ledger.lock.release.lost.total` | counter | (a balance lock no longer held at release; 04 §2) |
 | `ledger.transaction.idempotent_replay.total` | counter | outcome=replayed\|mismatch (D-13) |
 | `ledger.outbox.pending`, `ledger.outbox.failed.total`, `ledger.outbox.lag` | gauge / counter / timer | event_type |
-| `ledger.chain.backlog`, `.head_seq`, `.lag_seconds` | gauge | tenant |
-| `ledger.balance.shard.skew` | gauge | balance_id, tenant (hot balances only; `(max - min) / mean` of shard funds as the rebalancer last saw it; jledger 15, D-115.2) |
-| `ledger.balance.rebalance.failures` | counter | tenant (one per tenant whose shard rebalance run failed; the job logs it at ERROR and moves on) |
+| `ledger.chain.backlog`, `.head_seq`, `.lag_seconds` | gauge | |
+| `ledger.balance.shard.skew` | gauge | balance_id (hot balances only; `(max - min) / mean` of shard funds as the rebalancer last saw it; jledger 15, D-115.2) |
+| `ledger.balance.rebalance.failures` | counter | (one per failed shard rebalance run; the job logs it at ERROR and moves on) |
 
-  The tenant tag is limited by `ledger.metrics.tenant-tag-enabled`, default false, to avoid a cardinality explosion.
 - **Health:** Actuator `/actuator/health`, with liveness and readiness groups. Readiness includes `db`, `redis` and `outboxLag`. `/health` is aliased to it and returns `{"status":"UP"}`, or 503 `DOWN` if the database is unreachable (`cmd/server.go:180-202`).
 - **Queue dashboard:** Jblink's asynqmon is replaced by Actuator endpoints `/actuator/queues` (partition depth, lease owner, retry and DLQ counts) and Grafana dashboards shipped in `ops/grafana/`.
 - **Error notifications:** an optional Slack webhook (`ledger.notifications.slack-webhook-url`) for `ERROR`-level events, through a Logback appender with rate limiting.
@@ -139,13 +139,12 @@ Load tests with Gatling or k6 live in `perf/`, and run in CI nightly against Tes
 - **CLI commands**, run as an `ApplicationRunner` with `--ledger.command=<cmd>`, replacing Jblink's cobra commands:
   - `migrate` (Flyway migrate, then exit). Jblink's `migrate down` is not ported; roll forward only.
     Migrations are `V<ticket>.N`, so parallel tickets merge out of numeric order; `spring.flyway.out-of-order=true` lets a database migrated at an intermediate point apply a lower-numbered migration it missed (decision of the 26–40 final review, pinned by `MigrationOrderIT`). The 26–40 files were not renumbered.
-  - `verify-chain [--tenant=]`
+  - `verify-chain`
   - `reindex` was removed with search (jledger ticket 04, D-104.1); the app refuses it at start-up.
-  - `create-tenant --name= [--master-key-out=]`
-- **docker-compose.yaml:** `postgres:18`, `redis:8`, `ledger-api`, `ledger-worker`. Profiles: `tracing` (Jaeger or Grafana Tempo with an OTel collector), `monitoring` (Prometheus and Grafana). A migration job runs before the API starts.
-- **Kubernetes (deferred, A-13):** a Helm chart in `deploy/helm/`, with separate Deployments for api and worker.
+- **docker-compose.yaml:** `postgres:18`, `redis:8`, `ledger-api`, `ledger-worker`, and an Envoy container that terminates mTLS on port 8443 in front of the API (07 §2; dev certificates from `scripts/dev-certs.sh`). Local development uses docker compose only. Profiles: `tracing` (Jaeger or Grafana Tempo with an OTel collector), `monitoring` (Prometheus and Grafana). A migration job runs before the API starts.
+- **Kubernetes (deferred, A-13):** the Istio reference manifests for mTLS live in `deploy/istio/` (07 §2); a Helm chart in `deploy/helm/`, with separate Deployments for api and worker.
   - HPA: api scales on CPU at 70 %; worker scales on the `ledger.queue.depth` external metric.
   - `minReplicas` 2. PodDisruptionBudgets. Flyway runs as a pre-install/pre-upgrade Job.
   - Graceful shutdown: `server.shutdown=graceful`, `spring.lifecycle.timeout-per-shutdown-phase=30s`. Workers stop taking new messages, finish or requeue in-flight ones, and release their partition leases.
-- **Postgres:** managed PG 18 with PITR. The `ledger_app` and `ledger_admin` roles are described in 02 §3.
+- **Postgres:** managed PG 18 with PITR. The `ledger_app` role is described in 02 §3.
 - **Redis:** Redis 8 with persistence (AOF everysec) for queue durability, plus Sentinel or Cluster for HA. Redis loss is survivable because of the outbox, the sweeper and recovery, but it adds latency. Decided in ADR 0004: Sentinel (`spring.data.redis.sentinel.*`, three Sentinels, at least one replica), reads on the primary; `docker-compose.redis-ha.yaml` runs it locally.

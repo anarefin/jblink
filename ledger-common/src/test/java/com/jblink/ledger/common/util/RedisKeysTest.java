@@ -8,16 +8,16 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Ruling 9 (07 §3): every per-tenant Redis key starts with {@code ledger:{tenantId}:}. */
+/** 07 §3: every Redis key starts with {@code ledger:}. */
 class RedisKeysTest {
 
   @Test
-  void everyPerTenantKeyStartsWithTheTenantPrefix() throws Exception {
+  void everyKeyStartsWithTheLedgerPrefix() throws Exception {
     List<Method> keys =
         Arrays.stream(RedisKeys.class.getDeclaredMethods())
             .filter(m -> Modifier.isPublic(m.getModifiers()) && Modifier.isStatic(m.getModifiers()))
             .toList();
-    assertThat(keys).hasSizeGreaterThanOrEqualTo(14);
+    assertThat(keys).hasSizeGreaterThanOrEqualTo(16);
     for (Method m : keys) {
       assertThat(m.getReturnType()).isEqualTo(String.class);
       Class<?>[] types = m.getParameterTypes();
@@ -25,32 +25,30 @@ class RedisKeysTest {
       for (int i = 0; i < types.length; i++) {
         args[i] = types[i] == int.class ? (Object) 1 : "x";
       }
-      args[0] = "tnt_1";
-      assertThat((String) m.invoke(null, args)).as(m.getName()).startsWith("ledger:tnt_1:");
+      String key = (String) m.invoke(null, args);
+      assertThat(key).as(m.getName()).startsWith("ledger:").doesNotContain("{", "}");
     }
-  }
-
-  @Test
-  void globalKeysHaveNoTenant() {
-    assertThat(RedisKeys.Global.rateLimitIp("10.0.0.1")).isEqualTo("ledger:ratelimit:ip:10.0.0.1");
-    assertThat(RedisKeys.Global.rateLimitPrincipal("p")).isEqualTo("ledger:ratelimit:principal:p");
-    // The 26-40 queue keys moved here unchanged (they are deployed state).
   }
 
   // The key strings are deployed state: pinned, so a refactor cannot move them by accident.
   @Test
-  void theKeyStringsAreUnchanged() {
-    assertThat(RedisKeys.balanceLock("t", "b")).isEqualTo("ledger:t:lock:balance:b");
-    assertThat(RedisKeys.refundLock("t", "x")).isEqualTo("ledger:t:lock:refund:x");
-    assertThat(RedisKeys.inflightActionLock("t", "x")).isEqualTo("ledger:t:lock:inflight-action:x");
-    assertThat(RedisKeys.atomicBatchLock("t", "b")).isEqualTo("ledger:t:lock:atomic-batch:b");
-    assertThat(RedisKeys.inflightActionPending("t", "x")).isEqualTo("ledger:t:inflight-action:x");
-    assertThat(RedisKeys.atomicBatchFailed("t", "b")).isEqualTo("ledger:t:atomic-batch:b");
-    assertThat(RedisKeys.atomicBatchRolledBack("t", "b"))
-        .isEqualTo("ledger:t:atomic-batch-rolled-back:b");
-    assertThat(RedisKeys.hotPair("t", "state", "p")).isEqualTo("ledger:t:hot:state:p");
-    assertThat(RedisKeys.sweeperClaim("t", "i")).isEqualTo("ledger:t:sweeper:i");
-    assertThat(RedisKeys.rateLimit("t", "p")).isEqualTo("ledger:t:ratelimit:p");
-    assertThat(RedisKeys.apiKeysSuspended("t")).isEqualTo("ledger:t:apikeys-suspended");
+  void theKeyStringsArePinned() {
+    assertThat(RedisKeys.balanceLock("b")).isEqualTo("ledger:lock:balance:b");
+    assertThat(RedisKeys.balanceShardLock("b", 3)).isEqualTo("ledger:lock:balance:b:shard:3");
+    assertThat(RedisKeys.refundLock("x")).isEqualTo("ledger:lock:refund:x");
+    assertThat(RedisKeys.inflightActionLock("x")).isEqualTo("ledger:lock:inflight-action:x");
+    assertThat(RedisKeys.atomicBatchLock("b")).isEqualTo("ledger:lock:atomic-batch:b");
+    assertThat(RedisKeys.inflightActionPending("x")).isEqualTo("ledger:inflight-action:x");
+    assertThat(RedisKeys.atomicBatchFailed("b")).isEqualTo("ledger:atomic-batch:b");
+    assertThat(RedisKeys.atomicBatchRolledBack("b")).isEqualTo("ledger:atomic-batch-rolled-back:b");
+    assertThat(RedisKeys.atomicBatchProgress("b")).isEqualTo("ledger:atomic-batch-progress:b");
+    assertThat(RedisKeys.atomicBatchPending("b")).isEqualTo("ledger:atomic-batch-pending:b");
+    assertThat(RedisKeys.atomicBatchReported("b")).isEqualTo("ledger:atomic-batch-reported:b");
+    assertThat(RedisKeys.hotPair("state", "p")).isEqualTo("ledger:hot:state:p");
+    assertThat(RedisKeys.sweeperClaim("i")).isEqualTo("ledger:sweeper:i");
+    assertThat(RedisKeys.monitors("b")).isEqualTo("ledger:monitors:b");
+    assertThat(RedisKeys.reconciliationLock("r")).isEqualTo("ledger:lock:reconciliation:r");
+    assertThat(RedisKeys.rateLimitPrincipal("p")).isEqualTo("ledger:ratelimit:principal:p");
+    assertThat(RedisKeys.rateLimitIp("10.0.0.1")).isEqualTo("ledger:ratelimit:ip:10.0.0.1");
   }
 }

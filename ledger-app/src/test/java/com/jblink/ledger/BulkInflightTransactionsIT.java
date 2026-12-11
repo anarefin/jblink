@@ -1,13 +1,11 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.util.ArrayList;
@@ -28,27 +26,18 @@ import org.springframework.context.annotation.Import;
  * api/inflight_queue_test.go TestInflightCommit_QueuedBulkBatchParent}. Every hold is 100.00 at
  * precision 100 (precise 10000).
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + BulkInflightTransactionsIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class BulkInflightTransactionsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-bulk-inflight-0123456789";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -326,6 +315,6 @@ class BulkInflightTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

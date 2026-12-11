@@ -13,17 +13,19 @@ import org.springframework.mock.env.MockEnvironment;
 @ExtendWith(OutputCaptureExtension.class)
 class SecureModeTest {
 
+  static final java.util.List<LedgerSecurityProperties.CallerEntry> CALLERS =
+      java.util.List.of(
+          new LedgerSecurityProperties.CallerEntry(
+              "spiffe://jblink.local/gateway", java.util.List.of("poster")));
+
   static final LedgerSecurityProperties INSECURE =
-      new LedgerSecurityProperties(
-          false, null, LedgerSecurityProperties.AuthMode.CREDENTIALS, null);
+      new LedgerSecurityProperties(false, null, CALLERS);
 
   @Test
   void secureByDefault() {
     assertThat(
             SecurityConfiguration.enforceAuthentication(
-                new LedgerSecurityProperties(
-                    true, null, LedgerSecurityProperties.AuthMode.CREDENTIALS, null),
-                env("local")))
+                new LedgerSecurityProperties(true, null, CALLERS), env("local")))
         .isTrue();
   }
 
@@ -54,23 +56,5 @@ class SecureModeTest {
     MockEnvironment env = new MockEnvironment();
     env.setActiveProfiles(profiles);
     return env;
-  }
-
-  // Jledger 19 (D-119.1): gateway mode fails closed.
-  @org.junit.jupiter.api.Test
-  void gatewayModeNeedsAStrongSharedSecretOutsideLocal() {
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> SecurityConfiguration.requireStrongGatewaySecret("short", env("local")))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("at least 16");
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> SecurityConfiguration.requireStrongGatewaySecret(null, env("prod")))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("requires");
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> SecurityConfiguration.requireStrongGatewaySecret(" ", env()))
-        .isInstanceOf(IllegalStateException.class);
-    SecurityConfiguration.requireStrongGatewaySecret(null, env("local"));
-    SecurityConfiguration.requireStrongGatewaySecret("gateway-secret-of-16+", env("prod"));
   }
 }

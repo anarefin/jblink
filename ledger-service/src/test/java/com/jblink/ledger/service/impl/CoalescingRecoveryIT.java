@@ -9,17 +9,16 @@ import static org.mockito.Mockito.reset;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.persistence.repository.CoalescingRepository;
+import com.jblink.ledger.service.IsolatedDatabase;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
 import com.jblink.ledger.service.model.RecoveryRun;
 import com.jblink.ledger.service.model.Transaction;
-import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import com.jblink.ledger.testsupport.MutableClock;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,22 +27,21 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * Coalescing with ticket 17's recovery (04 §3.5 step 8, §6): recovery replays stuck QUEUED rows
  * through the processor, which tries a batch before the single path (Jblink {@code
  * TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay}), and a worker that died mid-batch
- * is recovered with every transaction applied exactly once.
+ * is recovered with every transaction applied exactly once. Recovery covers the whole ledger, so
+ * each test runs against a database of its own.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
-@Import({
-  LedgerContainersConfiguration.class,
-  CoalescingSupport.Policy.class,
-  CoalescingRecoveryIT.Clocks.class
-})
+    properties = {"spring.flyway.enabled=false"})
+@Import({IsolatedDatabase.class, CoalescingSupport.Policy.class, CoalescingRecoveryIT.Clocks.class})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class CoalescingRecoveryIT extends CoalescingSupport {
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -64,7 +62,7 @@ class CoalescingRecoveryIT extends CoalescingSupport {
   void setUp() {
     reset(coalescing);
     clock.set(Instant.now());
-    tenant(Map.of());
+    fixtures(false);
   }
 
   // TestProcessStuckTransaction_UsesCoalescingBeforeDirectReplay.
@@ -80,14 +78,14 @@ class CoalescingRecoveryIT extends CoalescingSupport {
     double batches = batches("success");
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(run.failed()).isZero();
     assertThat(batches("success")).isEqualTo(batches + 1);
     assertThat(parents.stream().map(this::copyStatus).toList())
         .containsOnly(TransactionStatus.APPLIED);
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(600));
-    assertThat(as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5))).examined()).isZero();
+    assertThat(recovery.recover(Duration.ofMinutes(5)).examined()).isZero();
   }
 
   // TestProcessStuckTransaction_FallsBackToDirectReplayWhenBatchNotHandled: with no sibling to
@@ -101,7 +99,7 @@ class CoalescingRecoveryIT extends CoalescingSupport {
     double skipped = batches("skipped");
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(run.recovered()).isEqualTo(1);
     assertThat(run.failed()).isZero();
@@ -132,7 +130,7 @@ class CoalescingRecoveryIT extends CoalescingSupport {
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.ZERO);
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(run.failed()).isZero();
     assertThat(List.of(leader, second, third).stream().map(this::copyStatus).toList())

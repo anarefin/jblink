@@ -48,14 +48,13 @@ public class ScheduledTransactionSweepSource implements SweepSource {
   }
 
   @Override
-  public List<Item> overdue(String tenantId, Instant now) {
+  public List<Item> overdue(Instant now) {
     return scheduled.findOverdueScheduled(now.minus(grace), batchSize).stream()
         .map(row -> {
           String stream =
               Partitions.stream(Partitions.of(row.partitionBalanceId(), numberOfQueues));
           Map<String, String> fields =
-              new TransactionTask(tenantId, ids.next("txn"), row.transactionId(), now, 0, null)
-                  .toFields();
+              new TransactionTask(ids.next("txn"), row.transactionId(), now, 0, null).toFields();
           return new Item(
               row.transactionId(),
               () ->

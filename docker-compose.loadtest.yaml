@@ -7,13 +7,18 @@
 #
 # It caps every container so that the whole test, k6 included, fits in 8 CPUs and 16 GB (the laptop
 # budget the baseline in docs/perf-baseline.md was measured under). Sum of the limits below:
-# 8.0 CPUs, 13.5 GB (2.5 GB left for the Docker VM itself). Change a limit and the baseline no
+# 8.0 CPUs, 14 GB (2 GB left for the Docker VM itself). Change a limit and the baseline no
 # longer compares; record it there.
 #
-#   ledger 3.0 / 4g | postgres 2.5 / 4g | redis 0.5 / 1g | k6 1.5 / 2g
+#   ledger 3.0 / 4g | postgres 2.5 / 4g | redis 0.5 / 1g | k6 1.0 / 2g | envoy 0.5 / 512m
 #   prometheus 0.2 / 1g | grafana 0.1 / 512m | minio 0.1 / 512m | alertmanager, alert-log 0.05 / 256m each
 #
+# Envoy (mTLS) joined the stack after the 2026-12-11 baseline: its 0.5 CPU came out of k6's 1.5,
+# so runs made since then do not compare one-to-one with that baseline.
+#
 # It also adds the `k6` service (profile `loadtest`) and lets Prometheus accept k6's remote-write.
+# k6 calls the ledger the way every caller does: through Envoy, with the `k6` client certificate
+# (spiffe://jblink.local/k6, roles poster and reader). Run scripts/dev-certs.sh first.
 
 services:
   ledger:
@@ -22,14 +27,14 @@ services:
     environment:
       # The JVM sizes its heap from the container limit: 75 % of 4 GB = 3 GB.
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
-      # Each run makes a fresh tenant; the chain-on run sets this to true (run-suite.sh).
+      # The chain-on run sets this to true (run-suite.sh).
       JBLINK_TRANSACTION_HASHCHAIN_ENABLED: ${JBLINK_TRANSACTION_HASHCHAIN_ENABLED:-false}
-      # Gateway auth (D-119.1): authentication is done by the gateway in front of the ledger, so
-      # the ledger verifies no credential; k6 plays the gateway and sends X-Jblink-Tenant,
-      # X-Jblink-Roles and this shared secret. (In credentials mode every request re-verifies a
-      # bcrypt hash; see docs/perf-baseline.md "Findings".)
-      JBLINK_AUTH_MODE: ${JBLINK_AUTH_MODE:-gateway}
-      JBLINK_GATEWAY_SHARED_SECRET: ${JBLINK_GATEWAY_SHARED_SECRET:-ledger_gateway_dev_secret}
+
+  envoy:
+    cpus: 0.5
+    mem_limit: 512m
+    # Two worker threads to match the CPU cap (Envoy defaults to one per host core).
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn", "--concurrency", "2"]
 
   postgres:
     cpus: 2.5
@@ -80,16 +85,23 @@ services:
   k6:
     image: grafana/k6:1.4.2
     profiles: ["loadtest"]
-    cpus: 1.5
+    cpus: 1.0
     mem_limit: 2g
     working_dir: /scripts
     volumes:
       - ./load-tests:/scripts
+      # The k6 client certificate and the dev CA (scripts/dev-certs.sh); never the CA key.
+      - ./dev-certs/ca.pem:/certs/ca.pem:ro
+      - ./dev-certs/k6.pem:/certs/k6.pem:ro
+      - ./dev-certs/k6-key.pem:/certs/k6-key.pem:ro
     environment:
-      BASE_URL: http://ledger:5001
-      GATEWAY_SECRET: ${JBLINK_GATEWAY_SHARED_SECRET:-ledger_gateway_dev_secret}
+      BASE_URL: https://envoy:8443
+      CLIENT_CERT: /certs/k6.pem
+      CLIENT_KEY: /certs/k6-key.pem
+      # k6 (Go) trusts the CAs in SSL_CERT_FILE, so Envoy's dev server certificate verifies.
+      SSL_CERT_FILE: /certs/ca.pem
       K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
       K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99),max
     depends_on:
-      ledger:
+      envoy:
         condition: service_started

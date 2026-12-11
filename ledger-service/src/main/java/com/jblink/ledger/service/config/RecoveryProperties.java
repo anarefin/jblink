@@ -11,12 +11,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled run the leader-elected recovery and sweeper jobs on worker instances
  * @param interval how often the recovery job runs
  * @param stuckThreshold a QUEUED parent older than this with no child is stuck
- * @param batchSize stuck rows replayed per tenant and run, oldest first
+ * @param batchSize stuck rows replayed per run, oldest first
  * @param maxAttempts recovery attempts before a stuck row is rejected
  * @param minimumThreshold the smallest {@code threshold} {@code POST /transactions/recover} takes
  * @param sweepInterval how often the sweeper runs
  * @param scheduledGrace a SCHEDULED parent overdue by more than this with no child is re-enqueued
- * @param sweepBatchSize overdue rows re-enqueued per tenant and sweep
+ * @param sweepBatchSize overdue rows re-enqueued per sweep
  * @param reenqueueCooldown a row the sweeper re-enqueued is not re-enqueued again for this long, so
  *     a backlog is not flooded with copies of the same task (a Redis loss clears the marker too)
  */

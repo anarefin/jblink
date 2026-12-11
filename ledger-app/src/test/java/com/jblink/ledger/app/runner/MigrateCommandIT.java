@@ -31,8 +31,7 @@ class MigrateCommandIT {
             "--spring.data.redis.url=" + LedgerContainers.redisUrl(),
             "--spring.flyway.user=" + LedgerContainers.OWNER_USER,
             "--spring.flyway.password=" + LedgerContainers.OWNER_PASSWORD,
-            "--spring.flyway.placeholders.app_password=" + LedgerContainers.APP_PASSWORD,
-            "--spring.flyway.placeholders.admin_password=" + LedgerContainers.ADMIN_PASSWORD)) {
+            "--spring.flyway.placeholders.app_password=" + LedgerContainers.APP_PASSWORD)) {
 
       assertThat(context).isNotInstanceOf(WebServerApplicationContext.class);
     }

@@ -3,13 +3,11 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.IdempotencyMismatchException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
+import com.jblink.ledger.persistence.repository.LedgerRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.domain.BalanceAmounts;
-import com.jblink.ledger.service.domain.GeneralLedgerIds;
 import com.jblink.ledger.service.domain.PreviewBalances;
 import com.jblink.ledger.service.domain.PreviewBalances.Snapshot;
 import com.jblink.ledger.service.domain.RequestFingerprint;
@@ -19,9 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The reads of a dry run (03 §10), each in a read-only transaction of the bound tenant. Nothing
- * here writes, locks or creates: an {@code @indicator} that does not exist is answered as a virtual
- * balance instead of being created as {@link IndicatorResolver} would.
+ * The reads of a dry run (03 §10), each in a read-only transaction. Nothing here writes, locks or
+ * creates: an {@code @indicator} that does not exist is answered as a virtual balance instead of
+ * being created as {@link IndicatorResolver} would.
  */
 @Service
 @Transactional(readOnly = true)
@@ -41,7 +39,7 @@ public class PreviewReader {
   /**
    * Reads {@code identifier} into {@code set} unless it is there already, and answers its balance
    * id: a balance id as {@link TransactionWriter} loads it, an {@code @indicator} as {@link
-   * IndicatorResolver} resolves it (by tenant, indicator and currency), else virtual.
+   * IndicatorResolver} resolves it (by indicator and currency), else virtual.
    *
    * @param withQueuedDebit read the balance's {@code queued_debit} for the funds check (D-14)
    * @throws NotFoundException {@code BAL_NOT_FOUND}, as the real write
@@ -53,16 +51,10 @@ public class PreviewReader {
       String role,
       boolean withQueuedDebit) {
     if (IndicatorResolver.isIndicator(identifier)) {
-      String tenant =
-          TenantContext.current()
-              .orElseThrow(() ->
-                  new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
       BalanceEntity found =
           balances
               .findByLedgerIdAndIndicatorAndCurrency(
-                  GeneralLedgerIds.toStored(GeneralLedgerIds.PUBLIC_ID, tenant),
-                  identifier,
-                  currency)
+                  LedgerRepository.GENERAL_LEDGER_ID, identifier, currency)
               .orElse(null);
       if (found == null) {
         if (!set.has(identifier)) {

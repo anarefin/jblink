@@ -38,29 +38,29 @@ public class InProcessAtomicBatchMarks implements AtomicBatchMarks {
   }
 
   @Override
-  public void markFailed(String tenantId, String batchId) {
+  public void markFailed(String batchId) {
     if (failMarks.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
       throw new IllegalStateException("injected: redis unavailable");
     }
-    failed.add(tenantId + ":" + batchId);
+    failed.add(batchId);
   }
 
   @Override
-  public boolean isFailed(String tenantId, String batchId) {
+  public boolean isFailed(String batchId) {
     if (checksBeforeFailure.get() >= 0 && checksBeforeFailure.getAndDecrement() == 0) {
-      failed.add(tenantId + ":" + batchId);
+      failed.add(batchId);
     }
-    return failed.contains(tenantId + ":" + batchId);
+    return failed.contains(batchId);
   }
 
   @Override
-  public boolean markRolledBack(String tenantId, String batchId) {
-    return rolledBack.add(tenantId + ":" + batchId);
+  public boolean markRolledBack(String batchId) {
+    return rolledBack.add(batchId);
   }
 
   @Override
-  public boolean isRolledBack(String tenantId, String batchId) {
-    return rolledBack.contains(tenantId + ":" + batchId);
+  public boolean isRolledBack(String batchId) {
+    return rolledBack.contains(batchId);
   }
 
   private final Map<String, Progress> progress = new ConcurrentHashMap<>();
@@ -77,13 +77,13 @@ public class InProcessAtomicBatchMarks implements AtomicBatchMarks {
   }
 
   @Override
-  public void track(String tenantId, String batchId, int size) {
-    progress.put(tenantId + ":" + batchId, new Progress(size));
+  public void track(String batchId, int size) {
+    progress.put(batchId, new Progress(size));
   }
 
   @Override
-  public void register(String tenantId, String batchId, List<String> tasks) {
-    Progress p = progress.get(tenantId + ":" + batchId);
+  public void register(String batchId, List<String> tasks) {
+    Progress p = progress.get(batchId);
     if (p == null) {
       return;
     }
@@ -94,17 +94,16 @@ public class InProcessAtomicBatchMarks implements AtomicBatchMarks {
   }
 
   @Override
-  public OptionalInt landed(String tenantId, String batchId, @Nullable String task) {
-    String key = tenantId + ":" + batchId;
-    Progress p = progress.get(key);
-    if (failed.contains(key) || p == null) {
+  public OptionalInt landed(String batchId, @Nullable String task) {
+    Progress p = progress.get(batchId);
+    if (failed.contains(batchId) || p == null) {
       return OptionalInt.empty();
     }
     synchronized (p) {
       if (task != null) {
         p.pending.remove(task);
       }
-      if (p.queued < p.size || !p.pending.isEmpty() || !reported.add(key)) {
+      if (p.queued < p.size || !p.pending.isEmpty() || !reported.add(batchId)) {
         return OptionalInt.empty();
       }
       return OptionalInt.of(p.size);

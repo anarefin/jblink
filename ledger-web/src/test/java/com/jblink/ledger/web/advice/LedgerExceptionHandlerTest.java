@@ -1,6 +1,6 @@
 package com.jblink.ledger.web.advice;
 
-import static com.jblink.ledger.web.TestCallers.user;
+import static com.jblink.ledger.web.TestCallers.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.common.exception.ErrorCode;
@@ -16,7 +16,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
@@ -28,11 +27,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @ExtendWith(OutputCaptureExtension.class)
 class LedgerExceptionHandlerTest {
 
-  /** The security filter chain authenticates master keys through it. */
-  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
-
-  @MockitoBean com.jblink.ledger.service.ApiKeyService apiKeyService;
-
   @Autowired MockMvcTester mvc;
 
   @ParameterizedTest
@@ -41,7 +35,7 @@ class LedgerExceptionHandlerTest {
       names = {"GEN_INTERNAL"},
       mode = EnumSource.Mode.EXCLUDE)
   void everyCatalogueCodeIsAnsweredWithItsStatusAndTheStandardEnvelope(ErrorCode code) {
-    assertThat(mvc.get().uri("/probe/codes/{code}", code.name()).with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/codes/{code}", code.name()).with(admin()))
         .hasStatus(code.status())
         .bodyJson()
         .isStrictlyEqualTo(
@@ -51,7 +45,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void respondErrorKeepsDetails() {
-    assertThat(mvc.get().uri("/probe/details").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/details").with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isStrictlyEqualTo(
@@ -61,7 +55,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void idempotencyMismatchNamesTheStoredTransaction() {
-    assertThat(mvc.get().uri("/probe/idempotency").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/idempotency").with(admin()))
         .hasStatus(409)
         .bodyJson()
         .isLenientlyEqualTo(
@@ -71,7 +65,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void resourceLockedAnswers423WithRetryAfter() {
-    assertThat(mvc.get().uri("/probe/locked").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/locked").with(admin()))
         .hasStatus(423)
         .hasHeader("Retry-After", "1")
         .bodyJson()
@@ -82,7 +76,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void optimisticLockFailureIsAConflict() {
-    assertThat(mvc.get().uri("/probe/optimistic").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/optimistic").with(admin()))
         .hasStatus(409)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_CONFLICT\"}}");
@@ -90,7 +84,8 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void unexpectedExceptionIsSanitisedAndLoggedWithTheRequestId(CapturedOutput output) {
-    assertThat(mvc.get().uri("/probe/boom").header("X-Request-Id", "req-boom-1").with(user("u")))
+    assertThat(
+            mvc.get().uri("/events/probe/boom").header("X-Request-Id", "req-boom-1").with(admin()))
         .hasStatus(500)
         .bodyJson()
         .isStrictlyEqualTo(
@@ -103,7 +98,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void genInternalNeverEchoesTheExceptionMessage() {
-    assertThat(mvc.get().uri("/probe/codes/GEN_INTERNAL").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/codes/GEN_INTERNAL").with(admin()))
         .hasStatus(500)
         .bodyJson()
         .isLenientlyEqualTo(
@@ -114,7 +109,7 @@ class LedgerExceptionHandlerTest {
   @Test
   void otherServerCodesKeepTheirMessage() {
     // Jblink TestRespondErrorDefault...: explicit 5xx codes keep the original message.
-    assertThat(mvc.get().uri("/probe/codes/RECON_START_FAILED").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/codes/RECON_START_FAILED").with(admin()))
         .hasStatus(500)
         .bodyJson()
         .isLenientlyEqualTo("{\"error\":\"probe RECON_START_FAILED\"}");
@@ -124,10 +119,10 @@ class LedgerExceptionHandlerTest {
   void malformedBodyIsGenMalformedRequest() {
     assertThat(
             mvc.post()
-                .uri("/probe/transactions")
+                .uri("/events/probe/transactions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{bad json")
-                .with(user("u")))
+                .with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_MALFORMED_REQUEST\"}}");
@@ -135,7 +130,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void noRouteIsGenNotFound() {
-    assertThat(mvc.get().uri("/no/such/route").with(user("u")))
+    assertThat(mvc.get().uri("/events/no/such/route").with(admin()))
         .hasStatus(404)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_NOT_FOUND\"}}");
@@ -145,10 +140,10 @@ class LedgerExceptionHandlerTest {
   void transactionValidationUsesTheLegacyErrorsKey() {
     assertThat(
             mvc.post()
-                .uri("/probe/transactions")
+                .uri("/events/probe/transactions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"preciseAmount\": -5}")
-                .with(user("u")))
+                .with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isStrictlyEqualTo(
@@ -162,10 +157,10 @@ class LedgerExceptionHandlerTest {
   void entityValidationWithoutTheLegacyKeyUsesError() {
     assertThat(
             mvc.post()
-                .uri("/probe/entities")
+                .uri("/events/probe/entities")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}")
-                .with(user("u")))
+                .with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isLenientlyEqualTo(
@@ -177,10 +172,10 @@ class LedgerExceptionHandlerTest {
   void otherValidationFailuresAreGenValidationError() {
     assertThat(
             mvc.post()
-                .uri("/probe/plain")
+                .uri("/events/probe/plain")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}")
-                .with(user("u")))
+                .with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isLenientlyEqualTo(
@@ -190,7 +185,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void parameterConstraintViolationIsGenValidationError() {
-    assertThat(mvc.get().uri("/probe/limit?limit=0").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/limit?limit=0").with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_VALIDATION_ERROR\"}}");
@@ -198,7 +193,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void missingParameterIsGenMissingParameter() {
-    assertThat(mvc.get().uri("/probe/param").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/param").with(admin()))
         .hasStatus(400)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_MISSING_PARAMETER\"}}");
@@ -206,7 +201,7 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void oversizedUploadIsGenPayloadTooLarge() {
-    assertThat(mvc.get().uri("/probe/upload").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/upload").with(admin()))
         .hasStatus(413)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_PAYLOAD_TOO_LARGE\"}}");
@@ -214,12 +209,13 @@ class LedgerExceptionHandlerTest {
 
   @Test
   void unauthenticatedRequestsGetTheEnvelopeToo() {
-    assertThat(mvc.get().uri("/probe/locked"))
+    assertThat(mvc.get().uri("/events/probe/locked"))
         .hasStatus(401)
         .bodyJson()
         .isStrictlyEqualTo(
-            "{\"error\":\"authentication required\",\"error_detail\":"
-                + "{\"code\":\"AUTH_MISSING_API_KEY\",\"message\":\"authentication required\","
+            "{\"error\":\"no verified client certificate identity\",\"error_detail\":"
+                + "{\"code\":\"AUTH_MISSING_PRINCIPAL\","
+                + "\"message\":\"no verified client certificate identity\","
                 + "\"details\":null}}");
   }
 }

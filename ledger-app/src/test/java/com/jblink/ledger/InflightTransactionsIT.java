@@ -1,11 +1,9 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
@@ -32,20 +30,12 @@ import org.springframework.context.annotation.Import;
  * api/transaction_api_test.go TestInflightCommitRejectsNonPositivePreciseAmount}. Every hold is
  * 100.00 at precision 100 (precise 10000).
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + InflightTransactionsIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class InflightTransactionsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-inflight-0123456789";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
   String src;
   String dst;
@@ -53,7 +43,6 @@ class InflightTransactionsIT {
 
   @BeforeEach
   void hold() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -234,10 +223,7 @@ class InflightTransactionsIT {
               .extract()
               .path("transaction_id");
 
-      given()
-          .port(port)
-          .header("X-Jblink-Key", master)
-          .contentType(ContentType.JSON)
+      TestCallers.as(port)
           .body(Map.of("status", "commit"))
           .put("/transactions/inflight/" + parent)
           .then()
@@ -254,10 +240,7 @@ class InflightTransactionsIT {
             Map.of("status", "commit", "precise_amount", -100),
             Map.of("status", "commit", "precise_amount", 0),
             Map.of("status", "void", "precise_amount", -100))) {
-      given()
-          .port(port)
-          .header("X-Jblink-Key", master)
-          .contentType(ContentType.JSON)
+      TestCallers.as(port)
           .body(body)
           .put("/transactions/inflight/txn_" + UUID.randomUUID())
           .then()
@@ -360,6 +343,6 @@ class InflightTransactionsIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

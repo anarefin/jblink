@@ -7,8 +7,8 @@
 #     prom/prometheus:v3.7.3 test rules /rules/alerts.test.yml
 #
 # Metric names are the Prometheus forms of the ledger's Micrometer meters (dots become
-# underscores, timers gain _seconds, counters _total). Tenant tags are off by default, so every
-# query aggregates with sum/max/min and works either way.
+# underscores, timers gain _seconds, counters _total). Every query aggregates with sum/max/min, so
+# it keeps working if a meter gains a tag.
 groups:
   - name: jblink-ledger-integrity
     rules:
@@ -33,7 +33,7 @@ groups:
           summary: "The scheduled hash-chain verification found a broken chain"
           runbook: >-
             A committed transaction no longer matches its chain hash: a money row was changed
-            behind the append-only triggers. Run POST /admin/verify-chain for the tenant to get the
+            behind the append-only triggers. Run POST /admin/verify-chain to get the
             first broken seq and transaction ID, then compare that row with backups and the
             ledger_events feed. Treat it as a security incident until explained.
 

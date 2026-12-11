@@ -14,16 +14,12 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * {@code ledger.eod_runs} and the EOD integrity sums (jledger 17, V117.1), native SQL under RLS:
- * the bound tenant's rows only.
- */
+/** {@code ledger.eod_runs} and the EOD integrity sums (jledger 17, V117.1), as native SQL. */
 @Repository
 public class EodRunRepository {
 
   /** One stored EOD run. */
   public record Row(
-      String tenantId,
       LocalDate businessDate,
       String timezone,
       Instant snapshotTime,
@@ -48,7 +44,7 @@ public class EodRunRepository {
 
   static final String FIND =
       """
-      SELECT tenant_id, business_date, timezone, snapshot_time, snapshots, passed,
+      SELECT business_date, timezone, snapshot_time, snapshots, passed,
              CAST(details AS text), created_at
       FROM ledger.eod_runs WHERE business_date = CAST(:businessDate AS date)
       """;
@@ -59,7 +55,7 @@ public class EodRunRepository {
     this.entityManager = entityManager;
   }
 
-  /** The bound tenant's run for {@code businessDate}, if any. */
+  /** The run for {@code businessDate}, if any. */
   public Optional<Row> find(LocalDate businessDate) {
     @SuppressWarnings("unchecked")
     List<Object[]> rows =
@@ -70,7 +66,7 @@ public class EodRunRepository {
     return rows.stream().findFirst().map(EodRunRepository::map);
   }
 
-  /** The bound tenant's latest closed business date, if any (the EOD catch-up starts after it). */
+  /** The latest closed business date, if any (the EOD catch-up starts after it). */
   public Optional<LocalDate> lastClosed() {
     Object value =
         entityManager
@@ -79,7 +75,7 @@ public class EodRunRepository {
     return Optional.ofNullable(value).map(v -> LocalDate.parse(v.toString()));
   }
 
-  /** The bound tenant's EOD snapshot sums for {@code businessDate}, by currency. */
+  /** The EOD snapshot sums for {@code businessDate}, by currency. */
   public List<CurrencySum> sums(LocalDate businessDate) {
     @SuppressWarnings("unchecked")
     List<Object[]> rows =
@@ -95,7 +91,7 @@ public class EodRunRepository {
   }
 
   /**
-   * Records the bound tenant's run.
+   * Records a run.
    *
    * @return {@code false} when that business date was already recorded
    */
@@ -112,7 +108,7 @@ public class EodRunRepository {
                     + " (business_date, timezone, snapshot_time, snapshots, passed, details)"
                     + " VALUES (CAST(:businessDate AS date), :timezone, :snapshotTime, :snapshots,"
                     + " :passed, CAST(:details AS jsonb))"
-                    + " ON CONFLICT (tenant_id, business_date) DO NOTHING")
+                    + " ON CONFLICT (business_date) DO NOTHING")
             .setParameter("businessDate", businessDate.toString())
             .setParameter("timezone", timezone)
             .setParameter("snapshotTime", Timestamp.from(snapshotTime))
@@ -125,14 +121,13 @@ public class EodRunRepository {
 
   private static Row map(Object[] r) {
     return new Row(
-        (String) r[0],
-        LocalDate.parse(r[1].toString()),
-        (String) r[2],
-        instant(r[3]),
-        ((Number) r[4]).intValue(),
-        (Boolean) r[5],
-        new LinkedHashMap<>(JSON.readValue((String) r[6], MAP)),
-        instant(r[7]));
+        LocalDate.parse(r[0].toString()),
+        (String) r[1],
+        instant(r[2]),
+        ((Number) r[3]).intValue(),
+        (Boolean) r[4],
+        new LinkedHashMap<>(JSON.readValue((String) r[5], MAP)),
+        instant(r[6]));
   }
 
   static Instant instant(Object value) {

@@ -10,9 +10,9 @@ import com.jblink.ledger.service.model.TransactionTask;
 public interface QueuedTransactionRejecter {
 
   /**
-   * Binds the task's tenant and, in one database transaction, inserts the REJECTED queue copy
-   * {@code <ref>_q} (the task's copy id, {@code meta_data.jblink_rejection_reason = reason}) and
-   * its {@code transaction.rejected} ledger event. No balance is written.
+   * In one database transaction, inserts the REJECTED queue copy {@code <ref>_q} (the task's copy
+   * id, {@code meta_data.jblink_rejection_reason = reason}) and its {@code transaction.rejected}
+   * ledger event. No balance is written.
    *
    * @param reason the message stored as the rejection reason (Jblink messages and ids, no PII)
    * @param reasonTag the bounded {@code reason} tag of {@code ledger.transaction.rejected.total}

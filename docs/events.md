@@ -1,20 +1,25 @@
 # Events: the `ledger_events` log and the pull feed
 
-Jblink does not send webhooks. Every change it makes is recorded as an immutable **event** in the tenant's event log, and your product reads that log by polling `GET /events` with a cursor (jledger ticket 10, decision D-110.1).
+Jblink does not send webhooks. Every change it makes is recorded as an immutable **event** in the ledger's event log, and your product reads that log by polling `GET /events` with a cursor (jledger ticket 10, decision D-110.1).
 
 ## Guarantees
 
 - **Written with the change.** An event is written in the same database transaction as the change it reports. It exists if and only if the change was committed; a failed or rolled-back posting leaves no event.
-- **Ordered and gap-free.** Each event has a `seq`: 1, 2, 3, … per tenant, with no gaps and no duplicates. Within a tenant, `seq` order is commit order, so a reader never sees `seq` 7 before `seq` 6 is visible.
+- **Ordered and gap-free.** Each event has a `seq`: 1, 2, 3, … one sequence for the whole ledger, with no gaps and no duplicates. `seq` order is commit order, so a reader never sees `seq` 7 before `seq` 6 is visible.
 - **Immutable.** Events are never updated or deleted (a database trigger refuses it for every role), and are kept for at least seven years in monthly partitions.
 - **Snapshot payloads.** `payload` is taken at commit time, and `payload.data` is the aggregate exactly as it was saved: the transaction, ledger, balance, bulk batch or monitor (jledger ticket 11). A later metadata update does not change it (that update is its own `<entity>.metadata.updated` event).
-- **Tenant-isolated.** Row-level security limits each tenant to its own events.
 
 ## Reading the feed
 
 ```
 GET /events?after=<seq>&limit=<1-100>&type=<event type>
-X-Jblink-Key: <master key, or an API key with events:read>
+```
+
+The caller needs the `reader` role (or `admin`). Callers are identified by mTLS, not by a header: each service presents its own client certificate, and the certificate's SPIFFE ID (a name such as `spiffe://jblink.local/gateway`) is mapped to roles (ADR 0005). On a laptop, call it through the Envoy proxy on port 8443 with a dev certificate made by `scripts/dev-certs.sh` (the file names may differ in your checkout):
+
+```bash
+curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt \
+  'https://localhost:8443/events?after=0&limit=100'
 ```
 
 | Parameter | Default | Meaning |
@@ -65,7 +70,7 @@ Because `seq` has no gaps, a consumer that always resumes from its stored cursor
 | `balance.created` | `balance_event` | A balance is created, including an indicator balance created on the fly |
 | `<entity>.metadata.updated` | the entity's | `POST /{id}/metadata` changed it |
 | `bulk_transaction.<status>`, `balance.monitor` | `bulk`, `balance_monitor` | A bulk batch finishes; a balance monitor fires |
-| `ledger.eod.completed`, `ledger.eod.integrity_failed` | `eod_run` (id = business date) | The tenant's end-of-day run for a business date passed or failed its integrity check (jledger 17). Payload: `tenant_id`, `business_date`, `timezone`, `snapshot_time`, `snapshots`, `passed`, `details` (`currencies` with each `sum`, `unbalanced_currencies`, `chain` verification report) |
+| `ledger.eod.completed`, `ledger.eod.integrity_failed` | `eod_run` (id = business date) | The ledger's end-of-day run for a business date (in `JBLINK_TIMEZONE`) passed or failed its integrity check (jledger 17). Payload: `business_date`, `timezone`, `snapshot_time`, `snapshots`, `passed`, `details` (`currencies` with each `sum`, `unbalanced_currencies`, `chain` verification report) |
 Every event a Blnk webhook used to carry is in the log, under Blnk's name (jledger ticket 11, D-111.1). The full list:
 
 | Type | `aggregate_type` / `aggregate_id` | Written when (in that change's database transaction) | `payload.data` |
@@ -89,7 +94,7 @@ Self-reconciliation payloads carry `run_id`, `trigger` (`scheduled` or `manual`)
 (scheduled runs only), `started_at`, `finished_at`, `balances_checked` and `drifting_balances`. A
 drift event adds `drifts` (at most 100 balances; `drifts_truncated` says whether more drifted), each
 `{balance_id, fields: {<column>: {stored, recomputed}}}` with amounts in minor units as strings. A
-scheduled fire is recorded at most once per tenant (dedup key on the fire time):
+scheduled fire is recorded at most once (dedup key on the fire time):
 
 ```json
 {"event": "ledger.self_recon.drift", "run_id": "sr_sched_1765391400", "trigger": "scheduled",
@@ -255,6 +260,6 @@ Postman folder 22 (Events) shows `transaction.applied`, `transaction.void`, `tra
 ## Operations
 
 - Partitions: `ledger.ensure_ledger_events_partitions(months_ahead)` creates the monthly partitions. The migration runs it for 12 months; the application runs it at start-up and daily (`ledger.events.partition-months-ahead`, default 3; `ledger.events.partition-cron`, default `0 20 0 * * *` UTC). A row whose month has no partition lands in `ledger_events_default`, so a write never fails.
-- Each commit that writes events locks its tenant's `ledger_event_counters` row from just before commit until commit. Writes of one tenant's events are therefore serialized at commit; writes of different tenants are not.
+- Each commit that writes events locks the single `ledger_event_counters` row (one row for the whole ledger) from just before commit until commit. Writes of events are therefore serialized at commit.
 
 To receive these events on Kafka instead of polling, run the `cdc` compose profile: see [cdc.md](cdc.md) (jledger 13, D-113.1).

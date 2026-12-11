@@ -13,9 +13,9 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code ledger.ledger_events} (jledger 10, V110.1, D-110.1), as native SQL under RLS: the bound
- * tenant's events only. Writes go through {@link #lockCounter}, {@link #claimKey}, {@link #insert}
- * and {@link #saveCounter}, all in the database transaction of the change the events report.
+ * {@code ledger.ledger_events} (jledger 10, V110.1, D-110.1), as native SQL. Writes go through
+ * {@link #lockCounter}, {@link #claimKey}, {@link #insert} and {@link #saveCounter}, all in the
+ * database transaction of the change the events report.
  */
 @Repository
 public class LedgerEventRepository {
@@ -35,17 +35,16 @@ public class LedgerEventRepository {
 
   static final String LOCK_COUNTER =
       """
-      INSERT INTO ledger.ledger_event_counters (tenant_id, last_seq)
-      VALUES (current_setting('app.tenant_id', true), 0)
-      ON CONFLICT (tenant_id) DO UPDATE SET last_seq = ledger.ledger_event_counters.last_seq
+      INSERT INTO ledger.ledger_event_counters (id, last_seq)
+      VALUES (TRUE, 0)
+      ON CONFLICT (id) DO UPDATE SET last_seq = ledger.ledger_event_counters.last_seq
       RETURNING last_seq
       """;
 
-  /** Only the bound tenant's row, named explicitly rather than left to RLS alone. */
+  /** The single counter row (V110.1). */
   static final String SAVE_COUNTER =
       """
-      UPDATE ledger.ledger_event_counters SET last_seq = :seq
-      WHERE tenant_id = current_setting('app.tenant_id', true)
+      UPDATE ledger.ledger_event_counters SET last_seq = :seq WHERE id
       """;
 
   static final String PAGE =
@@ -64,8 +63,8 @@ public class LedgerEventRepository {
   }
 
   /**
-   * Locks the bound tenant's counter row (creating it at 0) until the transaction ends, and returns
-   * the last seq used.
+   * Locks the counter row (creating it at 0 if missing) until the transaction ends, and returns the
+   * last seq used.
    */
   public long lockCounter() {
     return ((Number) entityManager.createNativeQuery(LOCK_COUNTER).getSingleResult()).longValue();
@@ -80,14 +79,14 @@ public class LedgerEventRepository {
     return entityManager
             .createNativeQuery(
                 "INSERT INTO ledger.ledger_event_keys (dedup_key, seq) VALUES (:key, :seq)"
-                    + " ON CONFLICT (tenant_id, dedup_key) DO NOTHING")
+                    + " ON CONFLICT (dedup_key) DO NOTHING")
             .setParameter("key", dedupKey)
             .setParameter("seq", seq)
             .executeUpdate()
         == 1;
   }
 
-  /** Appends one event of the bound tenant. */
+  /** Appends one event. */
   public void insert(
       UUID eventId,
       long seq,
@@ -98,9 +97,9 @@ public class LedgerEventRepository {
     entityManager
         .createNativeQuery(
             "INSERT INTO ledger.ledger_events"
-                + " (event_id, tenant_id, seq, type, aggregate_type, aggregate_id, payload)"
-                + " VALUES (:eventId, current_setting('app.tenant_id', true), :seq, :type,"
-                + " :aggregateType, :aggregateId, CAST(:payload AS jsonb))")
+                + " (event_id, seq, type, aggregate_type, aggregate_id, payload)"
+                + " VALUES (:eventId, :seq, :type, :aggregateType, :aggregateId,"
+                + " CAST(:payload AS jsonb))")
         .setParameter("eventId", eventId)
         .setParameter("seq", seq)
         .setParameter("type", type)
@@ -116,7 +115,7 @@ public class LedgerEventRepository {
         entityManager.createNativeQuery(SAVE_COUNTER).setParameter("seq", lastSeq).executeUpdate();
     if (updated != 1) {
       throw new IllegalStateException(
-          "expected to update the bound tenant's event counter, updated " + updated + " rows");
+          "expected to update the event counter, updated " + updated + " rows");
     }
   }
 

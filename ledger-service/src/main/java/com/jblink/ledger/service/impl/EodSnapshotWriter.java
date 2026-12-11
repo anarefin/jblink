@@ -11,13 +11,13 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The EOD snapshots of one tenant and business date (jledger 17, D-117.1), all in ONE REPEATABLE
- * READ transaction: every balance is read from the same database snapshot, so a posting that
- * commits mid-run is either in every balance it touches or in none, and the per-currency sums the
- * integrity check reads in that same transaction are exact. Each statement still handles only
- * {@code batchSize} balances, so memory stays constant. Each balance is snapshotted as of {@code
- * cutoff}, the end of the business date in the tenant's timezone: postings created after it (even
- * before the run) are left out ({@link BalanceSnapshotRepository#takeBatchAsOf}).
+ * The EOD snapshots of one business date (jledger 17, D-117.1), all in ONE REPEATABLE READ
+ * transaction: every balance is read from the same database snapshot, so a posting that commits
+ * mid-run is either in every balance it touches or in none, and the per-currency sums the integrity
+ * check reads in that same transaction are exact. Each statement still handles only {@code
+ * batchSize} balances, so memory stays constant. Each balance is snapshotted as of {@code cutoff},
+ * the end of the business date in the business timezone: postings created after it (even before the
+ * run) are left out ({@link BalanceSnapshotRepository#takeBatchAsOf}).
  */
 @Component
 @Transactional

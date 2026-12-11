@@ -15,8 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * {@code POST /{entity-id}/metadata} writes (05 §9), a port of Jblink {@code database/metadata.go}.
  * Each merge is one {@code UPDATE … SET meta_data = meta_data || :patch}: the database merges, so
- * concurrent updates to different keys all survive (never read-modify-write). Rows of other tenants
- * are invisible under RLS, so they are simply not found.
+ * concurrent updates to different keys all survive (never read-modify-write).
  */
 @Repository
 public class MetadataRepository {
@@ -46,12 +45,12 @@ public class MetadataRepository {
     this.entityManager = entityManager;
   }
 
-  /** The ledger's merged {@code meta_data}, or empty when the tenant has no such ledger. */
+  /** The ledger's merged {@code meta_data}, or empty when there is no such ledger. */
   public Optional<Map<String, Object>> mergeLedger(String ledgerId, Map<String, Object> patch) {
     return mergeOne("ledger.ledgers", "ledger_id", ledgerId, patch);
   }
 
-  /** The balance's merged {@code meta_data}, or empty when the tenant has no such balance. */
+  /** The balance's merged {@code meta_data}, or empty when there is no such balance. */
   public Optional<Map<String, Object>> mergeBalance(String balanceId, Map<String, Object> patch) {
     return mergeOne("ledger.balances", "balance_id", balanceId, patch);
   }

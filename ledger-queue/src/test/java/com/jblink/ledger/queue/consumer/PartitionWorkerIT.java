@@ -4,19 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.config.QueueProperties;
 import com.jblink.ledger.queue.lease.PartitionLeases;
 import com.jblink.ledger.queue.lease.WorkerRegistry;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.Partitions;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -64,7 +61,6 @@ import org.springframework.context.annotation.Import;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=" + PartitionWorkerIT.PARTITIONS,
       "ledger.outbox.poll-interval=200ms"
     })
@@ -78,7 +74,6 @@ class PartitionWorkerIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
   @Autowired MeterRegistry meters;
 
@@ -92,7 +87,6 @@ class PartitionWorkerIT {
 
   final List<RedissonClient> clients = new ArrayList<>();
   final List<PartitionWorker> workers = new ArrayList<>();
-  String tenant;
   String ledger;
 
   @BeforeEach
@@ -100,7 +94,6 @@ class PartitionWorkerIT {
     redisson.getKeys().deleteByPattern("ledger:q:txn:*");
     redisson.getKeys().deleteByPattern(PartitionLeases.KEY_PREFIX + "*");
     redisson.getKeys().delete(WorkerRegistry.KEY);
-    tenant = tenants.create(NewTenant.named("partitions", null)).tenant().tenantId();
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
   }
 
@@ -314,8 +307,8 @@ class PartitionWorkerIT {
   /** The parents of the queue copies of {@code parents}, in the order the copies were written. */
   private List<String> copiesOf(List<String> parents) {
     return query(
-            "SELECT parent_transaction FROM ledger.transactions WHERE tenant_id = ?"
-                + " AND reference LIKE '%\\_q' ORDER BY id",
+            "SELECT parent_transaction FROM ledger.transactions WHERE"
+                + " reference LIKE '%\\_q' ORDER BY id",
             rs -> rs.getString(1))
         .stream()
         .filter(parents::contains)
@@ -344,8 +337,8 @@ class PartitionWorkerIT {
 
   private BigInteger sum(String side, String id) {
     return query(
-            "SELECT coalesce(sum(precise_amount), 0) FROM ledger.transactions WHERE tenant_id = ?"
-                + " AND status = 'APPLIED' AND "
+            "SELECT coalesce(sum(precise_amount), 0) FROM ledger.transactions WHERE"
+                + " status = 'APPLIED' AND "
                 + side
                 + " = '"
                 + id
@@ -361,7 +354,6 @@ class PartitionWorkerIT {
   private <T> List<T> query(String sql, Row<T> row) {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
       List<T> result = new ArrayList<>();
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
@@ -404,7 +396,7 @@ class PartitionWorkerIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 
   private static void awaitLatch(CountDownLatch latch) {

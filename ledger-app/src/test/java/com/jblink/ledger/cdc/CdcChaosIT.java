@@ -27,7 +27,7 @@ class CdcChaosIT extends CdcItSupport {
 
   @Test
   void killingKafkaThenDebeziumMidTrafficLosesNoEvent() throws Exception {
-    newTenant();
+    newLedger();
     stack.startDebezium();
     AtomicBoolean stop = new AtomicBoolean();
     AtomicInteger posted = new AtomicInteger();
@@ -40,8 +40,7 @@ class CdcChaosIT extends CdcItSupport {
           }
           return null;
         });
-    try (DedupingEventConsumer consumer =
-        new DedupingEventConsumer(stack.bootstrapServers(), tenantId)) {
+    try (DedupingEventConsumer consumer = new DedupingEventConsumer(stack.bootstrapServers())) {
       awaitPosted(posted, 10);
       awaitAll(consumer, feed(), Duration.ofMinutes(2)); // the pipeline is flowing
 

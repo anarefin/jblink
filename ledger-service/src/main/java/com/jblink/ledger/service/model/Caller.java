@@ -1,52 +1,52 @@
 package com.jblink.ledger.service.model;
 
+import com.jblink.ledger.service.domain.Role;
 import java.security.Principal;
-import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
- * The tenant credential behind a request (07 §4.3): the tenant master key, which holds every scope,
- * or an API key with its owner and scopes. Never holds the credential itself.
+ * The authenticated caller of a request: a service identified by the SPIFFE ID in its mTLS client
+ * certificate, holding the roles configuration maps that ID to (ADR 0005). The SPIFFE ID is the
+ * actor recorded in the audit trail.
+ *
+ * @param spiffeId e.g. {@code spiffe://jblink.local/gateway}
+ * @param roles never empty
  */
-public sealed interface Caller extends Principal {
+public record Caller(String spiffeId, Set<Role> roles) implements Principal {
 
-  /** The tenant master key (A-14). */
-  record MasterKey() implements Caller {
-    @Override
-    public String getName() {
-      return "master_key";
+  public Caller {
+    if (spiffeId.isBlank()) {
+      throw new IllegalArgumentException("spiffe id must not be blank");
     }
-
-    /** The log label (the MDC {@code principal}). */
-    @Override
-    public String toString() {
-      return getName();
+    roles = Set.copyOf(roles);
+    if (roles.isEmpty()) {
+      throw new IllegalArgumentException("a caller needs at least one role");
     }
   }
 
-  /**
-   * An API key.
-   *
-   * @param apiKeyId {@code api_key_<uuid>}
-   * @param ownerId the key's {@code owner_id}
-   * @param scopes {@code resource:action} scopes (07 §5)
-   * @param expiresAt the key's own expiry; keys it creates may not outlive it
-   */
-  record ApiKey(String apiKeyId, String ownerId, List<String> scopes, Instant expiresAt)
-      implements Caller {
-    public ApiKey {
-      scopes = List.copyOf(scopes);
-    }
+  /** Whether this caller holds {@code role}. */
+  public boolean has(Role role) {
+    return roles.contains(role);
+  }
 
-    @Override
-    public String getName() {
-      return apiKeyId;
-    }
+  /** Whether this caller may use {@code /admin/**}. */
+  public boolean isAdmin() {
+    return has(Role.ADMIN);
+  }
 
-    /** The log label (the MDC {@code principal}): the key id, never the key. */
-    @Override
-    public String toString() {
-      return getName();
-    }
+  /** Every {@code resource:action} scope the roles grant. */
+  public List<String> scopes() {
+    return roles.stream().flatMap(r -> r.scopes().stream()).distinct().sorted().toList();
+  }
+
+  @Override
+  public String getName() {
+    return spiffeId;
+  }
+
+  @Override
+  public String toString() {
+    return spiffeId;
   }
 }

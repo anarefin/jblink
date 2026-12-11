@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.outbox;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.OutboxService;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
@@ -31,13 +30,13 @@ import org.springframework.stereotype.Component;
  * #relayOnce()}), which covers a failed fast path and a process that died after commit.
  *
  * <p>Each event goes to the {@link OutboxDispatcher} registered for its type, inside its own trace
- * span and with its tenant bound. Within a batch, events of one {@code (tenant_id, aggregate)} are
- * dispatched in {@code id} order; once one of them fails the rest of that aggregate is handed back
- * for the next poll, so they never overtake it. A failure counts an attempt and backs off; the
- * {@code max_attempts}-th failure parks the event as {@code failed}, counts {@value #FAILED_METRIC}
- * and logs an error for alerting. An {@link OutboxDeferral} (the event must wait, nothing failed)
- * makes it due again after the first backoff step without counting an attempt, until the event is
- * older than {@code ledger.outbox.max-deferral}; then it is parked like a final failure.
+ * span. Within a batch, events of one aggregate are dispatched in {@code id} order; once one of
+ * them fails the rest of that aggregate is handed back for the next poll, so they never overtake
+ * it. A failure counts an attempt and backs off; the {@code max_attempts}-th failure parks the
+ * event as {@code failed}, counts {@value #FAILED_METRIC} and logs an error for alerting. An {@link
+ * OutboxDeferral} (the event must wait, nothing failed) makes it due again after the first backoff
+ * step without counting an attempt, until the event is older than {@code
+ * ledger.outbox.max-deferral}; then it is parked like a final failure.
  */
 @Component
 public class OutboxRelay {
@@ -131,8 +130,7 @@ public class OutboxRelay {
     Map<List<String>, List<OutboxEvent>> byAggregate = new LinkedHashMap<>();
     for (OutboxEvent e : claimed) {
       byAggregate
-          .computeIfAbsent(
-              List.of(e.tenantId(), e.aggregateType(), e.aggregateId()), k -> new ArrayList<>())
+          .computeIfAbsent(List.of(e.aggregateType(), e.aggregateId()), k -> new ArrayList<>())
           .add(e);
     }
     int delivered = 0;
@@ -159,13 +157,7 @@ public class OutboxRelay {
       Observation.createNotStarted(DISPATCH_OBSERVATION, observations)
           .contextualName("outbox dispatch " + event.type())
           .lowCardinalityKeyValue("event_type", event.type().name())
-          .observeChecked(() ->
-              TenantContext.callAs(
-                  event.tenantId(),
-                  () -> {
-                    dispatcher.dispatch(event);
-                    return null;
-                  }));
+          .observeChecked(() -> dispatcher.dispatch(event));
     } catch (OutboxDeferral e) {
       if (lag(event).compareTo(properties.maxDeferral()) >= 0) {
         park(event, "deferred longer than " + properties.maxDeferral() + ": " + describe(e));
@@ -206,10 +198,9 @@ public class OutboxRelay {
     outbox.failed(event.id(), error);
     LedgerMetrics.counter(meters, FAILED_METRIC, "event_type", event.type().name()).increment();
     log.error(
-        "outbox event {} ({}) of tenant {} failed after {} attempts and will not be retried: {}",
+        "outbox event {} ({}) failed after {} attempts and will not be retried: {}",
         event.id(),
         event.type(),
-        event.tenantId(),
         event.attempts() + 1,
         error);
   }

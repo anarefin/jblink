@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 public interface SiblingFailurePolicy {
 
   /** Leave every failing sibling for its own task. */
-  SiblingFailurePolicy LEAVE_QUEUED = (tenantId, failure) -> null;
+  SiblingFailurePolicy LEAVE_QUEUED = failure -> null;
 
   /**
    * A rejection to write in the batch.
@@ -23,5 +23,5 @@ public interface SiblingFailurePolicy {
   record Rejection(String reason, String reasonTag) {}
 
   /** The rejection for {@code failure}, or {@code null} to leave the sibling queued. */
-  @Nullable Rejection onSiblingFailure(String tenantId, RuntimeException failure);
+  @Nullable Rejection onSiblingFailure(RuntimeException failure);
 }

@@ -1,22 +1,20 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.integration.reconciliation.ReconciliationRunner;
 import com.jblink.ledger.service.ReconciliationRunService;
 import com.jblink.ledger.service.config.ReconciliationProperties;
-import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
-import io.restassured.specification.RequestSpecification;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -30,9 +28,11 @@ import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -42,19 +42,27 @@ import org.springframework.transaction.support.TransactionTemplate;
  * TestOneToManyReconciliation}, {@code TestOneToManyReconciliationNoMatches}, {@code
  * TestManyToOneReconciliationUsesUploadID}, {@code TestReconciliationEdgeCases}) and the run cases
  * of {@code reconciliation_engine_test.go} (dry run, progress interval, matches with metadata).
+ *
+ * <p>A run matches against every {@code APPLIED} transaction of the ledger, so the class has a
+ * database of its own and each test starts from a ledger without transactions.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + ReconciliationRunIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.reconciliation.progress-interval=2",
       "ledger.reconciliation.retry-delay=10ms"
     })
-@Import(LedgerContainersConfiguration.class)
 class ReconciliationRunIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-reconciliation-run1";
+  static final String DATABASE = "app_reconciliation_run_it";
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Database {
+    @Bean
+    static DynamicPropertyRegistrar db() {
+      return OwnDatabase.registrar(DATABASE);
+    }
+  }
 
   @LocalServerPort int port;
   @Autowired ReconciliationRunService runService;
@@ -63,15 +71,16 @@ class ReconciliationRunIT {
   @Autowired TransactionTemplate tx;
   @Autowired JdbcTemplate jdbc;
 
-  String tenant;
-  String master;
   final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
+  /** Removes the earlier tests' transactions, so that only this test's are candidates. */
   @BeforeEach
-  void tenant() {
-    Map<String, String> t = TestTenants.create(port, PLATFORM_KEY);
-    tenant = t.get("tenant_id");
-    master = t.get("master_key");
+  void aLedgerWithoutTransactions() throws SQLException {
+    try (Connection c = OwnDatabase.superuser(DATABASE);
+        Statement s = c.createStatement()) {
+      s.execute("SET session_replication_role = replica");
+      s.execute("DELETE FROM ledger.transactions");
+    }
   }
 
   // TestRecon_StartInstantReconciliation_DryRunCompletes /
@@ -251,20 +260,15 @@ class ReconciliationRunIT {
     String id =
         instant(Map.of("matching_rule_ids", List.of(rule), "external_transactions", externals));
 
-    TenantContext.callAs(
-        tenant,
-        () -> {
-          assertThat(runService.begin(id)).isTrue();
-          assertThat(runService.processNext(id)).isTrue(); // e0, e1 checkpointed
-          // Killed inside the next step: its writes roll back with it.
-          assertThatThrownBy(() ->
-                  tx.executeWithoutResult(s -> {
-                    runService.processNext(id);
-                    throw new IllegalStateException("killed");
-                  }))
-              .hasMessage("killed");
-          return null;
-        });
+    assertThat(runService.begin(id)).isTrue();
+    assertThat(runService.processNext(id)).isTrue(); // e0, e1 checkpointed
+    // Killed inside the next step: its writes roll back with it.
+    assertThatThrownBy(() ->
+            tx.executeWithoutResult(s -> {
+              runService.processNext(id);
+              throw new IllegalStateException("killed");
+            }))
+        .hasMessage("killed");
     get(id).body("status", equalTo("in_progress"));
 
     run(id);
@@ -288,16 +292,11 @@ class ReconciliationRunIT {
                 "external_transactions",
                 List.of(ext("e1", "1"))));
     // Corrupt the stored plan so every step fails.
-    TenantContext.callAs(
-        tenant,
-        () -> {
-          tx.executeWithoutResult(s ->
-              jdbc.update(
-                  "UPDATE ledger.reconciliations SET grouping_criteria = 'bogus'"
-                      + " WHERE reconciliation_id = ?",
-                  id));
-          return null;
-        });
+    tx.executeWithoutResult(s ->
+        jdbc.update(
+            "UPDATE ledger.reconciliations SET grouping_criteria = 'bogus'"
+                + " WHERE reconciliation_id = ?",
+            id));
     run(id);
     get(id).body("status", equalTo("failed"));
   }
@@ -402,20 +401,11 @@ class ReconciliationRunIT {
     get(id).body("matched_transactions", equalTo(1));
   }
 
-  // TestGetReconciliation: unknown id and another tenant's id are both 404 RECON_NOT_FOUND.
+  // TestGetReconciliation: an unknown id is 404 RECON_NOT_FOUND.
   @Test
-  void getIsTenantScoped() {
-    String id =
-        instant(
-            Map.of(
-                "matching_rule_ids",
-                List.of(rule(crit("amount", "equals", 0))),
-                "external_transactions",
-                List.of(ext("e", "1"))));
-    error(as(master).get("/reconciliation/recon_unknown").then(), 404, "RECON_NOT_FOUND")
+  void anUnknownIdIsNotFound() {
+    error(TestCallers.as(port).get("/reconciliation/recon_unknown").then(), 404, "RECON_NOT_FOUND")
         .body("error", equalTo("Reconciliation not found"));
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-    error(as(other).get("/reconciliation/" + id).then(), 404, "RECON_NOT_FOUND");
   }
 
   // --- helpers ---
@@ -423,12 +413,7 @@ class ReconciliationRunIT {
   void run(String id) {
     ReconciliationRunner runner =
         new ReconciliationRunner(runService, properties, redisson, new SimpleMeterRegistry());
-    TenantContext.callAs(
-        tenant,
-        () -> {
-          runner.runLocked(tenant, id);
-          return null;
-        });
+    runner.runLocked(id);
   }
 
   String instant(Map<String, Object> body) {
@@ -440,11 +425,16 @@ class ReconciliationRunIT {
   }
 
   ValidatableResponse get(String id) {
-    return as(master).get("/reconciliation/" + id).then().statusCode(200);
+    return TestCallers.as(port).get("/reconciliation/" + id).then().statusCode(200);
   }
 
   JsonPath txn(String id) {
-    return as(master).get("/transactions/" + id).then().statusCode(200).extract().jsonPath();
+    return TestCallers.as(port)
+        .get("/transactions/" + id)
+        .then()
+        .statusCode(200)
+        .extract()
+        .jsonPath();
   }
 
   String internal(String amount, String description, Map<String, Object> meta) {
@@ -459,7 +449,7 @@ class ReconciliationRunIT {
     body.put("allow_overdraft", true);
     body.put("skip_queue", true);
     body.put("meta_data", meta);
-    return as(master)
+    return TestCallers.as(port)
         .body(body)
         .post("/transactions")
         .then()
@@ -503,14 +493,10 @@ class ReconciliationRunIT {
   }
 
   ValidatableResponse post(String path, Object body) {
-    return as(master).body(body).post(path).then();
+    return TestCallers.as(port).body(body).post(path).then();
   }
 
   static ValidatableResponse error(ValidatableResponse r, int status, String code) {
     return r.statusCode(status).body("error_detail.code", equalTo(code));
-  }
-
-  RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
   }
 }

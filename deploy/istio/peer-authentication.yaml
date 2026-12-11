@@ -1,0 +1,9 @@
+# Every workload in namespace jblink accepts ONLY mutual TLS (no plain-text traffic).
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: jblink-strict-mtls
+  namespace: jblink
+spec:
+  mtls:
+    mode: STRICT

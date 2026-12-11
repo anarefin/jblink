@@ -134,7 +134,7 @@ public final class LocalJwtIssuer implements AutoCloseable {
       return this;
     }
 
-    /** Any claim: the tenant claim, {@code scope}, {@code roles}... */
+    /** Any claim: {@code scope}, {@code roles}... */
     public Token claim(String name, Object value) {
       claims.put(name, value);
       return this;

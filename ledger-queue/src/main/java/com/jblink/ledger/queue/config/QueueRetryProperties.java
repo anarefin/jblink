@@ -10,8 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * running in parallel do not all widen one constructor.
  *
  * @param insufficientFundRetries retry an insufficient-funds failure up to {@code maxRetryAttempts}
- *     instead of rejecting it at once ({@code JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES}); a tenant's
- *     {@code tenants.settings.insufficient_fund_retries} overrides it
+ *     instead of rejecting it at once ({@code JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES})
  * @param maxRetryAttempts retries of one task before it is rejected ({@code
  *     JBLINK_QUEUE_MAX_RETRY_ATTEMPTS}); 0 retries forever, as in Jblink
  * @param rejectLockContentionImmediately reject at once when the balance locks are contended
@@ -22,7 +21,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param retryBaseDelay the retry stream's backoff base (exponential with jitter)
  * @param retryMaxDelay the retry stream's backoff cap
  * @param retryPollInterval how often a consumer looks for due retries between messages
- * @param tenantSettingsTtl how long a tenant's queue settings are cached per instance
  */
 @ConfigurationProperties("ledger.queue")
 public record QueueRetryProperties(
@@ -33,8 +31,7 @@ public record QueueRetryProperties(
     @DefaultValue("100ms") Duration partitionRetryInlineBackoff,
     @DefaultValue("1s") Duration retryBaseDelay,
     @DefaultValue("5m") Duration retryMaxDelay,
-    @DefaultValue("200ms") Duration retryPollInterval,
-    @DefaultValue("30s") Duration tenantSettingsTtl) {
+    @DefaultValue("200ms") Duration retryPollInterval) {
 
   public QueueRetryProperties {
     if (maxRetryAttempts < 0 || partitionRetryInlineMax < 0) {
@@ -43,11 +40,7 @@ public record QueueRetryProperties(
     }
     for (Duration d :
         new Duration[] {
-          partitionRetryInlineBackoff,
-          retryBaseDelay,
-          retryMaxDelay,
-          retryPollInterval,
-          tenantSettingsTtl
+          partitionRetryInlineBackoff, retryBaseDelay, retryMaxDelay, retryPollInterval
         }) {
       if (d.isNegative() || d.isZero()) {
         throw new IllegalArgumentException("ledger.queue retry durations must be positive");
@@ -69,7 +62,6 @@ public record QueueRetryProperties(
         Duration.ofMillis(100),
         Duration.ofSeconds(1),
         Duration.ofMinutes(5),
-        Duration.ofMillis(200),
-        Duration.ofSeconds(30));
+        Duration.ofMillis(200));
   }
 }

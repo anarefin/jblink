@@ -56,7 +56,6 @@ public class RetryRejectPolicy implements FailurePolicy {
   private final QueuedTransactionRejecter rejecter;
   private final DeadLetterQueue deadLetters;
   private final DelayedQueue retryDelays;
-  private final TenantQueueSettings tenantSettings;
   private final LockContentionListener contention;
   private final QueueRetryProperties settings;
   private final FailureClassifier classifier;
@@ -72,7 +71,6 @@ public class RetryRejectPolicy implements FailurePolicy {
       QueuedTransactionRejecter rejecter,
       DeadLetterQueue deadLetters,
       DelayedQueue retryDelays,
-      TenantQueueSettings tenantSettings,
       LockContentionListener contention,
       QueueRetryProperties settings,
       Clock clock,
@@ -82,7 +80,6 @@ public class RetryRejectPolicy implements FailurePolicy {
     this.rejecter = rejecter;
     this.deadLetters = deadLetters;
     this.retryDelays = retryDelays;
-    this.tenantSettings = tenantSettings;
     this.contention = contention;
     this.settings = settings;
     this.classifier =
@@ -168,8 +165,7 @@ public class RetryRejectPolicy implements FailurePolicy {
         notifyContention(task);
       }
       FailureClassifier.Decision decision =
-          classifier.decide(
-              current, retryCount, tenantSettings.insufficientFundRetries(task.tenantId()));
+          classifier.decide(current, retryCount, settings.insufficientFundRetries());
       String retryReason = decision.reason();
       if (decision.action() == FailureClassifier.Action.REJECT) {
         RuntimeException writeFailure =
@@ -284,7 +280,6 @@ public class RetryRejectPolicy implements FailurePolicy {
 
   private static TransactionTask withAttempt(TransactionTask task, int attempt) {
     return new TransactionTask(
-        task.tenantId(),
         task.transactionId(),
         task.parentTransactionId(),
         task.enqueuedAt(),

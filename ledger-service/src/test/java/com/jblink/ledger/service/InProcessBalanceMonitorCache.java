@@ -16,26 +16,22 @@ public class InProcessBalanceMonitorCache implements BalanceMonitorCache {
   private final AtomicInteger evictions = new AtomicInteger();
 
   @Override
-  public Optional<List<BalanceMonitor>> get(String tenantId, String balanceId) {
-    return Optional.ofNullable(entries.get(key(tenantId, balanceId)));
+  public Optional<List<BalanceMonitor>> get(String balanceId) {
+    return Optional.ofNullable(entries.get(balanceId));
   }
 
   @Override
-  public void put(String tenantId, String balanceId, List<BalanceMonitor> monitors) {
-    entries.put(key(tenantId, balanceId), List.copyOf(monitors));
+  public void put(String balanceId, List<BalanceMonitor> monitors) {
+    entries.put(balanceId, List.copyOf(monitors));
   }
 
   @Override
-  public void evict(String tenantId, String balanceId) {
+  public void evict(String balanceId) {
     evictions.incrementAndGet();
-    entries.remove(key(tenantId, balanceId));
+    entries.remove(balanceId);
   }
 
-  public boolean isCached(String tenantId, String balanceId) {
-    return entries.containsKey(key(tenantId, balanceId));
-  }
-
-  private static String key(String tenantId, String balanceId) {
-    return tenantId + "|" + balanceId;
+  public boolean isCached(String balanceId) {
+    return entries.containsKey(balanceId);
   }
 }

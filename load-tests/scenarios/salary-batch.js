@@ -23,9 +23,9 @@ export default function (w) {
     totalMinor += Math.round(a * 100);
     pays.push(txn(w.hot.clearing, pick(w.users), a, reference('salary')));
   }
-  const funded = post(w.key, txn(w.plain.employer, w.hot.clearing, totalMinor / 100, reference('chunk')), { name: 'salary-chunk' });
+  const funded = post(w.headers, txn(w.plain.employer, w.hot.clearing, totalMinor / 100, reference('chunk')), { name: 'salary-chunk' });
   if (funded.status === 201) {
-    bulk(w.key, pays, 'salary-fanout');
+    bulk(w.headers, pays, 'salary-fanout');
   }
 }
 

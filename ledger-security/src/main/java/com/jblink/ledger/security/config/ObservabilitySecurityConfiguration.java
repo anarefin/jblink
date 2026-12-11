@@ -20,17 +20,17 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Operator-facing security (07 §7, 09 §2), kept apart from the tenant API chain in {@link
+ * Operator-facing security (07 §7, 09 §2), kept apart from the API chain in {@link
  * SecurityConfiguration}:
  *
  * <ul>
  *   <li>a filter chain ahead of the API chain for the Prometheus scrape ({@code /metrics}, {@code
  *       /actuator/prometheus}, with any trailing slash or sub-path), guarded only by the metrics
- *       bearer token; tenant credentials play no part there;
+ *       bearer token; the caller's client certificate plays no part there;
  *   <li>a second chain owning the rest of {@code /actuator/**}: the aggregate health, liveness and
  *       readiness probes are anonymous, every other path is 403 in the error envelope;
  *   <li>the request logging filter, which runs inside the API chain (after authentication) and puts
- *       {@code tenant_id} and {@code principal} into the MDC.
+ *       {@code caller} (the SPIFFE ID) into the MDC.
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)

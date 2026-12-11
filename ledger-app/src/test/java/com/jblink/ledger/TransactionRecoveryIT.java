@@ -7,7 +7,6 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.notNullValue;
 
 import com.jblink.ledger.testsupport.MutableClock;
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,33 +23,27 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
  * {@code POST /transactions/recover} end to end (05 §5, 04 §6; Jblink {@code
  * TestRecoverQueuedTransactions}). No worker runs, so a queued transfer stays QUEUED until the
  * clock passes the threshold and recovery replays it; {@code /actuator/queues} then shows the run.
+ * Recovery covers the whole ledger, so the class has a database of its own: its counts and the
+ * replay it triggers must not reach other classes' queued rows.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + TransactionRecoveryIT.PLATFORM_KEY,
-      "ledger.security.metrics-bearer-token=" + TransactionRecoveryIT.METRICS_TOKEN,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
-@Import({
-  com.jblink.ledger.testsupport.LedgerContainersConfiguration.class,
-  TransactionRecoveryIT.Clocks.class
-})
+    properties = "ledger.security.metrics-bearer-token=" + TransactionRecoveryIT.METRICS_TOKEN)
+@Import(TransactionRecoveryIT.Clocks.class)
 @DirtiesContext
 class TransactionRecoveryIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-recovery-0123456789";
   static final String METRICS_TOKEN = "metrics-it-token-recovery-7c2d";
 
   @LocalServerPort int port;
   @Autowired MutableClock clock;
 
-  String master;
   String ledger;
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -60,12 +53,16 @@ class TransactionRecoveryIT {
     MutableClock testClock() {
       return new MutableClock(Instant.now());
     }
+
+    @Bean
+    static DynamicPropertyRegistrar db() {
+      return OwnDatabase.registrar("app_transaction_recovery_it");
+    }
   }
 
   @BeforeEach
-  void tenant() {
+  void ledger() {
     clock.set(Instant.now());
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -168,6 +165,6 @@ class TransactionRecoveryIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

@@ -7,14 +7,12 @@ import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.DryRunService;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.RefundService;
 import com.jblink.ledger.service.SplitTransactionService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.BulkInflightItem;
 import com.jblink.ledger.service.model.BulkPreview;
@@ -25,7 +23,6 @@ import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewBulkTransaction;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RefundRequest;
 import com.jblink.ledger.service.model.Transaction;
@@ -43,7 +40,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,12 +48,13 @@ import org.springframework.context.annotation.Import;
 
 /**
  * {@link DryRunService} against PostgreSQL (03 §10): each preview agrees with what the real path
- * does, and leaves the tenant's transaction, outbox and balance rows (and balance versions) as they
- * were. Ports Jblink {@code transaction_dryrun_test.go}. Amounts are at precision 100.
+ * does, and leaves the test ledger's transaction and balance rows, the outbox (and balance
+ * versions) as they were. Ports Jblink {@code transaction_dryrun_test.go}. Amounts are at precision
+ * 100.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 class DryRunServiceIT {
 
@@ -68,17 +65,14 @@ class DryRunServiceIT {
   @Autowired RefundService refunds;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("dry-runs", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance();
     dst = balance();
   }
@@ -138,7 +132,7 @@ class DryRunServiceIT {
     assertThat(preview(zero).rejection().code()).isEqualTo(ErrorCode.TXN_INVALID_AMOUNT);
 
     NewTransaction used = txn("1", src, dst).allowOverdraft().build();
-    Transaction stored = as(() -> transactions.record(used));
+    Transaction stored = transactions.record(used);
     TransactionPreview replay = preview(used);
     assertThat(replay.wouldApply()).isFalse();
     assertThat(replay.rejection()).isNull();
@@ -152,7 +146,9 @@ class DryRunServiceIT {
   @Test
   void aQueuedTransferIsProjectedAsTheWorkerAppliesIt() {
     String before = footprint();
-    NewTransaction queued = txn("10", "@World", dst).allowOverdraft().skipQueue(false).build();
+    // Indicators are global: a fresh one is still virtual.
+    String fresh = "@dry_" + UUID.randomUUID().toString().substring(0, 8);
+    NewTransaction queued = txn("10", fresh, dst).allowOverdraft().skipQueue(false).build();
     NewTransaction scheduled =
         new NewTransaction(
             queued.amount(),
@@ -194,7 +190,7 @@ class DryRunServiceIT {
   @Test
   void theSyncProjectionHonoursTheQueuedDebitGuard() {
     fund(src, "100");
-    as(() -> transactions.record(txn("80", src, dst).skipQueue(false).build()));
+    transactions.record(txn("80", src, dst).skipQueue(false).build());
 
     TransactionPreview guarded = preview(txn("50", src, dst).build());
     assertThat(guarded.rejection().code()).isEqualTo(ErrorCode.TXN_INSUFFICIENT_FUNDS);
@@ -211,14 +207,15 @@ class DryRunServiceIT {
   @Test
   void indicatorsAreVirtualUntilTheyExist() {
     String indicator = "@dry_" + UUID.randomUUID().toString().substring(0, 8);
-    TransactionPreview p = preview(txn("5", "@World", indicator).allowOverdraft().build());
+    String source = "@dry_" + UUID.randomUUID().toString().substring(0, 8);
+    TransactionPreview p = preview(txn("5", source, indicator).allowOverdraft().build());
     assertThat(p.wouldApply()).isTrue();
     assertThat(p.balances()).allMatch(TransactionPreview.BalanceProjection::virtual);
-    assertThatThrownBy(() -> as(() -> balances.getByIndicator(indicator, "USD")))
+    assertThatThrownBy(() -> balances.getByIndicator(indicator, "USD"))
         .isInstanceOf(NotFoundException.class);
 
     fund(dst, "1");
-    String world = as(() -> balances.getByIndicator("@World", "USD")).balanceId();
+    String world = balances.getByIndicator("@World", "USD").balanceId();
     TransactionPreview self = preview(txn("1", "@World", world).allowOverdraft().build());
     assertThat(self.rejection().code()).isEqualTo(ErrorCode.GEN_CONFLICT);
   }
@@ -230,12 +227,11 @@ class DryRunServiceIT {
     String b = balance();
     String before = footprint();
     TransactionPreview p =
-        as(() ->
-            dryRuns.split(
-                destinations(
-                    txn("100", src, "").allowOverdraft().build(),
-                    new Distribution(a, "50%", "", ""),
-                    new Distribution(b, "left", "", ""))));
+        dryRuns.split(
+            destinations(
+                txn("100", src, "").allowOverdraft().build(),
+                new Distribution(a, "50%", "", ""),
+                new Distribution(b, "left", "", "")));
     assertThat(p.wouldApply()).isTrue();
     assertThat(p.legs())
         .extracting(LegProjection::preciseAmount)
@@ -243,34 +239,31 @@ class DryRunServiceIT {
     assertThat(footprint()).isEqualTo(before);
 
     TransactionPreview zero =
-        as(() ->
-            dryRuns.split(
-                destinations(
-                    txn("100", src, "").allowOverdraft().build(),
-                    new Distribution(a, "100%", "", ""),
-                    new Distribution(b, "left", "", ""))));
+        dryRuns.split(
+            destinations(
+                txn("100", src, "").allowOverdraft().build(),
+                new Distribution(a, "100%", "", ""),
+                new Distribution(b, "left", "", "")));
     assertThat(zero.legs()).hasSize(1);
     assertThat(zero.notes()).anyMatch(n -> n.contains("is zero and is dropped"));
 
     fund(src, "10");
     TransactionPreview stopped =
-        as(() ->
-            dryRuns.split(
-                destinations(
-                    txn("30", src, "").atomic().build(),
-                    new Distribution(a, "10", "", ""),
-                    new Distribution(b, "left", "", ""))));
+        dryRuns.split(
+            destinations(
+                txn("30", src, "").atomic().build(),
+                new Distribution(a, "10", "", ""),
+                new Distribution(b, "left", "", "")));
     assertThat(stopped.rejection().code()).isEqualTo(ErrorCode.TXN_INSUFFICIENT_FUNDS);
     assertThat(stopped.legs()).hasSize(1);
     assertThat(stopped.notes()).anyMatch(n -> n.contains("(atomic)"));
 
     TransactionPreview bad =
-        as(() ->
-            dryRuns.split(
-                destinations(
-                    txn("30", src, "").build(),
-                    new Distribution(a, "left", "", ""),
-                    new Distribution(b, "left", "", ""))));
+        dryRuns.split(
+            destinations(
+                txn("30", src, "").build(),
+                new Distribution(a, "left", "", ""),
+                new Distribution(b, "left", "", "")));
     assertThat(bad.rejection().code()).isEqualTo(ErrorCode.TXN_INVALID_DISTRIBUTION);
   }
 
@@ -281,32 +274,26 @@ class DryRunServiceIT {
     String a = balance();
     NewTransaction base = txn("10", src, "").skipQueue(false).build();
     TransactionPreview p =
-        as(() ->
-            dryRuns.split(
-                destinations(
-                    base,
-                    new Distribution(a, "100%", "", ""),
-                    new Distribution(dst, "left", "", ""))));
+        dryRuns.split(
+            destinations(
+                base, new Distribution(a, "100%", "", ""), new Distribution(dst, "left", "", "")));
     assertThat(p.wouldApply()).isFalse();
     assertThat(p.rejection().message()).isEqualTo(QueuedTransactionProcessorImpl.ZERO_AMOUNT);
     assertThat(p.legs()).hasSize(1);
     assertThat(p.notes()).anyMatch(n -> n.contains("each leg is queued"));
 
-    as(() -> transactions.record(txn("1", src, dst).reference(base.reference() + "_2").build()));
+    transactions.record(txn("1", src, dst).reference(base.reference() + "_2").build());
     TransactionPreview taken =
-        as(() ->
-            dryRuns.split(
-                destinations(
-                    base,
-                    new Distribution(a, "50%", "", ""),
-                    new Distribution(dst, "left", "", ""))));
+        dryRuns.split(
+            destinations(
+                base, new Distribution(a, "50%", "", ""), new Distribution(dst, "left", "", "")));
     assertThat(taken.rejection().code()).isEqualTo(ErrorCode.TXN_DUPLICATE_REFERENCE);
   }
 
   // TestDryRunRefundProjectsReversal at the service seam, and a split parent.
   @Test
   void refundsAreProjectedAsTheRealRefund() {
-    Transaction paid = as(() -> transactions.record(txn("40", src, dst).allowOverdraft().build()));
+    Transaction paid = transactions.record(txn("40", src, dst).allowOverdraft().build());
     String before = footprint();
     TransactionPreview p = refund(paid.transactionId(), true);
     assertThat(p.wouldApply()).isTrue();
@@ -315,24 +302,23 @@ class DryRunServiceIT {
     assertThat(refund(paid.transactionId(), false).wouldApply()).isTrue();
     assertThat(footprint()).isEqualTo(before);
 
-    as(() -> refunds.refund(new RefundRequest(paid.transactionId(), true, null, Map.of(), false)));
+    refunds.refund(new RefundRequest(paid.transactionId(), true, null, Map.of(), false));
     assertThat(refund(paid.transactionId(), true).rejection().code())
         .isEqualTo(ErrorCode.TXN_ALREADY_REFUNDED);
 
     Transaction queued =
-        as(() -> transactions.record(txn("5", src, dst).allowOverdraft().skipQueue(false).build()));
+        transactions.record(txn("5", src, dst).allowOverdraft().skipQueue(false).build());
     TransactionPreview behind = refund(queued.transactionId(), true);
     assertThat(behind.wouldApply()).isTrue();
     assertThat(behind.notes()).anyMatch(n -> n.contains("is still queued"));
 
     String a = balance();
     var split =
-        as(() ->
-            splits.record(
-                destinations(
-                    txn("10", src, "").allowOverdraft().build(),
-                    new Distribution(a, "50%", "", ""),
-                    new Distribution(dst, "left", "", ""))));
+        splits.record(
+            destinations(
+                txn("10", src, "").allowOverdraft().build(),
+                new Distribution(a, "50%", "", ""),
+                new Distribution(dst, "left", "", "")));
     TransactionPreview legs = refund(split.transaction().transactionId(), true);
     assertThat(legs.wouldApply()).isTrue();
     assertThat(legs.legs()).hasSize(2);
@@ -363,10 +349,9 @@ class DryRunServiceIT {
         .isEqualTo(ErrorCode.TXN_COMMIT_AMOUNT_EXCEEDED);
     assertThat(footprint()).isEqualTo(before);
 
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(), InflightAction.COMMIT, null, null, "settle-1", true)));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(), InflightAction.COMMIT, null, null, "settle-1", true));
     TransactionPreview replay =
         act(hold.transactionId(), InflightAction.COMMIT, null, false, "settle-1");
     assertThat(replay.wouldApply()).isFalse();
@@ -379,19 +364,18 @@ class DryRunServiceIT {
 
     String a = balance();
     var split =
-        as(() ->
-            splits.record(
-                destinations(
-                    txn("10", src, "").allowOverdraft().inflight().build(),
-                    new Distribution(a, "50%", "", ""),
-                    new Distribution(dst, "left", "", ""))));
+        splits.record(
+            destinations(
+                txn("10", src, "").allowOverdraft().inflight().build(),
+                new Distribution(a, "50%", "", ""),
+                new Distribution(dst, "left", "", "")));
     TransactionPreview legs =
         act(split.transaction().transactionId(), InflightAction.VOID, null, true, null);
     assertThat(legs.wouldApply()).isTrue();
     assertThat(legs.legs()).hasSize(2);
     assertThat(legs.preciseAmount()).isEqualTo(BigInteger.valueOf(1000));
 
-    Transaction paid = as(() -> transactions.record(txn("1", src, dst).allowOverdraft().build()));
+    Transaction paid = transactions.record(txn("1", src, dst).allowOverdraft().build());
     assertThat(
             act(paid.transactionId(), InflightAction.COMMIT, null, true, null).rejection().code())
         .isEqualTo(ErrorCode.TXN_NOT_INFLIGHT);
@@ -408,8 +392,7 @@ class DryRunServiceIT {
             txn("60", src, dst).build(), txn("60", src, dst).build(), txn("10", src, dst).build());
     String before = footprint();
 
-    BulkPreview atomic =
-        as(() -> dryRuns.bulk(new NewBulkTransaction(items, false, true, false, true)));
+    BulkPreview atomic = dryRuns.bulk(new NewBulkTransaction(items, false, true, false, true));
     assertThat(atomic.cumulative()).isTrue();
     assertThat(atomic.results())
         .extracting(TransactionPreview::wouldApply)
@@ -418,8 +401,7 @@ class DryRunServiceIT {
     assertThat(atomic.balances().getFirst().resulting().balance())
         .isEqualTo(BigInteger.valueOf(4000));
 
-    BulkPreview plain =
-        as(() -> dryRuns.bulk(new NewBulkTransaction(items, true, false, true, true)));
+    BulkPreview plain = dryRuns.bulk(new NewBulkTransaction(items, true, false, true, true));
     assertThat(plain.notes()).anyMatch(n -> n.contains("stay applied"));
     assertThat(plain.results().getFirst().status()).isEqualTo(TransactionStatus.INFLIGHT);
 
@@ -428,7 +410,7 @@ class DryRunServiceIT {
             txn("60", src, dst).skipQueue(false).build(),
             txn("60", src, "bln_absent").skipQueue(false).build());
     BulkPreview independent =
-        as(() -> dryRuns.bulk(new NewBulkTransaction(queued, false, false, false, false)));
+        dryRuns.bulk(new NewBulkTransaction(queued, false, false, false, false));
     assertThat(independent.cumulative()).isFalse();
     assertThat(independent.balances()).isEmpty();
     assertThat(independent.results().get(1).rejection().code()).isEqualTo(ErrorCode.BAL_NOT_FOUND);
@@ -439,14 +421,13 @@ class DryRunServiceIT {
   void bulkInflightItemsAreProjectedIndependently() {
     Transaction hold = hold("10", src, dst);
     BulkPreview p =
-        as(() ->
-            dryRuns.bulkInflight(
-                InflightAction.COMMIT,
-                List.of(
-                    BulkInflightItem.of(hold.transactionId()),
-                    BulkInflightItem.of(hold.transactionId()),
-                    BulkInflightItem.of("txn_absent")),
-                false));
+        dryRuns.bulkInflight(
+            InflightAction.COMMIT,
+            List.of(
+                BulkInflightItem.of(hold.transactionId()),
+                BulkInflightItem.of(hold.transactionId()),
+                BulkInflightItem.of("txn_absent")),
+            false);
     assertThat(p.results())
         .extracting(TransactionPreview::wouldApply)
         .containsExactly(true, true, false);
@@ -457,24 +438,23 @@ class DryRunServiceIT {
   // ---------------------------------------------------------------------------------------------
 
   private TransactionPreview preview(NewTransaction t) {
-    return as(() -> dryRuns.transaction(t));
+    return dryRuns.transaction(t);
   }
 
   private TransactionPreview refund(String id, boolean skipQueue) {
-    return as(() -> dryRuns.refund(new RefundRequest(id, skipQueue, null, Map.of(), true)));
+    return dryRuns.refund(new RefundRequest(id, skipQueue, null, Map.of(), true));
   }
 
   private TransactionPreview act(
       String id, InflightAction action, String amount, boolean skipQueue, String reference) {
-    return as(() ->
-        dryRuns.inflight(
-            new InflightActionRequest(
-                id,
-                action,
-                amount == null ? null : new BigDecimal(amount),
-                null,
-                reference,
-                skipQueue)));
+    return dryRuns.inflight(
+        new InflightActionRequest(
+            id,
+            action,
+            amount == null ? null : new BigDecimal(amount),
+            null,
+            reference,
+            skipQueue));
   }
 
   private static NewSplitTransaction destinations(NewTransaction t, Distribution... legs) {
@@ -486,31 +466,39 @@ class DryRunServiceIT {
   }
 
   private void fund(String id, String amount) {
-    as(() -> transactions.record(txn(amount, "@World", id).allowOverdraft().build()));
+    transactions.record(txn(amount, "@World", id).allowOverdraft().build());
   }
 
   private Transaction hold(String amount, String from, String to) {
-    return as(() -> transactions.record(txn(amount, from, to).allowOverdraft().inflight().build()));
+    return transactions.record(txn(amount, from, to).allowOverdraft().inflight().build());
   }
 
   private static String ref() {
     return "ref_" + UUID.randomUUID();
   }
 
-  /** The tenant's transaction, outbox and balance rows, and its balance versions. */
+  /** This test ledger's transaction and balance rows, its balance versions, and the outbox. */
   private String footprint() {
+    String mine = "SELECT balance_id FROM ledger.balances WHERE ledger_id = ?";
     return "%d/%d/%d/%d"
         .formatted(
-            count("SELECT count(*) FROM ledger.transactions WHERE tenant_id = ?"),
-            count("SELECT count(*) FROM ledger.outbox_events WHERE tenant_id = ?"),
-            count("SELECT count(*) FROM ledger.balances WHERE tenant_id = ?"),
-            count("SELECT coalesce(sum(version), 0) FROM ledger.balances WHERE tenant_id = ?"));
+            count(
+                "SELECT count(*) FROM ledger.transactions WHERE source IN ("
+                    + mine
+                    + ") OR destination IN ("
+                    + mine.replace("?", "$1")
+                    + ")"),
+            count("SELECT count(*) FROM ledger.outbox_events"),
+            count("SELECT count(*) FROM ledger.balances WHERE ledger_id = ?"),
+            count("SELECT coalesce(sum(version), 0) FROM ledger.balances WHERE ledger_id = ?"));
   }
 
   private long count(String sql) {
     try (Connection c = LedgerContainers.superuserConnection();
-        PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
+        PreparedStatement ps = c.prepareStatement(sql.replace("$1", "?"))) {
+      for (int i = 1; i <= ps.getParameterMetaData().getParameterCount(); i++) {
+        ps.setString(i, ledger);
+      }
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         return rs.getLong(1);
@@ -521,11 +509,6 @@ class DryRunServiceIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> call) {
-    return TenantContext.callAs(tenant, call::get);
+    return balances.create(new NewBalance(ledger, "USD", null, null, Map.of())).balanceId();
   }
 }

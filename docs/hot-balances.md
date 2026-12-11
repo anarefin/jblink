@@ -30,8 +30,8 @@ POST /balances/{id}/shard
 { "shard_count": 16 }
 ```
 
-- Tenant admin only: the master key, or a token with role `tenant_admin`. An API key (or a scoped
-  token) gets **403 `AUTH_INSUFFICIENT_PERMISSIONS`**, whatever its scopes.
+- Callers with the `admin` role only (callers are identified by their mTLS client certificate, see
+  ADR 0005). Any other caller gets **403 `AUTH_INSUFFICIENT_PERMISSIONS`**.
 - `shard_count` as for `POST /balances` (8, 16, 32, 64; absent = 32; anything else 400
   `BAL_VALIDATION_ERROR`). The answer is 200 with the balance, now showing `shard_count`.
 - **409 `BAL_HAS_INFLIGHT`** while the balance holds inflight funds: commit or void them first.
@@ -54,8 +54,8 @@ Credits land wherever the hash sends them and debits drain whichever shard they 
 funds drift apart and debits fall to the slow path more often. A leader-elected job
 (`ledger:lock:job:shard-rebalancer`, worker instances only) levels them:
 
-- Every `ledger.hot-balances.rebalance.interval` (30s) the instance holding the job lock reads each
-  tenant's hot balances. **Skew** = `(max - min) / mean` of the shards' available amounts (0 when
+- Every `ledger.hot-balances.rebalance.interval` (30s) the instance holding the job lock reads every
+  hot balance. **Skew** = `(max - min) / mean` of the shards' available amounts (0 when
   level or when the aggregate is at or below 0). At or above `skew-threshold` (0.5) the balance
   is levelled. `enabled: false` turns the job off.
 - A rebalance takes the balance's `HotBalanceLocks` key, declares the zero floor (ticket 07), locks
@@ -69,17 +69,16 @@ funds drift apart and debits fall to the slow path more often. A leader-elected 
   each rise by the amount moved, as for any self-transfer, so balance-at-time replays stay exact.
   `src_ne_dst` admits a same-balance row only with that reference (V115.1); the API still refuses
   same-balance transactions.
-- **Audit trail**: the row is journalled (`transaction_journal`), sealed into the tenant's hash
+- **Audit trail**: the row is journalled (`transaction_journal`), sealed into the ledger's hash
   chain and emitted to `ledger_events` (`transaction.applied`), like any posting.
 - **Listings**: `GET /transactions` and `POST /transactions/filter` leave rebalance transfers out,
   unless a `reference` filter's value starts with `internal.rebalance.`, for example
   `GET /transactions?reference_like=internal.rebalance.%` or `{"field": "reference", "operator":
   "like", "value": "internal.rebalance.%"}`. `GET /transactions/{id}` and
   `/transactions/reference/{ref}` always find them.
-- **Metric**: gauge `ledger.balance.shard.skew{balance_id}` (plus `tenant` when tenant tags are
-  on), the skew as the rebalancer last saw it, for ticket 18's dashboards. Counter
-  `ledger.balance.rebalance.failures{tenant}` counts tenants whose rebalance run failed (each is
-  also logged at ERROR with its stack trace; the job carries on with the next tenant).
+- **Metric**: gauge `ledger.balance.shard.skew{balance_id}`, the skew as the rebalancer last saw
+  it, for ticket 18's dashboards. Counter `ledger.balance.rebalance.failures` counts rebalance runs
+  that failed (each is also logged at ERROR with its stack trace).
 
 ## What callers see
 
@@ -113,8 +112,8 @@ which draws on all shards.
 ## Locks and deadlock freedom
 
 - **Redis** (performance layer): `HotBalanceLocks` gives every writer of a hot balance the same
-  keys: `ledger:{tenant}:lock:balance:{id}` for an ordinary balance and
-  `ledger:{tenant}:lock:balance:{id}:shard:{h}` for a hot one, where `h` is the shard the writer
+  keys: `ledger:lock:balance:{id}` for an ordinary balance and
+  `ledger:lock:balance:{id}:shard:{h}` for a hot one, where `h` is the shard the writer
   starts on. Sync and worker postings (`TransactionApplier`) and hold commits/voids
   (`InflightServiceImpl`) use it; keys are sorted, so every writer takes them in one order.
 - **No coalescing**: a queued batch that touches a hot balance is not coalesced
@@ -145,14 +144,14 @@ floor, even when concurrent writers each hold a different shard. A refusal maps 
 
 ```
 balances.shard_count   INTEGER NULL, CHECK IN (8,16,32,64), immutable once set
-balance_shards(tenant_id, balance_id, shard_no, balance, credit_balance, debit_balance,
+balance_shards(balance_id, shard_no, balance, credit_balance, debit_balance,
                inflight_balance, inflight_credit_balance, inflight_debit_balance, version)
 ledger.shard_sum(balance_id, component)   STABLE: one statement, one snapshot
-ledger.balances_aggregate                 view used by native reads (security_invoker, RLS)
+ledger.balances_aggregate                 view used by native reads
 ```
 
 Shard rows are created by trigger `balances_create_shards` with the balance and carry the same
-BAL-1..3 checks as balances, under the same RLS.
+BAL-1..3 checks as balances.
 
 ## Known limits
 

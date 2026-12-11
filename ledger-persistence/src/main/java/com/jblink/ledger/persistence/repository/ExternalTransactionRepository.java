@@ -10,10 +10,9 @@ import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
 
 /**
- * External statement rows (02 §2.13, 08 §5.1) of the bound tenant, a port of Jblink {@code
- * database/reconciliation.go} {@code RecordExternalTransaction}. Writes are JDBC batches on the
- * caller's transaction connection, so an upload's rows commit or roll back together; the tenant
- * comes from {@code app.tenant_id} (the column default) and RLS checks it.
+ * External statement rows (02 §2.13, 08 §5.1), a port of Jblink {@code database/reconciliation.go}
+ * {@code RecordExternalTransaction}. Writes are JDBC batches on the caller's transaction
+ * connection, so an upload's rows commit or roll back together.
  */
 @Repository
 public class ExternalTransactionRepository {

@@ -8,14 +8,11 @@ import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ServiceUnavailableException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -51,11 +48,7 @@ import org.testcontainers.containers.GenericContainer;
  */
 @SpringBootTest(
     classes = QueueTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.queue.backpressure.check-interval=100ms"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.queue.backpressure.check-interval=100ms"})
 @Import(QueueBackpressureIT.Meters.class)
 class QueueBackpressureIT {
 
@@ -73,9 +66,6 @@ class QueueBackpressureIT {
     registry.add("spring.datasource.password", () -> LedgerContainers.APP_PASSWORD);
     registry.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
     registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
-    registry.add("ledger.datasource.admin.maximum-pool-size", () -> "2");
-    registry.add("ledger.datasource.admin.username", () -> LedgerContainers.ADMIN_USER);
-    registry.add("ledger.datasource.admin.password", () -> LedgerContainers.ADMIN_PASSWORD);
     registry.add(
         "spring.data.redis.url",
         () -> "redis://%s:%d".formatted(REDIS.getHost(), REDIS.getMappedPort(6379)));
@@ -97,11 +87,8 @@ class QueueBackpressureIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
   @Autowired MeterRegistry meters;
-
-  String tenant = "";
 
   @AfterEach
   void unlimited() {
@@ -110,7 +97,6 @@ class QueueBackpressureIT {
 
   @Test
   void aLowMaxmemoryRefusesQueuedTransactionsWith503AndPersistsNothing() {
-    tenant = tenants.create(NewTenant.named("backpressure", null)).tenant().tenantId();
     String ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
     String src = balance(ledger);
     String dst = balance(ledger);
@@ -198,6 +184,6 @@ class QueueBackpressureIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

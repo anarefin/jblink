@@ -168,7 +168,7 @@ The **trigger** decides how often it fires. \`edge\` (the default) fires once wh
       title: 'List monitors',
       method: 'GET',
       path: '/balance-monitors',
-      summary: 'Lists every monitor in your tenant.',
+      summary: 'Lists every monitor.',
       successStatus: 200,
       fields: [],
     },

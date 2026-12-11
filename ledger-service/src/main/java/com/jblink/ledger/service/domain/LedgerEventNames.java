@@ -5,9 +5,9 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The ledger event catalogue: Blnk's event names (08 §1), kept for the {@code ledger_events} log of
- * jledger ticket 10. Transaction events follow the row's status (Jblink {@code getEventFromStatus},
- * {@code webhooks.go:49}).
+ * The ledger event catalogue: the upstream product's event names (08 §1), kept for the {@code
+ * ledger_events} log of jledger ticket 10. Transaction events follow the row's status (Jblink
+ * {@code getEventFromStatus}, {@code webhooks.go:49}).
  */
 public final class LedgerEventNames {
 

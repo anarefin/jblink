@@ -2,10 +2,7 @@ package com.jblink.ledger.service;
 
 import com.jblink.ledger.service.model.Transaction;
 
-/**
- * Linked reversals of the bound tenant (jledger 06, Q4, D-106): the only way to correct committed
- * money.
- */
+/** Linked reversals (jledger 06, Q4, D-106): the only way to correct committed money. */
 public interface ReversalService {
 
   /**

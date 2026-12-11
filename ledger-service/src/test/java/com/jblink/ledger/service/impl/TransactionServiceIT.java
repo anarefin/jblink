@@ -12,17 +12,14 @@ import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.BalanceWriteRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InProcessBalanceLocker;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -42,7 +39,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +57,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, TransactionServiceIT.Meters.class})
 class TransactionServiceIT {
 
@@ -70,7 +66,6 @@ class TransactionServiceIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired InProcessBalanceLocker locker;
   @Autowired MeterRegistry meters;
 
@@ -84,13 +79,11 @@ class TransactionServiceIT {
 
   @MockitoSpyBean BalanceWriteRepository balanceWrites;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("transactions", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   @AfterEach
@@ -136,7 +129,7 @@ class TransactionServiceIT {
 
     Transaction t = record(txn("10", "@World", dst).currency("EUR").allowOverdraft().build());
 
-    Balance world = as(() -> balances.getByIndicator("@World", "EUR"));
+    Balance world = balances.getByIndicator("@World", "EUR");
     assertThat(t.source()).isEqualTo(world.balanceId());
     assertThat(world.ledgerId()).isEqualTo(GL);
     assertThat(world.precision()).isEqualTo(100L);
@@ -158,14 +151,11 @@ class TransactionServiceIT {
       for (String dst : destinations) {
         results.add(
             pool.submit(() ->
-                TenantContext.callAs(
-                    tenant,
-                    () ->
-                        transactions.record(
-                            txn("1", "@Fees", dst).currency("GBP").allowOverdraft().build()))));
+                transactions.record(
+                    txn("1", "@Fees", dst).currency("GBP").allowOverdraft().build())));
       }
     }
-    String world = as(() -> balances.getByIndicator("@Fees", "GBP")).balanceId();
+    String world = balances.getByIndicator("@Fees", "GBP").balanceId();
     for (Future<Transaction> r : results) {
       assertThat(r.get().source()).isEqualTo(world);
     }
@@ -325,25 +315,20 @@ class TransactionServiceIT {
   }
 
   private Transaction record(NewTransaction t) {
-    return as(() -> transactions.record(t));
+    return transactions.record(t);
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance(String currency, @Nullable Long precision) {
-    return as(() -> balances.create(new NewBalance(ledger, currency, precision, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, currency, precision, null, Map.of())).balanceId();
   }
 
   /** Funds {@code src} from {@code @World} at precision 100. */
   private void fund(String src, String amount) {
     record(txn(amount, "@World", src).allowOverdraft().build());
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 
   private static void assertCode(Runnable call, ErrorCode code, String message) {

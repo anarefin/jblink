@@ -10,13 +10,13 @@ public interface BalanceSnapshotService {
   int DEFAULT_BATCH_SIZE = 1000;
 
   /**
-   * Snapshots every balance of the bound tenant, {@code batchSize} balances per database
-   * transaction. Balances already snapshotted this UTC day are skipped.
+   * Snapshots every balance, {@code batchSize} balances per database transaction. Balances already
+   * snapshotted this UTC day are skipped.
    *
    * @return the snapshots written
    */
   int takeSnapshots(int batchSize);
 
-  /** {@link #takeSnapshots} for the bound tenant on a background thread; returns at once. */
+  /** {@link #takeSnapshots} on a background thread; returns at once. */
   void startSnapshots(int batchSize);
 }

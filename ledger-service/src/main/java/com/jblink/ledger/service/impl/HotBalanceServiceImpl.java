@@ -3,11 +3,9 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.HotBalanceService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.HotBalanceRebalanceProperties;
 import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.ShardLeveling;
@@ -59,7 +57,6 @@ public class HotBalanceServiceImpl implements HotBalanceService {
 
   private final HotBalanceMaintenanceSteps steps;
   private final BalanceService balances;
-  private final TenantService tenants;
   private final HotBalanceLocks lockKeys;
   private final BalanceLocker locker;
   private final TransactionProperties lockProperties;
@@ -71,7 +68,6 @@ public class HotBalanceServiceImpl implements HotBalanceService {
   public HotBalanceServiceImpl(
       HotBalanceMaintenanceSteps steps,
       BalanceService balances,
-      TenantService tenants,
       HotBalanceLocks lockKeys,
       BalanceLocker locker,
       TransactionProperties lockProperties,
@@ -81,7 +77,6 @@ public class HotBalanceServiceImpl implements HotBalanceService {
       IdGenerator ids) {
     this.steps = steps;
     this.balances = balances;
-    this.tenants = tenants;
     this.lockKeys = lockKeys;
     this.locker = locker;
     this.lockProperties = lockProperties;
@@ -99,11 +94,9 @@ public class HotBalanceServiceImpl implements HotBalanceService {
       throw new ValidationException(
           ErrorCode.BAL_VALIDATION_ERROR, "shard_count must be one of 8, 16, 32, 64");
     }
-    String tenantId = TenantContext.require();
     String operationId = ids.next("cnv");
     try {
       underLocks(
-          tenantId,
           operationId,
           balanceId,
           () -> {
@@ -111,9 +104,9 @@ public class HotBalanceServiceImpl implements HotBalanceService {
             return null;
           },
           // Under the lock, so no posting on this instance picks keys from the stale entry.
-          () -> lockKeys.forget(tenantId, balanceId));
+          () -> lockKeys.forget(balanceId));
     } finally {
-      lockKeys.forget(tenantId, balanceId);
+      lockKeys.forget(balanceId);
     }
     return balances.get(balanceId, false);
   }
@@ -121,29 +114,24 @@ public class HotBalanceServiceImpl implements HotBalanceService {
   // ---- rebalancer (D-115.2) --------------------------------------------------------------------
 
   @Override
-  public int rebalanceAllTenants() {
-    int[] written = {0};
-    tenants.forEachTenant(tenant -> {
-      try {
-        written[0] += TenantContext.callAs(tenant.tenantId(), this::rebalanceTenant);
-      } catch (RuntimeException e) {
-        rebalanceMetrics.failed(tenant.tenantId());
-        log.error("shard rebalance of tenant {} failed", tenant.tenantId(), e);
-      }
-    });
-    return written[0];
+  public int rebalance() {
+    try {
+      return rebalanceAll();
+    } catch (RuntimeException e) {
+      rebalanceMetrics.failed();
+      log.error("shard rebalance failed", e);
+      return 0;
+    }
   }
 
-  @Override
-  public int rebalanceTenant() {
-    String tenantId = TenantContext.require();
+  private int rebalanceAll() {
     int written = 0;
     String after = "";
     while (true) {
       String from = after;
       List<Target> page = steps.hotBalances(from, properties.batchSize());
       for (Target balance : page) {
-        if (rebalance(tenantId, balance)) {
+        if (level(balance)) {
           written++;
         }
       }
@@ -155,17 +143,16 @@ public class HotBalanceServiceImpl implements HotBalanceService {
   }
 
   /** Levels one hot balance if its skew is at least the threshold; whether a transfer was made. */
-  private boolean rebalance(String tenantId, Target balance) {
+  private boolean level(Target balance) {
     String id = balance.balanceId();
     BigDecimal skew = ShardLeveling.skew(steps.shardAvailable(id));
-    skewMetrics.record(tenantId, id, skew);
+    skewMetrics.record(id, skew);
     if (skew.compareTo(properties.skewThreshold()) < 0 || balance.precision() == null) {
       return false;
     }
     String transactionId = ids.next("txn");
     BigDecimal after =
         underLocks(
-            tenantId,
             transactionId,
             id,
             () -> steps.rebalance(balance, transactionId, properties.skewThreshold()),
@@ -173,7 +160,7 @@ public class HotBalanceServiceImpl implements HotBalanceService {
     if (after == null) {
       return false;
     }
-    skewMetrics.record(tenantId, id, after);
+    skewMetrics.record(id, after);
     return true;
   }
 
@@ -184,12 +171,8 @@ public class HotBalanceServiceImpl implements HotBalanceService {
    * operationId}, then {@code beforeRelease} while still holding them.
    */
   private <T extends @Nullable Object> T underLocks(
-      String tenantId,
-      String operationId,
-      String balanceId,
-      Supplier<T> work,
-      Runnable beforeRelease) {
-    List<String> keys = lockKeys.keys(tenantId, operationId, List.of(balanceId));
+      String operationId, String balanceId, Supplier<T> work, Runnable beforeRelease) {
+    List<String> keys = lockKeys.keys(operationId, List.of(balanceId));
     BalanceLocker.Held held;
     try {
       held =

@@ -11,19 +11,16 @@ import com.jblink.ledger.common.filter.FilterOperator;
 import com.jblink.ledger.common.filter.FilterQuery;
 import com.jblink.ledger.common.filter.LogicalOperator;
 import com.jblink.ledger.common.filter.SortOrder;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.ChainVerificationService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.HotBalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -65,7 +62,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 class HotBalanceMaintenanceIT {
 
@@ -74,14 +71,12 @@ class HotBalanceMaintenanceIT {
   @Autowired TransactionQueryService queries;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired HashChainService chain;
   @Autowired ChainVerificationService verification;
 
   /** The service test context has no registry; the metrics fall back to the global one. */
   static final SimpleMeterRegistry METERS = new SimpleMeterRegistry();
 
-  String tenant;
   String ledger;
 
   @BeforeAll
@@ -95,9 +90,8 @@ class HotBalanceMaintenanceIT {
   }
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("hot-maint", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   // ---- conversion ----------------------------------------------------------------------------
@@ -110,7 +104,7 @@ class HotBalanceMaintenanceIT {
     debit(id, 300);
     Balance before = get(id);
 
-    Balance after = as(() -> hot.convert(id, 8));
+    Balance after = hot.convert(id, 8);
 
     assertThat(after.shardCount()).isEqualTo(8);
     assertThat(after.balance()).isEqualTo(before.balance()).isEqualTo(BigInteger.valueOf(934));
@@ -132,7 +126,7 @@ class HotBalanceMaintenanceIT {
   void anOverdrawnBalanceConvertsWithItsOverdraftOnOneShard() {
     String id = ordinary();
     record(posting(500, id, ordinary(), null, true));
-    as(() -> hot.convert(id, 16));
+    hot.convert(id, 16);
     assertThat(get(id).balance()).isEqualTo(BigInteger.valueOf(-500));
     assertThat(minShardAvailable(id)).isEqualTo(BigInteger.valueOf(-500));
     credit(id, 800);
@@ -147,7 +141,7 @@ class HotBalanceMaintenanceIT {
     assertCode(() -> hot.convert(held, 8), ErrorCode.BAL_HAS_INFLIGHT);
     assertThat(get(held).shardCount()).isNull();
 
-    String alreadyHot = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    String alreadyHot = balances.create(newBalance().hot(8)).balanceId();
     assertCode(() -> hot.convert(alreadyHot, 16), ErrorCode.BAL_ALREADY_HOT);
 
     assertCode(() -> hot.convert("bln_" + UUID.randomUUID(), 8), ErrorCode.BAL_NOT_FOUND);
@@ -170,7 +164,7 @@ class HotBalanceMaintenanceIT {
             halfway.await();
             while (!converted.get()) {
               try {
-                as(() -> hot.convert(id, 8));
+                hot.convert(id, 8);
                 converted.set(true);
               } catch (LedgerException e) {
                 assertThat(e.code()).isIn(ErrorCode.GEN_RESOURCE_LOCKED, ErrorCode.GEN_CONFLICT);
@@ -197,12 +191,16 @@ class HotBalanceMaintenanceIT {
 
   @Test
   void theRebalancerLevelsASkewedHotBalanceWithAZeroSumInternalTransfer() {
-    String id = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    // The rebalancer covers every hot balance: first level those earlier tests left skewed.
+    for (int i = 0; i < 5 && hot.rebalance() > 0; i++) {
+      // drain
+    }
+    String id = balances.create(newBalance().hot(8)).balanceId();
     credit(id, 8_000); // one credit: all on one shard
     assertThat(maxShardAvailable(id)).isEqualTo(BigInteger.valueOf(8_000));
     Balance before = get(id);
 
-    assertThat(as(() -> hot.rebalanceTenant())).isEqualTo(1);
+    assertThat(hot.rebalance()).isEqualTo(1);
 
     Balance after = get(id);
     assertThat(after.balance()).isEqualTo(before.balance()).isEqualTo(appliedNet(id));
@@ -215,24 +213,24 @@ class HotBalanceMaintenanceIT {
     assertThat(skewGauge(id)).isZero();
 
     // A level balance is left alone.
-    assertThat(as(() -> hot.rebalanceTenant())).isZero();
+    assertThat(hot.rebalance()).isZero();
   }
 
   @Test
   void rebalanceTransfersAreHiddenFromListingsUnlessAskedForAndAreAudited() {
-    String id = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    String id = balances.create(newBalance().hot(8)).balanceId();
     Transaction funding = credit(id, 8_000);
-    as(() -> hot.rebalanceTenant());
+    hot.rebalance();
 
-    List<Transaction> listed = as(() -> queries.list(byBalance(id, List.of()))).data();
+    List<Transaction> listed = queries.list(byBalance(id, List.of())).data();
     assertThat(listed)
         .extracting(Transaction::transactionId)
         .containsExactly(funding.transactionId());
-    assertThat(as(() -> queries.list(byBalance(id, List.of())).data())).hasSize(1);
+    assertThat(queries.list(byBalance(id, List.of())).data()).hasSize(1);
 
     FilterCondition explicit =
         FilterCondition.of("reference", FilterOperator.LIKE, "internal.rebalance.%");
-    List<Transaction> internal = as(() -> queries.list(byBalance(id, List.of(explicit)))).data();
+    List<Transaction> internal = queries.list(byBalance(id, List.of(explicit))).data();
     assertThat(internal)
         .singleElement()
         .satisfies(t -> {
@@ -243,20 +241,20 @@ class HotBalanceMaintenanceIT {
         });
     String rebalanceId = internal.getFirst().transactionId();
 
-    // Audit trail: journal row, and sealed into the tenant's hash chain.
+    // Audit trail: journal row, and sealed into the ledger's hash chain.
     assertThat(
             count(
                 "SELECT count(*)::text FROM ledger.transaction_journal WHERE transaction_id = ?",
                 rebalanceId))
         .isOne();
-    as(() -> chain.seal(Instant.now().plusSeconds(60), 1000));
+    chain.seal(Instant.now().plusSeconds(60), 1000);
     assertThat(
             count(
                 "SELECT count(*)::text FROM ledger.transactions WHERE transaction_id = ?"
                     + " AND chain_seq IS NOT NULL",
                 rebalanceId))
         .isOne();
-    assertThat(verification.verify(tenant)).allSatisfy(r -> assertThat(r.verified()).isTrue());
+    assertThat(verification.verify().verified()).isTrue();
     // ...and in the ledger_events log (ticket 10).
     assertThat(
             count(
@@ -270,7 +268,7 @@ class HotBalanceMaintenanceIT {
   // last rebalance leaves the shards level.
   @Test
   void rebalancingRacingPostingsKeepsTheAggregateAndTheFloor() throws Exception {
-    String id = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    String id = balances.create(newBalance().hot(8)).balanceId();
     credit(id, 30_000);
     AtomicBoolean stop = new AtomicBoolean();
     AtomicLong rebalances = new AtomicLong();
@@ -280,7 +278,7 @@ class HotBalanceMaintenanceIT {
           rebalancer.submit(() -> {
             while (!stop.get()) {
               try {
-                rebalances.addAndGet(as(() -> hot.rebalanceTenant()));
+                rebalances.addAndGet(hot.rebalance());
               } catch (LedgerException e) {
                 assertThat(e.code()).isIn(ErrorCode.GEN_RESOURCE_LOCKED, ErrorCode.GEN_CONFLICT);
               }
@@ -294,7 +292,7 @@ class HotBalanceMaintenanceIT {
       }
       loop.get();
     }
-    as(() -> hot.rebalanceTenant());
+    hot.rebalance();
 
     Balance b = get(id);
     BigInteger expected = BigInteger.valueOf(30_000 + totals.credited.get() - totals.debited.get());
@@ -369,7 +367,7 @@ class HotBalanceMaintenanceIT {
   }
 
   private void assertCode(Supplier<?> call, ErrorCode code) {
-    assertThatThrownBy(() -> as(call))
+    assertThatThrownBy(call::get)
         .isInstanceOfSatisfying(LedgerException.class, e -> assertThat(e.code()).isEqualTo(code));
   }
 
@@ -378,7 +376,7 @@ class HotBalanceMaintenanceIT {
   }
 
   private String ordinary() {
-    return as(() -> balances.create(newBalance())).balanceId();
+    return balances.create(newBalance()).balanceId();
   }
 
   private Transaction credit(String id, long minor) {
@@ -416,11 +414,10 @@ class HotBalanceMaintenanceIT {
     return query(
         "SELECT COALESCE(sum(CASE WHEN destination = ? THEN precise_amount ELSE 0 END)"
             + " - sum(CASE WHEN source = ? THEN precise_amount ELSE 0 END), 0)::text"
-            + " FROM ledger.transactions WHERE status = 'APPLIED' AND tenant_id = ?"
+            + " FROM ledger.transactions WHERE status = 'APPLIED'"
             + " AND (source = ? OR destination = ?)",
         id,
         id,
-        tenant,
         id,
         id);
   }
@@ -428,31 +425,23 @@ class HotBalanceMaintenanceIT {
   private BigInteger minShardAvailable(String id) {
     return query(
         "SELECT min(balance - inflight_debit_balance)::text FROM ledger.balance_shards"
-            + " WHERE balance_id = ? AND tenant_id = ?",
-        id,
-        tenant);
+            + " WHERE balance_id = ?",
+        id);
   }
 
   private BigInteger maxShardAvailable(String id) {
     return query(
         "SELECT max(balance - inflight_debit_balance)::text FROM ledger.balance_shards"
-            + " WHERE balance_id = ? AND tenant_id = ?",
-        id,
-        tenant);
+            + " WHERE balance_id = ?",
+        id);
   }
 
   private BigInteger shardCount(String id) {
-    return query(
-        "SELECT count(*)::text FROM ledger.balance_shards WHERE balance_id = ? AND tenant_id = ?",
-        id,
-        tenant);
+    return query("SELECT count(*)::text FROM ledger.balance_shards WHERE balance_id = ?", id);
   }
 
   private BigInteger rowBalance(String id) {
-    return query(
-        "SELECT balance::text FROM ledger.balances WHERE balance_id = ? AND tenant_id = ?",
-        id,
-        tenant);
+    return query("SELECT balance::text FROM ledger.balances WHERE balance_id = ?", id);
   }
 
   private static BigInteger count(String sql, String arg) {
@@ -479,14 +468,10 @@ class HotBalanceMaintenanceIT {
   }
 
   private Transaction record(NewTransaction t) {
-    return as(() -> transactions.record(t));
+    return transactions.record(t);
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.get(id, false);
   }
 }

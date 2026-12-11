@@ -46,7 +46,7 @@
     {
       "type": "stat",
       "title": "Chain verify",
-      "description": "Last scheduled hash-chain verification (ledger_chain_verify_status, worst tenant): OK = every chain matched, BROKEN = a money row changed. Alert: ChainVerifyFailed.",
+      "description": "Last scheduled hash-chain verification (ledger_chain_verify_status): OK = every chain matched, BROKEN = a money row changed. Alert: ChainVerifyFailed.",
       "id": 2,
       "datasource": {
         "type": "prometheus",

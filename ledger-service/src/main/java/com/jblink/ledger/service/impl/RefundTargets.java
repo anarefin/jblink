@@ -17,10 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The reads of a refund (03 §8), each in a read-only transaction of the bound tenant, linked only
- * through the server-set {@code parent_transaction} column. A queued transaction and its queue copy
- * are one refund <em>unit</em>, keyed by the QUEUED row: refunding either one refunds the transfer
- * once. {@link RefundServiceImpl} re-reads a unit under its refund lock before writing.
+ * The reads of a refund (03 §8), each in a read-only transaction, linked only through the
+ * server-set {@code parent_transaction} column. A queued transaction and its queue copy are one
+ * refund <em>unit</em>, keyed by the QUEUED row: refunding either one refunds the transfer once.
+ * {@link RefundServiceImpl} re-reads a unit under its refund lock before writing.
  */
 @Service
 @Transactional(readOnly = true)

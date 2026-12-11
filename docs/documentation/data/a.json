@@ -6,9 +6,9 @@
     "method": "POST",
     "path": "/ledgers",
     "summary": "Create a ledger to group related balances.",
-    "description": "Creates a named ledger in your tenant. Ledgers are containers that group balances, for example one ledger per product line. Every tenant also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
-    "auth": "tenant",
-    "scope": "ledgers:write",
+    "description": "Creates a named ledger. Ledgers are containers that group balances, for example one ledger per product line. Jblink also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -33,7 +33,7 @@
           "name": "ledger_id",
           "type": "string",
           "required": true,
-          "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
+          "description": "Unique ledger id, prefixed `ldg_`. The General Ledger always has the fixed id `general_ledger_id`."
         },
         {
           "name": "name",
@@ -111,13 +111,13 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `ledgers:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
       {
         "type": "note",
-        "text": "When you call with an API key (not the master key), Jblink adds `JBLINK_GENERATED_BY` with the key id to `meta_data`."
+        "text": "Jblink records the caller's SPIFFE ID as the actor of this change in the audit trail."
       }
     ],
     "related": [
@@ -134,9 +134,9 @@
     "method": "GET",
     "path": "/ledgers/{id}",
     "summary": "Retrieve a ledger by its id.",
-    "description": "Returns one ledger. Pass `general_ledger_id` to read your tenant's General Ledger.",
-    "auth": "tenant",
-    "scope": "ledgers:read",
+    "description": "Returns one ledger. Pass `general_ledger_id` to read the General Ledger.",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -155,7 +155,7 @@
           "name": "ledger_id",
           "type": "string",
           "required": true,
-          "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
+          "description": "Unique ledger id, prefixed `ldg_`. The General Ledger always has the fixed id `general_ledger_id`."
         },
         {
           "name": "name",
@@ -213,12 +213,12 @@
       {
         "status": 404,
         "code": "LGR_NOT_FOUND",
-        "when": "No ledger with this id exists in your tenant."
+        "when": "No ledger with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `ledgers:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -236,8 +236,8 @@
     "path": "/ledgers/{id}",
     "summary": "Rename a ledger.",
     "description": "Changes the ledger's name. The name is the only field that can change: any other field in the body is ignored. To change `meta_data`, use the metadata endpoint.",
-    "auth": "tenant",
-    "scope": "ledgers:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "id",
@@ -263,7 +263,7 @@
           "name": "ledger_id",
           "type": "string",
           "required": true,
-          "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
+          "description": "Unique ledger id, prefixed `ldg_`. The General Ledger always has the fixed id `general_ledger_id`."
         },
         {
           "name": "name",
@@ -328,12 +328,12 @@
       {
         "status": 404,
         "code": "LGR_NOT_FOUND",
-        "when": "No ledger with this id exists in your tenant."
+        "when": "No ledger with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `ledgers:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -355,8 +355,8 @@
     "path": "/ledgers",
     "summary": "List ledgers, newest first, with optional filters.",
     "description": "Returns a page of ledgers sorted by `created_at` descending. Narrow the list with query filters of the form `<field>_<op>=value`, for example `name_ilike=%wallet%`. For sorting or a total count, use `POST /ledgers/filter`.",
-    "auth": "tenant",
-    "scope": "ledgers:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [
       {
@@ -400,7 +400,7 @@
           "name": "ledger_id",
           "type": "string",
           "required": true,
-          "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
+          "description": "Unique ledger id, prefixed `ldg_`. The General Ledger always has the fixed id `general_ledger_id`."
         },
         {
           "name": "name",
@@ -475,7 +475,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `ledgers:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -498,8 +498,8 @@
     "path": "/ledgers/filter",
     "summary": "Query ledgers with structured filters, sorting and an optional total count.",
     "description": "Runs a structured query over your ledgers. Filters combine with `and` (default) or `or`; results can be sorted on any column and paged with `limit`/`offset`. Set `include_count` to get the total number of matches.",
-    "auth": "tenant",
-    "scope": "ledgers:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -614,7 +614,7 @@
               "name": "ledger_id",
               "type": "string",
               "required": true,
-              "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
+              "description": "Unique ledger id, prefixed `ldg_`. The General Ledger always has the fixed id `general_ledger_id`."
             },
             {
               "name": "name",
@@ -715,13 +715,13 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `ledgers:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
       {
         "type": "note",
-        "text": "This is a read-only query sent as POST. An API key with either the `:read` or the `:write` scope of the resource may call it."
+        "text": "This is a read-only query sent as POST, so the `reader` role is enough."
       }
     ],
     "related": [
@@ -737,8 +737,8 @@
     "path": "/balances",
     "summary": "Create a balance in a ledger to hold value in one currency.",
     "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision. Set `indicator` only on General Ledger balances to give them an `@alias`.",
-    "auth": "tenant",
-    "scope": "balances:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -746,7 +746,7 @@
         "name": "ledger_id",
         "type": "string",
         "required": true,
-        "description": "Ledger to create the balance in: a `ldg_...` id, or `general_ledger_id` for an indicator balance. Must exist in your tenant."
+        "description": "Ledger to create the balance in: a `ldg_...` id, or `general_ledger_id` for an indicator balance. Must exist."
       },
       {
         "name": "currency",
@@ -764,7 +764,7 @@
         "name": "indicator",
         "type": "string",
         "required": false,
-        "description": "Alias for a General Ledger balance, such as `@Settlement`. Must start with `@` and contain no whitespace. Allowed only when `ledger_id` is `general_ledger_id`; unique per tenant and currency."
+        "description": "Alias for a General Ledger balance, such as `@Settlement`. Must start with `@` and contain no whitespace. Allowed only when `ledger_id` is `general_ledger_id`; unique per currency."
       },
       {
         "name": "meta_data",
@@ -957,7 +957,7 @@
       {
         "status": 400,
         "code": "GEN_BAD_REQUEST",
-        "when": "`ledger_id` (\"Invalid ledger ID\") does not exist in your tenant."
+        "when": "`ledger_id` (\"Invalid ledger ID\") does not exist."
       },
       {
         "status": 409,
@@ -967,7 +967,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -977,7 +977,7 @@
       },
       {
         "type": "note",
-        "text": "When you call with an API key, Jblink adds `JBLINK_GENERATED_BY` with the key id to `meta_data`."
+        "text": "Jblink records the caller's SPIFFE ID as the actor of this change in the audit trail."
       },
       {
         "type": "note",
@@ -999,8 +999,8 @@
     "path": "/balances/{id}",
     "summary": "Retrieve a balance, optionally with its ledger and queued amounts.",
     "description": "Returns one balance with its current settled and inflight amounts. Add `include=ledger` to embed the parent ledger, and `with_queued=true` to add the sums of queued transactions that have not been applied yet.",
-    "auth": "tenant",
-    "scope": "balances:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -1128,7 +1128,7 @@
               "name": "ledger_id",
               "type": "string",
               "required": true,
-              "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
+              "description": "Unique ledger id, prefixed `ldg_`. The General Ledger always has the fixed id `general_ledger_id`."
             },
             {
               "name": "name",
@@ -1231,12 +1231,12 @@
       {
         "status": 404,
         "code": "BAL_NOT_FOUND",
-        "when": "No balance with this id exists in your tenant."
+        "when": "No balance with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -1259,9 +1259,9 @@
     "method": "GET",
     "path": "/balances/indicator/{indicator}/currency/{currency}",
     "summary": "Look up a General Ledger balance by its indicator and currency.",
-    "description": "Returns the General Ledger balance with this indicator in this currency. Indicators are unique per tenant and currency, so the pair always names at most one balance.",
-    "auth": "tenant",
-    "scope": "balances:read",
+    "description": "Returns the General Ledger balance with this indicator in this currency. Indicators are unique per currency, so the pair always names at most one balance.",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "indicator",
@@ -1428,7 +1428,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -1446,8 +1446,8 @@
     "path": "/balances",
     "summary": "List balances, newest first, with optional filters.",
     "description": "Returns a page of balances sorted by `created_at` descending. Filter with `<field>_<op>=value` query parameters, for example `ledger_id_eq=ldg_...&currency_eq=USD` or `balance_gt=0`. Amount filters compare minor units. For sorting or a total count, use `POST /balances/filter`.",
-    "auth": "tenant",
-    "scope": "balances:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [
       {
@@ -1636,7 +1636,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -1659,8 +1659,8 @@
     "path": "/balances/filter",
     "summary": "Query balances with structured filters, sorting and an optional total count.",
     "description": "Runs a structured query over your balances, for example every positive USD balance in a ledger. Amount fields compare minor units. Set `include_count` to get the total number of matches.",
-    "auth": "tenant",
-    "scope": "balances:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -1953,13 +1953,13 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
       {
         "type": "note",
-        "text": "This is a read-only query sent as POST. An API key with either the `:read` or the `:write` scope of the resource may call it."
+        "text": "This is a read-only query sent as POST, so the `reader` role is enough."
       }
     ],
     "related": [
@@ -1975,8 +1975,8 @@
     "path": "/balances/{id}/at",
     "summary": "Get what a balance was at a past point in time.",
     "description": "Reconstructs the balance's settled amounts as of `timestamp`, using the latest snapshot taken at or before that time plus every applied transaction with an `effective_date` up to it (back-dated transactions are accounted for). Inflight amounts are not reconstructed.",
-    "auth": "tenant",
-    "scope": "balances:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -2104,12 +2104,12 @@
       {
         "status": 404,
         "code": "BAL_NOT_FOUND",
-        "when": "No balance with this id exists in your tenant."
+        "when": "No balance with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -2130,9 +2130,9 @@
     "method": "POST",
     "path": "/balances/{id}/shard",
     "summary": "Turn an existing balance into a hot (sharded) balance, keeping its amounts.",
-    "description": "Spreads the balance's amounts over `shard_count` hidden shards so that concurrent postings stop waiting for each other. The balance, credit and debit totals read the same before and after. Only the tenant admin (master key or a `tenant_admin` token) may call it, and only while the balance holds no inflight funds. Once hot, a background rebalancer keeps the shards level with internal `internal.rebalance.*` transfers that are hidden from transaction listings unless you filter for them. See `docs/hot-balances.md`.",
-    "auth": "tenant",
-    "scope": "tenant admin (master key) only",
+    "description": "Spreads the balance's amounts over `shard_count` hidden shards so that concurrent postings stop waiting for each other. The balance, credit and debit totals read the same before and after. Only a caller with the `admin` role may call it, and only while the balance holds no inflight funds. Once hot, a background rebalancer keeps the shards level with internal `internal.rebalance.*` transfers that are hidden from transaction listings unless you filter for them. See `docs/hot-balances.md`.",
+    "auth": "mtls",
+    "role": "admin",
     "path_params": [
       {
         "name": "id",
@@ -2216,10 +2216,10 @@
         {
           "status": 403,
           "body": {
-            "error": "Insufficient permissions: only the tenant admin (master key) may do this",
+            "error": "insufficient permissions",
             "error_detail": {
               "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-              "message": "Insufficient permissions: only the tenant admin (master key) may do this",
+              "message": "insufficient permissions",
               "details": null
             }
           }
@@ -2235,12 +2235,12 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller is an API key (any scopes) rather than the tenant admin."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       },
       {
         "status": 404,
         "code": "BAL_NOT_FOUND",
-        "when": "The balance does not exist in your tenant."
+        "when": "The balance does not exist."
       },
       {
         "status": 409,
@@ -2270,10 +2270,10 @@
     "title": "Take balance snapshots",
     "method": "POST",
     "path": "/balances-snapshots",
-    "summary": "Start snapshotting every balance in your tenant in the background.",
-    "description": "Starts a background job that records a snapshot of each balance in your tenant (its six amount fields and the last applied transaction), at most one per balance per UTC day. Returns immediately. Snapshots speed up historical balance queries. A daily job also runs this automatically.",
-    "auth": "tenant",
-    "scope": "balances:write",
+    "summary": "Start snapshotting every balance in the background.",
+    "description": "Starts a background job that records a snapshot of each balance (its six amount fields and the last applied transaction), at most one per balance per UTC day. Returns immediately. Snapshots speed up historical balance queries. A daily job also runs this automatically.",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [
       {
@@ -2332,7 +2332,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -2353,8 +2353,8 @@
     "path": "/balance-monitors",
     "summary": "Get notified when a balance crosses a threshold.",
     "description": "Creates a rule that compares one field of a balance with a threshold after every change to that balance. When it fires, the monitor records its condition state (`condition_state`). Jblink no longer sends webhooks (jledger ticket 03).",
-    "auth": "tenant",
-    "scope": "balance-monitors:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -2362,7 +2362,7 @@
         "name": "balance_id",
         "type": "string",
         "required": true,
-        "description": "The balance to watch. Must exist in your tenant."
+        "description": "The balance to watch. Must exist."
       },
       {
         "name": "condition",
@@ -2617,12 +2617,12 @@
       {
         "status": 404,
         "code": "BAL_NOT_FOUND",
-        "when": "The balance does not exist in your tenant."
+        "when": "The balance does not exist."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balance-monitors:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -2649,8 +2649,8 @@
     "path": "/balance-monitors/{id}",
     "summary": "Retrieve a balance monitor by its id.",
     "description": "Returns one balance monitor, including its last evaluated state for `edge` monitors.",
-    "auth": "tenant",
-    "scope": "balance-monitors:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -2803,12 +2803,12 @@
       {
         "status": 404,
         "code": "BAL_MONITOR_NOT_FOUND",
-        "when": "No monitor with this id exists in your tenant."
+        "when": "No monitor with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balance-monitors:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -2824,10 +2824,10 @@
     "title": "List balance monitors",
     "method": "GET",
     "path": "/balance-monitors",
-    "summary": "List every balance monitor in your tenant.",
-    "description": "Returns all balance monitors in your tenant in a single array. This endpoint is not paginated and takes no filters; to see the monitors of one balance, use `GET /balance-monitors/balances/{balanceId}`.",
-    "auth": "tenant",
-    "scope": "balance-monitors:read",
+    "summary": "List every balance monitor.",
+    "description": "Returns all balance monitors in a single array. This endpoint is not paginated and takes no filters; to see the monitors of one balance, use `GET /balance-monitors/balances/{balanceId}`.",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [],
     "body": [],
@@ -2977,7 +2977,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balance-monitors:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -2994,8 +2994,8 @@
     "path": "/balance-monitors/balances/{balanceId}",
     "summary": "List the monitors attached to one balance.",
     "description": "Returns every monitor that watches the given balance. An unknown balance id returns an empty array, not an error.",
-    "auth": "tenant",
-    "scope": "balance-monitors:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "balanceId",
@@ -3152,7 +3152,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balance-monitors:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -3169,8 +3169,8 @@
     "path": "/balance-monitors/{id}",
     "summary": "Change part of a balance monitor.",
     "description": "Partially updates a monitor: only the fields you send change, and `null` counts as not sent. The merged monitor is validated as a whole. Changing `balance_id` moves the monitor to another balance, which must exist.",
-    "auth": "tenant",
-    "scope": "balance-monitors:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "id",
@@ -3318,17 +3318,17 @@
       {
         "status": 404,
         "code": "BAL_MONITOR_NOT_FOUND",
-        "when": "No monitor with this id exists in your tenant."
+        "when": "No monitor with this id exists."
       },
       {
         "status": 404,
         "code": "BAL_NOT_FOUND",
-        "when": "The new `balance_id` does not exist in your tenant."
+        "when": "The new `balance_id` does not exist."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balance-monitors:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -3350,8 +3350,8 @@
     "path": "/balance-monitors/{id}",
     "summary": "Delete a balance monitor.",
     "description": "Permanently deletes the monitor. It stops firing immediately.",
-    "auth": "tenant",
-    "scope": "balance-monitors:delete",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "id",
@@ -3404,12 +3404,12 @@
       {
         "status": 404,
         "code": "BAL_MONITOR_NOT_FOUND",
-        "when": "No monitor with this id exists in your tenant (including one already deleted)."
+        "when": "No monitor with this id exists (including one already deleted)."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balance-monitors:delete`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [],
@@ -3426,8 +3426,8 @@
     "path": "/{entityId}/metadata",
     "summary": "Merge custom key-value data into a ledger, balance or transaction.",
     "description": "Shallow-merges `meta_data` into the entity's existing metadata: new keys are added, existing keys are overwritten, and keys you omit are kept. The entity type is taken from the id prefix: `ldg_` (ledger), `bln_` (balance) or `txn_` (transaction). Do not store personal data (PII) in `meta_data`; products own PII (Q8). Jblink stores no identities. Emits `<entity>.metadata.updated`, for example `balance.metadata.updated`.",
-    "auth": "tenant",
-    "scope": "metadata:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "entityId",
@@ -3527,12 +3527,12 @@
       {
         "status": 404,
         "code": "META_ENTITY_NOT_FOUND",
-        "when": "No entity with this id exists in your tenant."
+        "when": "No entity with this id exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `metadata:write`."
+        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -3542,7 +3542,7 @@
       },
       {
         "type": "note",
-        "text": "On a transaction, the patch also reaches its related rows (queue copy, split legs, commits). When you call with an API key, Jblink adds `JBLINK_GENERATED_BY` with the key id to the merged data."
+        "text": "On a transaction, the patch also reaches its related rows (queue copy, split legs, commits). Jblink records the caller's SPIFFE ID as the actor of this change in the audit trail."
       },
       {
         "type": "warning",
@@ -3563,8 +3563,8 @@
     "path": "/ledgers/{id}/metadata/history",
     "summary": "Every change to a ledger's `meta_data`, oldest first.",
     "description": "Each change of the ledger's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
-    "auth": "tenant",
-    "scope": "ledgers:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -3621,7 +3621,7 @@
           "name": "changed_by",
           "type": "string",
           "required": true,
-          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+          "description": "Who made the change: the caller's SPIFFE ID, for example `spiffe://jblink.local/gateway`. Changes made by background work show the service's database role."
         },
         {
           "name": "changed_at",
@@ -3657,7 +3657,7 @@
               "id": 41,
               "entity_type": "ledger",
               "entity_id": "ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203",
-              "changed_by": "master_key",
+              "changed_by": "spiffe://jblink.local/gateway",
               "changed_at": "2026-12-11T06:10:02.114208Z",
               "old_value": {
                 "owner": "alice"
@@ -3691,12 +3691,12 @@
       {
         "status": 404,
         "code": "LGR_NOT_FOUND",
-        "when": "No ledger with this ID exists for your tenant."
+        "when": "No ledger with this ID exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `ledgers:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -3717,8 +3717,8 @@
     "path": "/balances/{id}/metadata/history",
     "summary": "Every change to a balance's `meta_data`, oldest first.",
     "description": "Each change of the balance's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
-    "auth": "tenant",
-    "scope": "balances:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -3775,7 +3775,7 @@
           "name": "changed_by",
           "type": "string",
           "required": true,
-          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+          "description": "Who made the change: the caller's SPIFFE ID, for example `spiffe://jblink.local/gateway`. Changes made by background work show the service's database role."
         },
         {
           "name": "changed_at",
@@ -3811,7 +3811,7 @@
               "id": 41,
               "entity_type": "balance",
               "entity_id": "bln_01a25d8e-3496-72ec-8608-451a3a49772d",
-              "changed_by": "master_key",
+              "changed_by": "spiffe://jblink.local/gateway",
               "changed_at": "2026-12-11T06:10:02.114208Z",
               "old_value": {
                 "owner": "alice"
@@ -3845,12 +3845,12 @@
       {
         "status": 404,
         "code": "BAL_NOT_FOUND",
-        "when": "No balance with this ID exists for your tenant."
+        "when": "No balance with this ID exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [
@@ -3871,8 +3871,8 @@
     "path": "/transactions/{id}/metadata/history",
     "summary": "Every change to a transaction's `meta_data`, oldest first.",
     "description": "Each change of the transaction's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
-    "auth": "tenant",
-    "scope": "transactions:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -3929,7 +3929,7 @@
           "name": "changed_by",
           "type": "string",
           "required": true,
-          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+          "description": "Who made the change: the caller's SPIFFE ID, for example `spiffe://jblink.local/gateway`. Changes made by background work show the service's database role."
         },
         {
           "name": "changed_at",
@@ -3965,7 +3965,7 @@
               "id": 41,
               "entity_type": "transaction",
               "entity_id": "txn_01a25d8e-77be-79ba-905e-75a99bfe0418",
-              "changed_by": "master_key",
+              "changed_by": "spiffe://jblink.local/gateway",
               "changed_at": "2026-12-11T06:10:02.114208Z",
               "old_value": {
                 "owner": "alice"
@@ -3999,12 +3999,12 @@
       {
         "status": 404,
         "code": "TXN_NOT_FOUND",
-        "when": "No transaction with this ID exists for your tenant."
+        "when": "No transaction with this ID exists."
       },
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `transactions:read`."
+        "when": "The caller's SPIFFE ID is not mapped to the `reader` role (or `admin`)."
       }
     ],
     "callouts": [

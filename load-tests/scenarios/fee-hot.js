@@ -13,7 +13,7 @@ export function setup() {
 }
 
 export default function (w) {
-  post(w.key, txn(pick(w.users), w.hot.fee, amount(), reference('fee')), { name: 'fee' });
+  post(w.headers, txn(pick(w.users), w.hot.fee, amount(), reference('fee')), { name: 'fee' });
 }
 
 export function handleSummary(data) {

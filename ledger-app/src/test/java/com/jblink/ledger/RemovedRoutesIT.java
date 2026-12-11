@@ -1,16 +1,14 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.restassured.http.ContentType;
-import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -21,50 +19,16 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The jledger Phase 1 gate: every route removed by tickets 02 to 05 (D-102.x, D-103.x, D-104.x,
- * D-105.x) answers 404 {@code GEN_NOT_FOUND} JSON to every authenticated caller: the master key and
- * an API key, even one whose scopes name no removed resource. Ticket 05 also removed {@code
+ * D-105.x) and by the single-tenant mTLS model of ADR 0005 ({@code /admin/tenants}, {@code
+ * /api-keys}) answers 404 {@code GEN_NOT_FOUND} JSON to every authenticated caller: one with every
+ * role, and a reader whose role grants nothing on a removed resource. Ticket 05 also removed {@code
  * identity_id} from balances: sending it is an unknown parameter (D-16) and it is never returned.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + RemovedRoutesIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(LedgerContainersConfiguration.class)
 class RemovedRoutesIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-removed-gate-01234";
-
   @LocalServerPort int port;
-
-  String master;
-  String apiKey;
-
-  @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-    apiKey =
-        given()
-            .port(port)
-            .header("X-Jblink-Key", master)
-            .contentType(ContentType.JSON)
-            .body(
-                Map.of(
-                    "name",
-                    "removed-routes",
-                    "owner",
-                    "owner_removed_routes",
-                    "scopes",
-                    List.of("ledgers:read"),
-                    "expires_at",
-                    "2099-01-01T00:00:00Z"))
-            .post("/api-keys")
-            .then()
-            .statusCode(201)
-            .extract()
-            .path("key");
-  }
 
   static Stream<Arguments> removedRoutes() {
     return Stream.of(
@@ -101,26 +65,32 @@ class RemovedRoutesIT {
         Arguments.of("POST", "/identities/idt_x/tokenize"),
         Arguments.of("GET", "/identities/idt_x/detokenize/email_address"),
         Arguments.of("POST", "/identities/idt_x/detokenize"),
-        Arguments.of("PUT", "/balances/bln_x/identity"));
+        Arguments.of("PUT", "/balances/bln_x/identity"),
+        // ADR 0005: tenants and API keys (callers are identified by mTLS client certificates)
+        Arguments.of("POST", "/admin/tenants"),
+        Arguments.of("GET", "/admin/tenants"),
+        Arguments.of("GET", "/admin/tenants/tnt_x"),
+        Arguments.of("PATCH", "/admin/tenants/tnt_x"),
+        Arguments.of("POST", "/api-keys"),
+        Arguments.of("GET", "/api-keys"),
+        Arguments.of("GET", "/api-keys/api_key_x"),
+        Arguments.of("DELETE", "/api-keys/api_key_x"));
   }
 
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("removedRoutes")
-  void answers404GenNotFoundJsonToTheMasterKey(String method, String path) {
-    assertNotFound(master, method, path);
+  void answers404GenNotFoundJsonToACallerWithEveryRole(String method, String path) {
+    assertNotFound(TestCallers.ALL, method, path);
   }
 
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("removedRoutes")
-  void answers404GenNotFoundJsonToAnApiKey(String method, String path) {
-    assertNotFound(apiKey, method, path);
+  void answers404GenNotFoundJsonToAReader(String method, String path) {
+    assertNotFound(TestCallers.READER, method, path);
   }
 
-  private void assertNotFound(String key, String method, String path) {
-    given()
-        .port(port)
-        .header("X-Jblink-Key", key)
-        .contentType(ContentType.JSON)
+  private void assertNotFound(String caller, String method, String path) {
+    TestCallers.as(port, caller)
         .body("{}")
         .request(method, path)
         .then()
@@ -132,30 +102,21 @@ class RemovedRoutesIT {
   @Test
   void aBalanceNoLongerAcceptsOrReturnsAnIdentity() {
     String ledger =
-        given()
-            .port(port)
-            .header("X-Jblink-Key", master)
-            .contentType(ContentType.JSON)
-            .body(Map.of("name", "no-identity"))
+        TestCallers.as(port)
+            .body(Map.of("name", "no-identity-" + UUID.randomUUID()))
             .post("/ledgers")
             .then()
             .statusCode(201)
             .extract()
             .path("ledger_id");
-    given()
-        .port(port)
-        .header("X-Jblink-Key", master)
-        .contentType(ContentType.JSON)
+    TestCallers.as(port)
         .body(Map.of("ledger_id", ledger, "currency", "USD", "identity_id", "idt_x"))
         .post("/balances")
         .then()
         .statusCode(400)
         .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"));
     String balance =
-        given()
-            .port(port)
-            .header("X-Jblink-Key", master)
-            .contentType(ContentType.JSON)
+        TestCallers.as(port)
             .body(Map.of("ledger_id", ledger, "currency", "USD"))
             .post("/balances")
             .then()
@@ -163,9 +124,7 @@ class RemovedRoutesIT {
             .body("$", not(hasKey("identity_id")))
             .extract()
             .path("balance_id");
-    given()
-        .port(port)
-        .header("X-Jblink-Key", master)
+    TestCallers.as(port)
         .get("/balances/" + balance)
         .then()
         .statusCode(200)

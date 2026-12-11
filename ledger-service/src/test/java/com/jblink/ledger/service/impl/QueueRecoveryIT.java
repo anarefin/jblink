@@ -8,21 +8,17 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ServiceUnavailableException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
+import com.jblink.ledger.service.IsolatedDatabase;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecoveryRun;
 import com.jblink.ledger.service.model.Transaction;
-import com.jblink.ledger.testsupport.LedgerContainers;
-import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import com.jblink.ledger.testsupport.MutableClock;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -37,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,21 +41,20 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Stuck-transaction recovery against PostgreSQL (04 §6; Jblink {@code queue_recovery_test.go},
- * {@code queue_recovery_zero_amount_test.go}) and the tenant enqueue quota (07 §3). No worker runs,
- * so accepted transactions stay QUEUED until recovery replays them; the clock is moved past the
+ * {@code queue_recovery_zero_amount_test.go}) and the pending enqueue quota (07 §3). Recovery
+ * covers the whole ledger, so each test runs against a database of its own. No worker runs, so
+ * accepted transactions stay QUEUED until recovery replays them; the clock is moved past the
  * threshold instead of backdating rows.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.tenancy.max-pending-per-tenant=2"
-    })
-@Import({LedgerContainersConfiguration.class, QueueRecoveryIT.Clocks.class})
+    properties = {"spring.flyway.enabled=false", "ledger.admission.max-pending=2"})
+@Import({IsolatedDatabase.class, QueueRecoveryIT.Clocks.class})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class QueueRecoveryIT {
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -77,17 +71,14 @@ class QueueRecoveryIT {
   @Autowired TransactionQueryService queries;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired MutableClock clock;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
+  void setUp() {
     clock.set(Instant.now());
-    tenant = tenants.create(NewTenant.named("recovery", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   // TestRecoverQueuedTransactions (service half): a QUEUED row older than the threshold is
@@ -97,26 +88,26 @@ class QueueRecoveryIT {
   void aStuckQueuedTransactionIsReplayedOnceAndRecordsTheAttempt() {
     String src = balance();
     String dst = balance();
-    Transaction parent = as(() -> transactions.record(queued("50", src, dst, true, null)));
-    assertThat(as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5))).examined()).isZero();
+    Transaction parent = transactions.record(queued("50", src, dst, true, null));
+    assertThat(recovery.recover(Duration.ofMinutes(5)).examined()).isZero();
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(run.recovered()).isEqualTo(1);
     assertThat(run.failed()).isZero();
     assertThat(run.trigger()).isEqualTo(RecoveryRun.MANUAL);
-    Transaction copy = as(() -> queries.getByReference(parent.reference() + "_q"));
+    Transaction copy = queries.getByReference(parent.reference() + "_q");
     assertThat(copy.status()).isEqualTo(TransactionStatus.APPLIED);
     assertThat(copy.parentTransaction()).isEqualTo(parent.transactionId());
-    Transaction stored = as(() -> queries.get(parent.transactionId()));
+    Transaction stored = queries.get(parent.transactionId());
     assertThat(stored.status()).isEqualTo(TransactionStatus.QUEUED);
     assertThat(stored.metaData())
         .containsEntry("recovery_attempts", 1)
         .containsEntry("recovery_status", "recovered")
         .containsKey("recovery_last_attempt");
-    assertThat(as(() -> balances.get(dst, false)).balance()).isEqualTo(BigInteger.valueOf(5000));
-    assertThat(as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5))).examined()).isZero();
+    assertThat(balances.get(dst, false).balance()).isEqualTo(BigInteger.valueOf(5000));
+    assertThat(recovery.recover(Duration.ofMinutes(5)).examined()).isZero();
   }
 
   // TestRecoverZeroAmountQueuedTransactionWritesRejectedChild
@@ -127,7 +118,7 @@ class QueueRecoveryIT {
     String parentId = "txn_" + UUID.randomUUID();
     insertQueued(parentId, src, dst, Instant.now().minus(Duration.ofHours(3)));
 
-    RecoveryRun run = recovery.recoverAllTenants();
+    RecoveryRun run = recovery.recoverScheduled();
 
     assertThat(run.trigger()).isEqualTo(RecoveryRun.SCHEDULED);
     List<String[]> children = children(parentId);
@@ -135,7 +126,7 @@ class QueueRecoveryIT {
     assertThat(children.getFirst()[0]).isEqualTo("REJECTED");
     assertThat(children.getFirst()[1]).isEqualTo("0");
     assertThat(children.getFirst()[2]).contains("zero amount");
-    RecoveryRun again = recovery.recoverAllTenants();
+    RecoveryRun again = recovery.recoverScheduled();
     assertThat(children(parentId)).hasSize(1);
     assertThat(again.examined()).isLessThanOrEqualTo(run.examined() - 1);
   }
@@ -146,18 +137,17 @@ class QueueRecoveryIT {
   void aReplayOverItsOverdraftLimitIsRejected() {
     String src = balance();
     String dst = balance();
-    Transaction parent =
-        as(() -> transactions.record(queued("50", src, dst, true, new BigDecimal("10"))));
+    Transaction parent = transactions.record(queued("50", src, dst, true, new BigDecimal("10")));
     clock.advance(Duration.ofMinutes(10));
 
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(run.rejected()).isEqualTo(1);
-    Transaction copy = as(() -> queries.getByReference(parent.reference() + "_q"));
+    Transaction copy = queries.getByReference(parent.reference() + "_q");
     assertThat(copy.status()).isEqualTo(TransactionStatus.REJECTED);
     assertThat(copy.metaData())
         .containsEntry("jblink_rejection_reason", "transaction exceeds overdraft limit");
-    assertThat(as(() -> balances.get(src, false)).balance()).isZero();
+    assertThat(balances.get(src, false).balance()).isZero();
   }
 
   // Insufficient funds is not a recovery rejection (Jblink): the parent stays QUEUED and counts the
@@ -166,20 +156,20 @@ class QueueRecoveryIT {
   void aFailingReplayStaysQueuedUntilItsAttemptsRunOut() {
     String src = balance();
     String dst = balance();
-    Transaction parent = as(() -> transactions.record(queued("50", src, dst, false, null)));
+    Transaction parent = transactions.record(queued("50", src, dst, false, null));
     clock.advance(Duration.ofMinutes(10));
 
     for (int attempt = 1; attempt <= 3; attempt++) {
-      RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+      RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
       assertThat(run.failed()).isEqualTo(1);
-      assertThat(as(() -> queries.get(parent.transactionId())).metaData())
+      assertThat(queries.get(parent.transactionId()).metaData())
           .containsEntry("recovery_attempts", attempt)
           .containsEntry("recovery_status", "failed");
     }
-    RecoveryRun last = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun last = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(last.rejected()).isEqualTo(1);
-    assertThat(as(() -> queries.getByReference(parent.reference() + "_q")).metaData())
+    assertThat(queries.getByReference(parent.reference() + "_q").metaData())
         .containsEntry("jblink_rejection_reason", "exceeded max queued recovery attempts");
   }
 
@@ -190,7 +180,7 @@ class QueueRecoveryIT {
     String dst = balance();
     NewTransaction zero = queued("0", src, dst, true, null);
 
-    assertThatThrownBy(() -> as(() -> transactions.record(zero)))
+    assertThatThrownBy(() -> transactions.record(zero))
         .isInstanceOfSatisfying(
             LedgerException.class,
             e -> {
@@ -200,33 +190,21 @@ class QueueRecoveryIT {
     assertThat(count(zero.reference())).isZero();
   }
 
-  // 07 §3: a tenant at its pending quota is refused with QUEUE_BACKPRESSURE and nothing is
-  // written; another tenant still queues.
+  // 07 §3: at the pending quota a queued request is refused with QUEUE_BACKPRESSURE and nothing is
+  // written.
   @Test
-  void aTenantAtItsPendingQuotaIsRefusedAndOthersAreNot() {
+  void atThePendingQuotaAQueuedRequestIsRefused() {
     String src = balance();
     String dst = balance();
-    as(() -> transactions.record(queued("1", src, dst, true, null)));
-    as(() -> transactions.record(queued("1", src, dst, true, null)));
+    transactions.record(queued("1", src, dst, true, null));
+    transactions.record(queued("1", src, dst, true, null));
     NewTransaction third = queued("1", src, dst, true, null);
 
-    assertThatThrownBy(() -> as(() -> transactions.record(third)))
+    assertThatThrownBy(() -> transactions.record(third))
         .isInstanceOfSatisfying(
             ServiceUnavailableException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.QUEUE_BACKPRESSURE));
     assertThat(count(third.reference())).isZero();
-
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-    Transaction accepted =
-        TenantContext.callAs(
-            other,
-            () -> {
-              String otherLedger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
-              String a = newBalance(otherLedger);
-              String b = newBalance(otherLedger);
-              return transactions.record(queued("1", a, b, true, null));
-            });
-    assertThat(accepted.status()).isEqualTo(TransactionStatus.QUEUED);
   }
 
   private static NewTransaction queued(
@@ -258,20 +236,19 @@ class QueueRecoveryIT {
 
   private void insertQueued(String id, String src, String dst, Instant createdAt) {
     String sql =
-        "INSERT INTO ledger.transactions (tenant_id, transaction_id, reference, amount,"
+        "INSERT INTO ledger.transactions (transaction_id, reference, amount,"
             + " precise_amount, precision, currency, description, source, destination, status,"
-            + " created_at, effective_date, meta_data) VALUES (?, ?, ?, 0, 0, 100, 'USD',"
+            + " created_at, effective_date, meta_data) VALUES (?, ?, 0, 0, 100, 'USD',"
             + " 'StarBank shadow mirror (trade)', ?, ?, 'QUEUED', ?, ?,"
             + " '{\"recovery_attempts\": 3}')";
-    try (Connection c = LedgerContainers.superuserConnection();
+    try (Connection c = IsolatedDatabase.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
-      ps.setString(2, id);
-      ps.setString(3, "starbank_dust_" + UUID.randomUUID());
-      ps.setString(4, src);
-      ps.setString(5, dst);
+      ps.setString(1, id);
+      ps.setString(2, "starbank_dust_" + UUID.randomUUID());
+      ps.setString(3, src);
+      ps.setString(4, dst);
+      ps.setTimestamp(5, Timestamp.from(createdAt));
       ps.setTimestamp(6, Timestamp.from(createdAt));
-      ps.setTimestamp(7, Timestamp.from(createdAt));
       ps.executeUpdate();
     } catch (SQLException e) {
       throw new IllegalStateException(e);
@@ -282,7 +259,7 @@ class QueueRecoveryIT {
     String sql =
         "SELECT status, precise_amount::text, meta_data::text FROM ledger.transactions"
             + " WHERE parent_transaction = ?";
-    try (Connection c = LedgerContainers.superuserConnection();
+    try (Connection c = IsolatedDatabase.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
       ps.setString(1, parentId);
       List<String[]> rows = new ArrayList<>();
@@ -298,7 +275,7 @@ class QueueRecoveryIT {
   }
 
   private int count(String reference) {
-    try (Connection c = LedgerContainers.superuserConnection();
+    try (Connection c = IsolatedDatabase.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement("SELECT count(*) FROM ledger.transactions WHERE reference = ?")) {
       ps.setString(1, reference);
@@ -312,14 +289,10 @@ class QueueRecoveryIT {
   }
 
   private String balance() {
-    return as(() -> newBalance(ledger));
+    return newBalance(ledger);
   }
 
   private String newBalance(String ledgerId) {
     return balances.create(new NewBalance(ledgerId, "USD", 100L, null, Map.of())).balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

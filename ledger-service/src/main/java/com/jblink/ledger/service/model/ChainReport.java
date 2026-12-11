@@ -3,7 +3,7 @@ package com.jblink.ledger.service.model;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The outcome of replaying one tenant's hash chain from genesis (03 §13; Jblink {@code
+ * The outcome of replaying the ledger's hash chain from genesis (03 §13; Jblink {@code
  * ChainVerifyResult}).
  *
  * @param lastSeq the last {@code chain_seq} verified
@@ -14,7 +14,6 @@ import org.jspecify.annotations.Nullable;
  * @param reason why the chain is broken; {@code null} when verified
  */
 public record ChainReport(
-    String tenantId,
     boolean verified,
     long lastSeq,
     String headHash,

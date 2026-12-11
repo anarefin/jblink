@@ -1,9 +1,7 @@
 package com.jblink.ledger.queue.scheduler;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.ChainVerificationService;
 import com.jblink.ledger.service.HashChainService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.metrics.ChainMetrics;
 import com.jblink.ledger.service.model.ChainReport;
 import java.time.Clock;
@@ -20,15 +18,15 @@ import org.springframework.scheduling.annotation.Scheduled;
 /**
  * The hash chain sealer (03 §13; Jblink {@code ChainProcessor.processTick}, {@code
  * chain_worker.go:131}): every poll interval, the worker that wins the ShedLock lock {@value
- * #LOCK_NAME} seals each tenant's rows created before {@code now - trailing-delay}, batch by batch
- * (at most {@value com.jblink.ledger.queue.config.HashChainProperties#MAX_BATCHES_PER_TICK} per
- * tenant per tick), then records the tenant's {@code ledger.chain.*} gauges. The per-tenant {@code
- * chain_state} row lock keeps the chain linear even if two nodes ever tick together.
+ * #LOCK_NAME} seals the rows created before {@code now - trailing-delay}, batch by batch (at most
+ * {@value com.jblink.ledger.queue.config.HashChainProperties#MAX_BATCHES_PER_TICK} per tick), then
+ * records the {@code ledger.chain.*} gauges. The {@code chain_state} row lock keeps the chain
+ * linear even if two nodes ever tick together.
  *
- * <p>At most once per {@code verify-interval} the tick also replays each tenant's chain through
- * {@link ChainVerificationService} (jledger 07, D-107; spec Phase 2 item 6). The result goes to
- * {@link ChainMetrics#VERIFY_STATUS}; a mismatch is logged at ERROR with only the tenant id, the
- * sequence, the row id and the reason (no PII).
+ * <p>At most once per {@code verify-interval} the tick also replays the chain through {@link
+ * ChainVerificationService} (jledger 07, D-107; spec Phase 2 item 6). The result goes to {@link
+ * ChainMetrics#VERIFY_STATUS}; a mismatch is logged at ERROR with only the sequence, the row id and
+ * the reason (no PII).
  */
 public class HashChainJob {
 
@@ -37,7 +35,6 @@ public class HashChainJob {
   private static final Logger log = LoggerFactory.getLogger(HashChainJob.class);
 
   private final LockingTaskExecutor locks;
-  private final TenantService tenants;
   private final HashChainService chain;
   private final ChainMetrics metrics;
   private final int batchSize;
@@ -51,7 +48,6 @@ public class HashChainJob {
 
   public HashChainJob(
       LockingTaskExecutor locks,
-      TenantService tenants,
       HashChainService chain,
       ChainMetrics metrics,
       int batchSize,
@@ -64,7 +60,6 @@ public class HashChainJob {
     this.verification = verification;
     this.verifyInterval = verifyInterval;
     this.locks = locks;
-    this.tenants = tenants;
     this.chain = chain;
     this.metrics = metrics;
     this.batchSize = batchSize;
@@ -96,7 +91,7 @@ public class HashChainJob {
     try {
       result =
           locks.executeWithLock(
-              this::sealAllTenants,
+              this::sealAndVerify,
               new LockConfiguration(clock.instant(), LOCK_NAME, lockAtMostFor, Duration.ZERO));
     } catch (RuntimeException | Error e) {
       throw e;
@@ -110,7 +105,7 @@ public class HashChainJob {
     return sealed == null ? 0 : sealed;
   }
 
-  private Integer sealAllTenants() {
+  private Integer sealAndVerify() {
     Instant now = clock.instant();
     Instant cutoff = now.minus(trailingDelay);
     Instant last = lastVerified;
@@ -118,43 +113,38 @@ public class HashChainJob {
     if (verify) {
       lastVerified = now;
     }
-    int[] sealed = {0};
-    tenants.forEachTenant(tenant -> {
-      try {
-        sealed[0] += TenantContext.callAs(tenant.tenantId(), () -> sealTenant(cutoff));
-      } catch (RuntimeException e) {
-        log.warn("hash chain sealing of tenant {} failed: {}", tenant.tenantId(), e.toString());
-      }
-      if (verify) {
-        verify(tenant.tenantId());
-      }
-    });
-    if (sealed[0] > 0) {
-      log.debug("hash chain sealed {} rows", sealed[0]);
+    int sealed = 0;
+    try {
+      sealed = seal(cutoff);
+    } catch (RuntimeException e) {
+      log.warn("hash chain sealing failed: {}", e.toString());
     }
-    return sealed[0];
+    if (verify) {
+      verify();
+    }
+    if (sealed > 0) {
+      log.debug("hash chain sealed {} rows", sealed);
+    }
+    return sealed;
   }
 
-  private void verify(String tenantId) {
+  private void verify() {
     try {
-      for (ChainReport report : verification.verify(tenantId)) {
-        metrics.recordVerification(report);
-        if (!report.verified()) {
-          log.error(
-              "hash chain verification failed: tenant={} broken_seq={} transaction_id={}"
-                  + " reason={}",
-              report.tenantId(),
-              report.brokenSeq(),
-              report.brokenTransactionId(),
-              report.reason());
-        }
+      ChainReport report = verification.verify();
+      metrics.recordVerification(report);
+      if (!report.verified()) {
+        log.error(
+            "hash chain verification failed: broken_seq={} transaction_id={} reason={}",
+            report.brokenSeq(),
+            report.brokenTransactionId(),
+            report.reason());
       }
     } catch (RuntimeException e) {
-      log.warn("hash chain verification of tenant {} failed: {}", tenantId, e.toString());
+      log.warn("hash chain verification failed: {}", e.toString());
     }
   }
 
-  private int sealTenant(Instant cutoff) {
+  private int seal(Instant cutoff) {
     int sealed = 0;
     for (int i = 0; i < maxBatches; i++) {
       int n = chain.seal(cutoff, batchSize);

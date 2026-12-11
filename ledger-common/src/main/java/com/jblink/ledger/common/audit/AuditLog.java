@@ -10,13 +10,12 @@ import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventBuilder;
 
 /**
- * The structured application audit log (07 §11): auth failures, tenant admin actions and, in later
- * tickets, key, hook, and detokenize events. One line per event on the {@code ledger.audit} logger,
- * as {@code audit event=<name> k=v ...}, with the same pairs attached as SLF4J key-values for
- * structured encoders.
+ * The structured application audit log (07 §11): auth failures and admin actions. One line per
+ * event on the {@code ledger.audit} logger, as {@code audit event=<name> k=v ...}, with the same
+ * pairs attached as SLF4J key-values for structured encoders.
  *
- * <p>Callers pass identifiers only (tenant id, path, reason code). Never pass master keys, API
- * keys, webhook secrets or request bodies.
+ * <p>Callers pass identifiers only (principal, path, reason code). Never pass credentials, secrets
+ * or request bodies.
  */
 public final class AuditLog {
 
@@ -51,7 +50,7 @@ public final class AuditLog {
   }
 
   /**
-   * A field already in the MDC (such as the request's {@code tenant_id}) stays in the message but
+   * A field already in the MDC (such as the request's {@code request_id}) stays in the message but
    * is not attached again as a key-value: structured encoders refuse duplicate keys and would drop
    * the whole event.
    */

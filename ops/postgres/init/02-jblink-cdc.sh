@@ -4,7 +4,7 @@
 # superuser may grant REPLICATION, so the role is made here; migration V113.1 grants it SELECT on
 # ledger.ledger_events and creates the publication jblink_cdc_events.
 #
-# jblink_cdc is BYPASSRLS: it reads every tenant's events. Kafka consumers must filter on tenant_id.
+# jblink_cdc is BYPASSRLS: it reads every row of ledger.ledger_events.
 # Skipped when JBLINK_CDC_PASSWORD is unset or empty.
 set -euo pipefail
 

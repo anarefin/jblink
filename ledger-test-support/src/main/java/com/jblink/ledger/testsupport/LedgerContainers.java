@@ -27,8 +27,6 @@ public final class LedgerContainers {
   public static final String OWNER_PASSWORD = "owner-test-secret";
   public static final String APP_USER = "ledger_app";
   public static final String APP_PASSWORD = "app-test-secret";
-  public static final String ADMIN_USER = "ledger_admin";
-  public static final String ADMIN_PASSWORD = "admin-test-secret";
 
   private static final PostgreSQLContainer POSTGRES =
       new PostgreSQLContainer("postgres:18")
@@ -85,10 +83,10 @@ public final class LedgerContainers {
 
   /** Flyway placeholders required by the V1 baseline. */
   public static Map<String, String> flywayPlaceholders() {
-    return Map.of("app_password", APP_PASSWORD, "admin_password", ADMIN_PASSWORD);
+    return Map.of("app_password", APP_PASSWORD);
   }
 
-  /** A connection as the container superuser (bypasses RLS: never use it to test isolation). */
+  /** A connection as the container superuser (bypasses the grants). */
   public static Connection superuserConnection() throws SQLException {
     return DriverManager.getConnection(jdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
   }

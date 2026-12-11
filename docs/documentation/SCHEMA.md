@@ -15,8 +15,8 @@ Text fields support only inline code via backticks: `like_this`. No HTML, no mar
   "path": "/ledgers/{id}",            // path template exactly as the server routes it
   "summary": "Create a ledger to group balances.",   // one line, shown under H1
   "description": "1-4 sentences: what it does, side effects, when to use it.",
-  "auth": "tenant",                   // tenant | public | platform
-  "scope": "ledgers:write",           // required API-key scope (tenant auth), else null
+  "auth": "mtls",                     // mtls (caller identified by its client certificate) | public (no role)
+  "role": "poster",                   // role the caller's SPIFFE ID needs: poster | reader | ops_recon | admin; null when public
   "path_params":  [Param],
   "query_params": [Param],
   "body": [Param],                    // [] when no body

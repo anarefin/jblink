@@ -7,7 +7,7 @@ import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
 
 /**
- * The reads behind refunds (03 §8), as native SQL under RLS, matched on the server-set {@code
+ * The reads behind refunds (03 §8), as native SQL, matched on the server-set {@code
  * parent_transaction} column only, never on client-writable {@code meta_data}: the legs of a parent
  * (Jblink {@code GetRefundableTransactionsByParentID}) and whether a transaction already has its
  * refund (Jblink {@code IsTransactionRefunded}).

@@ -2,7 +2,6 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.domain.PreviewBalances;
 import com.jblink.ledger.service.domain.RequestFingerprint;
 import com.jblink.ledger.service.model.NewTransaction;
@@ -30,7 +29,6 @@ class TransactionPreviewer {
   }
 
   TransactionPreview preview(NewTransaction request) {
-    TenantContext.require();
     PreviewDraft d = PreviewDraft.of(request);
     if (!request.skipQueue()) {
       d.notes.add(QUEUED_NOTE);

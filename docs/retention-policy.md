@@ -27,7 +27,7 @@ The database refuses deletes, not just the application:
 - `UPDATE`/`DELETE`/`TRUNCATE` triggers on every table above raise `... is append-only` (or `cannot
   be deleted`) for every role, including the table owner (migrations V106.1, V106.2, V110.1,
   V117.1).
-- The runtime roles `ledger_app` and `ledger_admin` have no `DELETE` or `TRUNCATE` grant on them.
+- The runtime role `ledger_app` has no `DELETE` or `TRUNCATE` grant on them.
 - A correction is a new row: a linked reversal (`POST /transactions/{id}/reverse`), never an edit.
 - The hash chain (`GET /admin/verify-chain`, and every EOD run) shows any row changed or removed
   behind the database's back.
@@ -65,7 +65,7 @@ How partitions are kept:
 
 ## End of day and its evidence
 
-Every tenant's day closes at its own midnight (tenant `timezone`, jledger 09). The EOD run takes
+The ledger's business day closes at midnight in `JBLINK_TIMEZONE` (default `UTC`; one setting for the whole ledger, ADR 0005). The EOD run takes
 immutable snapshots of every balance, then checks that the balances of each currency sum to zero
 and that the hash chain verifies. The result is kept in `eod_runs` and sent as the event
 `ledger.eod.completed` or `ledger.eod.integrity_failed`. With `ledger.export.after-eod` on, a

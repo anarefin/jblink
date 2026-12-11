@@ -61,8 +61,7 @@ class DelayedMoverIT {
   void anEntryIsNotMovedBeforeItsTimeAndIsMovedOnTheFirstTickAfter() {
     DelayedQueue queue = new DelayedQueue(redisson, zset);
     DelayedMover mover = mover(redisson, queue);
-    queue.schedule(
-        target, Map.of("tenant_id", "ten_1", "transaction_id", "txn_1"), T0.plusSeconds(2));
+    queue.schedule(target, Map.of("transaction_id", "txn_1", "attempt", "0"), T0.plusSeconds(2));
 
     assertThat(mover.tick()).isZero();
     clock.set(T0.plusMillis(1999));
@@ -72,8 +71,7 @@ class DelayedMoverIT {
 
     clock.set(T0.plusMillis(2000));
     assertThat(mover.tick()).isEqualTo(1);
-    assertThat(entries(target))
-        .containsExactly(Map.of("tenant_id", "ten_1", "transaction_id", "txn_1"));
+    assertThat(entries(target)).containsExactly(Map.of("transaction_id", "txn_1", "attempt", "0"));
     assertThat(queue.size()).isZero();
   }
 

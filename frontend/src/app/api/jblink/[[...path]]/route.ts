@@ -1,11 +1,17 @@
 import type { NextRequest } from 'next/server';
-import { backend, defaultTenant, masterKey, rejectUntrusted } from '@/lib/server/backend';
+import { backend, rejectUntrusted } from '@/lib/server/backend';
+import { CertsMissingError, mtlsFetch } from '@/lib/server/mtls';
 
 /**
- * Same-origin proxy to the Jblink backend (which has CORS disabled).
+ * Same-origin proxy to the Jblink backend (which has CORS disabled and only accepts mTLS callers).
  *
- *   browser ── /api/jblink/<path>  (x-ui-cred: master|apikey|invalid|platform|metrics|none)
- *           └─► JBLINK_API_URL/<path> with the real credential header attached
+ *   browser ── /api/jblink/<path>  (x-ui-cred: console|metrics|none)
+ *           └─► Envoy (JBLINK_API_URL)/<path> over mTLS with the console's client certificate
+ *               (spiffe://jblink.local/console); Envoy forwards the verified identity to the ledger.
+ *
+ *   console  the console certificate (roles admin, poster, reader, ops_recon)
+ *   metrics  the console certificate plus Authorization: Bearer <JBLINK_METRICS_TOKEN>
+ *   none     no client certificate at all (shows what an unknown caller gets)
  *
  * Extra headers to forward are sent as `x-fwd-<name>`. The body is forwarded byte-for-byte so
  * malformed JSON, multipart uploads and urlencoded forms all reach the backend unchanged.
@@ -20,28 +26,12 @@ const HOP_BY_HOP = new Set([
   'upgrade',
 ]);
 
-async function credentialHeaders(cred: string, apiKey: string | null): Promise<Record<string, string>> {
-  switch (cred) {
-    case 'master':
-      return { 'X-Jblink-Key': masterKey((await defaultTenant()).id) };
-    case 'invalid':
-      return { 'X-Jblink-Key': masterKey((await defaultTenant()).id, 'wrong-secret') };
-    case 'apikey':
-      return apiKey ? { 'X-Jblink-Key': apiKey } : {};
-    case 'platform':
-      return { 'X-Platform-Key': backend.platformKey };
-    case 'metrics':
-      return { Authorization: `Bearer ${backend.metricsToken}` };
-    default:
-      return {};
-  }
-}
-
 async function handle(req: NextRequest, ctx: { params: Promise<{ path?: string[] }> }) {
   const refused = rejectUntrusted(req.headers);
   if (refused) return uiError(403, refused, false);
+  const cred = req.headers.get('x-ui-cred')!;
   const { path = [] } = await ctx.params;
-  const target = `${backend.url}/${path.map(encodeURIComponent).join('/')}${req.nextUrl.search}`;
+  const target = `/${path.map(encodeURIComponent).join('/')}${req.nextUrl.search}`;
 
   const headers = new Headers();
   const ct = req.headers.get('content-type');
@@ -51,30 +41,29 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path?: string[]
   });
   const reqId = req.headers.get('x-request-id');
   if (reqId) headers.set('x-request-id', reqId);
+  // Identity comes only from the TLS certificate; never let a caller-supplied header pose as Envoy's.
+  headers.delete('x-forwarded-client-cert');
+  if (cred === 'metrics') headers.set('authorization', `Bearer ${backend.metricsToken}`);
 
-  try {
-    for (const [k, v] of Object.entries(
-      await credentialHeaders(req.headers.get('x-ui-cred')!, req.headers.get('x-ui-apikey')),
-    ))
-      headers.set(k, v);
-  } catch (e) {
-    return uiError(502, `Could not resolve the tenant master key: ${(e as Error).message}`);
-  }
-
-  const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
+  const body = ['GET', 'HEAD'].includes(req.method) ? undefined : new Uint8Array(await req.arrayBuffer());
   const started = Date.now();
   let res: Response;
   try {
-    res = await fetch(target, {
+    res = await mtlsFetch(target, {
       method: req.method,
       headers,
       body: body && body.byteLength ? body : undefined,
-      cache: 'no-store',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(60_000),
+      identity: cred === 'none' ? 'anonymous' : 'console',
     });
   } catch (e) {
-    return uiError(502, `Cannot reach the Jblink backend at ${backend.url}: ${(e as Error).message}`);
+    if (e instanceof CertsMissingError) return uiError(502, e.message);
+    const code = (e as NodeJS.ErrnoException).code;
+    if (cred === 'none' && code !== 'ECONNREFUSED' && code !== 'ENOTFOUND' && code !== 'EAI_AGAIN')
+      return uiError(
+        502,
+        `Envoy refused the connection without a client certificate (${(e as Error).message}). That is the expected answer for a caller that cannot prove who it is.`,
+      );
+    return uiError(502, `Cannot reach the Jblink backend through Envoy at ${backend.url}: ${(e as Error).message}`);
   }
   const out = new Headers();
   res.headers.forEach((v, k) => {
@@ -89,7 +78,9 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path?: string[]
   return new Response(nullBody ? null : await res.arrayBuffer(), { status: res.status, statusText: res.statusText, headers: out });
 }
 
-function uiError(status: number, message: string, network = true) {
+function uiError(status: number, raw: string, network = true) {
+  // TLS errors carry newlines, which are not allowed in a header value.
+  const message = raw.replace(/\s+/g, ' ').trim();
   return Response.json(
     { error: message, error_detail: { code: network ? 'UI_PROXY_ERROR' : 'UI_PROXY_FORBIDDEN', message, details: null } },
     { status, headers: network ? { 'x-ui-network-error': message } : {} },

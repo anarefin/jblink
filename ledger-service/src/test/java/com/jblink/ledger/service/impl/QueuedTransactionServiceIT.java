@@ -13,16 +13,13 @@ import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.service.model.Transaction;
@@ -43,11 +40,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,14 +64,13 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, QueuedTransactionServiceIT.Dispatcher.class})
 class QueuedTransactionServiceIT {
 
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RecordingDispatcher dispatcher;
 
   @MockitoSpyBean OutboxEventRepository outboxWrites;
@@ -87,10 +83,9 @@ class QueuedTransactionServiceIT {
     }
   }
 
-  /** Records what it is asked to deliver, and the tenant bound while it runs. */
+  /** Records what it is asked to deliver. */
   static final class RecordingDispatcher implements OutboxDispatcher {
     final List<OutboxEvent> delivered = new CopyOnWriteArrayList<>();
-    final List<String> boundTenants = new CopyOnWriteArrayList<>();
 
     @Override
     public OutboxEventType type() {
@@ -99,18 +94,15 @@ class QueuedTransactionServiceIT {
 
     @Override
     public void dispatch(OutboxEvent event) {
-      boundTenants.add(TenantContext.current().orElse("<none>"));
       delivered.add(event);
     }
   }
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("queued", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   @AfterEach
@@ -155,9 +147,9 @@ class QueuedTransactionServiceIT {
             .build()
             .readValue((String) event.get("payload"), new TypeReference<Map<String, Object>>() {});
     assertThat(payload)
+        .doesNotContainKey("tenant_id")
         .containsEntry("transaction_id", copyId)
         .containsEntry("parent_transaction_id", t.transactionId())
-        .containsEntry("tenant_id", tenant)
         .containsEntry("attempt", 0)
         .containsEntry("source_balance_id", src)
         .containsKey("enqueued_at");
@@ -167,7 +159,7 @@ class QueuedTransactionServiceIT {
     assertThat(get(dst).creditBalance()).isZero();
   }
 
-  // 04 §3.2 step 2: the after-commit hook delivers the task, with the tenant bound, and marks the
+  // 04 §3.2 step 2: the after-commit hook delivers the task and marks the
   // event completed.
   @Test
   void theTaskIsDeliveredAfterCommitAndTheEventCompleted() {
@@ -182,14 +174,12 @@ class QueuedTransactionServiceIT {
             () -> assertThat(outboxRows().getFirst()).containsEntry("status", "completed"));
     OutboxEvent delivered =
         dispatcher.delivered.stream()
-            .filter(e -> e.tenantId().equals(tenant))
+            .filter(e -> e.payload().get("parent_transaction_id").equals(t.transactionId()))
             .findFirst()
             .orElseThrow();
     TransactionTask task = TransactionTask.fromFields(delivered.payload());
     assertThat(task.parentTransactionId()).isEqualTo(t.transactionId());
     assertThat(task.transactionId()).isEqualTo(delivered.dedupKey());
-    assertThat(task.tenantId()).isEqualTo(tenant);
-    assertThat(dispatcher.boundTenants).contains(tenant);
   }
 
   // TE-1 atomicity: when the event cannot be written, the QUEUED row rolls back with it.
@@ -287,9 +277,11 @@ class QueuedTransactionServiceIT {
   void anIndicatorSourceIsCreatedBeforeThePersist() {
     String dst = balance("USD");
 
-    Transaction t = queue(qtxn("2", "@World", dst).allowOverdraft().build()).transaction();
+    // Indicators are global: a fresh one does not exist yet.
+    String indicator = "@q_" + UUID.randomUUID().toString().substring(0, 8);
+    Transaction t = queue(qtxn("2", indicator, dst).allowOverdraft().build()).transaction();
 
-    Balance world = as(() -> balances.getByIndicator("@World", "USD"));
+    Balance world = balances.getByIndicator(indicator, "USD");
     assertThat(t.source()).isEqualTo(world.balanceId());
     assertThat(outboxRows().getFirst()).containsEntry("aggregate_id", world.balanceId());
   }
@@ -300,39 +292,39 @@ class QueuedTransactionServiceIT {
   }
 
   private RecordedTransaction queue(NewTransaction t) {
-    return as(() -> transactions.submit(t));
+    return transactions.submit(t);
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance(String currency) {
-    return as(() -> balances.create(new NewBalance(ledger, currency, 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, currency, 100L, null, Map.of())).balanceId();
   }
 
   private List<Map<String, Object>> transactionRows() {
     return query(
         "SELECT transaction_id, status, request_fingerprint IS NOT NULL AS has_fingerprint"
-            + " FROM ledger.transactions WHERE tenant_id = ? ORDER BY id");
+            + " FROM ledger.transactions WHERE source IN (SELECT balance_id FROM ledger.balances"
+            + " WHERE ledger_id = ?) ORDER BY id");
   }
 
   private List<Map<String, Object>> outboxRows() {
     return query(
-        "SELECT event_type, aggregate_type, aggregate_id, dedup_key, payload::text AS payload,"
-            + " status, attempts FROM ledger.outbox_events WHERE tenant_id = ?"
+        "WITH mine AS (SELECT balance_id FROM ledger.balances WHERE ledger_id = ?)"
+            + " SELECT event_type, aggregate_type, aggregate_id, dedup_key, payload::text AS"
+            + " payload, status, attempts FROM ledger.outbox_events WHERE (aggregate_id IN"
+            + " (SELECT balance_id FROM mine) OR aggregate_id IN (SELECT source FROM"
+            + " ledger.transactions WHERE destination IN (SELECT balance_id FROM mine)))"
             + " AND event_type = 'ENQUEUE' ORDER BY id");
   }
 
   private List<Map<String, Object>> query(String sql) {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
+      // Scoped to this test's ledger: the tables are shared with every other test.
+      ps.setString(1, ledger);
       List<Map<String, Object>> rows = new ArrayList<>();
       try (ResultSet rs = ps.executeQuery()) {
         ResultSetMetaData md = rs.getMetaData();

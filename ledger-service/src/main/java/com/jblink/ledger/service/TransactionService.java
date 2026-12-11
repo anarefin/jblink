@@ -5,9 +5,9 @@ import com.jblink.ledger.service.model.RecordedTransaction;
 import com.jblink.ledger.service.model.Transaction;
 
 /**
- * Transactions of the bound tenant (03, 05 §5), a port of Jblink {@code transaction_queue.go} and
- * {@code transaction_execution.go}. Ticket 08 records {@code skip_queue} transactions; the queued
- * path (13), splits (10), idempotent replay (09), queries (11) and holds (20) extend it.
+ * Transactions (03, 05 §5), a port of Jblink {@code transaction_queue.go} and {@code
+ * transaction_execution.go}. Ticket 08 records {@code skip_queue} transactions; the queued path
+ * (13), splits (10), idempotent replay (09), queries (11) and holds (20) extend it.
  */
 public interface TransactionService {
 

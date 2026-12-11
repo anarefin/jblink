@@ -11,15 +11,15 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * The bound tenant's hash chain (03 §13, 02 §2.10; Jblink {@code database/chain.go}), native SQL
- * under RLS: the {@code chain_state} bookmark and the {@code chain_*} columns of {@code
- * transactions}. Amounts are read as PostgreSQL's {@code NUMERIC::text} and {@code created_at} as
- * exact epoch microseconds, so the hash input is the database's own rendering.
+ * The ledger's hash chain (03 §13, 02 §2.10; Jblink {@code database/chain.go}), native SQL: the
+ * {@code chain_state} bookmark and the {@code chain_*} columns of {@code transactions}. Amounts are
+ * read as PostgreSQL's {@code NUMERIC::text} and {@code created_at} as exact epoch microseconds, so
+ * the hash input is the database's own rendering.
  */
 @Repository
 public class ChainRepository {
 
-  /** The single chain of a tenant (02 §2.10 {@code chain_key DEFAULT 'global'}). */
+  /** The ledger's single chain (02 §2.10 {@code chain_key DEFAULT 'global'}). */
   public static final String CHAIN_KEY = "global";
 
   private static final String MICROS = "CAST(floor(extract(epoch FROM %s) * 1000000) AS bigint)";
@@ -35,8 +35,7 @@ public class ChainRepository {
           + " FROM ledger.chain_state WHERE chain_key = :key";
 
   static final String ENSURE_STATE =
-      "INSERT INTO ledger.chain_state (tenant_id, chain_key) VALUES (:tenant, :key)"
-          + " ON CONFLICT DO NOTHING";
+      "INSERT INTO ledger.chain_state (chain_key) VALUES (:key)" + " ON CONFLICT DO NOTHING";
 
   static final String UNSEALED =
       "SELECT id, "
@@ -68,7 +67,7 @@ public class ChainRepository {
   static final String BACKLOG =
       "SELECT count(*) FROM ledger.transactions WHERE chain_seq IS NULL AND created_at < :cutoff";
 
-  /** A tenant's chain bookmark. */
+  /** The chain bookmark. */
   public record State(long lastSeq, String headHash, String genesisHash, Instant updatedAt) {}
 
   /** The sealed (immutable) columns of one row. */
@@ -98,23 +97,19 @@ public class ChainRepository {
     this.entityManager = entityManager;
   }
 
-  /** The bound tenant's chain state, locked {@code FOR UPDATE} until the transaction ends. */
+  /** The chain state, locked {@code FOR UPDATE} until the transaction ends. */
   public Optional<State> lockState() {
     return state(LOCK_STATE + " FOR UPDATE");
   }
 
-  /** The bound tenant's chain state, unlocked. */
+  /** The chain state, unlocked. */
   public Optional<State> state() {
     return state(LOCK_STATE);
   }
 
-  /** Creates the tenant's genesis row unless it exists. */
-  public void ensureState(String tenantId) {
-    entityManager
-        .createNativeQuery(ENSURE_STATE)
-        .setParameter("tenant", tenantId)
-        .setParameter("key", CHAIN_KEY)
-        .executeUpdate();
+  /** Creates the genesis row unless it exists. */
+  public void ensureState() {
+    entityManager.createNativeQuery(ENSURE_STATE).setParameter("key", CHAIN_KEY).executeUpdate();
   }
 
   /** Up to {@code limit} unsealed rows created before {@code cutoff}, in {@code id} order. */
@@ -148,7 +143,7 @@ public class ChainRepository {
         .executeUpdate();
   }
 
-  /** Moves the bound tenant's chain state to {@code lastSeq} / {@code headHash}. */
+  /** Moves the chain state to {@code lastSeq} / {@code headHash}. */
   public void advance(long lastSeq, String headHash) {
     entityManager
         .createNativeQuery(ADVANCE)

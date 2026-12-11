@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, CircleDashed, FlaskConical, GraduationCap, Loader2, Server, Sprout, Terminal, Wallet, KeyRound } from 'lucide-react';
+import { ArrowRight, CheckCircle2, CircleDashed, FlaskConical, GraduationCap, Loader2, Server, Sprout, Terminal, Wallet, ShieldCheck } from 'lucide-react';
 import { useConsole } from '@/lib/store';
 import { allRequests } from '@/lib/runner';
 import { useHydrated } from '@/components/shell/Shell';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { FEATURES, GROUP_ORDER } from '@/features/registry';
 import { FeatureIcon } from '@/components/icons';
 import { cn } from '@/lib/utils';
+import { MtlsPanel } from '@/components/shell/MtlsPanel';
 
 function Step({
   n,
@@ -84,6 +85,11 @@ export function GettingStarted() {
             ) : (
               'Reachable but still starting. Give it a few seconds.'
             )
+          ) : b.certsMissing ? (
+            <>
+              The console&apos;s certificate files are missing, so it cannot prove who it is. From the repo root run{' '}
+              <code className="font-mono">scripts/dev-certs.sh</code>, then reload. ({b.error})
+            </>
           ) : (
             <>
               Not reachable. From the repo root run <code className="font-mono">docker compose up -d</code> (backend only) or{' '}
@@ -91,12 +97,12 @@ export function GettingStarted() {
             </>
           )}
         </Step>
-        <Step n={2} done={!!b?.tenantId} title="Your tenant was found">
-          {b?.tenantId ? (
+        <Step n={2} done={!!b?.backendUp} title="The console proved who it is">
+          {b?.backendUp ? (
             <>
-              Using tenant <code className="font-mono">{b.tenantName}</code> (<code className="font-mono text-xs">{b.tenantId}</code>). A{' '}
-              <Link className="underline" href="/glossary#tenant">tenant</Link> is an isolated customer of the ledger; the console signs every call
-              with its master key for you.
+              Every call goes through Envoy over <Link className="underline" href="/glossary#mtls">mTLS</Link> as{' '}
+              <code className="font-mono">spiffe://jblink.local/console</code> (roles admin, poster, reader, ops_recon). Nothing to paste — see
+              the box below for what that means.
             </>
           ) : (
             b?.error ?? 'Waiting for the backend.'
@@ -107,12 +113,12 @@ export function GettingStarted() {
           done={hydrated && !!seededAt}
           title="Seed demo data"
           action={
-            <Button size="sm" onClick={() => window.dispatchEvent(new Event('jblink:open-seed'))} disabled={!b?.tenantId}>
+            <Button size="sm" onClick={() => window.dispatchEvent(new Event('jblink:open-seed'))} disabled={!b?.backendUp}>
               <Sprout /> Seed
             </Button>
           }
         >
-          Creates a ledger, two customers (Alice and Bob) with USD wallets, money, a monitor, an API key and more — so every form has
+          Creates a ledger, two customers (Alice and Bob) with USD wallets, money, holds, a monitor, a matching rule and more — so every form has
           something to pick from.
         </Step>
         <Step
@@ -142,12 +148,14 @@ export function GettingStarted() {
         </Step>
       </ol>
 
+      <MtlsPanel />
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Where to go next</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             { href: '/transactions', icon: Wallet, title: 'Move money', text: 'Transfers, splits, dry runs and idempotency.' },
-            { href: '/api-keys', icon: KeyRound, title: 'Test permissions', text: 'Make a read-only key and watch writes get 403.' },
+            { href: '/settings', icon: ShieldCheck, title: 'Call it yourself', text: 'Copy any request as curl with the dev certificates (mTLS).' },
             { href: '/console', icon: Terminal, title: 'Raw requests', text: 'Send anything — even malformed JSON — and inspect the reply.' },
           ].map((c) => (
             <Link key={c.href} href={c.href} className="group rounded-xl border bg-card p-4 hover:border-foreground/30">
@@ -187,8 +195,8 @@ export function GettingStarted() {
         })}
       </section>
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Server className="size-3.5" /> Everything you do here hits your local Jblink backend through this console&apos;s server — keys never
-        reach your browser.
+        <Server className="size-3.5" /> Everything you do here hits your local Jblink backend through this console&apos;s server, which presents
+        the console&apos;s client certificate — no certificate or secret ever reaches your browser.
         <CircleDashed className="hidden" />
       </p>
     </div>

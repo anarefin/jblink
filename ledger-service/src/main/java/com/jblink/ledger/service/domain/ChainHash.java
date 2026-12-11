@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ChainHash {
 
-  /** The head of every tenant's chain before its first link: 64 zeros. */
+  /** The head of the chain before its first link: 64 zeros. */
   public static final String GENESIS = "0".repeat(64);
 
   private static final DateTimeFormatter RFC3339_NANO =

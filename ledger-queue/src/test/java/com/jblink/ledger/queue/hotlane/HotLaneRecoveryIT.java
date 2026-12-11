@@ -5,7 +5,6 @@ import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.config.HotLaneProperties;
 import com.jblink.ledger.queue.config.QueueProperties;
 import com.jblink.ledger.queue.consumer.FailurePolicy;
@@ -13,12 +12,10 @@ import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecoveryRun;
 import com.jblink.ledger.service.model.Transaction;
@@ -58,7 +55,6 @@ import org.springframework.context.annotation.Primary;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=4",
       "ledger.queue.hot-lane.enabled=true"
     })
@@ -84,33 +80,31 @@ class HotLaneRecoveryIT {
   @Autowired TransactionQueryService queries;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
   @Autowired MutableClock clock;
 
-  String tenant;
   String ledger;
 
   @Test
   void aLostHotLaneEntryIsRecoveredOnceAndALateRedeliveryHasNoEffect() {
     clock.set(Instant.now());
-    tenant = tenants.create(NewTenant.named("hot-recovery", null)).tenant().tenantId();
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
     String src = balance();
     String dst = balance();
-    pairs.activateHot(tenant, HotPairs.pairKey(src, dst, "USD"));
+    pairs.activateHot(HotPairs.pairKey(src, dst, "USD"));
     List<Transaction> parents = List.of(queue(src, dst), queue(src, dst));
     RStream<String, String> lane = redisson.getStream(hotLane.queueName(), StringCodec.INSTANCE);
     List<Map<String, String>> lost =
         parents.stream().map(p -> awaitEntry(lane, p.transactionId())).toList();
+    List<String> parentIds = parents.stream().map(Transaction::transactionId).toList();
     for (Map.Entry<StreamMessageId, Map<String, String>> e : entries(lane).entrySet()) {
-      if (tenant.equals(e.getValue().get("tenant_id"))) {
+      if (parentIds.contains(e.getValue().get("parent_transaction_id"))) {
         lane.remove(e.getKey()); // Redis lost them
       }
     }
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
     assertThat(run.failed()).isZero();
     assertThat(parents.stream().map(this::copyStatus).toList())
@@ -134,12 +128,15 @@ class HotLaneRecoveryIT {
       await()
           .atMost(Duration.ofSeconds(15))
           .until(() ->
-              entries(lane).values().stream().noneMatch(f -> tenant.equals(f.get("tenant_id"))));
+              entries(lane).values().stream()
+                  .noneMatch(f -> parentIds.contains(f.get("parent_transaction_id"))));
     } finally {
       worker.stop();
     }
     assertThat(as(() -> balances.get(dst, false)).balance()).isEqualTo(BigInteger.valueOf(200));
-    assertThat(as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5))).examined()).isZero();
+    // A second recovery finds this test's parents done: nothing is applied twice.
+    recovery.recover(Duration.ofMinutes(5));
+    assertThat(as(() -> balances.get(dst, false)).balance()).isEqualTo(BigInteger.valueOf(200));
   }
 
   private Map<String, String> awaitEntry(RStream<String, String> lane, String parentId) {
@@ -196,6 +193,6 @@ class HotLaneRecoveryIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

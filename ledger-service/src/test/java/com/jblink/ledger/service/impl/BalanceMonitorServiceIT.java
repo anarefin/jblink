@@ -6,13 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceMonitorService;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InProcessBalanceMonitorCache;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.model.BalanceMonitor;
@@ -22,7 +20,6 @@ import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewBalanceMonitor;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -42,7 +39,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +61,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, BalanceMonitorServiceIT.Meters.class})
 class BalanceMonitorServiceIT {
 
@@ -85,18 +81,15 @@ class BalanceMonitorServiceIT {
   @Autowired InflightService inflight;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired InProcessBalanceMonitorCache cache;
 
-  String tenant;
   String ledger;
   String watched;
   String other;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("monitors", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     watched = balance();
     other = balance();
   }
@@ -106,24 +99,23 @@ class BalanceMonitorServiceIT {
   @Test
   void aMonitorIsStoredWithAMonIdAPreciseValueAndTheEdgeDefault() {
     BalanceMonitor m =
-        as(() ->
-            monitors.create(
-                new NewBalanceMonitor(
-                    watched,
-                    "balance",
-                    "<",
-                    new BigDecimal("1000.00"),
-                    100,
-                    "https://cb",
-                    "low",
-                    null)));
+        monitors.create(
+            new NewBalanceMonitor(
+                watched,
+                "balance",
+                "<",
+                new BigDecimal("1000.00"),
+                100,
+                "https://cb",
+                "low",
+                null));
 
     assertThat(m.monitorId()).startsWith("mon_");
     assertThat(m.condition().preciseValue()).isEqualTo(BigInteger.valueOf(100_000));
     assertThat(m.trigger()).isEqualTo("edge");
     assertThat(m.conditionState()).isFalse();
     assertThat(m.description()).isEqualTo("low");
-    assertThat(as(() -> monitors.get(m.monitorId()))).isEqualTo(m);
+    assertThat(monitors.get(m.monitorId())).isEqualTo(m);
   }
 
   // TestCreateMonitor_FractionalThreshold_RealDB: 0.29 x 100 is 29, not 28.
@@ -141,26 +133,13 @@ class BalanceMonitorServiceIT {
   }
 
   @Test
-  void aMonitorOnABalanceTheTenantDoesNotHaveIs404BalNotFound() {
-    String foreignTenant = tenants.create(NewTenant.named("foreign", null)).tenant().tenantId();
-    String foreignLedger =
-        TenantContext.callAs(foreignTenant, () -> ledgers.create(new NewLedger("x", Map.of())))
-            .ledgerId();
-    String foreign =
-        TenantContext.callAs(
-                foreignTenant,
-                () -> balances.create(new NewBalance(foreignLedger, "USD", 100L, null, Map.of())))
-            .balanceId();
-
-    for (String balance : List.of("bln_missing", foreign)) {
-      assertThatThrownBy(() ->
-              as(() ->
-                  monitors.create(
-                      new NewBalanceMonitor(
-                          balance, "balance", ">", BigDecimal.ONE, 1, null, null, null))))
-          .satisfies(
-              e -> assertThat(((LedgerException) e).code()).isEqualTo(ErrorCode.BAL_NOT_FOUND));
-    }
+  void aMonitorOnAnUnknownBalanceIs404BalNotFound() {
+    assertThatThrownBy(() ->
+            monitors.create(
+                new NewBalanceMonitor(
+                    "bln_missing", "balance", ">", BigDecimal.ONE, 1, null, null, null)))
+        .satisfies(
+            e -> assertThat(((LedgerException) e).code()).isEqualTo(ErrorCode.BAL_NOT_FOUND));
   }
 
   @Test
@@ -170,7 +149,7 @@ class BalanceMonitorServiceIT {
             new NewBalanceMonitor(watched, "balance", ">", BigDecimal.ONE, 1, null, null, "often"),
             new NewBalanceMonitor(watched, "amount", ">", BigDecimal.ONE, 1, null, null, null),
             new NewBalanceMonitor(watched, "balance", "==", BigDecimal.ONE, 1, null, null, null))) {
-      assertThatThrownBy(() -> as(() -> monitors.create(bad)))
+      assertThatThrownBy(() -> monitors.create(bad))
           .satisfies(e ->
               assertThat(((LedgerException) e).code()).isEqualTo(ErrorCode.GEN_VALIDATION_ERROR));
     }
@@ -180,13 +159,9 @@ class BalanceMonitorServiceIT {
   void anUnknownMonitorIs404BalMonitorNotFound() {
     for (Runnable call :
         List.<Runnable>of(
-            () -> as(() -> monitors.get("mon_missing")),
-            () -> as(() -> monitors.update("mon_missing", patch().description("x").build())),
-            () ->
-                as(() -> {
-                  monitors.delete("mon_missing");
-                  return null;
-                }))) {
+            () -> monitors.get("mon_missing"),
+            () -> monitors.update("mon_missing", patch().description("x").build()),
+            () -> monitors.delete("mon_missing"))) {
       assertThatThrownBy(call::run)
           .satisfies(e ->
               assertThat(((LedgerException) e).code()).isEqualTo(ErrorCode.BAL_MONITOR_NOT_FOUND));
@@ -194,29 +169,26 @@ class BalanceMonitorServiceIT {
   }
 
   @Test
-  void monitorsAreListedForTheTenantAndPerBalance() {
+  void monitorsAreListedOldestFirstAndPerBalance() {
     BalanceMonitor a = create("balance", ">", "1", 100, "edge");
     BalanceMonitor b = create("balance", "<", "1", 100, "level");
     BalanceMonitor c = createOn(other, "debit_balance", ">", "5", 100, "edge");
 
-    assertThat(as(() -> monitors.list()))
+    assertThat(monitors.list())
+        .filteredOn(m -> List.of(watched, other).contains(m.balanceId()))
         .extracting(BalanceMonitor::monitorId)
         .containsExactly(a.monitorId(), b.monitorId(), c.monitorId());
-    assertThat(as(() -> monitors.listByBalance(watched)))
+    assertThat(monitors.listByBalance(watched))
         .extracting(BalanceMonitor::monitorId)
         .containsExactly(a.monitorId(), b.monitorId());
-    assertThat(as(() -> monitors.listByBalance("bln_missing"))).isEmpty();
+    assertThat(monitors.listByBalance("bln_missing")).isEmpty();
   }
 
   @Test
   void aDeletedMonitorIsGone() {
     BalanceMonitor m = create("balance", ">", "1", 100, "edge");
-    as(() -> {
-      monitors.delete(m.monitorId());
-      return null;
-    });
-    assertThatThrownBy(() -> as(() -> monitors.get(m.monitorId())))
-        .isInstanceOf(LedgerException.class);
+    monitors.delete(m.monitorId());
+    assertThatThrownBy(() -> monitors.get(m.monitorId())).isInstanceOf(LedgerException.class);
   }
 
   // --- PUT, a partial update (Jblink TestBalanceMonitor_*OnPut*, TestUpdateMonitor_*) ---
@@ -224,10 +196,9 @@ class BalanceMonitorServiceIT {
   @Test
   void anOmittedDescriptionIsKeptAndAnEmptyOneClearsIt() {
     BalanceMonitor m =
-        as(() ->
-            monitors.create(
-                new NewBalanceMonitor(
-                    watched, "balance", ">", BigDecimal.ONE, 100, null, "named", null)));
+        monitors.create(
+            new NewBalanceMonitor(
+                watched, "balance", ">", BigDecimal.ONE, 100, null, "named", null));
 
     update(m, patch().operator("<").build());
     assertThat(get(m).description()).isEqualTo("named");
@@ -253,7 +224,7 @@ class BalanceMonitorServiceIT {
   void aPrecisionWithoutAValueKeepsTheStoredLineAndSaysSo() {
     BalanceMonitor m = create("balance", ">", "10", 100, "edge");
 
-    boolean unchanged = as(() -> monitors.update(m.monitorId(), patch().precision(1000L).build()));
+    boolean unchanged = monitors.update(m.monitorId(), patch().precision(1000L).build());
 
     assertThat(unchanged).isTrue();
     assertThat(get(m).condition().precision()).isEqualTo(100);
@@ -265,7 +236,7 @@ class BalanceMonitorServiceIT {
     BalanceMonitor m = create("balance", ">", "10", 100, "edge");
 
     boolean unchanged =
-        as(() -> monitors.update(m.monitorId(), patch().value("2.5").precision(1000L).build()));
+        monitors.update(m.monitorId(), patch().value("2.5").precision(1000L).build());
 
     assertThat(unchanged).isFalse();
     assertThat(get(m).condition().preciseValue()).isEqualTo(BigInteger.valueOf(2500));
@@ -295,7 +266,7 @@ class BalanceMonitorServiceIT {
   }
 
   @Test
-  void movingAMonitorToABalanceTheTenantDoesNotHaveIs404() {
+  void movingAMonitorToAnUnknownBalanceIs404() {
     BalanceMonitor m = create("balance", ">", "10", 100, "edge");
     assertThatThrownBy(() -> update(m, patch().balanceId("bln_missing").build()))
         .satisfies(
@@ -309,23 +280,20 @@ class BalanceMonitorServiceIT {
     BalanceMonitor m = create("balance", ">", "10", 100, "level");
     evaluate(snapshot(watched, 2, 0));
     evaluate(snapshot(other, 2, 0));
-    assertThat(cache.isCached(tenant, watched)).isTrue();
-    assertThat(cache.isCached(tenant, other)).isTrue();
+    assertThat(cache.isCached(watched)).isTrue();
+    assertThat(cache.isCached(other)).isTrue();
 
     update(m, patch().balanceId(other).build());
-    assertThat(cache.isCached(tenant, watched)).isFalse();
-    assertThat(cache.isCached(tenant, other)).isFalse();
+    assertThat(cache.isCached(watched)).isFalse();
+    assertThat(cache.isCached(other)).isFalse();
 
     evaluate(snapshot(other, 3, 0));
     create("balance", ">", "1", 100, "edge");
-    assertThat(cache.isCached(tenant, watched)).isFalse();
+    assertThat(cache.isCached(watched)).isFalse();
 
     evaluate(snapshot(other, 4, 0));
-    as(() -> {
-      monitors.delete(m.monitorId());
-      return null;
-    });
-    assertThat(cache.isCached(tenant, other)).isFalse();
+    monitors.delete(m.monitorId());
+    assertThat(cache.isCached(other)).isFalse();
   }
 
   // TestBalanceMonitor_MovedMonitorFollowsItsBalance / _MovedLevelMonitorStopsAlerting...
@@ -448,10 +416,7 @@ class BalanceMonitorServiceIT {
   @Test
   void aDeletedMonitorNeverFires() {
     BalanceMonitor m = create("balance", "<", "10", 100, "level");
-    as(() -> {
-      monitors.delete(m.monitorId());
-      return null;
-    });
+    monitors.delete(m.monitorId());
     assertThat(evaluate(snapshot(watched, 2, 0))).isZero();
   }
 
@@ -459,17 +424,16 @@ class BalanceMonitorServiceIT {
   @Test
   void theAlertCarriesTheMonitorAndTheBalanceSnapshotButNoCallbackUrl() {
     BalanceMonitor m =
-        as(() ->
-            monitors.create(
-                new NewBalanceMonitor(
-                    watched,
-                    "balance",
-                    "<",
-                    new BigDecimal("10.00"),
-                    100,
-                    "https://secret.example/cb",
-                    "low",
-                    null)));
+        monitors.create(
+            new NewBalanceMonitor(
+                watched,
+                "balance",
+                "<",
+                new BigDecimal("10.00"),
+                100,
+                "https://secret.example/cb",
+                "low",
+                null));
     evaluate(snapshot(watched, 3, 500));
 
     Map<String, Object> payload = alerts(m).getFirst();
@@ -496,9 +460,8 @@ class BalanceMonitorServiceIT {
   @Test
   void aSyncTransferWritesOneMonitorEvaluationPerBalanceAsOfThatWrite() {
     Transaction t =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("12.34", watched, other).allowOverdraft().build()));
+        transactions.record(
+            TransactionServiceIT.txn("12.34", watched, other).allowOverdraft().build());
 
     BalanceSnapshot src = evaluation(watched, 2);
     BalanceSnapshot dst = evaluation(other, 2);
@@ -512,13 +475,11 @@ class BalanceMonitorServiceIT {
   @Test
   void anInflightHoldAndItsCommitEachWriteTheirOwnEvaluations() {
     Transaction hold =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("5", watched, other).allowOverdraft().inflight().build()));
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(), InflightAction.COMMIT, null, null, null, true)));
+        transactions.record(
+            TransactionServiceIT.txn("5", watched, other).allowOverdraft().inflight().build());
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(), InflightAction.COMMIT, null, null, null, true));
 
     BalanceSnapshot held = evaluation(watched, 2);
     BalanceSnapshot committed = evaluation(watched, 3);
@@ -531,8 +492,8 @@ class BalanceMonitorServiceIT {
     // the balance's ENQUEUE key ("balance"), so a parked evaluation never holds back its tasks.
     assertThat(
             rows(
-                "SELECT DISTINCT aggregate_type FROM ledger.outbox_events WHERE tenant_id = ?"
-                    + " AND event_type = 'MONITOR_EVAL' AND aggregate_id = ?",
+                "SELECT DISTINCT aggregate_type FROM ledger.outbox_events WHERE"
+                    + " event_type = 'MONITOR_EVAL' AND aggregate_id = ?",
                 watched))
         .containsExactly("balance_monitor");
   }
@@ -542,9 +503,7 @@ class BalanceMonitorServiceIT {
   void transfersAcrossTheLineFireAnEdgeMonitorOnce() {
     BalanceMonitor m = create("balance", "<", "-10", 100, "edge");
     for (int i = 0; i < 3; i++) {
-      as(() ->
-          transactions.record(
-              TransactionServiceIT.txn("6", watched, other).allowOverdraft().build()));
+      transactions.record(TransactionServiceIT.txn("6", watched, other).allowOverdraft().build());
     }
     for (long v = 2; v <= 4; v++) {
       evaluate(evaluation(watched, v));
@@ -562,22 +521,21 @@ class BalanceMonitorServiceIT {
 
   private BalanceMonitor createOn(
       String balance, String field, String operator, String value, long precision, String trigger) {
-    return as(() ->
-        monitors.create(
-            new NewBalanceMonitor(
-                balance, field, operator, new BigDecimal(value), precision, null, null, trigger)));
+    return monitors.create(
+        new NewBalanceMonitor(
+            balance, field, operator, new BigDecimal(value), precision, null, null, trigger));
   }
 
   private BalanceMonitor get(BalanceMonitor m) {
-    return as(() -> monitors.get(m.monitorId()));
+    return monitors.get(m.monitorId());
   }
 
   private void update(BalanceMonitor m, BalanceMonitorPatch patch) {
-    as(() -> monitors.update(m.monitorId(), patch));
+    monitors.update(m.monitorId(), patch);
   }
 
   private int evaluate(BalanceSnapshot s) {
-    return as(() -> monitors.evaluate(s));
+    return monitors.evaluate(s);
   }
 
   private List<Integer> race(int n, java.util.function.IntFunction<BalanceSnapshot> snapshot)
@@ -611,8 +569,7 @@ class BalanceMonitorServiceIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 
   /** The {@code balance.monitor} events of {@code m} (jledger ticket 03: ledger events). */
@@ -626,8 +583,8 @@ class BalanceMonitorServiceIT {
   private BalanceSnapshot evaluation(String balance, long version) {
     List<String> rows =
         rows(
-            "SELECT payload::text FROM ledger.outbox_events WHERE tenant_id = ?"
-                + " AND event_type = 'MONITOR_EVAL' AND aggregate_id = ?"
+            "SELECT payload::text FROM ledger.outbox_events WHERE"
+                + " event_type = 'MONITOR_EVAL' AND aggregate_id = ?"
                 + " AND (payload->>'version')::bigint = "
                 + version,
             balance);
@@ -638,8 +595,8 @@ class BalanceMonitorServiceIT {
   private @Nullable String monitorEvalTransaction(String balance, long version) {
     List<String> rows =
         rows(
-            "SELECT payload->>'transaction_id' FROM ledger.outbox_events WHERE tenant_id = ?"
-                + " AND event_type = 'MONITOR_EVAL' AND aggregate_id = ?"
+            "SELECT payload->>'transaction_id' FROM ledger.outbox_events WHERE"
+                + " event_type = 'MONITOR_EVAL' AND aggregate_id = ?"
                 + " AND (payload->>'version')::bigint = "
                 + version,
             balance);
@@ -649,8 +606,7 @@ class BalanceMonitorServiceIT {
   private List<String> rows(String sql, String arg) {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
-      ps.setString(2, arg);
+      ps.setString(1, arg);
       List<String> rows = new ArrayList<>();
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
@@ -661,10 +617,6 @@ class BalanceMonitorServiceIT {
     } catch (SQLException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 
   private static PatchBuilder patch() {

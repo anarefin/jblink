@@ -17,8 +17,8 @@ public interface BulkInflightService {
   int MAX_ITEMS = 100;
 
   /**
-   * Commits or voids every item for the bound tenant, now ({@code skipQueue}, IF-9) or as queued
-   * actions (IF-7). Results come back in request order.
+   * Commits or voids every item, now ({@code skipQueue}, IF-9) or as queued actions (IF-7). Results
+   * come back in request order.
    *
    * @throws com.jblink.ledger.common.exception.ValidationException {@code TXN_BULK_EMPTY} or {@code
    *     TXN_BULK_LIMIT_EXCEEDED}; nothing is acted on

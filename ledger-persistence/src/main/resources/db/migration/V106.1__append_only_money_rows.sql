@@ -53,10 +53,9 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.balance_id IS DISTINCT FROM OLD.balance_id
-     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
      OR NEW.ledger_id IS DISTINCT FROM OLD.ledger_id
      OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-    RAISE EXCEPTION 'balance % identity (balance_id, tenant_id, ledger_id, created_at) cannot change',
+    RAISE EXCEPTION 'balance % identity (balance_id, ledger_id, created_at) cannot change',
       OLD.balance_id
       USING ERRCODE = 'check_violation';
   END IF;
@@ -101,7 +100,7 @@ CREATE TRIGGER transaction_journal_no_truncate
   BEFORE TRUNCATE ON ledger.transaction_journal
   FOR EACH STATEMENT EXECUTE FUNCTION ledger.guard_append_only();
 
--- Neither runtime role may delete money rows, whatever an earlier grant said.
+-- The runtime role may not delete money rows, whatever an earlier grant said.
 REVOKE DELETE, TRUNCATE ON ledger.transactions, ledger.balances, ledger.transaction_journal,
-  ledger.balance_snapshots FROM ledger_app, ledger_admin;
-REVOKE UPDATE ON ledger.transaction_journal FROM ledger_app, ledger_admin;
+  ledger.balance_snapshots FROM ledger_app;
+REVOKE UPDATE ON ledger.transaction_journal FROM ledger_app;

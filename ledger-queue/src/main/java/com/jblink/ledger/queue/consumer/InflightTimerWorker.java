@@ -28,10 +28,10 @@ import org.springframework.context.SmartLifecycle;
  * The consumers of {@code ledger:q:inflight-expiry} (03 §7 IF-11, 04 §5; ticket 21): due inflight
  * timers, added by the {@code inflight-delayed} mover. Like {@link InflightActionWorker}, any
  * consumer may take any entry, since actions on one hold are serialized by its {@code
- * inflight-action} lock. Each entry runs through {@link InflightService#runTimer} under its tenant;
- * a final outcome (applied, or nothing left to do) is acknowledged, a retryable one (lock
- * contention, a manual queued action pending) is left pending and claimed again with {@code
- * XAUTOCLAIM} once idle past the visibility timeout. A malformed entry is dropped with a warning.
+ * inflight-action} lock. Each entry runs through {@link InflightService#runTimer}; a final outcome
+ * (applied, or nothing left to do) is acknowledged, a retryable one (lock contention, a manual
+ * queued action pending) is left pending and claimed again with {@code XAUTOCLAIM} once idle past
+ * the visibility timeout. A malformed entry is dropped with a warning.
  */
 public class InflightTimerWorker implements SmartLifecycle {
 

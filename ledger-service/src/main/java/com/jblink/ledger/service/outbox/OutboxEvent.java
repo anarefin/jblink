@@ -13,7 +13,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record OutboxEvent(
     long id,
-    String tenantId,
     OutboxEventType type,
     String aggregateType,
     String aggregateId,

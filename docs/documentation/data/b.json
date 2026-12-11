@@ -7,8 +7,8 @@
     "path": "/transactions",
     "summary": "Move money from one balance to another.",
     "description": "Records a transfer of `amount` (or `precise_amount`) from `source` to `destination`. By default the transfer is queued: the response is the `QUEUED` transfer and a worker applies it moments later. Send `skip_queue: true` to apply it synchronously and get the final row back. The same endpoint also records holds (`inflight: true`), scheduled transfers (`scheduled_for`), splits (`sources`/`destinations`) and dry runs (`dry_run: true`).",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -35,7 +35,7 @@
         "name": "reference",
         "type": "string",
         "required": true,
-        "description": "Your unique key for this transfer (unique per tenant), for example an order ID. Resending the same request with the same reference is safe: see Idempotency below."
+        "description": "Your unique key for this transfer (unique across the ledger), for example an order ID. Resending the same request with the same reference is safe: see Idempotency below."
       },
       {
         "name": "description",
@@ -608,8 +608,8 @@
     "path": "/transactions",
     "summary": "Pay from several sources or to several destinations in one request.",
     "description": "Send `sources` instead of `source`, or `destinations` instead of `destination`, to split one transfer into legs. Each leg is its own transaction with reference `<reference>_<n>` (in request order) and `parent_transaction` set to the transfer's ID. Only one side can be split; the other side is a single balance. All other body fields behave as in Record a transaction.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -1178,8 +1178,8 @@
     "path": "/transactions",
     "summary": "Preview a transaction's effect without moving money.",
     "description": "Send any Record a transaction body with `dry_run: true`. The request is validated exactly like a real one, then the outcome is projected: which balances change, by how much, and whether it would succeed. Nothing is written, locked or queued, and no indicator balance is created. The same `dry_run` flag works on bulk, refund, and inflight commit/void requests.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -1212,7 +1212,7 @@
         "name": "reference",
         "type": "string",
         "required": true,
-        "description": "Your unique key for this transfer (unique per tenant), for example an order ID. Resending the same request with the same reference is safe: see Idempotency below."
+        "description": "Your unique key for this transfer (unique across the ledger), for example an order ID. Resending the same request with the same reference is safe: see Idempotency below."
       },
       {
         "name": "description",
@@ -1780,8 +1780,8 @@
     "path": "/transactions/{id}",
     "summary": "Retrieve one transaction by its ID.",
     "description": "Returns the stored transaction row. For a queued transfer this is the `QUEUED` row, which never changes; its outcome is on the queue copy `<reference>_q`.",
-    "auth": "tenant",
-    "scope": "transactions:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "id",
@@ -2067,7 +2067,7 @@
       {
         "status": 404,
         "code": "TXN_NOT_FOUND",
-        "when": "No transaction with this ID exists for your tenant."
+        "when": "No transaction with this ID exists."
       }
     ],
     "callouts": [
@@ -2089,8 +2089,8 @@
     "path": "/transactions/reference/{reference}",
     "summary": "Retrieve a transaction by its reference, for example to get the outcome of a queued transfer.",
     "description": "Looks up the transaction carrying exactly this reference. To learn the final status of a queued transfer, request `{reference}_q`: the queue copy is `APPLIED`, `INFLIGHT` or `REJECTED` once a worker has processed it, and 404 until then. Split legs are `{reference}_<n>` and their outcomes `{reference}_<n>_q`.",
-    "auth": "tenant",
-    "scope": "transactions:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [
       {
         "name": "reference",
@@ -2403,8 +2403,8 @@
     "path": "/transactions",
     "summary": "List transactions, newest first, with optional query filters.",
     "description": "Returns a page of transactions, newest first. Filter with query parameters of the form `<field>_<operator>=<value>`, for example `status_eq=APPLIED` or `balance_id_eq=bln_...`. Filters are combined with `and` unless `logical_operator=or`. For sorting or a total count, use Filter transactions.",
-    "auth": "tenant",
-    "scope": "transactions:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [
       {
@@ -2786,8 +2786,8 @@
     "path": "/transactions/filter",
     "summary": "Search transactions with structured filters, sorting and an optional total count.",
     "description": "Same data as List transactions, with filters in a JSON body, a sort field, and an optional `total_count`. This POST only reads, so a key with `transactions:read` or `transactions:write` may call it.",
-    "auth": "tenant",
-    "scope": "transactions:read",
+    "auth": "mtls",
+    "role": "reader",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -3269,8 +3269,8 @@
     "path": "/transactions/bulk",
     "summary": "Record up to 10,000 transactions in one request.",
     "description": "Each item is a Record a transaction body. The batch size is checked first, then every item is validated in order; if any item is invalid nothing is written. Items are then processed serially, in order, under one batch ID (`bulk_...`) that becomes each item's `parent_transaction`; each item also gets `meta_data.sequence` (1-based). With `run_async: true` the request returns 202 at once; read the items back by reference to learn the outcome.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -3498,8 +3498,8 @@
     "path": "/refund-transaction/{id}",
     "summary": "Reverse a transaction by moving its full amount back.",
     "description": "Creates a new transaction with source and destination swapped, the full original amount, reference `<id>_refund`, `parent_transaction` set to the original, and `allow_overdraft: true` (no limit). The body is optional; without one the refund is queued and keeps the original's description and metadata. A transaction can be refunded once.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "id",
@@ -3847,7 +3847,7 @@
       {
         "status": 404,
         "code": "TXN_NOT_FOUND",
-        "when": "No transaction with this ID exists for your tenant."
+        "when": "No transaction with this ID exists."
       },
       {
         "status": 409,
@@ -3893,8 +3893,8 @@
     "path": "/transactions/{id}/reverse",
     "summary": "Correct an applied transaction by posting its linked opposite.",
     "description": "Posted money is append-only: a transaction is never edited or deleted. To correct one, reverse it. The reversal is applied at once, with source and destination swapped, the same amount and currency, reference `<id>_reversal`, `parent_transaction` set to the original and `meta_data.reversal_of` set to the original's ID. A transaction is corrected once: by a reversal or by a refund, not both.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "id",
@@ -4196,7 +4196,7 @@
       {
         "status": 404,
         "code": "TXN_NOT_FOUND",
-        "when": "No transaction with this ID exists for your tenant."
+        "when": "No transaction with this ID exists."
       },
       {
         "status": 409,
@@ -4232,9 +4232,9 @@
     "method": "POST",
     "path": "/transactions/recover",
     "summary": "Re-drive your queued transfers that were never processed.",
-    "description": "Finds your tenant's `QUEUED` transfers older than `threshold` that still have no outcome row (`<reference>_q`) and processes them now, or rejects them when they can no longer apply. The server also runs this automatically on a schedule; call it from a reconciliation job when a transfer has stayed queued longer than expected.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "description": "Finds `QUEUED` transfers older than `threshold` that still have no outcome row (`<reference>_q`) and processes them now, or rejects them when they can no longer apply. The server also runs this automatically on a schedule; call it from a reconciliation job when a transfer has stayed queued longer than expected.",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [
       {
@@ -4312,7 +4312,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Only your tenant's transfers are recovered. Duration units are `ns`, `us`, `ms`, `s`, `m` and `h`, and may be combined (`1h30m`)."
+        "text": "Duration units are `ns`, `us`, `ms`, `s`, `m` and `h`, and may be combined (`1h30m`)."
       },
       {
         "type": "tip",
@@ -4332,8 +4332,8 @@
     "path": "/transactions/inflight/{txID}",
     "summary": "Settle all or part of an inflight transaction, or release what remains.",
     "description": "A hold (a transaction recorded with `inflight: true`) reserves funds until you act on it. `commit` moves all or part of the remaining amount into the real balances; you may commit several times until nothing remains. `void` releases whatever is still uncommitted. Each action creates a new child transaction (`APPLIED` for a commit, `VOID` for a void) whose `parent_transaction` is the hold.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [
       {
         "name": "txID",
@@ -4734,7 +4734,7 @@
       {
         "status": 404,
         "code": "TXN_NOT_FOUND",
-        "when": "No transaction with this ID exists for your tenant."
+        "when": "No transaction with this ID exists."
       },
       {
         "status": 409,
@@ -4796,8 +4796,8 @@
     "path": "/transactions/inflight/bulk/commit",
     "summary": "Commit up to 100 holds in one request, with one result per item.",
     "description": "Each item commits one hold, fully or partially, exactly as Commit or void a hold would. The request is checked as a whole first (1-100 items, every item has an ID and a valid amount); after that every item is attempted independently and the response is 200 with a result per item, whatever the individual outcomes.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -5035,8 +5035,8 @@
     "path": "/transactions/inflight/bulk/void",
     "summary": "Release up to 100 holds in one request, with one result per item.",
     "description": "Each ID is voided independently, releasing whatever remains uncommitted, exactly as Commit or void a hold would with `status: void`. The request is checked as a whole first (1-100 IDs, none blank); then the response is 200 with a result per item.",
-    "auth": "tenant",
-    "scope": "transactions:write",
+    "auth": "mtls",
+    "role": "poster",
     "path_params": [],
     "query_params": [],
     "body": [

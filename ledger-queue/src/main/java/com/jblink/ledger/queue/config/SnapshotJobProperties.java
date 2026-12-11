@@ -5,19 +5,20 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * The per-tenant EOD job under {@code ledger.snapshots.*} (ticket 31; 03 §12, 09 §5; jledger 17).
- * It runs with the partition worker ({@code worker} profile).
+ * The EOD job under {@code ledger.snapshots.*} (ticket 31; 03 §12, 09 §5; jledger 17). It runs with
+ * the partition worker ({@code worker} profile).
  *
  * @param enabled whether the scheduled job runs at all
- * @param cron when each tenant's day closes: a daily Spring cron expression read in the tenant's
- *     timezone; its latest fire closes the tenant-local day before it (D-117.1)
+ * @param cron when the business day closes: a daily Spring cron expression read in the business
+ *     timezone ({@code ledger.business.timezone}); its latest fire closes the local day before it
+ *     (D-117.1)
  * @param tick how often each worker checks for a due business date
  * @param batchSize balances per database transaction
  * @param lockAtMostFor how long the ShedLock lock survives a node that died mid-run
  * @param lockAtLeastFor how long the lock is kept after a quick run; a closed business date is
- *     never run twice anyway (unique per tenant in {@code eod_runs})
- * @param maxCatchUpDays the most unclosed business dates one tenant catches up after an outage; an
- *     older gap is logged (WARN) and counted in {@code ledger.eod.skipped_dates}
+ *     never run twice anyway (unique in {@code eod_runs})
+ * @param maxCatchUpDays the most unclosed business dates caught up after an outage; an older gap is
+ *     logged (WARN) and counted in {@code ledger.eod.skipped_dates}
  */
 @ConfigurationProperties("ledger.snapshots")
 public record SnapshotJobProperties(

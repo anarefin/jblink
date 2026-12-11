@@ -51,7 +51,7 @@ export function EventFeedPanel() {
   const fetchNext = async () => {
     setBusy(true);
     const asked = cursor;
-    const result = await send({ method: 'GET', path, credential: 'master' });
+    const result = await send({ method: 'GET', path, credential: 'console' });
     setLast({ asked, result });
     if (result.ok) {
       const page = result.body as FeedPage;
@@ -136,7 +136,7 @@ export function EventFeedPanel() {
 
         {last && !last.result.ok && (
           <p className="text-sm text-rose-600">
-            The call failed ({last.result.status}). See the response inspector for the error. An API key needs the events:read scope.
+            The call failed ({last.result.status}). See the response inspector for the error. The caller needs the reader role (the console has it).
           </p>
         )}
         {page && (

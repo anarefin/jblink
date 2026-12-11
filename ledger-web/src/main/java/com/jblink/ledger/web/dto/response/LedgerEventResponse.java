@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * One event of {@code GET /events} (jledger 10, D-110.1).
  *
- * @param seq the tenant-wide position, gap-free from 1; pass the last one handled as {@code after}
+ * @param seq the ledger-wide position, gap-free from 1; pass the last one handled as {@code after}
  * @param eventId unique per event: deduplicate on it
  * @param type the event name, kept from the upstream product Blnk, such as {@code
  *     transaction.applied}

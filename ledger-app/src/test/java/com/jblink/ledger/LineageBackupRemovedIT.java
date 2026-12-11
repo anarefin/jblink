@@ -9,7 +9,7 @@ import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.restassured.http.ContentType;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -20,32 +20,16 @@ import org.springframework.context.annotation.Import;
  * are gone. Their routes answer 404 {@code GEN_NOT_FOUND}, and balance creation treats the former
  * lineage fields as unknown parameters.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + LineageBackupRemovedIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(LedgerContainersConfiguration.class)
 class LineageBackupRemovedIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-removed-02-0123456";
-
   @LocalServerPort int port;
-
-  String master;
-
-  @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-  }
 
   @Test
   void theLineageRoutesAre404() {
     for (String path : List.of("/balances/bln_x/lineage", "/transactions/txn_x/lineage")) {
-      given()
-          .port(port)
-          .header("X-Jblink-Key", master)
+      TestCallers.as(port)
           .get(path)
           .then()
           .statusCode(404)
@@ -57,9 +41,7 @@ class LineageBackupRemovedIT {
   @Test
   void theBackupRoutesAre404() {
     for (String path : List.of("/backup", "/backup-s3")) {
-      given()
-          .port(port)
-          .header("X-Jblink-Key", master)
+      TestCallers.as(port)
           .get(path)
           .then()
           .statusCode(404)
@@ -68,20 +50,24 @@ class LineageBackupRemovedIT {
     }
   }
 
-  // They are no longer platform-admin routes: the platform key is refused as on any tenant route.
+  // Without a client certificate identity they are refused as any other route; a former
+  // platform-admin header is ignored (ADR 0005).
   @Test
-  void thePlatformKeyNoLongerReachesTheBackupRoutes() {
-    given().port(port).header("X-Platform-Key", PLATFORM_KEY).get("/backup").then().statusCode(401);
+  void anUnauthenticatedCallerNeverReachesTheBackupRoutes() {
+    given()
+        .port(port)
+        .header("X-Platform-Key", "platform-it-key-removed-02-0123456")
+        .get("/backup")
+        .then()
+        .statusCode(401)
+        .body("error_detail.code", equalTo("AUTH_MISSING_PRINCIPAL"));
   }
 
   @Test
   void aBalanceNoLongerAcceptsOrReturnsLineageFields() {
     String ledger =
-        given()
-            .port(port)
-            .header("X-Jblink-Key", master)
-            .contentType(ContentType.JSON)
-            .body(Map.of("name", "removed-02"))
+        TestCallers.as(port)
+            .body(Map.of("name", "removed-02-" + UUID.randomUUID()))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -90,20 +76,14 @@ class LineageBackupRemovedIT {
     for (Map.Entry<String, Object> field :
         Map.<String, Object>of("track_fund_lineage", true, "allocation_strategy", "FIFO")
             .entrySet()) {
-      given()
-          .port(port)
-          .header("X-Jblink-Key", master)
-          .contentType(ContentType.JSON)
+      TestCallers.as(port)
           .body(Map.of("ledger_id", ledger, "currency", "USD", field.getKey(), field.getValue()))
           .post("/balances")
           .then()
           .statusCode(400)
           .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"));
     }
-    given()
-        .port(port)
-        .header("X-Jblink-Key", master)
-        .contentType(ContentType.JSON)
+    TestCallers.as(port)
         .body(Map.of("ledger_id", ledger, "currency", "USD"))
         .post("/balances")
         .then()

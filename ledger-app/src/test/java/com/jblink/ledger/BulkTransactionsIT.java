@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
@@ -9,7 +8,6 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
@@ -33,8 +31,6 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + BulkTransactionsIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=bulk-it",
       "ledger.queue.worker.rebalance-interval=300ms",
@@ -43,19 +39,15 @@ import org.springframework.context.annotation.Import;
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class BulkTransactionsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-bulk-transactions-01";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
   String funding;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -317,11 +309,10 @@ class BulkTransactionsIT {
         .until(() -> balanceOf(dst).extract().<Integer>path("balance") == 1_000);
   }
 
-  // 07 §5: /transactions/bulk is the transactions resource and needs :write.
+  // 07 §5: /transactions/bulk is the transactions resource and needs the poster role.
   @Test
-  void aReadOnlyKeyCannotSubmitABatch() {
-    String reader = apiKey(List.of("transactions:read"));
-    withKey(reader)
+  void aReadOnlyCallerCannotSubmitABatch() {
+    TestCallers.as(port, TestCallers.READER)
         .body(Map.of("skip_queue", true, "transactions", List.of(item(src, dst, 1))))
         .post("/transactions/bulk")
         .then()
@@ -353,15 +344,6 @@ class BulkTransactionsIT {
     return body;
   }
 
-  private String apiKey(List<String> scopes) {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "bulk");
-    body.put("scopes", scopes);
-    body.put("owner", "owner_" + UUID.randomUUID());
-    body.put("expires_at", "2099-01-01T00:00:00Z");
-    return as().body(body).post("/api-keys").then().statusCode(201).extract().path("key");
-  }
-
   private ValidatableResponse balanceOf(String id) {
     return as().get("/balances/" + id).then().statusCode(200);
   }
@@ -375,11 +357,7 @@ class BulkTransactionsIT {
         .path("balance_id");
   }
 
-  private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
-  }
-
   private RequestSpecification as() {
-    return withKey(master);
+    return TestCallers.as(port);
   }
 }

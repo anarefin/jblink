@@ -1,12 +1,10 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 
 import com.jblink.ledger.testsupport.LedgerContainers;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.math.BigInteger;
@@ -35,26 +33,18 @@ import org.springframework.context.annotation.Import;
  * gets the original row with {@code Idempotent-Replayed: true}; a different body under the same
  * reference is 409 {@code TXN_IDEMPOTENCY_MISMATCH}; N concurrent identical requests write one row.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + TransactionReplayApiIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class TransactionReplayApiIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-replay-api-012345";
   static final String REPLAYED = "Idempotent-Replayed";
 
   @LocalServerPort int port;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -224,6 +214,6 @@ class TransactionReplayApiIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

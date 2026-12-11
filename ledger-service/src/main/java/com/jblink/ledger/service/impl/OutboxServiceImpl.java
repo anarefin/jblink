@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.persistence.config.AdminDatabase;
 import com.jblink.ledger.persistence.entity.OutboxEventRow;
 import com.jblink.ledger.persistence.repository.OutboxRelayRepository;
 import com.jblink.ledger.service.OutboxService;
@@ -16,9 +15,9 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link OutboxService} as {@code ledger_admin} (BYPASSRLS): the relay serves every tenant. */
+/** {@link OutboxService} over the relay's repository. */
 @Service
-@Transactional(AdminDatabase.TRANSACTION_MANAGER)
+@Transactional
 public class OutboxServiceImpl implements OutboxService {
 
   private final OutboxRelayRepository outbox;
@@ -74,7 +73,7 @@ public class OutboxServiceImpl implements OutboxService {
   }
 
   @Override
-  @Transactional(value = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
+  @Transactional(readOnly = true)
   public Map<OutboxEventType, Long> undelivered() {
     Map<OutboxEventType, Long> result = new EnumMap<>(OutboxEventType.class);
     outbox.countUndelivered().forEach((type, n) -> result.put(OutboxEventType.valueOf(type), n));
@@ -88,7 +87,6 @@ public class OutboxServiceImpl implements OutboxService {
   private static OutboxEvent toEvent(OutboxEventRow row) {
     return new OutboxEvent(
         row.id(),
-        row.tenantId(),
         OutboxEventType.valueOf(row.eventType()),
         row.aggregateType(),
         row.aggregateId(),

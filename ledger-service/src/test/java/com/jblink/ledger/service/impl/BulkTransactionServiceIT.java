@@ -7,7 +7,6 @@ import static org.awaitility.Awaitility.await;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BulkTransactionService;
 import com.jblink.ledger.service.InProcessAtomicBatchMarks;
@@ -17,7 +16,6 @@ import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
 import com.jblink.ledger.service.SplitTransactionService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.BalanceLockKeys;
 import com.jblink.ledger.service.domain.BulkBatches;
@@ -28,7 +26,6 @@ import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewBulkTransaction;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.RecoveryRun;
 import com.jblink.ledger.service.model.TaskOutcome;
@@ -48,7 +45,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,7 +70,6 @@ import org.springframework.context.annotation.Primary;
     classes = ServiceTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.bulk.max-items=5",
       "ledger.bulk.max-legs=6",
       "ledger.transaction.lock-wait-timeout=20s"
@@ -104,26 +99,21 @@ class BulkTransactionServiceIT {
   @Autowired InProcessBalanceLocker locker;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
   String funding;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
+  void setUp() {
     clock.set(Instant.now());
-    tenant = tenants.create(NewTenant.named("bulk", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     funding = balance("USD");
     src = balance("USD");
     dst = balance("USD");
     // The source holds 100.00.
-    as(() ->
-        transactions.record(
-            TransactionServiceIT.txn("100", funding, src).allowOverdraft().build()));
+    transactions.record(TransactionServiceIT.txn("100", funding, src).allowOverdraft().build());
   }
 
   // BK-1: TXN_BULK_EMPTY and TXN_BULK_LIMIT_EXCEEDED, and nothing is written.
@@ -188,7 +178,7 @@ class BulkTransactionServiceIT {
     assertThat(result.status()).isEqualTo(BulkResult.INFLIGHT);
     assertThat(items(result.batchId())).containsExactly("INFLIGHT|1|1000", "INFLIGHT|2|2000");
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
-    assertThat(as(() -> balances.get(src, false)).inflightDebitBalance())
+    assertThat(balances.get(src, false).inflightDebitBalance())
         .isEqualTo(BigInteger.valueOf(3_000));
   }
 
@@ -218,9 +208,9 @@ class BulkTransactionServiceIT {
                 + " transaction(s) voided; the remaining transactions will not be processed.");
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
     assertThat(balanceOf(dst)).isZero();
-    var srcBalance = as(() -> balances.get(src, false));
+    var srcBalance = balances.get(src, false);
     assertThat(srcBalance.inflightDebitBalance()).isZero();
-    assertThat(as(() -> balances.get(other, false)).inflightCreditBalance()).isZero();
+    assertThat(balances.get(other, false).inflightCreditBalance()).isZero();
     List<String> rows = items(result.batchId());
     assertThat(rows).containsExactly("APPLIED|1|3000", "INFLIGHT|2|2000");
     List<String> ids = itemIds(result.batchId());
@@ -303,17 +293,17 @@ class BulkTransactionServiceIT {
 
     TaskOutcome refused = process(ids.get(1));
     assertThat(refused.kind()).isEqualTo(TaskOutcome.Kind.FAILED);
-    as(() -> rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds"));
+    rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds");
     assertThat(balanceOf(dst)).isZero();
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
-    assertThat(marks.isFailed(tenant, result.batchId())).isTrue();
+    assertThat(marks.isFailed(result.batchId())).isTrue();
 
     TaskOutcome third = process(ids.get(2));
     assertThat(third.kind()).isEqualTo(TaskOutcome.Kind.FAILED);
     assertThat(Objects.requireNonNull(third.failure()).getMessage())
         .isEqualTo(BulkBatches.BATCH_FAILED);
-    assertThat(as(() -> atomicBatches.failed(ids.get(2)))).isTrue();
-    as(() -> rejecter.reject(task(ids.get(2)), BulkBatches.BATCH_FAILED, "validation"));
+    assertThat(atomicBatches.failed(ids.get(2))).isTrue();
+    rejecter.reject(task(ids.get(2)), BulkBatches.BATCH_FAILED, "validation");
 
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
     assertThat(balanceOf(dst)).isZero();
@@ -335,15 +325,15 @@ class BulkTransactionServiceIT {
             pay("10", src, dst));
     List<String> ids = itemIds(result.batchId());
     process(ids.get(0));
-    as(() -> rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds"));
-    assertThat(as(() -> atomicBatches.failed(ids.get(2)))).as("check").isTrue();
+    rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds");
+    assertThat(atomicBatches.failed(ids.get(2))).as("check").isTrue();
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
-    // A rejection counts as settled ("recovered"), as in Jblink.
-    assertThat(run.rejected()).isEqualTo(1);
-    assertThat(run.failed()).isZero();
+    // A rejection counts as settled ("recovered"), as in Jblink. Recovery covers every stuck row
+    // of the shared database, so the run counts are at least this batch's.
+    assertThat(run.rejected()).isPositive();
     assertThat(children(ids.get(2))).hasSize(1).allMatch(c -> c.startsWith("REJECTED|"));
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
     assertThat(balanceOf(dst)).isZero();
@@ -355,9 +345,9 @@ class BulkTransactionServiceIT {
     BulkResult result = submit(true, false, false, false, pay("30", src, dst));
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
-    assertThat(run.recovered()).isEqualTo(1);
+    assertThat(run.recovered()).isPositive();
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(3_000));
     assertThat(items(result.batchId())).containsExactly("QUEUED|1|3000");
   }
@@ -373,9 +363,9 @@ class BulkTransactionServiceIT {
     assertThat(webhooks(result.batchId())).isEmpty();
 
     clock.advance(Duration.ofMinutes(10));
-    RecoveryRun run = as(() -> recovery.recoverBoundTenant(Duration.ofMinutes(5)));
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
 
-    assertThat(run.recovered()).isEqualTo(1);
+    assertThat(run.recovered()).isPositive();
     assertThat(webhooks(result.batchId())).containsExactly("bulk_transaction.applied");
   }
 
@@ -403,13 +393,13 @@ class BulkTransactionServiceIT {
     process(ids.get(0));
 
     marks.failNextMark();
-    assertThatThrownBy(() ->
-            as(() -> rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds")))
+    assertThatThrownBy(
+            () -> rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds"))
         .isInstanceOf(IllegalStateException.class);
     assertThat(children(ids.get(1))).isEmpty();
     assertThat(balanceOf(dst)).isEqualTo(BigInteger.valueOf(3_000));
 
-    as(() -> rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds"));
+    rejecter.reject(task(ids.get(1)), "insufficient funds", "insufficient_funds");
     assertThat(balanceOf(dst)).isZero();
   }
 
@@ -460,7 +450,7 @@ class BulkTransactionServiceIT {
     assertThat(Objects.requireNonNull(result.failure()).message())
         .contains("Failed to roll back all transactions: " + BatchRollback.MARK_FAILED);
     assertThat(balanceOf(dst)).isZero();
-    assertThat(marks.isRolledBack(tenant, result.batchId())).isFalse();
+    assertThat(marks.isRolledBack(result.batchId())).isFalse();
   }
 
   // A failure while the batch is still being accepted marks it, so the worker rejects what was
@@ -518,7 +508,7 @@ class BulkTransactionServiceIT {
     List<String> badIds = itemIds(bad.batchId());
     assertThat(process(badIds.get(0)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(process(badIds.get(1)).kind()).isEqualTo(TaskOutcome.Kind.FAILED);
-    as(() -> rejecter.reject(task(badIds.get(1)), "insufficient funds", "insufficient_funds"));
+    rejecter.reject(task(badIds.get(1)), "insufficient funds", "insufficient_funds");
     assertThat(webhooks(bad.batchId())).containsExactly("bulk_transaction.failed");
   }
 
@@ -534,7 +524,7 @@ class BulkTransactionServiceIT {
     BalanceLocker.Held held =
         Objects.requireNonNull(
             locker.tryAcquire(
-                BalanceLockKeys.of(tenant, List.of(src, dst)),
+                BalanceLockKeys.of(List.of(src, dst)),
                 Duration.ofSeconds(1),
                 Duration.ofMinutes(1)));
     try {
@@ -636,7 +626,7 @@ class BulkTransactionServiceIT {
     assertThat(process(ids.get(0)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(process(ids.get(1)).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(process(ids.get(2)).kind()).isEqualTo(TaskOutcome.Kind.FAILED);
-    as(() -> rejecter.reject(task(ids.get(2)), "insufficient funds", "insufficient_funds"));
+    rejecter.reject(task(ids.get(2)), "insufficient funds", "insufficient_funds");
 
     assertThat(balanceOf(a)).isZero();
     assertThat(balanceOf(b)).isZero();
@@ -653,8 +643,7 @@ class BulkTransactionServiceIT {
         items.add((NewTransaction) entry);
       }
     }
-    return as(() ->
-        bulk.submit(new NewBulkTransaction(items, false, atomic, false, skipQueue, splitItems)));
+    return bulk.submit(new NewBulkTransaction(items, false, atomic, false, skipQueue, splitItems));
   }
 
   private static NewSplitTransaction splitItem(
@@ -680,7 +669,7 @@ class BulkTransactionServiceIT {
             List.of(),
             List.of(dist(a, "50%"), dist(euro, "left")));
 
-    assertCode(() -> as(() -> splits.record(split)), ErrorCode.TXN_VALIDATION_ERROR, "currency");
+    assertCode(() -> splits.record(split), ErrorCode.TXN_VALIDATION_ERROR, "currency");
 
     assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(10_000));
     assertThat(balanceOf(a)).isZero();
@@ -697,15 +686,14 @@ class BulkTransactionServiceIT {
             List.of(),
             List.of(dist(a, "50%"), dist(euro, "left")));
 
-    assertCode(() -> as(() -> splits.record(split)), ErrorCode.TXN_VALIDATION_ERROR, "currency");
+    assertCode(() -> splits.record(split), ErrorCode.TXN_VALIDATION_ERROR, "currency");
 
     assertThat(balanceOf(a)).isEqualTo(BigInteger.valueOf(3_000));
   }
 
   private BulkResult submit(
       boolean atomic, boolean inflight, boolean skipQueue, boolean async, NewTransaction... items) {
-    return as(() ->
-        bulk.submit(new NewBulkTransaction(List.of(items), inflight, atomic, async, skipQueue)));
+    return bulk.submit(new NewBulkTransaction(List.of(items), inflight, atomic, async, skipQueue));
   }
 
   private static NewTransaction pay(String amount, String from, String to) {
@@ -725,8 +713,7 @@ class BulkTransactionServiceIT {
   }
 
   private TransactionTask task(String queuedId) {
-    return new TransactionTask(
-        tenant, "txn_" + UUID.randomUUID(), queuedId, Instant.now(), 0, null);
+    return new TransactionTask("txn_" + UUID.randomUUID(), queuedId, Instant.now(), 0, null);
   }
 
   private static Distribution dist(String identifier, String distribution) {
@@ -734,16 +721,11 @@ class BulkTransactionServiceIT {
   }
 
   private BigInteger balanceOf(String id) {
-    return as(() -> balances.get(id, false)).balance();
+    return balances.get(id, false).balance();
   }
 
   private String balance(String currency) {
-    return as(() -> balances.create(new NewBalance(ledger, currency, null, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> call) {
-    return TenantContext.callAs(tenant, call::get);
+    return balances.create(new NewBalance(ledger, currency, null, null, Map.of())).balanceId();
   }
 
   private static void assertCode(Runnable call, ErrorCode code, String message) {

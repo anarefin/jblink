@@ -35,12 +35,10 @@ class MigrateOnStartupIT {
             "--spring.datasource.url=" + url,
             "--spring.datasource.username=" + LedgerContainers.APP_USER,
             "--spring.datasource.password=" + LedgerContainers.APP_PASSWORD,
-            "--ledger.datasource.admin.password=" + LedgerContainers.ADMIN_PASSWORD,
             "--spring.data.redis.url=" + LedgerContainers.redisUrl(),
             "--spring.flyway.user=" + LedgerContainers.OWNER_USER,
             "--spring.flyway.password=" + LedgerContainers.OWNER_PASSWORD,
-            "--spring.flyway.placeholders.app_password=" + LedgerContainers.APP_PASSWORD,
-            "--spring.flyway.placeholders.admin_password=" + LedgerContainers.ADMIN_PASSWORD)) {
+            "--spring.flyway.placeholders.app_password=" + LedgerContainers.APP_PASSWORD)) {
 
       assertThat(context).isInstanceOf(WebServerApplicationContext.class);
     }

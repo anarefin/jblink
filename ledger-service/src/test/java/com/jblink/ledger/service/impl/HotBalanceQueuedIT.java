@@ -37,7 +37,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, CoalescingSupport.Policy.class})
 class HotBalanceQueuedIT extends CoalescingSupport {
 
@@ -45,7 +45,7 @@ class HotBalanceQueuedIT extends CoalescingSupport {
 
   @BeforeEach
   void setUp() {
-    tenant(Map.of());
+    fixtures(false);
   }
 
   @Test
@@ -122,9 +122,8 @@ class HotBalanceQueuedIT extends CoalescingSupport {
 
   private String hotFunded(String amount) {
     String id =
-        as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of()).hot(8)))
-            .balanceId();
-    as(() -> transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build()));
+        balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of()).hot(8)).balanceId();
+    transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build());
     return id;
   }
 
@@ -141,10 +140,9 @@ class HotBalanceQueuedIT extends CoalescingSupport {
   private BigInteger appliedNet(String id) {
     return query(
         "SELECT COALESCE(sum(CASE WHEN destination = ? THEN precise_amount ELSE -precise_amount"
-            + " END), 0)::text FROM ledger.transactions WHERE status = 'APPLIED' AND tenant_id = ?"
+            + " END), 0)::text FROM ledger.transactions WHERE status = 'APPLIED'"
             + " AND (source = ? OR destination = ?)",
         id,
-        tenant,
         id,
         id);
   }
@@ -152,9 +150,8 @@ class HotBalanceQueuedIT extends CoalescingSupport {
   private BigInteger minShardAvailable(String id) {
     return query(
         "SELECT min(balance - inflight_debit_balance)::text FROM ledger.balance_shards"
-            + " WHERE balance_id = ? AND tenant_id = ?",
-        id,
-        tenant);
+            + " WHERE balance_id = ?",
+        id);
   }
 
   private static BigInteger query(String sql, String... args) {

@@ -35,64 +35,20 @@ scenario whose mechanism the Java design removes on purpose.
 | `multipart uploads are not capped by this middleware` | `HttpHardeningTest.multipartUploadsAreNotCappedByThisFilter` | Ported |
 | `non-positive limit disables the cap` | `RequestSizeLimitFilterTest.aNonPositiveLimitDisablesTheCap` | Ported |
 
-## `api/middleware/auth.go`, master-key branch (ticket 03)
+## `api/middleware/auth.go`, `auth_test.go` API-key branch, `scope.go`, `api/apikeys*_test.go`, `database/api_key_test.go` (tickets 03, 04)
 
-Jblink's single global master key becomes a per-tenant `mk_<tenant_id>_<secret>` (D-8, A-14), so these
-are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go` belong to ticket 04.
-
-| Scenario | Java test | Status |
-|---|---|---|
-| Missing key is 401 | `TenantAdminAndAuthIT.badCredentialsGetJblinkStyleAuthErrors` | New (`AUTH_MISSING_API_KEY`) |
-| Wrong master key is 401 | `TenantAdminAndAuthIT.badCredentialsGetJblinkStyleAuthErrors`, `TenantServiceIT.masterKeyAuthenticationRefusesBadKeysAndSuspendedTenants` | New (`AUTH_INVALID_API_KEY`) |
-| `JBLINK_SERVER_SECURE=false` skips auth | `SecureModeTest`, `InsecureLocalModeIT` | Ported, restricted to profile `local` (07 §4.1) |
-| Tenant isolation (RLS) | `TenantIsolationIT` | New (07 §2, 10 §4) |
-
-## `api/middleware/auth_test.go`, API-key branch, and `scope.go` (ticket 04)
+> **Removed by ADR 0005 (2026-12-11).** Jblink is single-tenant and callers are identified only by mTLS (07), so the master-key, API-key and scope scenarios of these Go files have no Java counterpart any more. The Java tests that covered them are being replaced by caller-identity tests (XFCC trust rules, `ledger.security.callers` role mapping, 401 and 403; 07 §2 to §5). Their names are added here once they land.
 
 | Go scenario | Java test | Status |
 |---|---|---|
-| `TestGetResourceFromPath` (all cases) | `ScopeMatrixTest.mapsThePathToItsResource`, `unknownSegmentsMapToNoResource` | Ported; adds `balances-snapshots` (07 §5) |
-| `TestAuthMiddleware_ReadScopedKeysCanPOSTQueryRoutes` | `ScopeMatrixTest.readScopedKeysCanPostQueryRoutes`, `ScopeMatrixApiTest.readOnlyPostQueriesNeedOnlyRead` | Ported |
-| `Valid API key with read permission`, `Insufficient permissions`, `Comprehensive key for …` | `ScopeMatrixApiTest.eachResourceAndActionNeedsItsOwnScope` (every resource × method) | Ported |
-| `Comprehensive key for POST /hooks` | `TenantAdminAndAuthIT.everyHooksRouteIsGone` | Removed (jledger ticket 03, D-103.2): `/hooks` is 404 `GEN_NOT_FOUND` for every caller (master key and API key: `RemovedRoutesIT`) |
-| `Comprehensive key for POST /refund-transaction` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
-| `Unknown resource type` | `ScopeMatrixApiTest.anUnknownResourceIsRefused`, `ApiKeysIT.badKeysGetJblinkStyleAuthErrors` | Ported |
-| `metadata:write scoped key allows POST /:id/metadata` and the wildcard variants | `ScopeMatrixTest.metadataWritersMayPostEntityMetadata`, `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
-| `scoped key without metadata:write gets insufficient permissions not unknown resource` | `ScopeMatrixTest.scopedKeyWithoutMetadataWriteGetsInsufficientPermissionsNotUnknownResource` | Ported |
-| `Invalid API key`, `Expired API key`, `Revoked API key`, `Missing API key` | `ScopeMatrixApiTest.invalidAndExpiredKeysAreUnauthorized`, `ApiKeysIT.badKeysGetJblinkStyleAuthErrors`, `ApiKeysIT.aRevokedKeyStopsWorkingImmediately` | Ported; a revoked key is `AUTH_INVALID_API_KEY` (ticket 04), not Jblink's expired code |
-| `Valid master key`, `Near-miss master key is rejected` | `TenantAdminAndAuthIT` (ticket 03) | Per-tenant master key (A-14) |
-| `TestInjectAPIKeyToMetadata` | `ScopeMatrixApiTest.postBodiesFromAnApiKeyAreStampedWithTheKeyId`, `aMissingOrNonObjectMetaDataIsReplaced`, `masterKeyBodiesAndNonJsonBodiesAreLeftAlone` | Ported (API-11); the JWT `sub` variant is in the ticket 12 section |
-| `HasPermission`, `ScopeCovers`, `CanGrantScopes` | `ScopesTest` | Ported |
-
-## `api/apikeys_test.go`, `api/apikeys_http_test.go` (ticket 04)
-
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestResolveAPIKeyOwner` (all cases) | `ApiKeyServiceIT.theMasterKeyMustNameAnOwner`, `anApiKeyManagesItsOwnOwnerByDefault`, `anApiKeyCannotManageAnotherOwner` | Ported |
-| `API key principal is required` | `ApiKeyController.required` (401 `AUTH_MISSING_PRINCIPAL`) | Ported |
-| `TestValidateGrantedScopes` (all cases) | `ScopesTest`, `ApiKeyServiceIT.anApiKeyCannotGrantScopesBroaderThanItsOwn`, `theMasterKeyCanGrantAnyValidScopeButNotUnknownOnes` | Ported; unknown scopes from the master key are 400 `APIKEY_INVALID` |
-| `TestCreateAPIKeyHTTP` | `ApiKeysIT.theMasterKeyCreatesAKeyAndSeesItsPlaintextOnlyOnce`, `missingRequiredFieldsAre400`, `anApiKeyCannotGrantBroaderScopes`, `anApiKeyCannotManageAnotherOwnersKeys` | Ported |
-| `TestListAPIKeysHTTP` | `ApiKeysIT.theMasterKeyCreatesAKeyAndSeesItsPlaintextOnlyOnce`, `theMasterKeyMustNameAnOwner`, `anApiKeyAuthenticatesBindsItsTenantAndManagesItsOwnOwner`, `anApiKeyCannotManageAnotherOwnersKeys` | Ported |
-| `TestRevokeAPIKeyHTTP` | `ApiKeysIT.aRevokedKeyStopsWorkingImmediately`, `anUnknownKeyIdIs404`, `anApiKeyCannotManageAnotherOwnersKeys` | Ported; another owner's key is 403 `AUTH_CROSS_OWNER_ACCESS` |
-
-## `database/api_key_test.go` (ticket 04)
-
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestCreateAPIKey_Success` | `ApiKeyServiceIT.createReturnsThePlaintextOnceAndStoresOnlyItsPrefixAndBcryptHash` | Ported |
-| `TestGetAPIKey_Success` | `ApiKeyServiceIT.verifyFindsTheKeyAndItsTenantBeforeTheTenantIsKnown`, `ApiKeyIsolationIT.theDefinerLookupFindsKeysBeforeTheTenantIsKnown` | Ported (SECURITY DEFINER lookup) |
-| `TestGetAPIKey_NotFound` | `ApiKeyServiceIT.unknownOrWrongKeysAreInvalid` | Ported |
-| `TestRevokeAPIKey_Success`, `TestRevokeAPIKey_NotFound` | `ApiKeyServiceIT.revokeMarksTheKeyAndAnnouncesItsPrefix` | Ported |
-| `TestUpdateLastUsed_Success` | `ApiKeyServiceIT.recordUseStampsLastUsedAt`, `ApiKeysIT.theCacheHoldsNoSecretAndUseIsRecorded`, `ScopeMatrixApiTest.lastUsedIsRecordedAtMostOncePerMinute` | Ported |
-| `TestListAPIKeys_Success`, `TestListAPIKeys_EmptyResult` | `ApiKeyServiceIT.listReturnsTheOwnersKeysNewestFirst` | Ported |
-| `*_DatabaseError`, `TestListAPIKeys_ScanError` | Not applicable: sqlmock driver failures; real PostgreSQL is used | — |
-| Tenant isolation (RLS) | `ApiKeyIsolationIT` | New (10 §6) |
+| `JBLINK_SERVER_SECURE=false` skips auth | `SecureModeTest`, `InsecureLocalModeIT` | Ported, restricted to profile `local` (07 §5) |
+| Every master-key, API-key, key-management and scope scenario | — | Removed (ADR 0005) |
 
 ## `api/middleware/metrics_security_test.go` (ticket 05)
 
 | Go scenario | Java test | Status |
 |---|---|---|
-| `TestMetricsAuth_TokenMatrix` (all 19 rows, same names) | `MetricsBearerTokenFilterTest.tokenMatrix`; over HTTP `ObservabilityIT.metricsWithoutATokenIs401TokenRequired`, `metricsWithAWrongTokenIs401InvalidBearerToken`, `theRightTokenScrapesHttpJvmAndHikariMetrics`, `MetricsLockdownIT` | Ported. "Secure off" means `secure=false` under profile `local` (07 §4.1) |
+| `TestMetricsAuth_TokenMatrix` (all 19 rows, same names) | `MetricsBearerTokenFilterTest.tokenMatrix`; over HTTP `ObservabilityIT.metricsWithoutATokenIs401TokenRequired`, `theRightTokenScrapesHttpJvmAndHikariMetrics`, `MetricsLockdownIT` | Ported. "Secure off" means `secure=false` under profile `local` (07 §5) |
 | `TestMetricsAuth_TokenInQueryStringIsNotAccepted` | `MetricsBearerTokenFilterTest.tokenInQueryStringIsNotAccepted`, `ObservabilityIT.aTokenInTheQueryStringIsNotAccepted` | Ported |
 | `TestMetricsAuthHandler_TokenMatrix` | Covered by `tokenMatrix`: the worker's monitoring port serves the same Actuator endpoint behind the same filter chain | Ported |
 | `TestMetricsAuthHandler_LockdownResponseIsJSON` | `MetricsBearerTokenFilterTest.lockdownResponseIsTheJblinkJsonEnvelope` | Ported (the envelope adds `details: null`, 06 §1) |
@@ -102,18 +58,17 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 
 | Go scenario | Java test | Status |
 |---|---|---|
-| `TestLogrusAccessLoggerDropsQueryString` | `ObservabilityIT.aRequestsLogLinesCarryItsRequestIdTenantPrincipalAndTraceIds` | Ported, plus the 09 §2 MDC keys (`request_id`, `tenant_id`, `principal`, `trace_id`, `span_id`) |
+| `TestLogrusAccessLoggerDropsQueryString` | `ObservabilityIT` (log-line MDC case) | Ported, plus the 09 §2 MDC keys (`request_id`, `principal`, `trace_id`, `span_id`) |
 | (new) no credential in logs | `ObservabilityIT.noCredentialEverReachesTheLogs` | New (09 §2, 10 §4) |
 
-## `api/middleware/auth_test.go`, rate limit and JWT (ticket 12)
+## `api/middleware/auth_test.go`, rate limit (ticket 12)
 
 | Go scenario | Java test | Status |
 |---|---|---|
 | `TestRateLimitMiddleware`: "Rate limiting disabled when config is nil" | `RateLimitTest.unsetMeansJblinksEffectivelyUnlimitedDefault` | Ported: no limit configured means no bucket is consulted |
-| `TestRateLimitMiddleware`: "Rate limiting enabled" (rps 100, burst 10) | `RateLimitTest.bothSetAreTakenAsTheyAre`, `RateLimitIT.aCredentialsBurstIsSharedByBothInstancesThen429WithRetryAfter` | Ported; buckets are per tenant and credential in Redis, shared by two app instances |
-| (new) rps/burst defaults, tenant overrides, isolation, IP fallback | `RateLimitTest`, `RateLimitIT.oneTenantOrKeyNeverConsumesAnothersCapacity`, `bearerCallersAreLimitedPerSubject`, `aTenantsOwnSettingsOverrideTheGlobalLimit`, `unauthenticatedRequestsAreLimitedByClientIpButHealthProbesNever`, `bucketsAreStoredUnderTheTenantsRedisPrefix` | New (07 §3, §6; 09 §1) |
-| `TestInjectAPIKeyToMetadata` (JWT variant) | `JwtAuthIT.postBodiesFromAJwtAreStampedWithItsSubject`, `existingMetaDataKeepsItsKeysAndGainsTheStamp`, `masterKeyBodiesAreNotStamped` | Ported (API-11) |
-| (new) JWT auth matrix | `JwtAuthIT` (valid, nested tenant claim, expired / wrong issuer / wrong key / malformed, no `exp`, wrong or missing audience, missing or unknown tenant, suspended tenant, equal-scope parity with API keys, `tenant_admin`, `platform_admin`, public paths), `LedgerJwtDecodersTest` | New (07 §1, §4.2) |
+| `TestRateLimitMiddleware`: "Rate limiting enabled" (rps 100, burst 10) | `RateLimitTest.bothSetAreTakenAsTheyAre`, `RateLimitIT.aCredentialsBurstIsSharedByBothInstancesThen429WithRetryAfter` | Ported; buckets are per caller in Redis, shared by two app instances |
+| (new) rps/burst defaults, IP fallback, health probes never limited | `RateLimitTest`, `RateLimitIT.unauthenticatedRequestsAreLimitedByClientIpButHealthProbesNever` | New (07 §7) |
+| (new) one caller never consumes another's capacity | — (per-caller cases are being rewritten for mTLS identity, ADR 0005) | Pending |
 
 ## `api/ledger_api_test.go`, `ledger_test.go`, `database/ledger_test.go` (ticket 06)
 
@@ -123,7 +78,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestCreateLedger` (Empty Name) | `LedgersIT.aMissingOrBlankNameIs400WithTheLegacyErrorsKey` | Ported |
 | `TestGetLedger`, `TestGetLedgerByID`, `TestGetLedgerByID_Success` | `LedgersIT.createLedgerReturns201WithAServerIdAndUtcTimestamp` | Ported |
 | `TestGetLedgerByID_NotFound` | `LedgersIT.anUnknownLedgerIs404` | Ported |
-| `TestGetAllLedgers` (Default pagination), `TestGetAllLedgers_Success`, `TestGetAllLedgers_Empty` | `LedgersIT.listPagesWithLimitDefaultTenAndOffsetNewestFirst` | Ported (a tenant always has its general ledger, so a list is never empty) |
+| `TestGetAllLedgers` (Default pagination), `TestGetAllLedgers_Success`, `TestGetAllLedgers_Empty` | `LedgersIT.listPagesWithLimitDefaultTenAndOffsetNewestFirst` | Ported (the general ledger always exists, so a list is never empty) |
 | `TestGetAllLedgers` (Invalid limit / offset), `TestGetAllLedgers_InvalidLimit` | `LedgersIT.listRefusesBadPagination` | Ported |
 | `TestGetAllLedgers` (Query param filter) | `LedgersIT.listAppliesQueryFilters` | Ported |
 | `TestGetAllLedgers` (Malformed filter operator) | `LedgersIT.listRefusesMalformedFiltersListingEveryProblem` | Ported |
@@ -134,10 +89,8 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestFilterLedgers` (Zero limit uses default page size) | `LedgersIT.aZeroLimitUsesTheDefaultPageSizeOfTwenty` | Ported |
 | `TestCreateLedger_UniqueViolation`, `TestUpdateLedger_UniqueViolation` | Not applicable: ids are server-generated UUIDv7 and names are not unique | — |
 | `*_QueryError` | Not applicable: sqlmock driver failures; real PostgreSQL is used | — |
-| (new) general ledger per tenant | `LedgersIT.theGeneralLedgerIsPresentedAndAddressedAsGeneralLedgerIdPerTenant`, `GeneralLedgerIdsTest` | New (02 §2.2, ID-3) |
-| (new) scopes | `LedgersIT.aReadKeyMayFilterAndListButNotCreate` | New (07 §5) |
+| (new) the general ledger | `LedgersIT` (general-ledger case), `GeneralLedgerIdsTest` | New (02 §2.2, ID-3) |
 | (new) SQL injection | `LedgersIT.hostileFieldsAndKeysAreRefusedAndHostileValuesMatchLiterally`, `FilterCompilerTest.aHostileFieldNameIsRefusedAndNeverReachesTheSql`, `aHostileValueOnlyEverTravelsAsABoundParameter`, `rejectsMetaDataWithInvalidKeyFormat` | New (10 §4) |
-| Tenant isolation (RLS) | `TenantIsolationIT` (ticket 03; ticket 06 adds no table) | Covered |
 
 ## `internal/filter/filter_test.go`, `api/filter_helper_test.go` (ticket 06)
 
@@ -160,12 +113,12 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 |---|---|---|
 | `TestCreateBalance` (Valid Balance), `balance_test TestCreateBalance`, `TestCreateBalance_Success` | `BalancesIT.createReturns201WithAnEmptyVersionOneBalance`, `BalanceSchemaIT.aNewBalanceStartsEmptyAtVersionOneAndKeepsExactAmounts` | Ported |
 | `TestCreateBalance` (Missing Ledger ID / Missing Currency) | `BalancesIT.aMissingLedgerOrCurrencyIs400WithTheLegacyErrorsKey` | Ported; the code is `BAL_VALIDATION_ERROR` (ticket 07) |
-| `CreateBalance` foreign_key_violation ("Invalid ledger ID") | `BalancesIT.anUnknownLedgerIsRejectedAsJblinkDoes`, `BalanceSchemaIT.aBalanceMustReferenceAnExistingLedger` | Ported; another tenant's ledger is unknown too |
-| `TestCreateBalance_WithIndicator` (all cases), `TestCreateBalance_DuplicateIndicatorCurrency` | `BalancesIT.indicatorsLiveOnlyInTheGeneralLedgerUniquePerTenantAndCurrency`, `surroundingWhitespaceIsTrimmedFromTheIndicator`, `BalanceSchemaIT.indicatorAndCurrencyAreUniquePerTenant` | Ported; uniqueness is per tenant (D-10) |
+| `CreateBalance` foreign_key_violation ("Invalid ledger ID") | `BalancesIT.anUnknownLedgerIsRejectedAsJblinkDoes`, `BalanceSchemaIT.aBalanceMustReferenceAnExistingLedger` | Ported |
+| `TestCreateBalance_WithIndicator` (all cases), `TestCreateBalance_DuplicateIndicatorCurrency` | `BalancesIT` (indicator uniqueness case), `surroundingWhitespaceIsTrimmedFromTheIndicator`, `BalanceSchemaIT` (indicator uniqueness case) | Ported; indicator and currency are unique across the ledger (D-10) |
 | `TestCreateBalance_UniqueViolation` (balance_id) | Not applicable: ids are server-generated UUIDv7 | — |
 | `TestGetBalance`, `TestGetBalanceWithIncludes` (ledger), `TestGetBalanceByID`, `TestGetBalanceByID_Success`, `TestGetBalanceByID_NotFound` | `BalancesIT.getReturnsTheBalanceEmbeddingTheLedgerOnRequestOr404` | Ported; `include[]=identity` is not built (identities removed, D-105.1) |
 | `TestGetBalanceByIndicator` (api and balance_test), `TestGetBalanceByIndicator_Success`, `_NotFound` | `BalancesIT.getByIndicatorAndCurrencyFindsTheGeneralLedgerBalance` | Ported |
-| `TestGetBalances`, `TestGetAllBalances`, `TestGetAllBalances_Success`, `TestGetAllBalances_Empty` | `BalancesIT.listPagesByTenWithQueryFilters`, `aFreshTenantListsNoBalances` | Ported |
+| `TestGetBalances`, `TestGetAllBalances`, `TestGetAllBalances_Success`, `TestGetAllBalances_Empty` | `BalancesIT.listPagesByTenWithQueryFilters` | Ported |
 | `TestFilterBalances` (all cases) | `BalancesIT.filterAppliesTheBalanceWhitelistWithNumericAmountComparisons`, `generalLedgerFiltersUseThePublicId` | Ported |
 | `TestGetValidFieldsForTable` (balances) | `FilterCompilerTest.theBalanceWhitelistIsExactlyThatOf05Section13WithNumericAmounts` | Ported |
 | `TestGetBalanceByID_WithQueuedTransactions*`, `_WithoutQueuedTransactions` | `BalancesIT.withQueuedAddsThePendingQueuedSums` | Ported (ticket 16); only `with_queued=true` adds the fields |
@@ -175,8 +128,8 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestQueuedTransactionHasChild` (exists=true/false) | `QueuedDebitGuardIT.aQueuedParentHasAChildOnceItsCopyIsWritten` | Ported (ticket 16); a child counts once it is terminal (APPLIED, INFLIGHT, REJECTED, VOID) |
 | (new) D-14 sync-path guard, worker `enable-queued-checks` (TE-4, TE-5) | `QueuedDebitGuardIT`, `QueuedDebitRuleTest`, `SyncVersusQueuedConcurrencyIT.queuedDebitsAcceptedFirstAreNeverStarvedByConcurrentSyncDebits` | New (10 §4 concurrency row) |
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
-| `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
-| api `TestUpdateBalanceIdentity` (valid update, missing `identity_id`, invalid JSON, unknown identity, unknown balance) | n/a (`BalancesIT.putIdentityLinksTheBalanceToAnIdentity` and `putIdentityIsTenantScopedAndNeedsIdentitiesRead` were deleted) | Removed (jledger ticket 05, D-105.1): the route is 404 `GEN_NOT_FOUND` (`RemovedRoutesIT`); `identity_id` on create is 400 (`BalancesIT.identityIdIsAnUnknownParameter`) |
+| `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision` | Ported (ticket 08); the batch read arrives with the tickets that use it |
+| api `TestUpdateBalanceIdentity` (valid update, missing `identity_id`, invalid JSON, unknown identity, unknown balance) | n/a (the `BalancesIT` put-identity tests were deleted) | Removed (jledger ticket 05, D-105.1): the route is 404 `GEN_NOT_FOUND` (`RemovedRoutesIT`); `identity_id` on create is 400 (`BalancesIT.identityIdIsAnUnknownParameter`) |
 | Snapshot and at-time tests | Ticket 31 (below); lineage (tickets 37, 38) is removed, D-102.2 | See their sections; `include[]=identity` is not built |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyJblinksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
@@ -185,7 +138,6 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | (jledger 05, Phase 1 gate) every route removed by tickets 02 to 05 is 404 `GEN_NOT_FOUND` JSON; `identity_id` is an unknown balance parameter and is never returned | `RemovedRoutesIT`, `BalancesIT.identityIdIsAnUnknownParameter`, `IdentityDropIT` (V105.1) | New (D-105.1) |
 | (new) BAL-1..3 CHECK constraints | `BalanceSchemaIT.theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations` | New |
 | (new) immutable currency, created metric | `BalanceSchemaIT.currencyNeverChangesAfterCreation`, `BalancesIT.currencyIsNotAnUpdatableField`, `everyCreatedBalanceIsCounted` | New (01 §3.2, 09 §2) |
-| Tenant isolation (RLS) | `BalanceSchemaIT.tenantsCannotSeeOrChangeEachOthersBalances` | New (10 §6) |
 
 ## `model/model_test.go`, `model/precision_edge_test.go` (ticket 08)
 
@@ -234,7 +186,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 
 | Go scenario | Java test | Status |
 |---|---|---|
-| `TestEnqueueScheduledTransaction` | `ScheduledEnqueueIT.testEnqueueScheduledTransaction` | Ported; the parent is SCHEDULED and its task waits in the ZSET `ledger:q:delayed` carrying `tenant_id` (ADR 0001) |
+| `TestEnqueueScheduledTransaction` | `ScheduledEnqueueIT.testEnqueueScheduledTransaction` | Ported; the parent is SCHEDULED and its task waits in the ZSET `ledger:q:delayed` (ADR 0001) |
 | `TestEnqueue_ScheduledTransactionIsScheduledAtScheduledFor` | `ScheduledEnqueueIT.testEnqueue_ScheduledTransactionIsScheduledAtScheduledFor`, `ScheduledTransactionsIT.aScheduledForInThePastIsDueOnTheNextTick` | Ported; score = `scheduled_for` in epoch-ms, nothing on the partition stream until due; a past time is due on the mover's next tick |
 | (new) not applied before its time, applied shortly after, on an injected `Clock` | `ScheduledTransactionsIT.aScheduledTransferIsAppliedOnlyOnceItsTimeArrives`, `DelayedMoverIT.anEntryIsNotMovedBeforeItsTimeAndIsMovedOnTheFirstTickAfter` | New (10 §3); `<ref>_q` APPLIED, the parent stays SCHEDULED (03 §2) |
 | (new) two mover instances never double-move | `DelayedMoverIT.twoMoverInstancesNeverMoveAnEntryTwice` | New (04 §3.1, §2): leader lock plus an atomic ZREM + XADD script |
@@ -287,7 +239,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestGetTransaction_NullParentDoesNotFailScan`, `TestGetTransactionByRef_NullParentDoesNotFailScan`, `TestGetAllTransactions_NullParentDoesNotFailScan` | `TransactionQueriesIT.aTransactionIsReadBackById`, `theListPagesByTwentyWithQueryFilters` | Ported (`parent_transaction` is `""`) |
 | `TestGetAllTransactionsWithFilterAndOptions_ReturnsPrecision`, `_IncludeCountReturnsPrecision`, `_ReturnsParentTransaction` | `TransactionQueriesIT.theFilterAppliesTheTransactionWhitelist`, `theListPagesByTwentyWithQueryFilters` | Ported |
 | `TestBuildBalanceIdCondition`, `buildIndicatorCondition` | `TransactionFilterSchemaTest`, `TransactionQueriesIT.theIndicatorFieldMatchesEitherSidesBalance` | Ported |
-| (new) RLS on reads and metadata, scopes (07 §5), bounded numeric filter operands | `TransactionQueriesIT.anotherTenantSeesNoneOfIt`, `scopesGateTheReadsAndTheMetadataPath`, `TransactionFilterSchemaTest.numbersOutsideTheBoundedWindowAreRefused` | New |
+| (new) bounded numeric filter operands | `TransactionFilterSchemaTest.numbersOutsideTheBoundedWindowAreRefused` | New |
 
 ## `metadata_test.go`, `api/metadata_test.go`, `database/metadata_test.go` (ticket 11)
 
@@ -299,7 +251,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit`, `TestUpdateLedgerMetadata_ConcurrentKeys_RealDB`, `TestUpdateMetadata_SequentialUpdatesPreserveEachCommit` | `MetadataServiceIT.concurrentUpdatesOfOneEntityKeepEveryKey` | Ported (ledger, balance, transaction) |
 | `TestUpdateTransactionMetadata_BulkScope_RealDB` (child rows) | `MetadataServiceIT.childRowsOfATransactionAreMergedToo` | Ported for `txn_` parents; `bulk_` scope is ticket 23 |
 | api `TestUpdateMetadata` (missing entity ID, invalid JSON, missing `meta_data`) | `TransactionQueriesIT.metadataErrorsUseTheMetaCodes` | Ported (`GEN_MALFORMED_REQUEST`) |
-| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `NoOutboundEventsIT.aMetadataUpdateWritesNoTenantEvent` | Webhook Removed (jledger ticket 03, D-103.1/D-103.2); index pending (ticket 33) |
+| Webhook and index scenarios (`*EmitsWebhook*`, `*Index*`, `TestMetadataUpdatedEventName`) | `MetadataServiceIT.eachCommittedUpdatePublishesTheHookEvent` publishes `MetadataUpdated`; `NoOutboundEventsIT` (metadata case) | Webhook Removed (jledger ticket 03, D-103.1/D-103.2); index pending (ticket 33) |
 | Identity scenarios (`idt_` resolves to identities, `identity.metadata.updated`) | `MetadataEntitiesTest.anUnknownOrUnwiredPrefixIsUnsupported` (`idt_123`) | Removed (jledger ticket 05, D-105.1): `idt_` is `META_UNSUPPORTED_ENTITY` |
 
 ## `transaction_test.go` inflight cases, `api/inflight_reference_test.go`, `api/inflight_queue_test.go` (ticket 20)
@@ -341,7 +293,6 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | (new) partial commit then expiry | `InflightTimerServiceIT.anExpiryAfterAPartialCommitVoidsOnlyTheRemainder`, `InflightTimersIT.aPartiallyCommittedHoldHasOnlyItsRemainderVoided` | New (IF-2, IF-4) |
 | (new) timer versus manual void | `InflightTimerServiceIT.aTimerAndAManualVoidRacingApplyOnce`, `aTimerWaitsForAPendingQueuedAction`, `InflightTimersIT.aHoldVoidedByHandBeforeItsExpiryIsLeftAlone` | New (04 §2, IF-8) |
 | (new) redelivered timer | `InflightTimerServiceIT.aRedeliveredTimerAppliesOnce`, `InflightTimerSchedulerIT.theConsumersRunDueTimersAndRedeliverRetryableOnes` | New (CG-2) |
-| (new) tenant scoping | `InflightTimerServiceIT.aTimerOnlyTouchesItsOwnTenant` | New (07 §2) |
 | (new) Redis lost a timer | `InflightTimerServiceIT.overdueTimersWithoutAResolvingChildAreRequeued` (the `InflightTimerRecovery` hook) | Hook only; ticket 17's sweeper calls it |
 
 ## `cmd/workers_test.go`, `transaction_rejection_test.go` (ticket 15: retry and reject policy)
@@ -354,7 +305,6 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `recordQueuedTransaction` retry/reject table (04 §3.4) | `FailureClassifierTest` | Ported |
 | (new) poison message leaves its partition (ADR 0002) | `RetryRejectPolicyIT.aPoisonTransactionLeavesItsPartitionAndIsAppliedFromTheRetryStreamLater` | New |
 | (new) competing queued debits, loser REJECTED, no double spend (CG-1) | `RetryRejectPolicyIT.twoQueuedDebitsCompeteAndTheLoserIsRejectedWithNoDoubleSpend` | New |
-| (new) per-tenant `insufficient_fund_retries` (09 §1) | `RetryRejectPolicyIT.aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive` | New |
 | (new) rejection is idempotent (CG-2) | `QueuedTransactionRejecterIT.aTaskAlreadySettledIsNotRejectedAgain`, `aTaskWithoutAQueuedParentCannotBeRejected` | New |
 | (new) retry backoff | `RetryBackoffTest` | New (base 1 s, max 5 min, jitter) |
 
@@ -379,7 +329,6 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | (new) Redis flushed, an overdue inflight still expires (04 §5, ticket 21 timers) | `RedisRestartRecoveryIT.anInflightExpiryTimerLostWithRedisStillVoidsTheHold` | New; the sweeper reschedules timers from `InflightTimerRecovery`, and the inflight workers re-create their consumer group after `NOGROUP` |
 | (new) low `maxmemory` gives 503 and persists nothing (04 §7) | `QueueBackpressureIT` | New |
 | (new) verdict cached for `check-interval`, fail-open counted | `QueueBackpressureTest.theVerdictIsCachedForTheCheckInterval`, `aFailingCheckFailsOpenAndIsCounted` | New |
-| (new) per-tenant pending quota (07 §3) | `QueueRecoveryIT.aTenantAtItsPendingQuotaIsRefusedAndOthersAreNot` | New |
 | (new) attempts tracked, rejected after `max-attempts` | `QueueRecoveryIT.aStuckQueuedTransactionIsReplayedOnceAndRecordsTheAttempt`, `aFailingReplayStaysQueuedUntilItsAttemptsRunOut` | New |
 | (new) readiness `outboxLag` (09 §2) | `OutboxLagHealthIndicatorTest` | New |
 | (new) Go-style durations | `GoDurationsTest` | New |
@@ -398,7 +347,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `TestStandardTransactionRefund`, `TestRefundTransaction_RestoresSourceBalance`, `_DeterministicReference` | `RefundServiceIT.aSyncRefundOfAnAppliedTransactionMovesTheMoneyBack`, `RefundsIT.aSyncRefundMovesTheMoneyBackOnceAndASecondIs409` | Ported |
 | `TestRefundWorkerFullFlow`, `TestRefundWorkerWithOptions` | `RefundServiceIT.aRefundIsQueuedByDefaultAndAppliedByTheWorker`, `RefundWorkerIT` | Ported |
 | `TestRefundAlreadyRefundedTransaction`, `TestRefundTransaction_DoubleRefund`, `TestRefundTwiceDoesNotReverseTheRefund` | `RefundServiceIT.aSecondRefundIsRefusedAndDoesNotMoveMoney`, `RefundsIT.aSyncRefundMovesTheMoneyBackOnceAndASecondIs409` | Ported |
-| `TestRefundTransaction_NonexistentFails` | `RefundServiceIT.anUnknownOrForeignTransactionIsNotFound`, `RefundsIT.anotherTenantsTransactionIsNotFound` | Ported |
+| `TestRefundTransaction_NonexistentFails` | `RefundServiceIT.anUnknownOrForeignTransactionIsNotFound` | Ported |
 | `TestRefundTransaction_RejectedTransactionFails`, `_RejectsNonRefundableStatus` | `RefundServiceIT.anInflightOrRejectedTransactionCannotBeRefunded`, `RefundsIT.unknownNonRefundableAndMalformedRequestsAreRefused` | Ported |
 | `TestRefundTransaction_ConcurrentSingleWinner` | `RefundServiceIT.concurrentRefundsOfOneTransactionApplyOnce`, `RefundsIT.concurrentRefundsOverHttpApplyOnce` | Ported |
 | `TestRefundQueuedThenRepeatDoesNotMoveBalances` | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundOfAnAppliedQueuedTransactionRefundsItsQueueCopy` | Ported; a QUEUED row and its queue copy are one refund unit |
@@ -409,7 +358,6 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `TestDryRunRefundProjectsReversal` | `DryRunIT.aRefundDryRunProjectsTheReversalAndLeavesItRefundable`, `DryRunServiceIT.refundsAreProjectedAsTheRealRefund`; `RefundServiceIT.aDryRunIsNeverRefundedForReal` | Ported (ticket 25) |
 | `TestWorker_AtomicBulkRefundKeepsTheBatchID`, `TestRollbackBatch_RefundsNonInflightBatch`, `TestCreateBulkTransactions_SkipQueueAtomicReportsAppliedRefunds` | Ticket 23 (see the ticket 23 section) | Ported |
 | (new) a refund queued behind a QUEUED original waits for it and is rejected with it (CG-4) | `RefundServiceIT.aRefundOfAQueuedTransactionWaitsBehindIt`, `aRefundBehindARejectedOriginalIsRejected`, `RefundWorkerIT.aRefundRightBehindItsQueuedOriginalIsAppliedAfterIt` | New |
-| (new) `transactions:write` scope (07 §5) | `RefundsIT.aReadOnlyKeyCannotRefund` | New |
 
 ## `transaction_batch_test.go`, `transaction_coalescing_coverage_test.go` (ticket 19)
 
@@ -459,7 +407,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `TestRecovery_LastItemOfAsyncAtomicBatchReportsTheBatch` | `BulkTransactionServiceIT.recoveryLandingTheLastItemOfAnAsyncAtomicBatchReportsTheBatch`, `aQueuedAsyncAtomicBatchIsReportedOnceItsItemsLand`, `RedisAtomicBatchMarksIT` | Ported; one outcome event per batch (03 §11 as built) |
 | `TestBulkMissingBalanceReportsBalanceNotFound` | `BulkTransactionsIT.aMissingBalanceReportsBalanceNotFoundWithTheBatchId` | Ported |
 | (carry-over) atomic split rolls back its legs (`transaction_queue.go:281`) | `BulkTransactionServiceIT.anAtomicSplitRollsBackItsEarlierLegsWhenALegFails`, `aNonAtomicSplitKeepsItsEarlierLegs` | Ported |
-| (new) BK-1 limits, item validation (dry run or not), `transactions:write` | `BulkTransactionServiceIT.anEmptyOrOversizedBatchIsRefusedAndWritesNothing`, `BulkTransactionsIT.invalidBatchesAreRefusedBeforeAnythingIsWritten`, `aReadOnlyKeyCannotSubmitABatch` | New |
+| (new) BK-1 limits, item validation (dry run or not) | `BulkTransactionServiceIT.anEmptyOrOversizedBatchIsRefusedAndWritesNothing`, `BulkTransactionsIT.invalidBatchesAreRefusedBeforeAnythingIsWritten` | New |
 | Split items in a bulk request (`QueueTransaction` -> `handleSplitTransactions`, `registerQueuedAtomicBatchItem`) | `BulkTransactionServiceIT.aSyncBatchAppliesEachLegOfASplitItem`, `aQueuedBatchQueuesEachLegOfASplitItem`, `anAtomicBatchRollsBackTheLegsOfItsSplitItems`, `aRejectedLegRollsBackItsQueuedAtomicBatch`, `BulkTransactionsIT.aSplitItemIsRecordedOneItemPerLeg` | Ported; legs are items of the batch (`parent_transaction` = batch id) |
 | (new) duplicate item reference fails the item | `BulkTransactionServiceIT.aDuplicateItemReferenceFailsThatItem` | New |
 | (new) a batch failed by the worker mid-request applies no later sync item; failed after its last item it is rolled back | `BulkTransactionServiceIT.aMixedAtomicBatchAppliesNoSyncItemOnceAQueuedItemFailed`, `aBatchFailedAfterItsLastItemIsRolledBack` | New |
@@ -478,7 +426,6 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `InflightWorker` amount on a parent (`transaction_inflight.go`) | `BulkInflightServiceIT.anAmountWithABulkBatchIdIsCommittedOnEveryLeg` | Ported: the one amount is committed on every leg; a leg that cannot take it is skipped (ticket 20's multi-leg rule) where Jblink answers an error after committing the others |
 | (new) bulk-parent commit and void with skip_queue | `BulkInflightServiceIT.aBulkBatchIdCommitsEveryInflightLeg`, `BulkInflightTransactionsIT.aBulkBatchIdIsCommittedAndThenHasNothingLeftToVoid`, `aBulkBatchIdIsVoided` | New (IF-10) |
 | (new) Money bounds per item, dry run or not | `BulkInflightTransactionsIT.aBadAmountRefusesTheWholeRequestDryRunOrNot` | New |
-| (new) tenant scoping | `BulkInflightServiceIT.anotherTenantsHoldIsNotFound` | New (07 §2) |
 | (new) expiry timer racing a bulk void or commit | `BulkInflightServiceIT.anExpiryTimerRacingABulkVoidAppliesOnce`, `anExpiryTimerRacingABulkCommitAppliesOnce` | New (ticket 21 x 24) |
 | (new) pool of 4-16 workers capped by the JDBC pool | `BulkInflightPropertiesTest` | New (04 §9) |
 
@@ -512,44 +459,6 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 > **Removed by jledger ticket 04 (D-104.1).** Search is gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that no `INDEX` events are written.
 
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestIsMemoryBackpressure` (all cases) | `TypesenseExceptionTest` | Ported; a 503 is backpressure too (08 §4) |
-| `TestTransactionSchemaHasEffectiveDate`, `TestTransactionSchemaHasQueuedParentTransaction`, `TestTransactionSchemaDefaultSortField`, `TestTransactionSchemaTimeFieldsComplete`, `TestAllSchemas`, `TestCollectionConfigsInitialized` | `SearchSchemasTest` | Ported, plus the `tenant_id` facet and `<bigint>_sort` companions |
-| `TestSchemaMigrationFields` | `SearchSchemasTest.migrationAddsMissingFieldsAndRetypesInt64BigIntegers` | Ported; the retired `rate`/`sources`/`destinations` cases are not applicable (no legacy collections) |
-| `TestRequiredLegacyArrayFields`, `TestApplyLegacyArrayFields` | Not applicable: no pre-existing Jblink collections to stay compatible with | — |
-| `TestTypesenseClient_ConvertNumberField_*`, `_NormalizeTimeFields_*`, `_ProcessMetadata_*`, `TestGetDefaultValue`, `TestToMap_*` | `SearchDocumentsTest` | Ported: documents are built from typed models, so the string/float coercions become direct conversions |
-| `TestIndexBatch_*` (dependencies, dedup) | `SearchIndexerTest.testProcessIndexBatch_PrimaryTransactionRereadsPostgres`, `balancesOfTheWholeBatchAreImportedBeforeAnyTransaction` | Ported |
-| `TestProcessIndexRefresh_LedgerUsesLatestDatabaseStateRegardlessOfTaskOrder`, `TestProcessIndexRefresh_BalanceUsesWorkerTimeRead`, `TestProcessIndexBatch_RefreshBeforePrimaryRead` | `SearchIndexerTest.testProcessIndexRefresh_LedgerUsesLatestDatabaseStateRegardlessOfTaskOrder`, `IndexWorkerIT.aQueuedRefreshAbsorbsLaterRefreshesOfTheSameDocumentUntilItRuns`, `SearchIT.aMetadataUpdateRefreshesTheDocument` | Ported: every task re-reads Postgres, so no snapshot can overwrite a newer stamp |
-| `TestProcessIndexRefresh_TransactionScopeHydratesFlags` | `SearchIT.aMetadataUpdateRefreshesTheDocument` (the transaction source re-reads the row and its `parent_transaction` children) | Ported |
-| `TestProcessIndexBatch_FetchErrorDoesNotUpsertStalePrimary`, `TestProcessIndexBatch_UnknownCollectionKeepsSnapshot` | `SearchIndexerTest.aDocumentThatIsGoneIsSkippedAndTheTaskCompletes`, `aCollectionWithNoSourceYetCompletesWithoutIndexing` | Changed: tasks carry no snapshot, so a collection without a source (identities, reconciliations) completes |
-| `TestProcessIndexTask_LegacySnapshotPathUnchanged`, `TestProcessIndexBatch_CustomIndexQueuePrefixStillRereadsTransaction` | Not applicable: no snapshot tasks, no custom index-queue prefix | — |
-| `TestCreateCollection_ServerErrorIsNotSwallowed`, `TestHandleNotification_UpsertServerErrorPropagates`, `TestHandleBatchNotification_FailingDependencyStopsBatch` | `SearchIndexerTest.anOrdinaryTypesenseErrorFailsTheTasksOfThatCollection`, `aRejectedDocumentFailsOnlyTheTasksThatNeedIt`, `IndexWorkerIT.otherFailuresAreRetriedUpToTheAttemptLimitThenDropped` | Ported |
-| (new) backpressure retried every interval without counting an attempt | `IndexWorkerIT.backpressureIsRetriedEveryIntervalWithoutCountingAnAttempt`, `anOutOfMemoryAnswerIsBackpressureToo`, `SearchIndexerTest.aServiceUnavailableAnswerIsBackpressure` | New (08 §4, 09 §2) |
-| `TestSearchValidation`, `TestMultiSearchValidation` | `SearchIT.invalidSearchesAre400SrchQueryInvalid` | Changed: an unreachable Typesense is `SRCH_FAILED` (06 §3), not 400 |
-| `TestSearchWithTypesense` (search 201, multi-search 200) | none | Removed (jledger ticket 04, D-104.1): search is gone, and so are `SearchIT` and its fixtures |
-| (new) cross-tenant leak: hostile `filter_by`, `$` joins, `preset`, API-key parameters (10 §5 phase 7) | `SearchIT.tenantBNeverSeesTenantADocuments`, `TypesenseScopedSearchIT.theScopedKeyAloneConfinesASearchToItsTenant`, `TenantFilterTest`, `TypesenseSearchServiceTest`, `SearchSchemasTest.noSharedCollectionReferencesAnother` | New (07 §3) |
-| (new) outbox to Typesense, sync and queued | `SearchIT.aCommittedTransactionBecomesSearchable`, `aQueuedTransactionAndItsQueueCopyAreIndexed`, `aBalanceNamingAnIdentityIsIndexed`, `identitiesAreIndexedUpdatedAndRemoved` | New (D-2) |
-| (new) search disabled | `SearchDisabledIT`, `IndexWorkerIT.withSearchDisabledTheDispatcherDoesNothing` | New (08 §4) |
-| (new) search needs the collection's own read scope too (identity PII) | `SearchIT.searchNeedsSearchReadAndTheCollectionsOwnReadScope` | New (07 §5) |
-| (new) curated hits: `pinned_hits`, `hidden_hits`, `enable_overrides` refused; `filter_curated_hits=true` forced and embedded in the scoped key | `TypesenseSearchServiceTest.curationParametersAreRefusedAndCuratedHitsAreAlwaysFiltered`, `TypesenseScopedSearchIT`, `SearchIT.tenantBNeverSeesTenantADocuments` | New (07 §3) |
-| `TestReindexProgressLifecycle` | `SearchReindexIT.progressIsNotFoundBeforeTheFirstStartAndAvailableAfter`, `SearchReindexControllerTest` (202/404/200), `SearchReindexerIT.noProgressBeforeTheFirstReindex` | Ported (ticket 34) |
-| `TestReindexConflictWithTypesense` | `SearchReindexIT.twoConcurrentStartsGiveOne202AndOne409`, `SearchReindexerIT.twoConcurrentStartsStartOneJobAndTheOtherSeesItsProgress`, `SearchReindexControllerTest.aStartWhileOneRunsIs409WithTheRunningProgress` | Ported; the conflict is per scope (tenant, or all tenants), claimed atomically in Redis |
-| `TestNewReindexService_ClampsBatchSize` | `SearchReindexerIT.aMissingBatchSizeMeansOneThousand`, `SearchReindexControllerTest.noBodyOrNoBatchSizeUsesTheDefault` | Ported |
-| `TestGetProgress_ReturnsCopy` | Not applicable: progress is a JSON value in Redis, read fresh each time | — |
-| `TestStartReindex_HappyPath` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes`, `SearchReindexIT.droppedCollectionsAreRefilledWithIdenticalContent` (10 §4 E2E) | Changed: collections are never dropped (they are shared by tenants); the job ensures they exist and upserts |
-| `TestStartReindex_DataSourceFailureMarksFailed`, `TestStartReindex_TypesenseDownFails`, `TestStartReindex_FallbackAbortsWhenTypesenseIsDown` | `SearchReindexerIT.anUnreachableTypesenseFailsTheJob` | Ported |
-| `TestStartReindex_RejectedDocumentIsRecordedNotFatal` | `SearchReindexerIT.aRefusedDocumentIsRecordedWithoutFailingTheJob` | Ported |
-| `TestRetryWithMemoryBackpressurePausesAndResumes`, `TestStartReindex_PausesOnOutOfMemoryThenResumes` | `SearchReindexerIT.memoryBackpressurePausesTheJobUntilTypesenseRecovers` | Ported |
-| `TestRetryWithMemoryBackpressureRespectsContextCancellation` | `SearchReindexerIT.aJobPastItsTimeoutStopsAsFailed` | Changed: the bound is the 30 min job timeout (08 §4) |
-| `TestStartReindex_IndexesPagesInChunks` | `SearchReindexerIT.aTenantReindexUpsertsEveryCollectionInOrderAndCompletes` (batch 2) | Ported |
-| `TestStartReindex_BulkFailureFallsBackToSingleDocuments` | Not ported: an import answers per document, so refused documents are recorded individually without a fallback | — |
-| `TestShouldReindex`, `TestTryReindexIfNeeded_NilArgsAreSafe` | `SearchReindexIT.anEmptyTypesenseIsFilledAtStartUp` | Ported; runs on the leader that migrated the schema |
-| (new) tenant isolation of progress and documents (07 §3) | `SearchReindexIT.aTenantsReindexTouchesNeitherAnotherTenantsDocumentsNorProgress`, `SearchReindexerIT.oneTenantsReindexNeitherBlocksNorShowsInAnothersProgress` | New |
-| (new) platform admin all-tenants reindex (08 §4) | `SearchReindexIT.thePlatformAdminReindexesEveryTenant`, `SearchReindexerIT.anAllTenantsReindexReadsEveryTenantUnderItsOwnContext`, `SearchReindexControllerTest.thePlatformAdminStartsAndWatchesTheAllTenantsReindex` | New |
-| (new) `reindex` CLI (09 §5) | `SearchReindexIT.theReindexCommandRefillsATenantAndFailsForAnUnknownOne`, `ReindexCommandTest` | New |
-| (new) reindex while search is disabled: 503 `SRCH_FAILED` | `SearchReindexControllerTest.bothEndpointsAre503WhileSearchIsDisabled`, `SearchDisabledIT.reindexEndpointsAnswer503SrchFailed` | New (08 §4) |
-
 ## `reconciliation_rules_test.go`, `api/reconciliation_api_test.go` upload and rule cases (ticket 35)
 
 | Go scenario | Java test | Status |
@@ -568,13 +477,11 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `TestUploadExternalData_URLDownload` (valid CSV / invalid scheme / server error / file wins / JSON body) | `ReconciliationUploadIT.aUrlFormFieldIsFetchedAndStored`, `aMalformedUrlIs400UrlInvalid`, `aFailingOrSlowServerIs500ProcessingFailed`, `aFileWinsOverAUrl`, `aJsonOrUrlEncodedBodyWithAUrlIsFetchedAndStored` | Ported |
 | `TestUploadExternalData_URLWhitelist` (host not in whitelist / empty whitelist / timeout) | `ReconciliationUploadIT.aHostOutsideTheWhitelistIsRefusedAlsoAfterARedirect`, `UploadUrlGuardTest.anEmptyWhitelistDeniesEverything`, `StatementDownloaderTest.aSlowBodyIsCutOffAtTheTimeout` | Ported |
 | `TestUploadExternalData_URLWhitelist` (oversize download returns 500) | `StatementDownloaderTest.aBodyOverTheLimitIsPayloadTooLarge` | Changed: 413 `GEN_PAYLOAD_TOO_LARGE` |
-| (new) SSRF: names resolving to 127.0.0.1 / 10.x / 169.254.x, IPv6 and mapped forms; redirect to a private address | `UploadUrlGuardTest`, `StatementDownloaderTest.aWhitelistedHostRedirectingToAPrivateAddressIsRefused` | New (07 §10, 10 §4) |
-| (new) 1000+ row file, batches of 1000, all-or-nothing | `ReconciliationUploadIT.aLargeFileIsStoredInFullAcrossSeveralBatches`, `ReconciliationSchemaIT.anUploadsRowsAreStoredInBatchesAndSeenOnlyByItsTenant` | New (08 §5.1) |
-| (new) scopes and tenancy | `ReconciliationUploadIT.uploadNeedsReconciliationWriteAndStaysInTheCallersTenant`, `MatchingRulesIT.ruleChangesNeedTheReconciliationScope`, `anotherTenantsRuleIsNotFound` | New (07 §5) |
-| Tenant isolation (RLS) | `ReconciliationSchemaIT` (all six reconciliation tables) | Covered (10 §6) |
-| (new) DNS rebinding: the connection is pinned to the guard-approved address, Host header kept | `StatementDownloaderTest.theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader`, `aChunkedBodyIsReadInFull` | New (07 §10) |
-| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4); IPv6 deny-by-default (2000::/3 minus 2001::/23, 2001:db8::/32, 2002::/16, 3fff::/20); IPv4 inside mapped and NAT64 addresses | `AddressPolicyTest` | New (07 §10) |
-| (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §10) |
+| (new) SSRF: names resolving to 127.0.0.1 / 10.x / 169.254.x, IPv6 and mapped forms; redirect to a private address | `UploadUrlGuardTest`, `StatementDownloaderTest.aWhitelistedHostRedirectingToAPrivateAddressIsRefused` | New (07 §12, 10 §4) |
+| (new) 1000+ row file, batches of 1000, all-or-nothing | `ReconciliationUploadIT.aLargeFileIsStoredInFullAcrossSeveralBatches` | New (08 §5.1) |
+| (new) DNS rebinding: the connection is pinned to the guard-approved address, Host header kept | `StatementDownloaderTest.theConnectionIsPinnedToTheApprovedAddressAndKeepsTheHostHeader`, `aChunkedBodyIsReadInFull` | New (07 §12) |
+| (new) special-purpose IPv4 (192.0.0/24, 198.18/15, 240/4); IPv6 deny-by-default (2000::/3 minus 2001::/23, 2001:db8::/32, 2002::/16, 3fff::/20); IPv4 inside mapped and NAT64 addresses | `AddressPolicyTest` | New (07 §12) |
+| (new) one deadline over connect, head and body; at most 5 interim responses and 16 KiB of head | `PinnedHttpClientTest` | New (07 §12) |
 | (new) CSV field (64 KiB) and fields-per-record (1024) caps; JSON string cap | `StatementParserTest.anOversizedFieldIsRefused`, `aRecordWithTooManyFieldsIsRefused`, `anOversizedJsonStringIsRefused` | New |
 
 ## `reconciliation_test.go`, `reconciliation_matching_test.go`, `reconciliation_engine_test.go`, `api/reconciliation_api_test.go` run cases (ticket 36)
@@ -597,7 +504,7 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | `TestRecon_StartReconciliation_ProcessFailureMarksFailed`, `TestRecon_ProcessReconciliation_TransactionFetchError` | `ReconciliationRunIT.aRunWhoseStepKeepsFailingIsMarkedFailedAfterTheRetries` | Ported (after `max-retries`) |
 | `TestRecon_ProcessReconciliation_RuleFetchError`, `TestStartReconciliation` (missing rules / unknown rule) | `ReconciliationRunIT.startValidatesItsRequest` | Changed: rules are loaded (and snapshotted) at start, so an unknown rule is 404 `RECON_RULE_NOT_FOUND` at once |
 | `TestInstantReconciliation` (empty list, missing rules), `TestRecon_StartInstantReconciliation_*` | `ReconciliationRunIT.startInstantValidatesItsRequestAndDefaultsTheStrategy`, `ReconciliationWorkerIT.anInstantRunIsReconciledAsynchronously` | Ported; an omitted strategy is `default-strategy` |
-| `TestGetReconciliation` | `ReconciliationRunIT.getIsTenantScoped` | Ported (`RECON_NOT_FOUND`, also for another tenant's id) |
+| `TestGetReconciliation` | `ReconciliationRunIT` (unknown id case) | Ported (`RECON_NOT_FOUND` for an unknown id) |
 | `TestRecon_ProcessTransactionInBatches`-style worker run (10 §4 reconciliation-run E2E) | `ReconciliationWorkerIT.anUploadedStatementIsReconciledAsynchronously` | Ported as a full-stack Testcontainers IT (no compose E2E harness exists) |
 | `TestRecon_CreateReconciler_Dispatch`, `TestRecon_CreateTransactionProcessor`, `TestRecon_GetResults`, `TestRecon_Process_Record*ErrorPropagates`, `TestRecon_ProgressSaveErrorIsNonFatal` | — | Not applicable: mock-level internals; each step is one transaction, so any write error fails (and retries) the step |
 
@@ -609,9 +516,8 @@ Webhook delivery and signing: Removed (jledger ticket 03, D-103.1/D-103.2). `Web
 |---|---|---|
 | `TestSendWebhook*`, `TestProcessWebhook*`, signature vector, `TestConnectionReuse` and the other delivery cases | n/a | Removed (jledger ticket 03, D-103.1/D-103.2) |
 | `TestMetadataUpdatedEventName`, `getEventFromStatus` | `LedgerEventNamesTest.metadataEventsAreNamedAfterTheEntity`, `eachTransactionStatusHasItsEvent`, `creationEventsMatchTheCatalogue` | Ported (event names kept for jledger ticket 10) |
-| (new) no tenant event is written to the outbox | `NoOutboundEventsIT.*` | New (ticket 03) |
-| (new) V103.1 drops `hooks`, the tenant webhook columns and WEBHOOK/HOOK outbox rows | `HooksAndWebhooksDropIT.theMigrationDropsHooksAndWebhookSettingsAndTheirPendingEvents` | New (ticket 03) |
-| (new) tenant settings update; no webhook columns | `TenantServiceIT.settingsAreUpdatedAndTheTenantHasNoWebhookColumns` | New (ticket 03) |
+| (new) no webhook event is written to the outbox | `NoOutboundEventsIT.*` | New (ticket 03) |
+| (new) V103.1 drops `hooks`, the webhook settings columns and WEBHOOK/HOOK outbox rows | `HooksAndWebhooksDropIT.theMigrationDropsHooksAndWebhookSettingsAndTheirPendingEvents` | New (ticket 03) |
 
 ## `balance_monitor_*_test.go`, `api/balance_monitor_*_test.go`, `database/balance_monitor_*_test.go` (ticket 28)
 
@@ -624,7 +530,7 @@ Webhook delivery and signing: Removed (jledger ticket 03, D-103.1/D-103.2). `Web
 | `TestUpdateMonitor_PreservesCallbackURL_RealDB`, call_back_url never serialized | `BalanceMonitorIsolationIT.anUpdateReArmsTheEdgeStateOnlyWhenWhatItWatchesChanges`, `BalanceMonitorApiIT.aMonitorIsCreatedWithItsPreciseValueAndNeverShowsItsCallbackUrl` | Ported (01 §3.5) |
 | `TestUpdateMonitor_RearmsState_RealDB`, `_KeepsStateAndTriggerWhenOnlyTheDescriptionChanges_RealDB` | `BalanceMonitorIsolationIT.anUpdateReArmsTheEdgeStateOnlyWhenWhatItWatchesChanges` | Ported |
 | `TestUpdateMonitor_*` / `TestBalanceMonitor_*OnPut*` (omitted, null and empty description; omitted field, operator, balance; precision without value; value and precision; explicit zero; SDK rename zero; unknown operator) | `BalanceMonitorServiceIT.anOmittedDescriptionIsKeptAndAnEmptyOneClearsIt`, `omittedFieldsKeepTheStoredOnes`, `aPrecisionWithoutAValueKeepsTheStoredLineAndSaysSo`, `aValueAndPrecisionRescaleTheLine`, `anExplicitZeroMovesTheLineButTheSdkRenameShapeDoesNot`, `anUpdateWithAnUnknownOperatorOrTriggerIsAValidationError`, `BalanceMonitorApiIT.putIsAPartialUpdate` | Ported (`null` counts as absent) |
-| `TestUpdateMonitor_InvalidatesBothBalancesWhenMoved`, `_InvalidatesOnceWhenTheBalanceIsUnchanged`, `TestMonitorCache_RoundTripsTheTrigger` | `BalanceMonitorServiceIT.theCacheIsEvictedOnCreateUpdateAndDeleteForEveryBalanceConcerned` | Ported; eviction after commit, key `ledger:{tenant}:monitors:{balanceId}` (ruling 9) |
+| `TestUpdateMonitor_InvalidatesBothBalancesWhenMoved`, `_InvalidatesOnceWhenTheBalanceIsUnchanged`, `TestMonitorCache_RoundTripsTheTrigger` | `BalanceMonitorServiceIT.theCacheIsEvictedOnCreateUpdateAndDeleteForEveryBalanceConcerned` | Ported; eviction after commit, key `ledger:monitors:{balanceId}` (ruling 9) |
 | `TestBalanceMonitor_MovedMonitorFollowsItsBalance`, `_MovedLevelMonitorStopsAlertingOnTheOldBalance`, `TestTransitionMonitorState_IgnoresAnotherBalance_RealDB` | `BalanceMonitorServiceIT.aMovedMonitorFollowsItsNewBalance`, `BalanceMonitorIsolationIT.theCasRecordsAVersionOnlyOnceAndNeverGoesBack` | Ported |
 | `TestCheckBalanceMonitors_LevelFiresEveryTime`, `TestBalanceMonitorLevel_EndToEnd` | `BalanceMonitorServiceIT.aLevelMonitorFiresOnEveryEvaluationWhileTheConditionHolds`, `BalanceMonitorApiIT.anEdgeMonitorRecordsThatItFiredFromTheRelayedEvaluation` | Ported |
 | `TestCheckBalanceMonitors_EdgeFiresOnceOnCrossing`, `_EdgeRearmsAndFiresAgain`, `TestBalanceMonitor_AlertCountMatchesTheLedgerWalk`, `_EdgeIsNeverNoisierThanLevel` | `BalanceMonitorServiceIT.anEdgeMonitorFiresOnceOnCrossingAndAgainOnlyAfterReArming`, `transfersAcrossTheLineFireAnEdgeMonitorOnce` | Ported (phase-4 exit: true→false→true fires twice) |
@@ -638,61 +544,17 @@ Webhook delivery and signing: Removed (jledger ticket 03, D-103.1/D-103.2). `Web
 | `TestCheckBalanceMonitors_EdgeReleasesWhenTheWebhookCannotBeQueued`, `TestReleaseMonitorState*` | n/a | Not applicable: the CAS and the `balance.monitor` ledger event commit in one DB transaction (08 §3), so there is nothing to release |
 | `TestCheckBalanceMonitors_EdgeTransitionErrorDoesNotFire`, `TestTransitionMonitorState_Error` | `MonitorEvalDispatcher` (a failure rolls back and the relay retries) | Ported (no dedicated test) |
 | `TestCheckBalanceMonitors_UnsetTriggerIsLevel`, `TestMonitorCache_PreUpgradeEntryDecodesAsLevel`, `TestMonitorTriggerMigration_KeepsExistingMonitorsLevel_RealDB`, `TestBalanceMonitor_LegacyRow*`, `TestGetMonitors_ToleratesNullPrecision_RealDB` | n/a | Not applicable (no pre-trigger rows or cache entries; `trigger_type`, `precision` and `precise_value` are NOT NULL) |
-| `TestGetMonitors_ToleratesNullCallbackAndDescription_RealDB`, `TestBalanceMonitor_NullCallbackDoesNotSilenceSiblings` | `BalanceMonitorServiceIT.monitorsAreListedForTheTenantAndPerBalance` | Ported (monitors without a callback) |
+| `TestGetMonitors_ToleratesNullCallbackAndDescription_RealDB`, `TestBalanceMonitor_NullCallbackDoesNotSilenceSiblings` | `BalanceMonitorServiceIT` (listing case) | Ported (monitors without a callback) |
 | `TestMonitorTriggerCheckConstraint_RealDB` | `V28.1` CHECK constraints | Ported (no dedicated test) |
-| (new) RLS isolation of `balance_monitors` | `BalanceMonitorIsolationIT.*` | New (10 §6, 07 §2) |
-| (new) a balance the tenant does not have is 404 `BAL_NOT_FOUND`; unknown monitor 404 `BAL_MONITOR_NOT_FOUND` | `BalanceMonitorServiceIT.aMonitorOnABalanceTheTenantDoesNotHaveIs404BalNotFound`, `anUnknownMonitorIs404BalMonitorNotFound`, `BalanceMonitorApiIT.*404*` | New (06 §3) |
+| (new) an unknown balance is 404 `BAL_NOT_FOUND`; unknown monitor 404 `BAL_MONITOR_NOT_FOUND` | `BalanceMonitorServiceIT.anUnknownMonitorIs404BalMonitorNotFound`, `BalanceMonitorApiIT.*404*` | New (06 §3) |
 
 ## `identity_test.go`, `api/identity_test.go`, `api/identity_tokenization_api_test.go`, `internal/tokenization/tokenization_test.go` (ticket 29)
 
-> **Removed by jledger ticket 05 (D-105.1).** Identities, tokenization and KMS are gone and these tests were deleted: `IdentitiesIT`, `IdentityServiceIT`, `IdentityTokenizationDisabledIT`, `IdentitySchemaIT`, `PiiTokenizerTest`, `AtRestCipherTest`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest`, and the `BalancesIT` put-identity tests. `RemovedRoutesIT` (the Phase 1 gate) checks that every route removed by tickets 02 to 05 answers 404 `GEN_NOT_FOUND` and that a balance neither accepts nor returns `identity_id`; `IdentityDropIT` checks V105.1. The table below is kept as history.
-
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestNewTokenizationService`, `TestKeySize`, `TestInvalidKeySize` | `PiiTokenizerTest.onlyA32ByteKeyIsAccepted`, `LocalKeyProviderTest.aSecretThatIsNot32BytesIsRefusedWithoutEchoingIt` | Ported |
-| `TestTokenizeDetokenize_StandardMode`, `TestUTF8Tokenization` | `PiiTokenizerTest.standardTokensRoundTrip`, `aStandardTokenIsBase64OfNonceCiphertextAndTag`, `theNonceIsRandomSoEqualValuesGiveDifferentTokens` | Ported |
-| `TestTokenizeDetokenize_FormatPreservingMode`, `TestGenerateTokenWithFormat`, `TestUTF8FormatPreservation`, `TestGenerateTokenWithFormat_UTF8` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit` | Deliberate deviation (security review, kept by the user ruling of 2026-11-28: security over parity): every Unicode letter or digit is masked and the HMAC key is HKDF-derived, so visible parts differ from Jblink's; vectors from an independent Python implementation, plus `noLetterOrDigitOfTheValueSurvivesInTheVisiblePart` |
-| `TestDetokenize_AutoDetection`, `TestDetokenizeWithMode`, `TestDetokenize_InvalidToken` | `PiiTokenizerTest.formatPreservingTokensMaskEveryLetterAndDigit`, `malformedTokensAreRefused`, `aTamperedTokenIsDetected`, `aTamperedCiphertextInsideAFormatPreservingTokenIsDetected` | Ported |
-| `TestTokenizableFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` (`category` is refused) | Ported; names are snake_case, camelCase accepted |
-| (new) tenant keys (07 §3), key providers | `PiiTokenizerTest.aTokenDoesNotOpenUnderAnotherKey`, `IdentityServiceIT.eachTenantGetsItsOwnWrappedDataKey`, `aTokenFromAnotherTenantDoesNotDetokenize`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest` (stubbed KMS) | New |
-| `TestCreateIdentity`, `TestGetIdentity` (core and api) | `IdentityServiceIT.createThenGet`, `IdentitiesIT.createReturns201WithAnIdtIdAndEveryJblinkField`, `unknownIdentitiesAre404AndBadBodies400` | Ported; `identity.created` is a ledger event (`LedgerEventSink`) |
-| `TestUpdateIdentity` (core and api) | `IdentityServiceIT.updateSetsTheSentFieldsAndMergesMetaData`, `anUpdateWithNothingInItIs400AndAnUnknownIdentity404`, `IdentitiesIT.putUpdatesTheSentFieldsAndAnswersWithAMessage` | Ported |
-| `TestGetAllIdentities`, `TestFilterIdentities` | `IdentityServiceIT.listFiltersPagesAndCounts`, `IdentitiesIT.listAndFilterUseTheIdentitiesWhitelist` | Ported (paged by 20; Jblink returns every row without filters) |
-| `TestDeleteIdentity` | `IdentityServiceIT.deleteIsHardAndBlockedWhileABalanceReferencesIt`, `IdentitiesIT.deleteIsHardAndRefusedWhileABalanceReferencesTheIdentity`, `IdentitySchemaIT.aBalanceNamingAnIdentityBlocksItsDeletion` | Ported; 409 `GEN_CONFLICT` while referenced (08 §7) |
-| `TestTokenizeIdentityField_InvalidField`, `_Success`, `_AlreadyTokenized`, api `TestTokenizeIdentityField` | `IdentityServiceIT.tokenizationErrorsUseTheIdtCodes`, `aTokenizedFieldIsStoredAsAFormatPreservingTokenAndDetokenizes`, `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported |
-| `TestTokenizeIdentity_Success`, api `TestTokenizeIdentityBatch`, `TestDetokenizeIdentityBatch` | `IdentityServiceIT.aBatchTokenizesEveryFieldOrNone`, `IdentitiesIT.batchTokenizeAndDetokenize` | Ported; a batch is all or nothing (Jblink stops part way) |
-| `TestDetokenizeIdentityField_NotTokenized`, `TestDetokenizeIdentity_Empty`, api `TestDetokenizeIdentityField` | `IdentityServiceIT.tokenizationErrorsUseTheIdtCodes`, `standardModeStoresTheBareAesGcmToken`, `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported |
-| `TestTokenizationDisabled` | `IdentityTokenizationDisabledIT.tokenizingWithoutAKeyIs403AndLeavesTheIdentityAlone` | Ported (403 `IDT_TOKENIZATION_DISABLED`) |
-| `TestGetTokenizedFields` | `IdentitiesIT.tokenizeSingleFieldsThenDetokenizeThem` | Ported (`{tokenized_fields: [...]}`, snake_case names) |
-| `TestUpdateIdentityMetadataKeepsTokenizedFields`, `TestPutIdentityCannotChangeTokenizedFields` | `IdentityServiceIT.neitherAnUpdateNorTheMetadataEndpointCanChangeTheTokenizationRecord`, `IdentitiesIT.clientsCannotChangeTheTokenizationRecord`, `IdentitySchemaIT.aMetadataMergeNeverTouchesTokenizedFields` | Ported |
-| `TestTokenizeAllPII`, `TestConvertToStructFieldName` | Not ported: no endpoint calls `TokenizeAllPII`; field-name aliases are covered by `tokenizeSingleFieldsThenDetokenizeThem` (`firstName`) | Not applicable |
-| (new) a new value for a tokenized field is tokenized again | `IdentityServiceIT.aNewValueForATokenizedFieldIsTokenizedAgain` | New |
-| (new) RLS isolation of `identity` (10 §6) | `IdentitySchemaIT.tenantsCannotSeeFilterChangeOrDeleteEachOthersIdentities`, `identityCarriesTheRlsTemplate`, `IdentitiesIT.anotherTenantCannotSeeChangeTokenizeOrDeleteTheIdentity`, `IdentityServiceIT.aBalanceCannotNameAnotherTenantsIdentity` | New |
-| (new) a read-only key cannot detokenize | `ScopeMatrixTest.detokenizingNeedsWriteScope`, `IdentitiesIT.aReadOnlyKeyCannotDetokenize` | Deliberate deviation (security over parity, user ruling 2026-11-28): both detokenize routes need `identities:write`; Jblink maps the GET to read |
-| (new) PII-in-logs check (09 §2, 10 §4) | `IdentitiesIT.identityFlowsNeverLogPersonalData`, `everyDetokenizeIsAuditedWithFieldNamesOnly` | New |
+> **Removed by jledger ticket 05 (D-105.1).** Identities, tokenization and KMS are gone and these tests were deleted: `IdentitiesIT`, `IdentityServiceIT`, `IdentityTokenizationDisabledIT`, `IdentitySchemaIT`, `PiiTokenizerTest`, `AtRestCipherTest`, `LocalKeyProviderTest`, `AwsKmsKeyProviderTest`, and the `BalancesIT` put-identity tests. `RemovedRoutesIT` (the Phase 1 gate) checks that every route removed by tickets 02 to 05 answers 404 `GEN_NOT_FOUND` and that a balance neither accepts nor returns `identity_id`; `IdentityDropIT` checks V105.1.
 
 ## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
 
 > **Removed by jledger ticket 04 (D-104.2).** Accounts are gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that the table is dropped.
-
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestCreateAccount` (core), `TestCreateAccount_Success` (database) | `AccountServiceIT.anAccountOnAnExistingBalanceTakesTheBalancesLedgerIdentityAndCurrency`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InJblinksShapeAndEmbedsOnRequest` | Ported; the balance's ledger, identity and currency override the request |
-| (new, D-7) no `balance_id` creates a balance in the same transaction | `AccountServiceIT.withoutABalanceIdANewBalanceIsCreatedAndAnnounced`, `aNumberIsUniqueInTheTenantAndADuplicateLeavesNoBalanceBehind`, `AccountsIT.withoutABalanceIdANewBalanceIsCreatedForTheAccount` | New (`balance.created` ledger event) |
-| `applyAccountName` | `AccountServiceIT.theNameDefaultsToTheOrganisationElseFirstAndLastName` | Ported (organisation name if set, else first + last name) |
-| `TestCreateAccountWithExternalGenerator` | `AccountServiceIT.aMissingNumberOrBankNameComesFromTheGeneratorOutsideTheTransaction`, `HttpAccountNumberGeneratorTest.aGetWithTheConfiguredHeadersReturnsTheNumberAndBankName`, `AccountsIT.aMissingNumberComesFromTheGeneratorWithItsAuthorizationHeader` | Ported; called only for a missing number or bank name, before the DB transaction |
-| (new) generator error, timeout, bad body | `HttpAccountNumberGeneratorTest.aNon2xxAnswerFailsWithoutEchoingTheBody`, `aSlowGeneratorTimesOut`, `anAnswerWithoutANumberOrBankNameFails`, `anUnreachableGeneratorFails`, `AccountServiceIT.aFailingGeneratorIsAccGenerationFailedAndCreatesNothing`, `AccountsIT.aFailingOrSlowGeneratorIs500AccGenerationFailedAndCreatesNothing` | New (500 `ACC_GENERATION_FAILED`, nothing stored, no body logged) |
-| (new) generation disabled and no number | `AccountServiceIT.withoutAGeneratorANumberAndBankNameAreRequired` | New (400 `GEN_VALIDATION_ERROR`; Jblink stores `""`) |
-| `TestCreateAccount_QueryError` | `AccountServiceIT.aNumberIsUniqueInTheTenantAndADuplicateLeavesNoBalanceBehind`, `AccountSchemaIT.aNumberIsUniqueWithinItsTenantOnly`, `AccountsIT.aNumberIsUniqueInTheTenantOnly` | Ported as 409 `ACC_DUPLICATE` (D-10: per tenant) |
-| api `TestCreateAccount` ("Missing required fields", "Both BalanceId and LedgerId provided"), `TestValidateCreateAccount`, `TestToAccount` | `AccountsIT.invalidRequestsAre400WithTheLegacyErrorsKey` | Ported (legacy `errors` key, Jblink's messages) |
-| (new) unknown balance, identity, ledger | `AccountServiceIT.unknownBalancesIdentitiesAndLedgersGiveTheirNotFoundCodes`, `AccountsIT.unknownBalancesIdentitiesAndLedgersGiveTheirNotFoundCodes` | New (`BAL_NOT_FOUND`, `IDT_NOT_FOUND`, `LGR_NOT_FOUND`) |
-| `TestGetAccountByID` (core), `TestGetAccountByID_Success`, `_NotFound`, api `TestGetAccount`, `TestGetAccountWithIncludes` | `AccountServiceIT.getEmbedsWhatIsAskedForAndOtherTenantsGet404`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InJblinksShapeAndEmbedsOnRequest` | Ported (`include=balance,identity,ledger`, comma-separated or repeated; 404 `ACC_NOT_FOUND`) |
-| `TestGetAllAccounts` (core, api), `TestGetAllAccounts_Success`, `_Empty`, api `TestFilterAccounts` | `AccountServiceIT.listFiltersPagesAndCounts`, `AccountsIT.listAndFilterUseTheAccountsWhitelist` | Ported (paged by 20; Jblink returns every row without filters) |
-| `TestGetAllAccounts_QueryError`, `TestUpdateAccount_*`, `TestDeleteAccount_*`, `TestGetAccountByNumber_*` | n/a | Not applicable (no update, delete or by-number endpoint; sqlmock error paths) |
-| api `TestGenerateMockAccount` | `AccountsIT.theMockedAccountIsATenDigitNumberAtJblinkBank` | Ported (10 digits; `accounts` scope) |
-| (new) RLS isolation of `accounts` (10 §6) | `AccountSchemaIT.accountsCarryTheRlsTemplate`, `tenantsCannotSeeOrFilterEachOthersAccounts`, `aTransactionWithoutATenantSeesNoAccounts`, `AccountServiceIT.anotherTenantsBalanceIdentityAndLedgerAreNotFound`, `AccountsIT.anotherTenantCannotSeeTheAccount` | New |
-| (new) an account blocks the deletion of its identity (08 §7) | `AccountSchemaIT.anAccountBlocksTheDeletionOfItsIdentity`, `AccountServiceIT.aBalanceWithoutAnIdentityKeepsTheRequestsIdentity`, `AccountsIT.anAccountBlocksTheDeletionOfItsIdentity` | New (409 `GEN_CONFLICT`) |
-| (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | Deliberate deviation (user ruling 2026-11-28, security over parity): Jblink asks only `accounts:write`; here creating a balance needs `balances:write`, defaulting the name `identities:read`, linking an existing `balance_id`/`ledger_id`/`identity_id` its read scope (item 15), each `include` its read scope |
 
 ## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (tickets 37, 38)
 
@@ -705,7 +567,7 @@ Hooks: Removed (jledger ticket 03, D-103.1/D-103.2). `HookRulesTest`, `HookServi
 | Go scenario | Java test | Status |
 |---|---|---|
 | Every hook scenario (`TestValidateHook_*`, `TestListHooks`, `TestExecuteHookSignature`, `TestEnsureHookManagementAuthorized`, `TestRegisterHook`, `TestUpdateHook`, `TestGetHook`, `TestDeleteHook`) | n/a | Removed (jledger ticket 03, D-103.1/D-103.2) |
-| (new) every `/hooks` route is gone | `TenantAdminAndAuthIT.everyHooksRouteIsGone` | New (ticket 03) |
+| (new) every `/hooks` route is gone | `RemovedRoutesIT` | New (ticket 03) |
 
 ## `database/balance_at_time_*_test.go`, `effective_date_test.go`, `api/balance_api_test.go` at-time and snapshot cases (ticket 31)
 
@@ -721,26 +583,25 @@ Hooks: Removed (jledger ticket 03, D-103.1/D-103.2). `HookRulesTest`, `HookServi
 | api `TestGetBalanceAtTime` (valid, invalid timestamp, not found) | `BalanceHistoryIT.theBalanceAtAnInstant…`, `aMissingOrMalformedTimestampIs400AndAnUnknownBalance404` | Ported; a missing `timestamp` is 400 `BAL_INVALID_TIMESTAMP` (ticket 31), where Jblink used now |
 | api `TestTakeBalanceSnapshots` (default, invalid batch size) | `BalanceHistoryIT.snapshotsRunInTheBackground…`, `anInvalidBatchSizeIs400`, `snapshottingNeedsBalancesWrite` | Ported |
 | (new) at most one snapshot per balance per UTC day, across batches and runs | `BalanceSnapshotServiceIT.atMostOneSnapshotPerBalancePerUtcDayAcrossBatches`, `BalanceSnapshotJobIT.aSecondRunTheSameDayWritesNothing` | New (10 §4) |
-| (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc`, `ofNodesTickingTogetherOneSnapshotsEveryTenant` | New (09 §5) |
-| (new) RLS isolation of `balance_snapshots` | `BalanceSnapshotServiceIT.snapshotsAreTenantIsolated`, `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New (10 §6) |
+| (new) daily job: `@Scheduled` cron in UTC, ShedLock-guarded, one node of many runs | `BalanceSnapshotJobIT.theJobIsScheduledByCronInUtc` | New (09 §5) |
+| (new) an unknown balance is not found | `BalanceHistoryServiceIT.anUnknownOrForeignBalanceIsNotFound` | New |
 
 ## `model/chain_test.go`, `chain_worker_test.go` (ticket 32)
 
 | Go scenario | Java test | Status |
 |---|---|---|
 | `TestComputeChainHash` (deterministic and 64-hex, prev hash changes the result, any field change, timezone-normalized) | `ChainHashTest.*` | Ported; expected hashes pinned from Jblink's algorithm run in Go, including a fractional `created_at` and a NULL column |
-| `TestChain_SealsTransactions` (sealed, then a second pass seals nothing) | `HashChainServiceIT.sealsEveryRowInApplyOrderAndASecondPassSealsNothing`, `eachLinkPointsAtThePreviousHeadAndTheStateAdvances` | Ported; per tenant |
+| `TestChain_SealsTransactions` (sealed, then a second pass seals nothing) | `HashChainServiceIT.sealsEveryRowInApplyOrderAndASecondPassSealsNothing`, `eachLinkPointsAtThePreviousHeadAndTheStateAdvances` | Ported; one chain for the whole ledger |
 | `TestChainProcessor_ChainsAcrossTicks` | `HashChainJobIT.queuedRowsAppliedByTheWorkerAreSealedInApplyOrder` | Ported; queue copies applied by the partition worker are sealed in `id` order |
 | `TestChain_ConcurrentChainersSerialize` | `HashChainServiceIT.concurrentSealersNeverAssignTheSameSequenceOrForkTheChain`, `HashChainJobIT.nodesTickingTogetherNeverForkTheChain` | Ported |
 | `TestVerifyChain` (intact, tampered hash, non-contiguous seq) | `ChainReplayTest.*` | Ported; also a broken `chain_prev_hash`, a tampered column, and `chain_state` disagreeing with the rows |
 | (new) trailing delay and bounded batches | `HashChainServiceIT.sealsOnlyRowsOlderThanTheCutoffInBoundedBatches` | New (03 §13) |
-| (new) one chain per tenant from genesis; tenants seeded, a missing `chain_state` row created before sealing | `HashChainServiceIT.aNewTenantIsSeededAtGenesis`, `eachTenantHasItsOwnChainFromGenesis`, `aTenantWithoutChainStateGetsOneBeforeSealing`, `chainSequencesAreUniquePerTenantOnly` | New (02 §2.10, §4) |
+| (new) one chain from genesis; a missing `chain_state` row is created before sealing | `HashChainServiceIT` (genesis cases; being rewritten for one chain, ADR 0005) | New (02 §2.10, §4) |
 | (new) sealed rows stay immutable outside the chain columns | `HashChainServiceIT.aSealedRowStaysImmutableOutsideTheChainColumns` | New (02 §2.7) |
 | (new) a row tampered with through the admin role, or behind the trigger's back, is reported exactly | `HashChainServiceIT.aStoredHashTamperedThroughTheAdminRoleIsReportedAtThatRow`, `anAmountChangedBehindTheTriggersBackIsReportedAtThatRow` | New (10 §5) |
-| `cmd/verify_chain.go` (exit non-zero on a broken link) | `VerifyChainCommandIT.exitsZeroForIntactChainsAndNonZeroAtTheFirstDivergence` | Ported; per tenant, `--tenant=<id>` selects one |
-| (new) `GET /admin/verify-chain`, platform admin only | `AdminVerifyChainIT.*` | New (03 §13, 07 §1) |
-| (new) `ledger.chain.*` gauges, tenant tag only when enabled; sealer off by default | `ChainMetricsTest.*`, `HashChainJobIT.queuedRows…`, `HashChainDisabledIT.noSealingJobRunsByDefault` | New (09 §2) |
-| (new) RLS isolation of `chain_state` | `HashChainServiceIT.chainStateIsTenantIsolated` | New (10 §6) |
+| `cmd/verify_chain.go` (exit non-zero on a broken link) | `VerifyChainCommandIT.exitsZeroForIntactChainsAndNonZeroAtTheFirstDivergence` | Ported |
+| (new) `GET /admin/verify-chain`, role `admin` only | `AdminVerifyChainIT.*` | New (03 §13, 07 §4) |
+| (new) `ledger.chain.*` gauges; sealer off by default | `ChainMetricsTest.*`, `HashChainJobIT.queuedRows…`, `HashChainDisabledIT.noSealingJobRunsByDefault` | New (09 §2) |
 | (new) verification after sealing 1M rows | `HashChainScaleIT.verificationPassesAfterSealingOneMillionRows` (`@Tag("slow")`, `./gradlew :ledger-service:slowTest`) | New (10 §5 phase 6 exit) |
 
 ## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)

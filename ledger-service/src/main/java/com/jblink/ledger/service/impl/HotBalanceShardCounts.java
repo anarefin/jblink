@@ -6,9 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads a balance's shard count in its own read-only transaction (jledger 14, D-114), which binds
- * {@code app.tenant_id} (07 §2). Split out of {@link HotBalanceLocks} so the call goes through the
- * Spring proxy.
+ * Reads a balance's shard count in its own read-only transaction (jledger 14, D-114). Split out of
+ * {@link HotBalanceLocks} so the call goes through the Spring proxy.
  */
 @Component
 class HotBalanceShardCounts {

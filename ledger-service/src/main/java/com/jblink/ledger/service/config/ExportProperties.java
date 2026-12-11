@@ -14,7 +14,7 @@ import org.springframework.util.unit.DataSize;
  * @param accessKey the S3 access key
  * @param secretKey the S3 secret key
  * @param pathStyle path-style addressing ({@code <endpoint>/<bucket>/<key>}), as MinIO needs
- * @param prefix the key prefix; keys are {@code <prefix>/<tenant>/<export id>/<kind>.csv}
+ * @param prefix the key prefix; keys are {@code <prefix>/<export id>/<kind>.csv}
  * @param afterEod whether each passed EOD run exports its business date
  * @param partSize the multipart upload part size: the memory one running export holds (at least
  *     5MB, the S3 minimum)

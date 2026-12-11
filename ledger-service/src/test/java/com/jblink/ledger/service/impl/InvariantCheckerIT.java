@@ -4,19 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jblink.ledger.ServiceTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.ReversalService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.InvariantChecker;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -28,9 +25,10 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,12 +37,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
- * Jledger 08: the reusable {@link InvariantChecker} passes on a tenant the service wrote, and
+ * Jledger 08: the reusable {@link InvariantChecker} passes on balances the service wrote, and
  * reports each kind of corruption when the stored rows are tampered with behind the triggers.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 class InvariantCheckerIT {
 
@@ -53,52 +51,45 @@ class InvariantCheckerIT {
   @Autowired ReversalService reversals;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired HashChainService chain;
 
-  String tenant;
   String world;
   String alice;
   String bob;
   String ledger;
+  final List<String> mine = new ArrayList<>();
 
   @BeforeEach
-  void tenantWithActivity() {
-    tenant = tenants.create(NewTenant.named("invariants", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void ledgerWithActivity() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     world = balance(ledger, null);
     alice = balance(ledger, null);
     bob = balance(ledger, null);
-    as(() ->
-        transactions.record(
-            TransactionServiceIT.txn("100", world, alice).allowOverdraft().build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("30", alice, bob).build()));
+    mine.addAll(List.of(world, alice, bob));
+    transactions.record(TransactionServiceIT.txn("100", world, alice).allowOverdraft().build());
+    transactions.record(TransactionServiceIT.txn("30", alice, bob).build());
     Transaction hold =
-        as(() ->
-            transactions.record(TransactionServiceIT.txn("20", alice, bob).inflight().build()));
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(),
-                InflightAction.COMMIT,
-                null,
-                BigInteger.valueOf(500),
-                null,
-                true)));
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(), InflightAction.VOID, null, null, null, true)));
+        transactions.record(TransactionServiceIT.txn("20", alice, bob).inflight().build());
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(),
+            InflightAction.COMMIT,
+            null,
+            BigInteger.valueOf(500),
+            null,
+            true));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(), InflightAction.VOID, null, null, null, true));
     Transaction open =
-        as(() -> transactions.record(TransactionServiceIT.txn("7", bob, alice).inflight().build()));
-    Transaction payout =
-        as(() -> transactions.record(TransactionServiceIT.txn("10", alice, world).build()));
-    as(() -> reversals.reverse(payout.transactionId()));
+        transactions.record(TransactionServiceIT.txn("7", bob, alice).inflight().build());
+    Transaction payout = transactions.record(TransactionServiceIT.txn("10", alice, world).build());
+    reversals.reverse(payout.transactionId());
     assertThat(open.transactionId()).isNotBlank();
   }
 
   @Test
-  void aTenantWrittenThroughTheServicesHoldsEveryInvariant() {
+  void aLedgerWrittenThroughTheServicesHoldsEveryInvariant() {
     assertThat(checker().violations()).isEmpty();
     checker().assertHolds();
   }
@@ -107,9 +98,10 @@ class InvariantCheckerIT {
   @Test
   void aHotBalanceIsCheckedOnItsAggregateOverTheShards() throws SQLException {
     String hot = balance(ledger, 8);
-    as(() -> transactions.record(TransactionServiceIT.txn("40", alice, hot).build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("15", hot, bob).build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("5", hot, bob).inflight().build()));
+    mine.add(hot);
+    transactions.record(TransactionServiceIT.txn("40", alice, hot).build());
+    transactions.record(TransactionServiceIT.txn("15", hot, bob).build());
+    transactions.record(TransactionServiceIT.txn("5", hot, bob).inflight().build());
 
     assertThat(checker().violations()).isEmpty();
 
@@ -184,18 +176,19 @@ class InvariantCheckerIT {
   }
 
   private InvariantChecker checker() {
-    return InvariantChecker.forTenant(tenant)
+    // The shared database holds every other test's rows: check this test's closed set only.
+    return InvariantChecker.forLedger()
+        .onlyBalances(mine)
         .unlimited(world)
-        .chain(() ->
-            as(() -> {
-              while (chain.seal(Instant.now().plusSeconds(1), 500) > 0) {
-                // drain
-              }
-              var report = chain.verify();
-              return report.verified()
-                  ? Optional.<String>empty()
-                  : Optional.of("seq " + report.brokenSeq() + " " + report.reason());
-            }));
+        .chain(() -> {
+          while (chain.seal(Instant.now().plusSeconds(1), 500) > 0) {
+            // drain
+          }
+          var report = chain.verify();
+          return report.verified()
+              ? Optional.<String>empty()
+              : Optional.of("seq " + report.brokenSeq() + " " + report.reason());
+        });
   }
 
   /** Writes behind the triggers (replica role), as corruption or a bug in a raw path would. */
@@ -212,12 +205,8 @@ class InvariantCheckerIT {
   }
 
   private String balance(String ledger, @Nullable Integer shardCount) {
-    return as(
-            () -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of(), shardCount)))
+    return balances
+        .create(new NewBalance(ledger, "USD", 100L, null, Map.of(), shardCount))
         .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

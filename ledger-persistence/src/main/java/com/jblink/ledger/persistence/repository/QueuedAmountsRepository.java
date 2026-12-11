@@ -5,11 +5,10 @@ import org.springframework.stereotype.Repository;
 
 /**
  * The pending queued sums of a balance (03 §9; Jblink {@code database/transaction_queue.go
- * GetQueuedAmounts}), aggregated in SQL under RLS. A QUEUED row counts until it has a child in
- * APPLIED, REJECTED, VOID or INFLIGHT (its queue copy). Each sum is its own scan of the partial
- * {@code WHERE status = 'QUEUED'} source or destination index. Queued splits store only their legs,
- * so a split counts leg by leg. The sums come back as text, as in Jblink, and the caller parses
- * them.
+ * GetQueuedAmounts}), aggregated in SQL. A QUEUED row counts until it has a child in APPLIED,
+ * REJECTED, VOID or INFLIGHT (its queue copy). Each sum is its own scan of the partial {@code WHERE
+ * status = 'QUEUED'} source or destination index. Queued splits store only their legs, so a split
+ * counts leg by leg. The sums come back as text, as in Jblink, and the caller parses them.
  */
 @Repository
 public class QueuedAmountsRepository {

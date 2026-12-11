@@ -2,12 +2,18 @@
 //
 //   node run.mjs                         # every folder, in order
 //   node run.mjs --folder 07,16          # those folders plus the folders they depend on
-//   node run.mjs --base-url http://host:5001 --env path/to/env.json --max-ms 5000
+//   node run.mjs --base-url https://host:8443 --env path/to/env.json --max-ms 5000
+//   node run.mjs --ssl-client-cert c.pem --ssl-client-key c-key.pem --ssl-extra-ca-certs ca.pem
+//
+// The ledger accepts only mTLS callers (through Envoy, https://localhost:8443). Newman presents a
+// client certificate: by default dev-certs/console.pem (spiffe://jblink.local/console, every
+// role), made by scripts/dev-certs.sh, and trusts the dev CA (dev-certs/ca.pem).
 //
 // Waits for /actuator/health/readiness first (docker compose's ledger service has no
 // healthcheck, so `up --wait` returns before Spring is ready). Writes cli, JUnit and HTML
 // reports to build/reports/newman/. Exit code 1 when any assertion or request fails.
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
+import { request as httpsRequest } from 'node:https';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -25,8 +31,23 @@ const { values: opts } = parseArgs({
     'max-ms': { type: 'string' },
     'ready-timeout': { type: 'string', default: '120' },
     'report-dir': { type: 'string', default: join(root, 'build/reports/newman') },
+    'ssl-client-cert': { type: 'string', default: join(root, 'dev-certs/console.pem') },
+    'ssl-client-key': { type: 'string', default: join(root, 'dev-certs/console-key.pem') },
+    'ssl-extra-ca-certs': { type: 'string', default: join(root, 'dev-certs/ca.pem') },
   },
 });
+
+for (const f of ['ssl-client-cert', 'ssl-client-key', 'ssl-extra-ca-certs']) {
+  if (!existsSync(opts[f])) {
+    console.error(`--${f}: ${opts[f]} not found. Run scripts/dev-certs.sh from the repository root first.`);
+    process.exit(2);
+  }
+}
+const tls = {
+  cert: readFileSync(opts['ssl-client-cert']),
+  key: readFileSync(opts['ssl-client-key']),
+  ca: readFileSync(opts['ssl-extra-ca-certs']),
+};
 
 const collection = JSON.parse(readFileSync(join(postmanDir, 'jblink.postman_collection.json'), 'utf8'));
 const deps = JSON.parse(readFileSync(join(here, 'folders.json'), 'utf8'));
@@ -56,16 +77,25 @@ const env = JSON.parse(readFileSync(opts.env, 'utf8'));
 const envValue = (key) => env.values.find((v) => v.key === key && v.enabled !== false)?.value;
 const baseUrl = opts['base-url'] ?? envValue('base_url');
 
+// GET with the client certificate; resolves to the status code (0 when unreachable).
+function probe(url) {
+  return new Promise((resolve) => {
+    const req = httpsRequest(url, { ...tls, timeout: 3000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(0));
+    req.end();
+  });
+}
+
 async function waitForReady() {
   const deadline = Date.now() + Number(opts['ready-timeout']) * 1000;
   const url = `${baseUrl}/actuator/health/readiness`;
   for (;;) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
-      if (res.ok) return;
-    } catch {
-      /* not up yet */
-    }
+    const status = await probe(url);
+    if (status >= 200 && status < 300) return;
     if (Date.now() > deadline) throw new Error(`${url} not ready after ${opts['ready-timeout']}s`);
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -96,6 +126,10 @@ newman
     envVar,
     folder: folders.length ? folders : undefined,
     workingDir: postmanDir, // resolves recon-statement.csv for the multipart upload
+    // mTLS: the client certificate for every request, and the dev CA that signed Envoy's.
+    sslClientCert: opts['ssl-client-cert'],
+    sslClientKey: opts['ssl-client-key'],
+    sslExtraCaCerts: opts['ssl-extra-ca-certs'],
     timeoutRequest: 30000,
     reporters: ['cli', 'junit', 'htmlextra'],
     reporter: {
@@ -105,8 +139,8 @@ newman
         export: join(reportDir, `jblink-${stamp}.html`),
         title: 'Jblink API tests',
         browserTitle: 'Jblink API tests',
-        // Master keys and API keys travel in headers; keep them out of the report.
-        skipHeaders: 'X-Jblink-Key,X-Platform-Key,Authorization',
+        // The metrics bearer token travels in a header; keep it out of the report.
+        skipHeaders: 'Authorization',
         skipSensitiveData: false,
       },
     },

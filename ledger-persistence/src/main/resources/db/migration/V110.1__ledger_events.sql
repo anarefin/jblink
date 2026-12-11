@@ -1,23 +1,22 @@
 -- Jledger ticket 10 (Q13, spec Phase 3 item 1, D-110.1): the immutable event log that replaces
 -- webhooks. Every event is written in the database transaction of the change it reports, with a
--- per-tenant, gap-free seq taken from ledger_event_counters in that same transaction: a rolled-back
+-- gap-free seq taken from ledger_event_counters in that same transaction: a rolled-back
 -- change leaves neither an event nor a used seq. Products read it with GET /events?after=<seq>.
 -- Retention is at least seven years: monthly partitions, no deletes. Runs as ledger_owner.
 
--- The per-tenant counter. Its row is locked from the moment a transaction takes a seq until it
--- commits, so seq order is also commit order within a tenant.
+-- The counter: a single row. It is locked from the moment a transaction takes a seq until it
+-- commits, so seq order is also commit order.
 CREATE TABLE ledger.ledger_event_counters (
-  tenant_id TEXT PRIMARY KEY REFERENCES ledger.tenants,
-  last_seq  BIGINT NOT NULL,
+  id       BOOLEAN PRIMARY KEY DEFAULT TRUE CONSTRAINT ledger_event_counters_single_row CHECK (id),
+  last_seq BIGINT NOT NULL DEFAULT 0,
   CONSTRAINT ledger_event_counters_last_seq CHECK (last_seq >= 0)
 );
-SELECT ledger.apply_tenant_rls('ledger.ledger_event_counters');
+INSERT INTO ledger.ledger_event_counters (id, last_seq) VALUES (TRUE, 0);
 GRANT SELECT, INSERT, UPDATE ON ledger.ledger_event_counters TO ledger_app;
 
 CREATE TABLE ledger.ledger_events (
   id             BIGINT GENERATED ALWAYS AS IDENTITY,
   event_id       UUID NOT NULL,
-  tenant_id      TEXT NOT NULL REFERENCES ledger.tenants,
   seq            BIGINT NOT NULL,
   type           TEXT NOT NULL,
   aggregate_type TEXT NOT NULL,
@@ -27,22 +26,20 @@ CREATE TABLE ledger.ledger_events (
   CONSTRAINT ledger_events_pkey PRIMARY KEY (id, occurred_at),
   CONSTRAINT ledger_events_seq_positive CHECK (seq > 0)
 ) PARTITION BY RANGE (occurred_at);
--- The feed reads (tenant_id, seq) ranges; the type filter rides along.
-CREATE INDEX ledger_events_tenant_seq_idx ON ledger.ledger_events (tenant_id, seq);
-CREATE INDEX ledger_events_tenant_type_seq_idx ON ledger.ledger_events (tenant_id, type, seq);
+-- The feed reads seq ranges; the type filter rides along.
+CREATE INDEX ledger_events_seq_idx ON ledger.ledger_events (seq);
+CREATE INDEX ledger_events_type_seq_idx ON ledger.ledger_events (type, seq);
 
 -- A partitioned table cannot have a unique index without its partition key, so this plain table
--- carries the per-tenant uniqueness of seq and of the writer's dedup key (a replayed write of the
+-- carries the uniqueness of seq and of the writer's dedup key (a replayed write of the
 -- same event is recorded once).
 CREATE TABLE ledger.ledger_event_keys (
-  tenant_id  TEXT NOT NULL REFERENCES ledger.tenants,
   dedup_key  TEXT NOT NULL,
   seq        BIGINT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT ledger_event_keys_pkey PRIMARY KEY (tenant_id, dedup_key),
-  CONSTRAINT ledger_event_keys_tenant_seq UNIQUE (tenant_id, seq)
+  CONSTRAINT ledger_event_keys_pkey PRIMARY KEY (dedup_key),
+  CONSTRAINT ledger_event_keys_seq UNIQUE (seq)
 );
-SELECT ledger.apply_tenant_rls('ledger.ledger_event_keys');
 GRANT SELECT, INSERT ON ledger.ledger_event_keys TO ledger_app;
 
 -- The default partition catches a row whose month has no partition yet, so a write never fails.
@@ -81,7 +78,7 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION ledger.ensure_ledger_events_partitions(INT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION ledger.ensure_ledger_events_partitions(INT) TO ledger_app, ledger_admin;
+GRANT EXECUTE ON FUNCTION ledger.ensure_ledger_events_partitions(INT) TO ledger_app;
 SELECT ledger.ensure_ledger_events_partitions(12);
 
 -- Append-only, for every role (ledger.guard_append_only is from V106.1). Triggers on the parent
@@ -96,9 +93,7 @@ CREATE TRIGGER ledger_event_keys_append_only
   BEFORE UPDATE OR DELETE ON ledger.ledger_event_keys
   FOR EACH ROW EXECUTE FUNCTION ledger.guard_append_only();
 
-SELECT ledger.apply_tenant_rls('ledger.ledger_events');
 GRANT SELECT, INSERT ON ledger.ledger_events TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.ledger_events_id_seq TO ledger_app;
-GRANT SELECT ON ledger.ledger_events TO ledger_admin;
 REVOKE UPDATE, DELETE, TRUNCATE ON ledger.ledger_events, ledger.ledger_event_keys
-  FROM ledger_app, ledger_admin;
+  FROM ledger_app;

@@ -13,14 +13,14 @@ export const ledgers: FeatureSpec = {
   tagline: 'Books that group balances — the top of the hierarchy.',
   intro: `A **ledger** is a named container for balances, like a folder. You might have one ledger for "Customer wallets" and another for "Company revenue". Ledgers hold no money themselves; balances inside them do.
 
-Every Jblink tenant also has a built-in ledger with the id \`general_ledger_id\`. System balances such as \`@World\` (money entering or leaving the system) live there.
+Jblink also has a built-in ledger with the id \`general_ledger_id\`. System balances such as \`@World\` (money entering or leaving the system) live there.
 
 Start here: create a ledger, then go to **Balances** and create a balance inside it.`,
-  diagram: `Tenant
+  diagram: `Jblink
  └─ Ledger "Customer wallets"   (ldg_…)
      ├─ Balance  Alice  USD     (bln_…)
      └─ Balance  Bob    USD     (bln_…)`,
-  concepts: ['tenant', 'ledger', 'balance', 'meta-data', 'filter'],
+  concepts: ['ledger', 'balance', 'meta-data', 'filter'],
   folders: ['02'],
   related: ['balances', 'metadata'],
   endpoints: [

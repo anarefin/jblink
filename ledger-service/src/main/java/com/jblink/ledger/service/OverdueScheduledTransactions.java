@@ -5,8 +5,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The sweeper's view of Postgres (04 §5): SCHEDULED parents of the bound tenant that are overdue
- * and still have no child, so their delayed task may have been lost with Redis.
+ * The sweeper's view of Postgres (04 §5): SCHEDULED parents that are overdue and still have no
+ * child, so their delayed task may have been lost with Redis.
  */
 public interface OverdueScheduledTransactions {
 

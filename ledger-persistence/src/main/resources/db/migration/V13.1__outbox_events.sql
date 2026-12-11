@@ -3,7 +3,6 @@
 -- change that caused it, and is delivered after commit (fast path) or by the relay.
 CREATE TABLE ledger.outbox_events (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- dispatch order
-  tenant_id       TEXT NOT NULL REFERENCES ledger.tenants,
   event_type      TEXT NOT NULL,
   aggregate_type  TEXT NOT NULL,
   aggregate_id    TEXT NOT NULL,
@@ -23,9 +22,9 @@ CREATE TABLE ledger.outbox_events (
   CONSTRAINT outbox_attempts CHECK (attempts >= 0 AND max_attempts >= 1)
 );
 
--- A dedup key is unique per tenant and type while the event is not yet delivered.
+-- A dedup key is unique per type while the event is not yet delivered.
 CREATE UNIQUE INDEX outbox_events_dedup_idx
-  ON ledger.outbox_events (tenant_id, event_type, dedup_key)
+  ON ledger.outbox_events (event_type, dedup_key)
   WHERE dedup_key IS NOT NULL AND status <> 'completed';
 -- The relay claim (04 §8).
 CREATE INDEX outbox_events_due_idx
@@ -35,7 +34,6 @@ CREATE INDEX outbox_events_failed_idx ON ledger.outbox_events (status) WHERE sta
 CREATE INDEX outbox_events_completed_idx
   ON ledger.outbox_events (processed_at) WHERE status = 'completed';
 
--- Requests write events as ledger_app under RLS; the relay runs as ledger_admin (BYPASSRLS).
-SELECT ledger.apply_tenant_rls('ledger.outbox_events');
-GRANT SELECT, INSERT ON ledger.outbox_events TO ledger_app;
+-- Requests write events and the relay delivers them, both as ledger_app.
+GRANT SELECT, INSERT, UPDATE, DELETE ON ledger.outbox_events TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.outbox_events_id_seq TO ledger_app;

@@ -1,9 +1,6 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.enums.TransactionStatus;
-import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.UnauthorizedException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.OutboxEventRepository;
 import com.jblink.ledger.service.config.OutboxProperties;
 import com.jblink.ledger.service.model.InflightTimer;
@@ -50,14 +47,9 @@ public class InflightTimerRecorder {
         || (row.inflightExpiryDate() == null && row.inflightCommitDate() == null)) {
       return;
     }
-    String tenant =
-        TenantContext.current()
-            .orElseThrow(() ->
-                new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
     List<Long> ids = new ArrayList<>(2);
     for (InflightTimer timer :
-        InflightTimer.of(
-            tenant, row.transactionId(), row.inflightExpiryDate(), row.inflightCommitDate())) {
+        InflightTimer.of(row.transactionId(), row.inflightExpiryDate(), row.inflightCommitDate())) {
       Map<String, Object> payload = new LinkedHashMap<>(timer.toFields());
       ids.add(
           outbox.insert(

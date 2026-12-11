@@ -110,18 +110,19 @@
   <h4>Get running</h4>
   <a href="#overview">1. Overview</a>
   <a href="#prereqs">2. Prerequisites</a>
-  <a href="#docker">3. Run with Docker</a>
-  <a href="#local">4. Run with a local JDK</a>
-  <a href="#creds">5. Credentials &amp; tenant</a>
-  <a href="#build">6. Build &amp; unit tests</a>
+  <a href="#mtls">3. mTLS in plain words</a>
+  <a href="#docker">4. Run with Docker</a>
+  <a href="#local">5. Run with a local JDK</a>
+  <a href="#creds">6. Identities &amp; roles</a>
+  <a href="#build">7. Build &amp; unit tests</a>
   <h4>Seed &amp; test</h4>
-  <a href="#postman">7. Seed with Postman</a>
-  <a href="#seeddata">8. What gets seeded</a>
-  <a href="#shell">9. Test with curl</a>
-  <a href="#concepts">10. Key concepts</a>
+  <a href="#postman">8. Seed with Postman</a>
+  <a href="#seeddata">9. What gets seeded</a>
+  <a href="#shell">10. Test with curl</a>
+  <a href="#concepts">11. Key concepts</a>
   <h4>API reference</h4>
   <a href="#api-00">Health &amp; public</a>
-<a href="#api-01">Bootstrap: default tenant &amp; master key</a>
+<a href="#api-01">Smoke: your certificate works</a>
 <a href="#api-02">Ledgers</a>
 <a href="#api-04">Balances</a>
 <a href="#api-05">Transactions</a>
@@ -131,9 +132,9 @@
 <a href="#api-10">Balance history &amp; snapshots</a>
 <a href="#api-11">Balance monitors</a>
 <a href="#api-13">Metadata</a>
-<a href="#api-14">API keys &amp; scopes</a>
+<a href="#api-14">Roles: 401 and 403</a>
 <a href="#api-16">Reconciliation</a>
-<a href="#api-18">Platform admin</a>
+<a href="#api-18">Admin</a>
 <a href="#api-19">Cleanup (deletes)</a>
   <h4>Help</h4>
   <a href="#errors">Errors</a>
@@ -144,65 +145,121 @@
 <main>
 <header class="hero">
   <h1>Run Jblink locally and test every API</h1>
-  <p>A step-by-step guide to starting the Java/Spring Boot ledger on your laptop (fully in Docker, or with a local JDK), seeding it
-  with realistic data from the bundled Postman collection, and calling each endpoint by hand.</p>
+  <p>A step-by-step guide to starting the Java/Spring Boot ledger on your laptop with docker compose, proving who you are
+  with a client certificate (mTLS), seeding it with realistic data from the bundled Postman collection, and calling each
+  endpoint by hand with curl.</p>
   <div class="stats">
-    <div class="stat"><b>250</b>requests in the collection (104 negative)</div>
-    <div class="stat"><b>20</b>API areas</div>
-    <div class="stat"><b>port 5001</b></div>
-    <div class="stat">Verified with Newman against a fresh <code>docker compose up</code></div>
+    <div class="stat"><b>212</b>requests in the collection (78 negative)</div>
+    <div class="stat"><b>19</b>API areas</div>
+    <div class="stat"><b>https://localhost:8443</b></div>
+    <div class="stat">Local development uses docker compose only</div>
   </div>
 </header>
 
 <h2 id="overview"><span class="step">1</span>Overview</h2>
-<p>Jblink is a Java 25 / Spring Boot 4 port of the Jblink ledger. A single app image serves the REST API and runs the queue workers,
-backed by PostgreSQL (row-level security per tenant) and Redis (queues, rate limits). The tenant API takes snake_case JSON.
-Paths have no version prefix, for example <code>/ledgers</code>.</p>
+<p>Jblink is a Java 25 / Spring Boot 4 double-entry ledger. A single app image serves the REST API and runs the queue workers,
+backed by PostgreSQL and Redis (queues, rate limits). There is <strong>one ledger per deployment</strong>, with no
+accounts to log in with and no keys to send. The API takes snake_case JSON. Paths have no version prefix, for example
+<code>/ledgers</code>.</p>
+<p>You never call the app directly. An <strong>Envoy</strong> proxy container sits in front of it on port <strong>8443</strong>. Envoy
+checks your client certificate, then forwards the request to the app with a header that says who you are. The next sections
+explain what that means. The design decision is recorded in <a href="adr/0005-single-tenant-mtls-caller-identity.md">ADR 0005</a>.</p>
 <div class="tablewrap"><table>
   <tr><th>Service</th><th>Port (host)</th><th>Purpose</th></tr>
-  <tr><td><code>ledger</code></td><td>5001 (all interfaces)</td><td>API plus workers (<code>SPRING_PROFILES_ACTIVE=api,worker</code>); applies the Flyway migrations at start-up</td></tr>
+  <tr><td><code>envoy</code></td><td>8443 (HTTPS, mTLS)</td><td>The front door. Checks your client certificate and forwards to the ledger with an <code>X-Forwarded-Client-Cert</code> header</td></tr>
+  <tr><td><code>ledger</code></td><td>5001 inside the compose network</td><td>API plus workers (<code>SPRING_PROFILES_ACTIVE=api,worker</code>); applies the Flyway migrations at start-up</td></tr>
   <tr><td><code>postgres</code></td><td>127.0.0.1:5432</td><td>PostgreSQL 18.7, database <code>ledger</code></td></tr>
   <tr><td><code>redis</code></td><td>127.0.0.1:6379</td><td>Redis 8.12 with AOF, for queues and rate limits</td></tr>
-  <tr><td><code>minio</code></td><td>127.0.0.1:9000 / 9001</td><td>S3-compatible store kept for the planned bulk export; the backup API is removed (D-102.1). Console on 9001</td></tr>
+  <tr><td><code>minio</code></td><td>127.0.0.1:9000 / 9001</td><td>S3-compatible store for the EOD exports; the backup API is removed (D-102.1). Console on 9001</td></tr>
   <tr><td>Jaeger / Prometheus / Grafana</td><td>16686 / 9090 / 3000</td><td>Profiles <code>tracing</code> and <code>monitoring</code></td></tr>
 </table></div>
 <p>Source layout: <code>ledger-app</code> (boot, config), <code>ledger-web</code> (controllers, DTOs), <code>ledger-service</code> (domain),
 <code>ledger-persistence</code> (JPA, Flyway migrations), <code>ledger-queue</code>, <code>ledger-security</code>, <code>ledger-integration</code>,
 <code>ledger-common</code>, <code>ledger-test-support</code>. The full specification is in <a href="java-ledger-spec/00-index.md">docs/java-ledger-spec</a>.</p>
+<div class="callout"><p><strong>Kubernetes is never used locally.</strong> Production is expected to use a service mesh (Istio) that does the
+same job as the local Envoy container; its manifests are in <code>deploy/istio/</code>. On your laptop you only need docker compose.</p></div>
 
 <h2 id="prereqs"><span class="step">2</span>Prerequisites</h2>
 <div class="tablewrap"><table>
   <tr><th>Tool</th><th>Needed for</th><th>Check</th></tr>
   <tr><td>Docker with Compose v2</td><td>Everything (infra, and the Testcontainers tests)</td><td><code>docker compose version</code></td></tr>
+  <tr><td><code>openssl</code></td><td><code>scripts/dev-certs.sh</code>, which makes the dev certificates</td><td><code>openssl version</code></td></tr>
   <tr><td>JDK 25</td><td>Path B only (local app). Gradle provisions the toolchain from <code>buildSrc</code>.</td><td><code>java -version</code></td></tr>
   <tr><td>Postman <em>or</em> Node.js (for Newman)</td><td>Seeding and API tests</td><td><code>npx newman --version</code></td></tr>
-  <tr><td><code>curl</code> + <code>jq</code></td><td>The shell walkthrough in step 9</td><td><code>jq --version</code></td></tr>
+  <tr><td><code>curl</code> + <code>jq</code></td><td>The shell walkthrough in step 10</td><td><code>jq --version</code></td></tr>
 </table></div>
-<div class="callout warn"><p>Every credential in <code>docker-compose.yaml</code> and in this guide is a <strong>laptop-only default</strong>.
-Never use them anywhere else. Override them through environment variables or a git-ignored <code>.env</code>.</p></div>
+<div class="callout warn"><p>Every password, token and certificate in <code>docker-compose.yaml</code>, <code>dev-certs/</code> and this guide is a
+<strong>laptop-only default</strong>. Never use them anywhere else. Override passwords through environment variables or a git-ignored
+<code>.env</code>, and never commit the <code>dev-certs/</code> folder.</p></div>
 
-<h2 id="docker"><span class="step">3</span>Path A: run everything in Docker</h2>
-<p>No local JDK is needed: the image builds the jar.</p>
+<h2 id="mtls"><span class="step">3</span>mTLS, SPIFFE IDs and XFCC in plain words</h2>
+<div class="card">
+<ul>
+  <li><strong>TLS</strong> is what makes <code>https://</code> secure: the server shows a certificate, so you know you reached the
+    real server and nobody can read the traffic.</li>
+  <li><strong>mTLS</strong> (mutual TLS) adds the other direction: <em>you</em> also show a certificate, so the server knows
+    exactly which program is calling. This certificate is your only credential. There is no password, key or token.</li>
+  <li>A <strong>certificate authority (CA)</strong> is the issuer both sides trust. <code>scripts/dev-certs.sh</code> creates a
+    throwaway dev CA (<code>dev-certs/ca.crt</code>) and signs one certificate per caller with it.</li>
+  <li>A <strong>SPIFFE ID</strong> is the caller's name written inside its certificate, shaped like a URL:
+    <code>spiffe://jblink.local/gateway</code>. Think of it as a username that cannot be faked, because only the CA can sign it.</li>
+  <li><strong>XFCC</strong> is the <code>X-Forwarded-Client-Cert</code> header. Envoy checks your certificate, then tells the app
+    who you are by putting your SPIFFE ID into this header (<code>URI=spiffe://...</code>). Envoy removes any XFCC header you send
+    yourself, so you cannot pretend to be someone else.</li>
+  <li>The app trusts XFCC only when the request comes from a trusted proxy address
+    (<code>JBLINK_TRUSTED_PROXY_CIDRS</code>, property <code>ledger.security.trusted-proxy-cidrs</code>), and maps the SPIFFE ID to
+    <strong>roles</strong> with the list <code>ledger.security.callers</code> (each entry is a <code>spiffe-id</code> plus its
+    <code>roles</code>). The SPIFFE ID is also recorded as the actor in the audit trail and the journal.</li>
+</ul>
+</div>
+<p>What can go wrong, in order:</p>
+<div class="tablewrap"><table>
+  <tr><th>What you did</th><th>What you get</th><th>Why</th></tr>
+  <tr><td>No client certificate, or one not signed by the dev CA</td><td>curl prints a TLS/SSL error; there is no JSON at all</td><td>Envoy refuses the connection before any HTTP happens</td></tr>
+  <tr><td>Reached the app without going through Envoy (no XFCC, or XFCC from an untrusted address)</td><td><span class="code">401 AUTH_MISSING_PRINCIPAL</span></td><td><strong>401 = "I do not know who you are."</strong></td></tr>
+  <tr><td>Valid certificate, but its SPIFFE ID is not in <code>ledger.security.callers</code>, or its roles do not cover the endpoint</td><td><span class="code">403 AUTH_INSUFFICIENT_PERMISSIONS</span></td><td><strong>403 = "I know who you are, and you are not allowed to do this."</strong></td></tr>
+</table></div>
+
+<h2 id="docker"><span class="step">4</span>Path A: run everything in Docker</h2>
+<p>No local JDK is needed: the image builds the jar. Run every command from the repository root.</p>
 <ol class="steps">
-  <li><strong>Start the stack</strong> from the repository root:
+  <li><strong>Make the dev certificates</strong> (once; run it again if they expire or you delete <code>dev-certs/</code>):
+<pre><code>scripts/dev-certs.sh
+ls dev-certs/      # ca.crt, plus a .crt and .key for each identity: gateway, admin, recon, console, k6 ...</code></pre>
+  The file names in this guide (<code>dev-certs/gateway.crt</code> and so on) are what the script is expected to write; if
+  it prints different names, use those.</li>
+  <li><strong>Start the stack</strong>:
 <pre><code>docker compose up --build -d
-docker compose ps        # ledger shows "Up"; its log shows "Applied N migration(s)"</code></pre></li>
+docker compose ps        # envoy and ledger show "Up"; the ledger log shows "Applied N migration(s)"</code></pre>
+  <div class="callout warn"><p><strong>Coming from an older checkout?</strong> The database migrations were rewritten when
+  Jblink became single-tenant (ADR 0005). An old database volume will not start. Delete it once with
+  <code>docker compose down -v</code>, then start again.</p></div></li>
+  <li><strong>Set up your shell</strong>. These arrays hold the curl options for each identity, so you do not have to type
+  three file paths on every call:
+<pre><code>export BASE=https://localhost:8443
+GW=(--cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt)    # poster + reader
+ADMIN=(--cert dev-certs/admin.crt --key dev-certs/admin.key --cacert dev-certs/ca.crt)     # admin
+RECON=(--cert dev-certs/recon.crt --key dev-certs/recon.key --cacert dev-certs/ca.crt)     # ops_recon</code></pre>
+  <code>curl "${GW[@]}" URL</code> is exactly the same as
+  <code>curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt URL</code>.
+  <code>--cert</code> and <code>--key</code> are your certificate and its private key; <code>--cacert</code> tells curl to trust
+  Envoy's server certificate, which the same dev CA signed.</li>
   <li><strong>Wait for health</strong>:
-<pre><code>until curl -s localhost:5001/health | grep -q UP; do sleep 2; done
-curl localhost:5001/                         # "server running..."
-curl localhost:5001/health                   # {"status":"UP"}
-curl localhost:5001/actuator/health/readiness</code></pre></li>
-  <li><strong>Find the default tenant</strong> in the start-up log. It is printed only on the very first start:
-<pre><code>docker compose logs ledger | grep "Created the default tenant"</code></pre>
-  You can also skip this step: the Postman collection and step 9 look the tenant up through the admin API.</li>
+<pre><code>until curl -s "${GW[@]}" $BASE/health | grep -q UP; do sleep 2; done
+curl -s "${GW[@]}" $BASE/                          # "server running..."
+curl -s "${GW[@]}" $BASE/health                    # {"status":"UP"}
+curl -s "${GW[@]}" $BASE/actuator/health/readiness
+curl -s "${GW[@]}" $BASE/ledgers | jq .            # your first real call: an empty list on a fresh database</code></pre></li>
   <li><strong>Optional profiles</strong>:
 <pre><code># tracing (Jaeger UI on :16686) and monitoring (Prometheus :9090, Grafana :3000)
 JBLINK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d
 docker compose --profile monitoring up -d
 
-# metrics scrape
-curl -H "Authorization: Bearer ledger_metrics_dev_token" localhost:5001/metrics</code></pre></li>
-  <li><strong>Events on Kafka (optional, <code>cdc</code> profile)</strong>: Debezium streams every event-log row to the Kafka topic <code>jblink.events</code> (key = tenant ID, header <code>id</code> = <code>event_id</code>). The topic holds every tenant's events, so consumers filter on <code>tenant_id</code> and dedupe on <code>event_id</code>. Details in <code>docs/cdc.md</code>.
+# metrics scrape: /metrics takes its own scrape token, separate from your certificate
+curl -s "${GW[@]}" $BASE/metrics -H "Authorization: Bearer ledger_metrics_dev_token" | head</code></pre></li>
+  <li><strong>Events on Kafka (optional, <code>cdc</code> profile)</strong>: Debezium streams every event-log row to the Kafka topic
+  <code>jblink.events</code>, keyed by event id, with header <code>id</code> = <code>event_id</code>. Consumers dedupe on
+  <code>event_id</code>. Details in <code>docs/cdc.md</code>.
 <pre><code>docker compose --profile cdc up -d --build
 docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 --topic jblink.events --from-beginning \
@@ -210,35 +267,32 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 docker compose --profile cdc down -v   # stop and delete its data</code></pre></li>
   <li><strong>Stop or reset</strong>:
 <pre><code>docker compose down       # keep data
-docker compose down -v    # delete volumes (fresh DB, new default tenant id)</code></pre></li>
+docker compose down -v    # delete volumes (fresh, empty database)</code></pre></li>
 </ol>
 
 <h3 id="ops-demo">Operability demo: dashboards, alerts, EOD and export (Phase 5 gate)</h3>
 <p>About 10 minutes on a laptop. It shows the whole operability story: traffic on the dashboards, an
 integrity alert routed through Alertmanager, an end-of-day run that passes its integrity check, and a
 CSV export in MinIO. Each step lists what you should see. Alert rules: <code>ops/prometheus/alerts.yml</code>
-(each has a summary and a runbook); dashboard: <code>ops/grafana/dashboards/jblink-ledger-health.json</code>.</p>
+(each has a summary and a runbook); dashboard: <code>ops/grafana/dashboards/jblink-ledger-health.json</code>.
+Set up <code>BASE</code>, <code>GW</code> and <code>ADMIN</code> as in step 4.3 first.</p>
 <ol class="steps">
   <li><strong>Start the stack with monitoring</strong>, with the EOD close and the self-reconciliation
   every minute, the hash chain on, and an export after each passed EOD:
 <pre><code>LEDGER_SNAPSHOTS_CRON="0 * * * * *" JBLINK_SELF_RECON_CRON="0 * * * * *" \
 JBLINK_TRANSACTION_HASHCHAIN_ENABLED=true JBLINK_EXPORT_AFTER_EOD=true \
   docker compose --profile monitoring up -d --build
-until curl -s localhost:5001/health | grep -q UP; do sleep 2; done</code></pre>
-  <em>Expected:</em> <code>docker compose ps</code> shows ledger, prometheus, alertmanager, alert-log and grafana Up.
+until curl -s "${GW[@]}" $BASE/health | grep -q UP; do sleep 2; done</code></pre>
+  <em>Expected:</em> <code>docker compose ps</code> shows envoy, ledger, prometheus, alertmanager, alert-log and grafana Up.
   http://localhost:9090/targets shows job <code>ledger</code> UP; http://localhost:9090/alerts lists 12 rules, all inactive.</li>
-  <li><strong>Create a demo tenant and post traffic</strong>:
-<pre><code>PK=ledger_platform_dev_key
-T=$(curl -s localhost:5001/admin/tenants -H "X-Platform-Key: $PK" -H 'Content-Type: application/json' \
-  -d '{"name":"ops-demo"}')
-MK=$(echo "$T" | jq -r .master_key); TENANT_ID=$(echo "$T" | jq -r .tenant_id)
-H=(-H "X-Jblink-Key: $MK" -H 'Content-Type: application/json')
-LEDGER=$(curl -s localhost:5001/ledgers "${H[@]}" -d '{"name":"demo"}' | jq -r .ledger_id)
-A=$(curl -s localhost:5001/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
-B=$(curl -s localhost:5001/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
+  <li><strong>Post traffic</strong> as the gateway identity:
+<pre><code>H=("${GW[@]}" -H 'Content-Type: application/json')
+LEDGER=$(curl -s $BASE/ledgers "${H[@]}" -d '{"name":"demo"}' | jq -r .ledger_id)
+A=$(curl -s $BASE/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
+B=$(curl -s $BASE/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
 for i in $(seq 1 200); do
   SKIP=$([ $((i % 2)) = 0 ] &amp;&amp; echo true || echo false)   # half synchronous, half queued
-  curl -s -o /dev/null localhost:5001/transactions "${H[@]}" -d "{\"amount\":1,\"precision\":100,\"currency\":\"USD\",
+  curl -s -o /dev/null $BASE/transactions "${H[@]}" -d "{\"amount\":1,\"precision\":100,\"currency\":\"USD\",
     \"reference\":\"demo_${i}_$RANDOM\",\"source\":\"$A\",\"destination\":\"$B\",\"allow_overdraft\":true,\"skip_queue\":$SKIP}"
 done</code></pre>
   <em>Expected:</em> every call answers 201; <code>GET /balances/$B</code> reaches <code>balance: 200</code> once the worker has applied the queued half.</li>
@@ -248,20 +302,20 @@ done</code></pre>
   the 150 ms line and the queued end-to-end p99; <em>Queue lag</em> drains back to 0; <em>DLQ size</em> is 0;
   <em>Chain verify</em> is OK; <em>Self-recon drift</em> and <em>EOD integrity failures</em> are 0 (green). <em>CDC lag</em>
   and <em>CDC slot</em> show "no data" unless the <code>cdc</code> profile runs too (then the slot shows STREAMING).</li>
-  <li><strong>Run EOD with an integrity pass</strong>: wait for the next full minute. The EOD job closes the demo
-  tenant's previous business day (its timezone, default <code>Asia/Dhaka</code>):
-<pre><code>curl -s "localhost:5001/events?type=ledger.eod.completed" -H "X-Jblink-Key: $MK" | jq '.events[0].payload'</code></pre>
+  <li><strong>Run EOD with an integrity pass</strong>: wait for the next full minute. The EOD job closes the ledger's
+  previous business day, in the business timezone <code>JBLINK_TIMEZONE</code> (default <code>UTC</code>):
+<pre><code>curl -s "${GW[@]}" "$BASE/events?type=ledger.eod.completed" | jq '.events[0].payload'</code></pre>
   <em>Expected:</em> <code>"passed": true</code>, <code>unbalanced_currencies: []</code> and <code>chain.verified: true</code>; the
   dashboard's <em>Self-recon and EOD runs</em> panel shows an <code>EOD passed</code> point. A closed day never runs again.</li>
   <li><strong>Export to MinIO</strong>: with <code>JBLINK_EXPORT_AFTER_EOD=true</code> the passed run already started an
-  export. Start one by hand as well:
+  export. Start one by hand as well. Exports are under <code>/admin/**</code>, so use the admin identity:
 <pre><code>TODAY=$(date +%F)
-EXP=$(curl -s localhost:5001/admin/exports -H "X-Platform-Key: $PK" -H 'Content-Type: application/json' \
-  -d "{\"tenant\":\"$TENANT_ID\",\"from\":\"$TODAY\",\"to\":\"$TODAY\",\"kinds\":[\"transactions\",\"balance_snapshots\"]}" | jq -r .export_id)
-curl -s localhost:5001/admin/exports/$EXP -H "X-Platform-Key: $PK" | jq</code></pre>
+EXP=$(curl -s $BASE/admin/exports "${ADMIN[@]}" -H 'Content-Type: application/json' \
+  -d "{\"from\":\"$TODAY\",\"to\":\"$TODAY\",\"kinds\":[\"transactions\",\"balance_snapshots\"]}" | jq -r .export_id)
+curl -s "${ADMIN[@]}" $BASE/admin/exports/$EXP | jq</code></pre>
   <em>Expected:</em> status <code>done</code> (after <code>pending</code> / <code>running</code>) with an object key and row count per kind. The files are in the
   MinIO console, http://localhost:9001 (ledger / ledger_minio_dev), bucket <code>jblink-exports</code>, under
-  <code>exports/&lt;tenant&gt;/&lt;export id&gt;/</code>.</li>
+  <code>exports/</code>.</li>
   <li><strong>Trigger an alert: inject drift</strong>. Change a stored balance behind the ledger's back, as the
   database superuser (never do this outside a demo):
 <pre><code>docker compose exec postgres psql -U postgres -d ledger -c \
@@ -279,7 +333,7 @@ curl -s localhost:5001/admin/exports/$EXP -H "X-Platform-Key: $PK" | jq</code></
 (also run by <code>PrometheusRulesIT</code>). <code>MonitoringMetricsIT</code> checks that every series the rules and the
 dashboard query is on <code>/metrics</code>.</p>
 
-<h2 id="local"><span class="step">4</span>Path B: run the app with a local JDK</h2>
+<h2 id="local"><span class="step">5</span>Path B: run the app with a local JDK</h2>
 <p>This path runs the infrastructure in Docker and the app as a plain Java process, which suits debugging from an IDE.</p>
 <ol class="steps">
   <li><strong>Start only the infrastructure</strong>:
@@ -294,7 +348,7 @@ export SPRING_DATASOURCE_USERNAME=ledger_app
 export SPRING_DATASOURCE_PASSWORD=ledger_app_dev
 export SPRING_DATA_REDIS_URL=redis://localhost:6379      # required, even for migrate
 export LEDGER_DB_APP_PASSWORD=ledger_app_dev
-export LEDGER_DB_ADMIN_PASSWORD=ledger_admin_dev</code></pre></li>
+export JBLINK_TIMEZONE=UTC                               # business timezone for EOD, statements and exports</code></pre></li>
   <li><strong>Run the migrations</strong> as <code>ledger_owner</code>. This starts no web server and no workers, and exits when done:
 <pre><code>SPRING_FLYWAY_USER=ledger_owner SPRING_FLYWAY_PASSWORD=ledger_owner_dev \
   java -jar ledger-app/build/libs/ledger.jar --ledger.command=migrate
@@ -302,41 +356,44 @@ export LEDGER_DB_ADMIN_PASSWORD=ledger_admin_dev</code></pre></li>
   Flyway runs at API start-up only with <code>LEDGER_MIGRATE_ON_STARTUP=true</code> (plus the <code>SPRING_FLYWAY_*</code> owner credentials), so otherwise repeat this step after pulling new migrations.</li>
   <li><strong>Start the API and workers</strong>:
 <pre><code>export SPRING_PROFILES_ACTIVE=api,worker,local            # "local" = plain-text logs instead of ECS JSON
-export LEDGER_SECURITY_PLATFORM_ADMIN_KEY=ledger_platform_dev_key
-export JBLINK_SERVER_SECRET_KEY=ledger_default_tenant_dev_key
 export JBLINK_METRICS_BEARER_TOKEN=ledger_metrics_dev_token
 
 java -jar ledger-app/build/libs/ledger.jar
 # or, with the same environment:
 ./gradlew :ledger-app:bootRun</code></pre></li>
-  <li><strong>Check it</strong>: <code>curl localhost:5001/health</code>. The default tenant is created on the first start only.</li>
+  <li><strong>Send requests through Envoy</strong>. The app on its own answers every business call with
+  <span class="code">401 AUTH_MISSING_PRINCIPAL</span>, because nobody has told it who is calling. To test with certificates,
+  point the compose <code>envoy</code> service at your local app instead of the <code>ledger</code> container (see the Envoy
+  configuration that <code>docker-compose.yaml</code> mounts), and make sure <code>JBLINK_TRUSTED_PROXY_CIDRS</code> includes the
+  address Envoy connects from. Then use the same curl commands as Path A.</li>
 </ol>
-<div class="callout"><p><strong>Do not run both paths at once.</strong> The Docker <code>ledger</code> service also binds port 5001. Stop it with
-<code>docker compose stop ledger</code> before starting the local jar.</p></div>
+<div class="callout"><p><strong>Do not run both paths at once.</strong> Stop the Docker app with <code>docker compose stop ledger</code>
+before starting the local jar.</p></div>
 
-<h2 id="creds"><span class="step">5</span>Credentials and the default tenant</h2>
+<h2 id="creds"><span class="step">6</span>Identities and roles</h2>
+<p><code>scripts/dev-certs.sh</code> makes one certificate per caller. Each one carries a SPIFFE ID, and the ledger's
+<code>ledger.security.callers</code> list gives that ID its roles.</p>
 <div class="tablewrap"><table>
-  <tr><th>Header</th><th>Who</th><th>Value (compose default)</th><th>Used for</th></tr>
-  <tr><td><code>X-Platform-Key</code></td><td>Platform admin</td><td><code>ledger_platform_dev_key</code></td><td><code>/admin/**</code></td></tr>
-  <tr><td><code>X-Jblink-Key</code></td><td>Tenant master key</td><td><code>mk_&lt;tenant_id&gt;_ledger_default_tenant_dev_key</code></td><td>Every tenant API, all scopes</td></tr>
-  <tr><td><code>X-Jblink-Key</code></td><td>Scoped API key</td><td>returned once by <code>POST /api-keys</code></td><td>Only its <code>resource:action</code> scopes</td></tr>
-  <tr><td><code>Authorization: Bearer</code></td><td>Metrics / JWT</td><td><code>ledger_metrics_dev_token</code></td><td><code>/metrics</code>; JWT is off unless an issuer is configured</td></tr>
+  <tr><th>Files</th><th>SPIFFE ID</th><th>Roles</th><th>Use it for</th></tr>
+  <tr><td><code>dev-certs/gateway.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Normal calls: create and read ledgers, balances, transactions, monitors, metadata, events</td></tr>
+  <tr><td><code>dev-certs/admin.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td><code>/admin/**</code>: verify-chain, exports, self-recon run</td></tr>
+  <tr><td><code>dev-certs/recon.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/recon</code></td><td><code>ops_recon</code></td><td>Reconciliation and matching rules</td></tr>
+  <tr><td><code>dev-certs/console.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/console</code></td><td>all roles</td><td>The test console and Postman, so one certificate can run everything</td></tr>
+  <tr><td><code>dev-certs/k6.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>The k6 load tests</td></tr>
+  <tr><td><code>dev-certs/ca.crt</code></td><td>(the dev CA)</td><td>none</td><td>Pass it as <code>--cacert</code> so curl trusts Envoy</td></tr>
 </table></div>
-<pre><code>PK=ledger_platform_dev_key
-TENANT_ID=$(curl -s "localhost:5001/admin/tenants?limit=100" -H "X-Platform-Key: $PK" \
-  | jq -r '.[] | select(.name=="default") | .tenant_id')
-MK="mk_${TENANT_ID}_ledger_default_tenant_dev_key"
-curl -s localhost:5001/ledgers -H "X-Jblink-Key: $MK" | jq .</code></pre>
-<p>Ways to create another tenant:</p>
-<ul>
-  <li>Use <code>POST /admin/tenants</code>. Its response is the only place the new master key is shown.</li>
-  <li>Use the CLI: <code>java -jar ledger.jar --ledger.command=create-tenant --name=Acme --master-key-out=key.txt</code>.</li>
-</ul>
-<div class="callout warn"><p><strong>Brute-force guard:</strong> after 20 refused credentials (401) from one address in one minute, every request
-from that address gets <span class="code">429 GEN_RATE_LIMITED</span> for about a minute, even with a good key. If a run suddenly
-answers 429 everywhere, fix the key and wait a minute.</p></div>
+<div class="tablewrap"><table>
+  <tr><th>Role</th><th>What it allows</th></tr>
+  <tr><td><code>poster</code></td><td>Create, commit and void transactions, including inflight, bulk, refunds and reversals</td></tr>
+  <tr><td><code>reader</code></td><td>Every GET and read-only query: lists, <code>…/filter</code>, <code>/events</code>, metadata history</td></tr>
+  <tr><td><code>ops_recon</code></td><td>Reconciliation runs, uploads and matching rules</td></tr>
+  <tr><td><code>admin</code></td><td>Everything, including <code>/admin/**</code> (verify-chain, exports, self-recon run)</td></tr>
+</table></div>
+<p>Creating ledgers, balances and monitors and merging metadata are writes; the gateway identity does them in this guide.
+The exact route table is the <code>ledger.security</code> configuration. The only other secret is the <code>/metrics</code>
+scrape token (<code>JBLINK_METRICS_BEARER_TOKEN</code>, compose default <code>ledger_metrics_dev_token</code>), which Prometheus sends.</p>
 
-<h2 id="build"><span class="step">6</span>Build and unit/integration tests</h2>
+<h2 id="build"><span class="step">7</span>Build and unit/integration tests</h2>
 <pre><code>./gradlew check</code></pre>
 <p><code>check</code> runs these steps. Docker must be running for the Testcontainers step.</p>
 <ul>
@@ -353,7 +410,7 @@ answers 429 everywhere, fix the key and wait a minute.</p></div>
 <p>These suites prove that a failure in Redis, the balance locks or the queue workers can cost availability (slow or refused posts) but never correctness. They are not part of <code>check</code>; run them with the <code>invariantTest</code> task. Docker must be running. They take about 1–2 minutes on a laptop.</p>
 <pre><code>./gradlew invariantTest                              # every @Tag("invariant") and @Tag("chaos") test
 ./gradlew :ledger-queue:invariantTest --tests '*RedisChaosIT'   # one suite</code></pre>
-<p>After each run, <code>InvariantChecker</code> (in <code>ledger-test-support</code>) checks four rules for the tenant under test:</p>
+<p>After each run, <code>InvariantChecker</code> (in <code>ledger-test-support</code>) checks four rules for the ledger:</p>
 <ul>
   <li>the sum of all balances in each currency is 0, so money is moved, never created;</li>
   <li>no balance is below its floor: 0, or its overdraft limit;</li>
@@ -374,18 +431,19 @@ answers 429 everywhere, fix the key and wait a minute.</p></div>
 <pre><code>load-tests/run-suite.sh                                   # all 10 runs
 ONLY=fee-unsharded,fee-sharded load-tests/run-suite.sh    # a subset
 SUITE=smoke DURATION=20 RATE=100 BURST_RATE=200 USERS=200 load-tests/run-suite.sh   # a quick smoke</code></pre>
-<p>The ledger runs in gateway auth mode for the test (<code>JBLINK_AUTH_MODE=gateway</code>: k6 sends <code>X-Jblink-Tenant</code> and <code>X-Jblink-Roles</code> instead of a key; see the README, "Gateway authentication"). Each run uses a fresh tenant. Afterwards the suite waits for the queue to drain, then runs:</p>
-<pre><code>TENANT_ID=tnt_... UNLIMITED_BALANCES=bln_... ./gradlew -q :ledger-test-support:loadTestInvariants</code></pre>
+<p>k6 calls the ledger through Envoy with the <code>k6</code> certificate (<code>spiffe://jblink.local/k6</code>, roles
+<code>poster</code> and <code>reader</code>), the same way a real caller would. After each run the suite waits for the queue to
+drain, then runs the <code>loadTestInvariants</code> Gradle task in <code>ledger-test-support</code> against the database.</p>
 <p>Results: <code>load-tests/out/&lt;suite&gt;-&lt;run&gt;/</code> (raw, git-ignored) and <code>load-tests/results/&lt;suite&gt;/summary.md</code> (tables). The recorded laptop baseline and its findings are in <a href="perf-baseline.md">docs/perf-baseline.md</a>. Every knob is explained in <a href="../load-tests/README.md">load-tests/README.md</a>.</p>
 
-<h2 id="postman"><span class="step">7</span>Seed and test with Postman</h2>
-<p>The collection runs top to bottom. It looks up the default tenant, builds the master key, creates a full
-data set, chains every id into collection variables, and asserts each response. Each run stamps a <code>{{run}}</code> suffix on
-references and names, so you can run it again and again against the same database.</p>
+<h2 id="postman"><span class="step">8</span>Seed and test with Postman</h2>
+<p>The collection runs top to bottom. It creates a full data set, chains every id into collection variables, and asserts each
+response. Each run stamps a <code>{{run}}</code> suffix on references and names, so you can run it again and again against the
+same database. It sends no credential header: Postman presents your client certificate instead.</p>
 <div class="tablewrap"><table>
   <tr><th>File</th><th>What</th></tr>
-  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 20 folders, 250 requests, 104 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
-  <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code>, <code>platform_key</code>, <code>default_secret</code>, <code>metrics_token</code></td></tr>
+  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 19 folders, 212 requests, 78 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
+  <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code> (<code>https://localhost:8443</code>) and <code>metrics_token</code></td></tr>
   <tr><td><a href="postman/recon-statement.csv">docs/postman/recon-statement.csv</a></td><td>Bank statement used by the reconciliation upload</td></tr>
 </table></div>
 
@@ -395,9 +453,18 @@ references and names, so you can run it again and again against the same databas
 </div>
 <div class="tabpanel card" id="tab-app">
   <ol class="steps">
+    <li>Make the certificates and start the stack (step 4.1 and 4.2).</li>
     <li>In Postman choose <strong>Import</strong>, then drop in both JSON files from <code>docs/postman/</code>.</li>
-    <li>Select the environment <strong>Jblink local (docker compose)</strong> in the top-right selector. If you changed the compose
-      defaults, update <code>platform_key</code> and <code>default_secret</code> there.</li>
+    <li>Select the environment <strong>Jblink local (docker compose)</strong> in the top-right selector.</li>
+    <li>Give Postman a certificate: open <em>Settings → Certificates</em>.
+      <ul>
+        <li><em>CA certificates</em>: switch it on and choose <code>dev-certs/ca.crt</code>, so Postman trusts Envoy.</li>
+        <li><em>Client certificates → Add certificate</em>: Host <code>localhost</code>, port <code>8443</code>,
+          CRT file <code>dev-certs/console.crt</code>, KEY file <code>dev-certs/console.key</code>. The console identity has
+          every role, so the whole collection passes. With <code>gateway.crt</code> / <code>gateway.key</code> instead, the
+          reconciliation and admin folders answer 403, which is a good way to see roles at work.</li>
+      </ul>
+      Postman picks the certificate by host and port, so every request in the run uses the same identity.</li>
     <li>Allow the CSV upload: go to <em>Settings → General → Working directory</em>, set it to <code>docs/postman</code> and enable
       <em>Allow reading files outside working directory</em>. Alternatively, re-pick the file on
       <em>16 Reconciliation → Upload CSV statement → Body → file</em>.</li>
@@ -413,13 +480,15 @@ references and names, so you can run it again and again against the same databas
 
 # without Gradle
 cd api-tests &amp;&amp; npm ci &amp;&amp; node run.mjs --folder 05</code></pre>
-<p>Expected summary on a default stack: <strong>259 requests (the 250 in the collection plus 9 parallel <code>pm.sendRequest</code> calls in folder 21), 1265 assertions, 0 failed</strong> in about 25 s. A second run against the same database sends a few more, because the event-feed catch-up requests in folders 22 and 25 page through the events of the earlier run. Reports land in
+<p>Newman needs the same client certificate as the Postman app (console identity, plus <code>dev-certs/ca.crt</code>); how the
+runner passes it is described in <a href="../api-tests/README.md">api-tests/README.md</a>. Reports land in
 <code>build/reports/newman/</code> (HTML and JUnit). Requests named <code>NEG &lt;status&gt; [CODE] …</code> are negative cases; the
-collection-level script asserts their status, error envelope and code. Details, the 401 rate-limit budget and how to add cases:
-<a href="../api-tests/README.md">api-tests/README.md</a>.</p>
+collection-level script asserts their status, error envelope and code. Folder 21 adds 9 parallel <code>pm.sendRequest</code> calls,
+and a second run against the same database sends a few more, because the event-feed catch-up requests in folders 22 and 25 page
+through the events of the earlier run.</p>
 </div>
 
-<h2 id="seeddata"><span class="step">8</span>What the run seeds</h2>
+<h2 id="seeddata"><span class="step">9</span>What the run seeds</h2>
 <div class="tablewrap"><table>
   <tr><th>Object</th><th>Variable</th><th>Details</th></tr>
   <tr><td>Ledger "Seed Ledger &lt;run&gt; (renamed)"</td><td><code>ledger_id</code></td><td><code>meta_data: {env: local, seed: true, region: us}</code></td></tr>
@@ -428,42 +497,41 @@ collection-level script asserts their status, error envelope and code. Details, 
   <tr><td>General-ledger balance <code>@cash_&lt;run&gt;</code></td><td><code>bal_cash</code></td><td>The "left" leg of the split. <code>@World</code> is auto-created.</td></tr>
   <tr><td>Transactions</td><td><code>txn_fund</code>, <code>txn_queued</code>, <code>hold_1..3</code>, <code>batch_id</code>…</td><td>Covers sync, queued, replay, dry-run, split, scheduled (2030), inflight commit/void, bulk commit/void, atomic and async bulk, refund</td></tr>
   <tr><td>Balance monitor</td><td><code>monitor_id</code></td><td>Alice <code>balance &gt; 2500</code>, edge trigger. Deleted in cleanup.</td></tr>
-  <tr><td>API key "seed-reader"</td><td><code>api_key</code></td><td>Scopes <code>ledgers:read</code> and <code>balances:read</code>, owner <code>seed-user</code>. Revoked in cleanup.</td></tr>
   <tr><td>Matching rule</td><td><code>rule_id</code></td><td>Deleted in cleanup</td></tr>
   <tr><td>Reconciliations</td><td><code>recon_id</code>, <code>recon_instant_id</code></td><td>CSV run: 3 unmatched. Instant run: 1 matched (the funding).</td></tr>
-  <tr><td>Tenant "Acme &lt;run&gt;"</td><td><code>new_tenant_id</code></td><td>Rate-limit settings. Suspended, key rotated.</td></tr>
 </table></div>
 
-<h2 id="shell"><span class="step">9</span>Test each API with curl</h2>
+<h2 id="shell"><span class="step">10</span>Test each API with curl</h2>
 <p>Each endpoint in the reference below has a ready-to-paste curl command. Variables use shell syntax
 (<code>${BAL_ALICE}</code>), and commands that create something capture the new id into a variable for the next steps.
-Start each shell session with:</p>
-<pre><code>export BASE=http://localhost:5001
-export PK=ledger_platform_dev_key
-export DEFAULT_SECRET=ledger_default_tenant_dev_key
+Run the commands from the repository root (the certificate paths are relative to it). Start each shell session with:</p>
+<pre><code>export BASE=https://localhost:8443
+GW=(--cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt)    # poster + reader
+ADMIN=(--cert dev-certs/admin.crt --key dev-certs/admin.key --cacert dev-certs/ca.crt)     # admin
+RECON=(--cert dev-certs/recon.crt --key dev-certs/recon.key --cacert dev-certs/ca.crt)     # ops_recon
 export METRICS_TOKEN=ledger_metrics_dev_token
 export RUN=$(date +%s)                              # unique suffix for references
-export NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-TENANT_ID=$(curl -s "${BASE}/admin/tenants?limit=100" -H "X-Platform-Key: ${PK}" \
-  | jq -r '.[] | select(.name=="default") | .tenant_id')
-export MK="mk_${TENANT_ID}_${DEFAULT_SECRET}"</code></pre>
+export NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)</code></pre>
 <p>Then work through the areas <strong>in order</strong>, because later calls use ids captured earlier. Each row shows the
-method and path, the credential it needs, and the status codes the collection accepts. Expand a row for its checks and the
+method and path, the identity it uses, and the status codes the collection accepts. Expand a row for its checks and the
 curl command.</p>
 
-<h2 id="concepts"><span class="step">10</span>Key concepts in one place</h2>
+<h2 id="concepts"><span class="step">11</span>Key concepts in one place</h2>
 <div class="card">
 <ul>
+  <li><strong>One ledger per deployment:</strong> every id, reference and event sequence is global to the deployment.</li>
+  <li><strong>Who you are:</strong> your client certificate's SPIFFE ID, checked by Envoy and passed on in XFCC. No keys, no login.</li>
+  <li><strong>Roles:</strong> <code>poster</code> writes transactions, <code>reader</code> reads, <code>ops_recon</code> reconciles,
+    <code>admin</code> may do everything including <code>/admin/**</code>. 401 means "unknown caller", 403 means "known caller, wrong role".</li>
   <li><strong>JSON naming:</strong> snake_case everywhere. Timestamps are RFC 3339 UTC; an unset time is left out of the response.</li>
   <li><strong>Ids:</strong> <code>ldg_</code>, <code>bln_</code>, <code>txn_</code>, <code>bulk_</code>, <code>mon_</code>,
-    <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, <code>api_key_</code>, <code>tnt_</code>, each followed by a UUIDv7.</li>
+    <code>rule_</code>, <code>upload_</code>, <code>recon_</code>, each followed by a UUIDv7.</li>
   <li><strong>Money:</strong> balances and <code>precise_amount</code> are integers in minor units. <code>amount</code> is major units × <code>precision</code>.</li>
   <li><strong>Transaction statuses:</strong> <code>QUEUED</code>, <code>SCHEDULED</code>, <code>APPLIED</code>, <code>INFLIGHT</code>, <code>VOID</code>, <code>REJECTED</code>.</li>
-  <li><strong>Scopes:</strong> the resource is the first path segment and the action comes from the method (GET read, POST/PUT/PATCH write,
-    DELETE delete). <code>…/filter</code> needs read. Only API keys are restricted; the master key passes everything.</li>
+  <li><strong>Business timezone:</strong> one setting, <code>JBLINK_TIMEZONE</code> (default <code>UTC</code>), for EOD snapshots, daily jobs, self-reconciliation, statements and export dates.</li>
   <li><strong>Lists:</strong> GET lists return a bare array. Filter endpoints return <code>{data, total_count}</code> with <code>include_count</code>.</li>
-  <li><strong>No outbound calls:</strong> Jblink pushes nothing to tenant URLs (webhooks and hooks were removed, D-103.1 and
-    D-103.2). Poll the resource you care about instead.</li>
+  <li><strong>No outbound calls:</strong> Jblink pushes nothing to outside URLs (webhooks and hooks were removed, D-103.1 and
+    D-103.2). Poll the resource you care about, or read <code>/events</code>.</li>
 </ul>
 </div>
 
@@ -475,74 +543,72 @@ curl command.</p>
 
     <section id="api-00" class="area">
       <h3><span class="num">00</span> Health &amp; public</h3>
-      <p>Public endpoints need no credential. <code>/metrics</code> needs the bearer token
+      <p>These endpoints need no role, but Envoy still asks for a client certificate on port 8443, so the commands
+      send the gateway one. <code>/metrics</code> also needs its scrape token
       <code>JBLINK_METRICS_BEARER_TOKEN</code> (compose: <code>ledger_metrics_dev_token</code>). The OpenAPI 3.1
       document is served at <code>/v3/api-docs</code>; Swagger UI is turned off.</p>
       
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/</code>
-            <span class="n">Root</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p>Also stamps {{run}}, the suffix that keeps references and names unique per run.</p><p class="checks">Checks: <span>server running</span></p><pre><code>curl -s -X GET &quot;${BASE}/&quot; | jq .</code></pre></div>
+            <span class="n">Root</span><span class="chips"><span class="chip a">any certificate</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p>Also stamps {{run}}, the suffix that keeps references and names unique per run.</p><p class="checks">Checks: <span>server running</span></p><pre><code>curl -s -X GET &quot;${BASE}/&quot; \
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/health</code>
-            <span class="n">Health</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>UP</span></p><pre><code>curl -s -X GET &quot;${BASE}/health&quot; | jq .</code></pre></div>
+            <span class="n">Health</span><span class="chips"><span class="chip a">any certificate</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>UP</span></p><pre><code>curl -s -X GET &quot;${BASE}/health&quot; \
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/actuator/health/readiness</code>
-            <span class="n">Readiness</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/actuator/health/readiness&quot; | jq .</code></pre></div>
+            <span class="n">Readiness</span><span class="chips"><span class="chip a">any certificate</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/actuator/health/readiness&quot; \
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/v3/api-docs</code>
-            <span class="n">OpenAPI document</span><span class="chips"><span class="chip a">Public</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>has paths</span></p><pre><code>curl -s -X GET &quot;${BASE}/v3/api-docs&quot; | jq .</code></pre></div>
+            <span class="n">OpenAPI document</span><span class="chips"><span class="chip a">any certificate</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>has paths</span></p><pre><code>curl -s -X GET &quot;${BASE}/v3/api-docs&quot; \
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/metrics</code>
-            <span class="n">Metrics (bearer token)</span><span class="chips"><span class="chip a">Bearer token</span><span class="chip s">200</span></span></summary>
+            <span class="n">Metrics (scrape token)</span><span class="chips"><span class="chip a">scrape token</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>prometheus text</span></p><pre><code>curl -s -X GET &quot;${BASE}/metrics&quot; \
+  &quot;${GW[@]}&quot; \
   -H &quot;Authorization: Bearer ${METRICS_TOKEN}&quot; | head -20</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/ledgers</code>
-            <span class="n">No credential is rejected</span><span class="chips"><span class="chip a">Public</span><span class="chip s">401</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>AUTH_MISSING_API_KEY</span></p><pre><code>curl -s -X GET &quot;${BASE}/ledgers&quot; | jq .</code></pre></div>
+            <span class="n">No certificate: refused before HTTP</span><span class="chips"><span class="chip a">none</span><span class="chip s">TLS error</span></span></summary>
+          <div class="epb"><p>Without <code>--cert</code>/<code>--key</code> Envoy ends the TLS handshake, so there is no status code and no JSON; curl prints an SSL error and exits non-zero.</p><pre><code>curl -sS -X GET &quot;${BASE}/ledgers&quot; --cacert dev-certs/ca.crt; echo &quot;curl exit code: $?&quot;</code></pre></div>
         </details>
     </section>
 
     <section id="api-01" class="area">
-      <h3><span class="num">01</span> Bootstrap: default tenant &amp; master key</h3>
-      <p>Compose creates the tenant <code>default</code> on first start. Its master key is
-      <code>mk_&lt;tenant_id&gt;_&lt;JBLINK_SERVER_SECRET_KEY&gt;</code>. This step finds the id with the platform key and
-      builds the key that every later tenant request sends as <code>X-Jblink-Key</code>.</p>
-      
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/admin/tenants?limit=100</code>
-            <span class="n">Find default tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p>Builds master_key = mk_&lt;tenant_id&gt;_&lt;JBLINK_SERVER_SECRET_KEY&gt;. Every tenant request uses it.</p><p class="checks">Checks: <span>default tenant exists (set JBLINK_SERVER_SECRET_KEY)</span></p><pre><code>TENANT_ID=$(curl -s &quot;${BASE}/admin/tenants?limit=100&quot; -H &quot;X-Platform-Key: ${PK}&quot; \
-  | jq -r &#x27;.[] | select(.name==&quot;default&quot;) | .tenant_id&#x27;)
-MK=&quot;mk_${TENANT_ID}_${DEFAULT_SECRET}&quot;; echo &quot;$MK&quot;</code></pre></div>
-        </details>
+      <h3><span class="num">01</span> Smoke: your certificate works</h3>
+      <p>One call that proves the whole chain: curl shows the gateway certificate, Envoy checks it against the dev CA and
+      forwards the SPIFFE ID <code>spiffe://jblink.local/gateway</code> in XFCC, and the ledger maps it to the roles
+      <code>poster</code> and <code>reader</code>.</p>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/ledgers?limit=1</code>
-            <span class="n">Master key works</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Client certificate works</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
     <section id="api-02" class="area">
       <h3><span class="num">02</span> Ledgers</h3>
-      <p>A ledger groups balances. Every tenant also has a built-in <strong>General Ledger</strong> whose id is
+      <p>A ledger groups balances. There is also a built-in <strong>General Ledger</strong> whose id is
       the literal <code>general_ledger_id</code>; <code>@indicator</code> balances live there.</p>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/ledgers</code>
-            <span class="n">Create ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create ledger</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>ldg_ id</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/ledgers&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -559,15 +625,15 @@ export LEDGER_ID=$(echo &quot;$RESP&quot; | jq -r .ledger_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/ledgers/{{ledger_id}}</code>
-            <span class="n">Get ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get ledger</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>same id</span></p><pre><code>curl -s -X GET &quot;${BASE}/ledgers/${LEDGER_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m put">PUT</span><code class="p">/ledgers/{{ledger_id}}</code>
-            <span class="n">Rename ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Rename ledger</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>renamed</span></p><pre><code>curl -s -X PUT &quot;${BASE}/ledgers/${LEDGER_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -577,15 +643,15 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/ledgers?limit=10&amp;offset=0</code>
-            <span class="n">List ledgers</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">List ledgers</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>array</span></p><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=10&amp;offset=0&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/ledgers/filter</code>
-            <span class="n">Filter ledgers</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Filter ledgers</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>one match</span></p><pre><code>curl -s -X POST &quot;${BASE}/ledgers/filter&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -614,9 +680,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balances</code>
-            <span class="n">Create balance: Alice USD</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create balance: Alice USD</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -634,9 +700,9 @@ export BAL_ALICE=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balances</code>
-            <span class="n">Create balance: Bob USD</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create balance: Bob USD</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -654,9 +720,9 @@ export BAL_BOB=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balances</code>
-            <span class="n">Create balance: @cash_{{run}} (general ledger)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create balance: @cash_{{run}} (general ledger)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balances&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -672,27 +738,27 @@ export BAL_CASH=$(echo &quot;$RESP&quot; | jq -r .balance_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}?include=ledger&amp;with_queued=true</code>
-            <span class="n">Get balance (include ledger, with queued)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get balance (include ledger, with queued)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>embeds ledger</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}?include=ledger&amp;with_queued=true&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances/indicator/@cash_{{run}}/currency/USD</code>
-            <span class="n">Get balance by indicator</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get balance by indicator</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>same balance</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/indicator/@cash_${RUN}/currency/USD&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances?ledger_id_eq={{ledger_id}}&amp;limit=10</code>
-            <span class="n">List balances</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">List balances</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances?ledger_id_eq=${LEDGER_ID}&amp;limit=10&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balances/filter</code>
-            <span class="n">Filter balances</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Filter balances</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>3 balances in seed ledger</span></p><pre><code>curl -s -X POST &quot;${BASE}/balances/filter&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -730,9 +796,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Fund Alice from @World (sync)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Fund Alice from @World (sync)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>APPLIED</span>, <span>minor units</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -756,9 +822,9 @@ export TXN_FUND=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Replay same request (idempotent)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Replay same request (idempotent)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>Idempotent-Replayed header</span>, <span>same txn</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -779,9 +845,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Transfer Alice -&gt; Bob (queued)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Transfer Alice -&gt; Bob (queued)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>QUEUED</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -800,15 +866,15 @@ export TXN_QUEUED=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/transactions/reference/seed-transfer-{{run}}_q</code>
-            <span class="n">Poll queued copy &lt;ref&gt;_q</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span><span class="chip s">404</span></span></summary>
+            <span class="n">Poll queued copy &lt;ref&gt;_q</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span><span class="chip s">404</span></span></summary>
           <div class="epb"><p>The worker writes a copy with reference &lt;ref&gt;_q. Retries up to 15 times (needs the collection runner / Newman).</p><p class="checks">Checks: <span>worker applied the copy</span>, <span>parent link</span></p><pre><code>curl -s -X GET &quot;${BASE}/transactions/reference/seed-transfer-${RUN}_q&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Dry run (preview only)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Dry run (preview only)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>would apply</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -825,9 +891,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Split: Alice -&gt; Bob 60% / @cash rest</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Split: Alice -&gt; Bob 60% / @cash rest</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>two legs</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -853,9 +919,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Overdraft is rejected (sync)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">400</span></span></summary>
+            <span class="n">Overdraft is rejected (sync)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">400</span></span></summary>
           <div class="epb"><p>With skip_queue the funds check is synchronous. A queued request would instead produce a REJECTED &lt;ref&gt;_q copy.</p><p class="checks">Checks: <span>TXN_INSUFFICIENT_FUNDS</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -872,9 +938,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Scheduled transaction</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Scheduled transaction</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>SCHEDULED</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -902,27 +968,27 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/transactions/{{txn_fund}}</code>
-            <span class="n">Get by id</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get by id</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions/${TXN_FUND}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/transactions/reference/seed-fund-{{run}}</code>
-            <span class="n">Get by reference</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get by reference</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions/reference/seed-fund-${RUN}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;limit=10</code>
-            <span class="n">List (query filters)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">List (query filters)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;limit=10&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/filter</code>
-            <span class="n">Filter by balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Filter by balance</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions/filter&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -950,9 +1016,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/filter</code>
-            <span class="n">Filter by metadata</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Filter by metadata</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions/filter&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -969,9 +1035,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/recover?threshold=5m</code>
-            <span class="n">Recover stuck queued rows</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Recover stuck queued rows</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>threshold echoed</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions/recover?threshold=5m&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
@@ -983,9 +1049,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Create hold 1 (200.00)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create hold 1 (200.00)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>INFLIGHT</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1007,9 +1073,9 @@ export HOLD_1=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></di
         </details>
         <details class="ep">
           <summary><span class="m put">PUT</span><code class="p">/transactions/inflight/{{hold_1}}</code>
-            <span class="n">Partial commit 50.00</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Partial commit 50.00</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/transactions/inflight/${HOLD_1}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1022,9 +1088,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m put">PUT</span><code class="p">/transactions/inflight/{{hold_1}}</code>
-            <span class="n">Void the remainder</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Void the remainder</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>VOID</span></p><pre><code>curl -s -X PUT &quot;${BASE}/transactions/inflight/${HOLD_1}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1036,9 +1102,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Create hold 2 (30.00)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create hold 2 (30.00)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1060,9 +1126,9 @@ export HOLD_2=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></di
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Create hold 3 (20.00)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create hold 3 (20.00)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1084,9 +1150,9 @@ export HOLD_3=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></di
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/inflight/bulk/commit</code>
-            <span class="n">Bulk commit</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Bulk commit</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>1 succeeded</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions/inflight/bulk/commit&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1101,9 +1167,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/inflight/bulk/void</code>
-            <span class="n">Bulk void</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Bulk void</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>1 succeeded</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions/inflight/bulk/void&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1124,9 +1190,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/bulk</code>
-            <span class="n">Bulk (atomic, sync)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Bulk (atomic, sync)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>2 txns</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions/bulk&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1161,9 +1227,9 @@ export BATCH_ID=$(echo &quot;$RESP&quot; | jq -r .batch_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions/bulk</code>
-            <span class="n">Bulk (async)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">202</span></span></summary>
+            <span class="n">Bulk (async)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">202</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/transactions/bulk&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1185,9 +1251,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/transactions</code>
-            <span class="n">Refundable payment @World -&gt; Bob</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Refundable payment @World -&gt; Bob</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1208,9 +1274,9 @@ export TXN_REFUNDABLE=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/refund-transaction/{{txn_refundable}}</code>
-            <span class="n">Refund it</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Refund it</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>reference &lt;id&gt;_refund</span></p><pre><code>curl -s -X POST &quot;${BASE}/refund-transaction/${TXN_REFUNDABLE}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1224,9 +1290,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/refund-transaction/{{txn_refundable}}</code>
-            <span class="n">Refund again is refused</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">409</span></span></summary>
+            <span class="n">Refund again is refused</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">409</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/refund-transaction/${TXN_REFUNDABLE}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1243,27 +1309,27 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}</code>
-            <span class="n">Balance now</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Balance now</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>Alice has money</span></p><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}/at?timestamp={{now}}</code>
-            <span class="n">Balance at timestamp</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Balance at timestamp</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}/at?timestamp=${NOW}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balances/{{bal_alice}}/at?timestamp={{now}}&amp;from_source=true</code>
-            <span class="n">Balance at timestamp (from source)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Balance at timestamp (from source)</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balances/${BAL_ALICE}/at?timestamp=${NOW}&amp;from_source=true&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balances-snapshots?batch_size=500</code>
-            <span class="n">Trigger snapshots</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Trigger snapshots</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/balances-snapshots?batch_size=500&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
@@ -1275,9 +1341,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/balance-monitors</code>
-            <span class="n">Create monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balance-monitors&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1299,27 +1365,27 @@ export MONITOR_ID=$(echo &quot;$RESP&quot; | jq -r .monitor_id)</code></pre></di
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balance-monitors/{{monitor_id}}</code>
-            <span class="n">Get monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balance-monitors</code>
-            <span class="n">List monitors</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">List monitors</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balance-monitors&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/balance-monitors/balances/{{bal_alice}}</code>
-            <span class="n">Monitors for balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Monitors for balance</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/balance-monitors/balances/${BAL_ALICE}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m put">PUT</span><code class="p">/balance-monitors/{{monitor_id}}</code>
-            <span class="n">Update monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Update monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1342,9 +1408,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/{{bal_alice}}/metadata</code>
-            <span class="n">Merge metadata on balance</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Merge metadata on balance</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>merged</span></p><pre><code>curl -s -X POST &quot;${BASE}/${BAL_ALICE}/metadata&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1357,9 +1423,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/{{txn_fund}}/metadata</code>
-            <span class="n">Merge metadata on transaction</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Merge metadata on transaction</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/${TXN_FUND}/metadata&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1371,9 +1437,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/{{ledger_id}}/metadata</code>
-            <span class="n">Merge metadata on ledger</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Merge metadata on ledger</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/${LEDGER_ID}/metadata&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1386,72 +1452,50 @@ JSON</code></pre></div>
     </section>
 
     <section id="api-14" class="area">
-      <h3><span class="num">14</span> API keys &amp; scopes</h3>
-      <p>Scoped keys are <code>resource:action</code> (actions read/write/delete, <code>*</code> wildcard). With the master
-      key, <code>owner</code> is required. <code>expires_at</code> must be in the future. The plaintext <code>key</code> is returned
-      <strong>once</strong>. A key can never mint broader scopes than its own.</p>
-      
+      <h3><span class="num">14</span> Roles: 401 and 403</h3>
+      <p>Each identity may only call the endpoints its roles cover. A known caller with the wrong role gets
+      <span class="code">403 AUTH_INSUFFICIENT_PERMISSIONS</span>. A request that reaches the app without a verified identity
+      (no XFCC header, or XFCC from an address outside <code>JBLINK_TRUSTED_PROXY_CIDRS</code>) gets
+      <span class="code">401 AUTH_MISSING_PRINCIPAL</span>; through Envoy that cannot happen, because Envoy always adds XFCC.
+      Postman sends one certificate per host, so these checks live here rather than in the collection.</p>
         <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/api-keys</code>
-            <span class="n">Create read-only key</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>plaintext key returned once</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/api-keys&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+          <summary><span class="m get">GET</span><code class="p">/admin/verify-chain</code>
+            <span class="n">Gateway on /admin is refused</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>AUTH_INSUFFICIENT_PERMISSIONS</span></p><pre><code>curl -s -X GET &quot;${BASE}/admin/verify-chain&quot; \
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/reconciliation/matching-rules</code>
+            <span class="n">Gateway cannot manage matching rules</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><p class="checks">Checks: <span>AUTH_INSUFFICIENT_PERMISSIONS</span></p><pre><code>curl -s -X POST &quot;${BASE}/reconciliation/matching-rules&quot; \
+  &quot;${GW[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
+  -d &#x27;{&quot;name&quot;: &quot;should fail&quot;, &quot;criteria&quot;: [{&quot;field&quot;: &quot;amount&quot;, &quot;operator&quot;: &quot;equals&quot;}]}&#x27; | jq .</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Recon identity cannot post money</span><span class="chips"><span class="chip a">recon</span><span class="chip s">403</span></span></summary>
+          <div class="epb"><p>The recon identity has only <code>ops_recon</code>, not <code>poster</code>.</p><p class="checks">Checks: <span>AUTH_INSUFFICIENT_PERMISSIONS</span></p><pre><code>curl -s -X POST &quot;${BASE}/transactions&quot; \
+  &quot;${RECON[@]}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON | jq .
 {
-  &quot;name&quot;: &quot;seed-reader-${RUN}&quot;,
-  &quot;owner&quot;: &quot;seed-user&quot;,
-  &quot;scopes&quot;: [
-    &quot;ledgers:read&quot;,
-    &quot;balances:read&quot;
-  ],
-  &quot;expires_at&quot;: &quot;2030-01-01T00:00:00Z&quot;
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 1.0,
+  &quot;source&quot;: &quot;@World&quot;,
+  &quot;destination&quot;: &quot;${BAL_ALICE}&quot;,
+  &quot;allow_overdraft&quot;: true,
+  &quot;skip_queue&quot;: true,
+  &quot;reference&quot;: &quot;neg-role-${RUN}&quot;
 }
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export API_KEY=$(echo &quot;$RESP&quot; | jq -r .key)
-export API_KEY_ID=$(echo &quot;$RESP&quot; | jq -r .api_key_id)</code></pre></div>
+JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/ledgers?limit=1</code>
-            <span class="n">Read with key: allowed</span><span class="chips"><span class="chip a">API key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
-  -H &quot;X-Jblink-Key: ${API_KEY}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/ledgers</code>
-            <span class="n">Write with key: forbidden</span><span class="chips"><span class="chip a">API key</span><span class="chip s">403</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>AUTH_INSUFFICIENT_PERMISSIONS</span></p><pre><code>curl -s -X POST &quot;${BASE}/ledgers&quot; \
-  -H &quot;X-Jblink-Key: ${API_KEY}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;name&quot;: &quot;should fail&quot;
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/api-keys</code>
-            <span class="n">Key without api-keys scope cannot mint keys</span><span class="chips"><span class="chip a">API key</span><span class="chip s">403</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/api-keys&quot; \
-  -H &quot;X-Jblink-Key: ${API_KEY}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;name&quot;: &quot;escalate&quot;,
-  &quot;scopes&quot;: [
-    &quot;*:*&quot;
-  ],
-  &quot;expires_at&quot;: &quot;2029-01-01T00:00:00Z&quot;
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/api-keys?owner=seed-user</code>
-            <span class="n">List keys for owner</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/api-keys?owner=seed-user&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+            <span class="n">Admin may read too</span><span class="chips"><span class="chip a">admin</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p><code>admin</code> covers every endpoint.</p><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
+  &quot;${ADMIN[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
@@ -1466,9 +1510,9 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/reconciliation/matching-rules</code>
-            <span class="n">Create matching rule</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">201</span></span></summary>
+            <span class="n">Create matching rule</span><span class="chips"><span class="chip a">recon</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/matching-rules&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${RECON[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1493,9 +1537,9 @@ export RULE_ID=$(echo &quot;$RESP&quot; | jq -r .rule_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m put">PUT</span><code class="p">/reconciliation/matching-rules/{{rule_id}}</code>
-            <span class="n">Update matching rule</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Update matching rule</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/reconciliation/matching-rules/${RULE_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${RECON[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1517,9 +1561,9 @@ JSON</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/reconciliation/upload</code>
-            <span class="n">Upload CSV statement</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Upload CSV statement</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p>In the Postman app, re-select docs/postman/recon-statement.csv for the file field if it shows as missing.</p><p class="checks">Checks: <span>3 records</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/upload&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${RECON[@]}&quot; \
   -F &quot;file=@docs/postman/recon-statement.csv&quot; \
   -F &quot;source=bank-statement&quot;)
 echo &quot;$RESP&quot; | jq .
@@ -1527,9 +1571,9 @@ export UPLOAD_ID=$(echo &quot;$RESP&quot; | jq -r .upload_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/reconciliation/start</code>
-            <span class="n">Start reconciliation (upload)</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Start reconciliation (upload)</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/start&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${RECON[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1547,9 +1591,9 @@ export RECON_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</code></pre
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/reconciliation/start-instant</code>
-            <span class="n">Start instant reconciliation</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Start instant reconciliation</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/reconciliation/start-instant&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; \
+  &quot;${RECON[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1576,87 +1620,34 @@ export RECON_INSTANT_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</co
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/reconciliation/{{recon_instant_id}}</code>
-            <span class="n">Get reconciliation</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get reconciliation</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>completed with 1 match</span></p><pre><code>curl -s -X GET &quot;${BASE}/reconciliation/${RECON_INSTANT_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${RECON[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/reconciliation/{{recon_id}}</code>
-            <span class="n">Get upload reconciliation</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Get upload reconciliation</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/reconciliation/${RECON_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${RECON[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
     <section id="api-18" class="area">
-      <h3><span class="num">18</span> Platform admin</h3>
-      <p>The platform admin key (<code>X-Platform-Key</code>) manages tenants and runs the hash-chain
-      check. A tenant key on <code>/admin/**</code> gets 403. Tenants have no webhook settings any more (D-103.1).
-      Chain rows exist only with
+      <h3><span class="num">18</span> Admin</h3>
+      <p><code>/admin/**</code> needs the <code>admin</code> role, so these calls use the admin identity. Other admin operations
+      are the exports and the self-reconciliation run (see the operability demo in step 4). Chain rows exist only with
       <code>JBLINK_TRANSACTION_HASHCHAIN_ENABLED=true</code>.</p>
-      
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/admin/tenants</code>
-            <span class="n">Create tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">201</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>master key shown once</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/admin/tenants&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON
-{
-  &quot;name&quot;: &quot;Acme ${RUN}&quot;,
-  &quot;settings&quot;: {
-    &quot;rate_limit&quot;: {
-      &quot;rps&quot;: 50,
-      &quot;burst&quot;: 100
-    }
-  }
-}
-JSON
-)
-echo &quot;$RESP&quot; | jq .
-export NEW_TENANT_ID=$(echo &quot;$RESP&quot; | jq -r .tenant_id)</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/admin/tenants?limit=20&amp;offset=0</code>
-            <span class="n">List tenants</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants?limit=20&amp;offset=0&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/admin/tenants/{{new_tenant_id}}</code>
-            <span class="n">Get tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>secret stored, not shown</span></p><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants/${NEW_TENANT_ID}&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m patch">PATCH</span><code class="p">/admin/tenants/{{new_tenant_id}}</code>
-            <span class="n">Suspend tenant</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><p class="checks">Checks: <span>SUSPENDED</span></p><pre><code>curl -s -X PATCH &quot;${BASE}/admin/tenants/${NEW_TENANT_ID}&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; \
-  -H &#x27;Content-Type: application/json&#x27; \
-  -d @- &lt;&lt;JSON | jq .
-{
-  &quot;status&quot;: &quot;SUSPENDED&quot;
-}
-JSON</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m post">POST</span><code class="p">/admin/tenants/{{new_tenant_id}}/rotate-master-key</code>
-            <span class="n">Rotate master key</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X POST &quot;${BASE}/admin/tenants/${NEW_TENANT_ID}/rotate-master-key&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
-        </details>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/admin/verify-chain</code>
-            <span class="n">Verify hash chain</span><span class="chips"><span class="chip a">Platform key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Verify hash chain</span><span class="chips"><span class="chip a">admin</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>verified flag</span></p><pre><code>curl -s -X GET &quot;${BASE}/admin/verify-chain&quot; \
-  -H &quot;X-Platform-Key: ${PK}&quot; | jq .</code></pre></div>
+  &quot;${ADMIN[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/admin/tenants</code>
-            <span class="n">Tenant key on /admin is refused</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">403</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/admin/tenants&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+          <summary><span class="m post">POST</span><code class="p">/admin/self-recon/run</code>
+            <span class="n">Run the self-reconciliation now</span><span class="chips"><span class="chip a">admin</span><span class="chip s">200</span></span></summary>
+          <div class="epb"><p>Recomputes every balance from its transactions and compares it with the stored amount.</p><p class="checks">Checks: <span>clean</span></p><pre><code>curl -s -X POST &quot;${BASE}/admin/self-recon/run&quot; \
+  &quot;${ADMIN[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
@@ -1667,27 +1658,15 @@ JSON</code></pre></div>
       
         <details class="ep">
           <summary><span class="m del">DELETE</span><code class="p">/balance-monitors/{{monitor_id}}</code>
-            <span class="n">Delete monitor</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Delete monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
+  &quot;${GW[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m del">DELETE</span><code class="p">/reconciliation/matching-rules/{{rule_id}}</code>
-            <span class="n">Delete matching rule</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">200</span></span></summary>
+            <span class="n">Delete matching rule</span><span class="chips"><span class="chip a">recon</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/reconciliation/matching-rules/${RULE_ID}&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot; | jq .</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m del">DELETE</span><code class="p">/api-keys/{{api_key_id}}?owner=seed-user</code>
-            <span class="n">Revoke API key</span><span class="chips"><span class="chip a">Master key</span><span class="chip s">204</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/api-keys/${API_KEY_ID}?owner=seed-user&quot; \
-  -H &quot;X-Jblink-Key: ${MK}&quot;</code></pre></div>
-        </details>
-        <details class="ep">
-          <summary><span class="m get">GET</span><code class="p">/ledgers?limit=1</code>
-            <span class="n">Revoked key is rejected</span><span class="chips"><span class="chip a">API key</span><span class="chip s">401</span></span></summary>
-          <div class="epb"><pre><code>curl -s -X GET &quot;${BASE}/ledgers?limit=1&quot; \
-  -H &quot;X-Jblink-Key: ${API_KEY}&quot; | jq .</code></pre></div>
+  &quot;${RECON[@]}&quot; | jq .</code></pre></div>
         </details>
     </section>
 
@@ -1702,12 +1681,12 @@ which adds a field map:</p>
 <div class="tablewrap"><table>
   <tr><th>Status</th><th>Typical codes</th><th>Meaning</th></tr>
   <tr><td>400</td><td><code>GEN_VALIDATION_ERROR</code>, <code>GEN_MALFORMED_REQUEST</code>, <code>GEN_BAD_REQUEST</code>, <code>TXN_INSUFFICIENT_FUNDS</code></td><td>Bad input</td></tr>
-  <tr><td>401</td><td><code>AUTH_MISSING_API_KEY</code>, <code>AUTH_INVALID_API_KEY</code>, <code>AUTH_EXPIRED_API_KEY</code></td><td>No or bad credential</td></tr>
-  <tr><td>403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code>, <code>AUTH_SCOPE_ESCALATION</code></td><td>Credential lacks the scope, or the feature is off</td></tr>
+  <tr><td>401</td><td><code>AUTH_MISSING_PRINCIPAL</code></td><td>The app does not know who is calling: no XFCC header, or XFCC from an untrusted address (the request bypassed Envoy). <code>/metrics</code> without its scrape token answers <code>AUTH_METRICS_TOKEN_REQUIRED</code></td></tr>
+  <tr><td>403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>The caller is known, but its SPIFFE ID is not in <code>ledger.security.callers</code> or its roles do not cover the endpoint</td></tr>
   <tr><td>404</td><td><code>GEN_NOT_FOUND</code>, <code>LGR_NOT_FOUND</code>, <code>BAL_NOT_FOUND</code>…</td><td>Unknown id (also unknown method on a known path)</td></tr>
   <tr><td>409</td><td><code>GEN_CONFLICT</code>, <code>TXN_ALREADY_REFUNDED</code>, <code>TXN_IDEMPOTENCY_MISMATCH</code></td><td>State conflict</td></tr>
   <tr><td>423</td><td><code>GEN_RESOURCE_LOCKED</code> (+ <code>Retry-After</code>)</td><td>Balance lock timeout on a sync transaction; retry</td></tr>
-  <tr><td>429</td><td><code>GEN_RATE_LIMITED</code> (+ <code>Retry-After</code>)</td><td>Tenant rate limit, or the auth-failure guard</td></tr>
+  <tr><td>429</td><td><code>GEN_RATE_LIMITED</code> (+ <code>Retry-After</code>)</td><td>Rate limit</td></tr>
   <tr><td>503</td><td><code>QUEUE_BACKPRESSURE</code></td><td>Queue backlog too deep</td></tr>
 </table></div>
 <p>Every response carries an <code>X-Request-Id</code> header. Search the logs for it with <code>docker compose logs ledger | grep &lt;id&gt;</code>.</p>
@@ -1716,15 +1695,19 @@ which adds a field map:</p>
 <div class="tablewrap"><table>
   <tr><th>Symptom</th><th>Cause and fix</th></tr>
   <tr><td><code>ledger</code> never starts</td><td>The start-up migration failed. Run <code>docker compose logs ledger</code> and look for Flyway errors. After changing <code>LEDGER_OWNER_PASSWORD</code>, or on a Flyway checksum mismatch against a database migrated by an older build, run <code>docker compose down -v</code>, because the init script only runs on an empty volume.</td></tr>
-  <tr><td>"Find default tenant" fails</td><td><code>JBLINK_SERVER_SECRET_KEY</code> was unset on the first start, or another tenant already existed. Create one with <code>POST /admin/tenants</code> and set <code>master_key</code> by hand.</td></tr>
-  <tr><td>Every request returns 429</td><td>The auth-failure guard tripped (20 × 401 per minute). Fix the key or secret and wait about 60 s.</td></tr>
-  <tr><td>401 with the right-looking key</td><td><code>default_secret</code> must equal the <code>JBLINK_SERVER_SECRET_KEY</code> used on the <em>first</em> start. The key format is <code>mk_tnt_…_&lt;secret&gt;</code>.</td></tr>
+  <tr><td>curl: <code>SSL certificate problem</code> or <code>unable to get local issuer certificate</code></td><td>curl does not trust Envoy's certificate. Add <code>--cacert dev-certs/ca.crt</code>, and run from the repository root so the relative path works.</td></tr>
+  <tr><td>curl: <code>alert handshake failure</code>, <code>certificate required</code> or connection reset</td><td>No client certificate, or one the dev CA did not sign (for example after re-running <code>scripts/dev-certs.sh</code>, which makes a new CA). Pass <code>--cert</code> and <code>--key</code>, and restart Envoy after making new certificates: <code>docker compose restart envoy</code>.</td></tr>
+  <tr><td><code>curl: (7) Failed to connect to localhost port 8443</code></td><td>The <code>envoy</code> service is not running. Check <code>docker compose ps</code> and <code>docker compose logs envoy</code>.</td></tr>
+  <tr><td>401 <code>AUTH_MISSING_PRINCIPAL</code></td><td>The request reached the app without Envoy, or Envoy's address is not in <code>JBLINK_TRUSTED_PROXY_CIDRS</code>. Call <code>https://localhost:8443</code>, not the app port.</td></tr>
+  <tr><td>403 <code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>You used the wrong identity: <code>/admin/**</code> needs <code>admin.crt</code>, reconciliation needs <code>recon.crt</code>. In Postman, use <code>console.crt</code>.</td></tr>
+  <tr><td>Postman: every request fails with an SSL or certificate error</td><td>Check <em>Settings → Certificates</em>: the CA file is <code>dev-certs/ca.crt</code> and the client certificate is registered for host <code>localhost</code> port <code>8443</code>.</td></tr>
   <tr><td>Queued transaction stays <code>QUEUED</code></td><td>No worker is running: the app needs profile <code>worker</code>. Use <code>POST /transactions/recover</code> for stale rows.</td></tr>
-  <tr><td>Reconciliation upload "File upload failed"</td><td>The file field is empty in Postman (see step 7.3), or a URL upload was sent while the allow-list is empty.</td></tr>
-  <tr><td>Port 5001 already in use</td><td>Both paths are running. Run <code>docker compose stop ledger</code>.</td></tr>
+  <tr><td>Reconciliation upload "File upload failed"</td><td>The file field is empty in Postman (see step 8.5), or a URL upload was sent while the allow-list is empty.</td></tr>
+  <tr><td>Path B: port 5001 already in use</td><td>Another process, possibly the Docker app, holds it. Run <code>docker compose stop ledger</code>.</td></tr>
+  <tr><td><code>ledger</code> fails with a Flyway checksum or "missing migration" error after pulling</td><td>The migrations were rewritten when Jblink became single-tenant (ADR 0005). Recreate the database: <code>docker compose down -v</code>, then start again.</td></tr>
 </table></div>
-<p style="color:var(--muted);font-size:13px;margin-top:40px">Generated from <code>docs/postman/jblink.postman_collection.json</code>. The API reference
-mirrors the collection one to one.</p>
+<p style="color:var(--muted);font-size:13px;margin-top:40px">The API reference follows <code>docs/postman/jblink.postman_collection.json</code>,
+plus the identity checks in area 14, which Postman cannot switch between.</p>
 </main>
 </div>
 <script>

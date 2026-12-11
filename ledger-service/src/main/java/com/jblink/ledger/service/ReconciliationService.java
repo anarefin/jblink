@@ -6,10 +6,10 @@ import com.jblink.ledger.service.model.StartReconciliation;
 import java.util.List;
 
 /**
- * Reconciliation runs of the bound tenant (05 §11, 08 §5.4), a port of Jblink {@code
- * reconciliation.go} {@code StartReconciliation}, {@code StartInstantReconciliation} and {@code
- * GetReconciliation}. Starting only records the run ({@code started}); a worker processes it
- * through {@link ReconciliationRunService}.
+ * Reconciliation runs (05 §11, 08 §5.4), a port of Jblink {@code reconciliation.go} {@code
+ * StartReconciliation}, {@code StartInstantReconciliation} and {@code GetReconciliation}. Starting
+ * only records the run ({@code started}); a worker processes it through {@link
+ * ReconciliationRunService}.
  */
 public interface ReconciliationService {
 

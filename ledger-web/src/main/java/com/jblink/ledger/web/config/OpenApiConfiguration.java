@@ -1,5 +1,6 @@
 package com.jblink.ledger.web.config;
 
+import com.jblink.ledger.service.domain.Role;
 import io.swagger.v3.core.jackson.ModelResolver;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -17,9 +18,11 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
@@ -32,13 +35,13 @@ import tools.jackson.databind.JsonNode;
  * controllers. On top of what springdoc infers it declares:
  *
  * <ul>
- *   <li>the two tenant credentials (API-6): {@code X-Jblink-Key} (API key or tenant master key) or
- *       {@code Authorization: Bearer <JWT>}, required everywhere except {@code GET /} and {@code
- *       GET /health} (API-7);
+ *   <li>one {@code mutualTLS} security scheme (ADR 0005): callers authenticate with a client
+ *       certificate whose SPIFFE ID configuration maps to roles; required everywhere except {@code
+ *       GET /} and {@code GET /health} (API-7);
  *   <li>the 06 §1 error envelope as every operation's {@code default} response, with the legacy
  *       {@code errors} key;
- *   <li>the {@value #EXTENSION_TAG} tag on the platform-admin paths ({@code /admin/**}), which are
- *       not part of Jblink's surface (07 §1) and take the platform credential instead.
+ *   <li>the {@value #EXTENSION_TAG} tag on the admin paths ({@code /admin/**}), which are not part
+ *       of Jblink's surface (07 §1) and need the {@code admin} role.
  * </ul>
  *
  * <p>Success status codes come from the controllers' {@code @ApiResponse} annotations (springdoc
@@ -53,11 +56,18 @@ public class OpenApiConfiguration {
   /** Tag of the operations that are not part of the Jblink-compatible surface (07 §1). */
   public static final String EXTENSION_TAG = "extension";
 
-  static final String API_KEY = "X-Jblink-Key";
-  static final String BEARER = "BearerJWT";
-  static final String PLATFORM_KEY = "X-Platform-Key";
+  static final String MTLS = "mTLS";
   static final String ERROR = "ErrorResponse";
   static final String ERROR_DETAIL = "ErrorDetail";
+
+  /** How callers authenticate and what each role may do (ADR 0005). */
+  static final String MTLS_DESCRIPTION =
+      "Mutual TLS. Every caller presents a client certificate to the service-mesh sidecar"
+          + " (Envoy/Istio), which forwards the verified SPIFFE ID in X-Forwarded-Client-Cert."
+          + " Configuration (ledger.security.callers) maps each SPIFFE ID to one or more roles;"
+          + " each role grants resource:action scopes, checked per route (07 §5). No other"
+          + " credential is accepted. Roles:\n"
+          + roleTable();
 
   private static final Set<String> PUBLIC_PATHS = Set.of("/", "/health");
 
@@ -88,33 +98,18 @@ public class OpenApiConfiguration {
                         + " amounts as JSON numbers, RFC 3339 UTC timestamps). Operations tagged"
                         + " '"
                         + EXTENSION_TAG
-                        + "' are not part of Jblink's API."))
+                        + "' are not part of Jblink's API.\n\n"
+                        + MTLS_DESCRIPTION))
         .addTagsItem(
             new Tag().name(EXTENSION_TAG).description("Not part of the Jblink-compatible API"))
         .components(
             new Components()
                 .addSecuritySchemes(
-                    API_KEY,
+                    MTLS,
                     new SecurityScheme()
-                        .type(SecurityScheme.Type.APIKEY)
-                        .in(SecurityScheme.In.HEADER)
-                        .name("X-Jblink-Key")
-                        .description("API key, or tenant master key mk_<tenant_id>_<secret>"))
-                .addSecuritySchemes(
-                    BEARER,
-                    new SecurityScheme()
-                        .type(SecurityScheme.Type.HTTP)
-                        .scheme("bearer")
-                        .bearerFormat("JWT")
-                        .description("JWT; the tenant comes from a claim"))
-                .addSecuritySchemes(
-                    PLATFORM_KEY,
-                    new SecurityScheme()
-                        .type(SecurityScheme.Type.APIKEY)
-                        .in(SecurityScheme.In.HEADER)
-                        .name("X-Platform-Key")
-                        .description("Platform-admin key (07 §1), for /admin/** only")))
-        .security(tenantCredentials());
+                        .type(SecurityScheme.Type.MUTUALTLS)
+                        .description(MTLS_DESCRIPTION)))
+        .security(List.of(new SecurityRequirement().addList(MTLS)));
   }
 
   @Bean
@@ -156,10 +151,9 @@ public class OpenApiConfiguration {
       operation.setSecurity(List.of());
     } else if (path.equals("/admin") || path.startsWith("/admin/")) {
       operation.addTagsItem(EXTENSION_TAG);
-      operation.setSecurity(
-          List.of(
-              new SecurityRequirement().addList(PLATFORM_KEY),
-              new SecurityRequirement().addList(BEARER)));
+      String note = "Requires the 'admin' role.";
+      operation.setDescription(
+          operation.getDescription() == null ? note : operation.getDescription() + " " + note);
     }
     ApiResponses responses = operation.getResponses();
     if (responses == null) {
@@ -205,9 +199,10 @@ public class OpenApiConfiguration {
     return types != null && types.size() == 1 ? types.iterator().next() : null;
   }
 
-  private static List<SecurityRequirement> tenantCredentials() {
-    return List.of(
-        new SecurityRequirement().addList(API_KEY), new SecurityRequirement().addList(BEARER));
+  private static String roleTable() {
+    return Arrays.stream(Role.values())
+        .map(r -> "- `" + r.wireName() + "`: " + String.join(", ", r.scopes()))
+        .collect(Collectors.joining("\n"));
   }
 
   private static Schema<?> ref(String name) {

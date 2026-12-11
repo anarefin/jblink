@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Filtered, paged transaction reads (05 §5, §13) as native SQL compiled from the transactions
- * whitelist (ruling 1), under RLS like every transaction query.
+ * whitelist (ruling 1).
  *
  * <p>Jledger 15 (D-115.2): the shard rebalancer's internal transfers (source = destination,
  * reference {@value #INTERNAL_PREFIX}...) are left out unless the query names them: a filter on

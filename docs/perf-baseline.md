@@ -1,5 +1,7 @@
 # Performance baseline: one laptop, 8 CPUs, 16 GB (jledger ticket 19)
 
+> Note (2026-12-11): recorded when Jblink was multi-tenant (per-tenant counters, and load sharded across tenants). Tenancy was removed by ADR 0005, so the multi-tenant figures below are history and need re-measuring on the single-tenant build.
+
 Recorded 2026-12-11 on branch `load-test-1`, with the k6 suite in [load-tests/](../load-tests/README.md).
 This is the Phase 4 gate run. In short:
 

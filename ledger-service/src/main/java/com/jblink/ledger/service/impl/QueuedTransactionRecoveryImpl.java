@@ -2,23 +2,19 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.GoDurations;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
 import com.jblink.ledger.service.RecoveryRunLog;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.RecoveryProperties;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.RecoveryRun;
 import com.jblink.ledger.service.model.RejectionOutcome;
 import com.jblink.ledger.service.model.TaskOutcome;
-import com.jblink.ledger.service.model.Tenant;
 import com.jblink.ledger.service.model.TransactionTask;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -36,9 +32,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Stuck-transaction recovery (04 §6), a port of Jblink {@code queue_recovery.go}. Per tenant, up to
- * {@code batch-size} QUEUED parents older than the threshold with no child, oldest first, one at a
- * time (Jblink's single worker, to avoid recovery lock storms). Each stuck parent is:
+ * Stuck-transaction recovery (04 §6), a port of Jblink {@code queue_recovery.go}. Up to {@code
+ * batch-size} QUEUED parents older than the threshold with no child, oldest first, one at a time
+ * (Jblink's single worker, to avoid recovery lock storms). Each stuck parent is:
  *
  * <ol>
  *   <li>rejected (a REJECTED queue copy, 03 §14) when its amount is zero, or when this would be
@@ -67,7 +63,6 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
   static final String MAX_ATTEMPTS_REASON = "exceeded max queued recovery attempts";
   static final String ATOMIC_BATCH_REASON = "atomic batch failed";
 
-  private static final int TENANT_PAGE = 100;
   private static final Logger log = LoggerFactory.getLogger(QueuedTransactionRecoveryImpl.class);
 
   /** One row's outcome. */
@@ -100,7 +95,6 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
   private final QueueRecoveryStore store;
   private final QueuedTransactionProcessor processor;
   private final QueuedTransactionRejecter rejecter;
-  private final TenantService tenants;
   private final RecoveryProperties properties;
   private final IdGenerator ids;
   private final Clock clock;
@@ -113,7 +107,6 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
       QueueRecoveryStore store,
       QueuedTransactionProcessor processor,
       QueuedTransactionRejecter rejecter,
-      TenantService tenants,
       RecoveryProperties properties,
       IdGenerator ids,
       Clock clock,
@@ -124,7 +117,6 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
         store,
         processor,
         rejecter,
-        tenants,
         properties,
         ids,
         clock,
@@ -137,30 +129,18 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
       QueueRecoveryStore store,
       QueuedTransactionProcessor processor,
       QueuedTransactionRejecter rejecter,
-      TenantService tenants,
       RecoveryProperties properties,
       IdGenerator ids,
       Clock clock,
       MeterRegistry meters,
       @Nullable RecoveryRunLog runLog) {
-    this(
-        store,
-        processor,
-        rejecter,
-        tenants,
-        properties,
-        ids,
-        clock,
-        meters,
-        runLog,
-        AtomicBatchCheck.NONE);
+    this(store, processor, rejecter, properties, ids, clock, meters, runLog, AtomicBatchCheck.NONE);
   }
 
   private QueuedTransactionRecoveryImpl(
       QueueRecoveryStore store,
       QueuedTransactionProcessor processor,
       QueuedTransactionRejecter rejecter,
-      TenantService tenants,
       RecoveryProperties properties,
       IdGenerator ids,
       Clock clock,
@@ -170,7 +150,6 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
     this.store = store;
     this.processor = processor;
     this.rejecter = rejecter;
-    this.tenants = tenants;
     this.properties = properties;
     this.ids = ids;
     this.clock = clock;
@@ -180,70 +159,49 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
   }
 
   @Override
-  public RecoveryRun recoverBoundTenant(Duration threshold) {
-    String tenant =
-        TenantContext.current()
-            .orElseThrow(() ->
-                new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
+  public RecoveryRun recover(Duration threshold) {
     if (threshold.compareTo(properties.minimumThreshold()) < 0) {
       throw new ValidationException(
           ErrorCode.GEN_VALIDATION_ERROR,
           "threshold must be at least " + GoDurations.format(properties.minimumThreshold()));
     }
     Tally tally = new Tally(clock.instant());
-    recoverTenant(tenant, threshold, tally);
-    return finish(tally.run(RecoveryRun.MANUAL, tenant, threshold, clock.instant()));
+    recoverStuck(threshold, tally);
+    return finish(tally.run(RecoveryRun.MANUAL, threshold, clock.instant()));
   }
 
   @Override
-  public RecoveryRun recoverAllTenants() {
+  public RecoveryRun recoverScheduled() {
     Duration threshold = properties.stuckThreshold();
     Tally tally = new Tally(clock.instant());
-    for (int offset = 0; ; offset += TENANT_PAGE) {
-      List<Tenant> page = tenants.list(TENANT_PAGE, offset);
-      for (Tenant tenant : page) {
-        try {
-          TenantContext.callAs(
-              tenant.tenantId(),
-              () -> {
-                recoverTenant(tenant.tenantId(), threshold, tally);
-                return null;
-              });
-        } catch (RuntimeException e) {
-          log.warn(
-              "stuck queue recovery of tenant {} failed: {}",
-              tenant.tenantId(),
-              e.getClass().getSimpleName());
-        }
-      }
-      if (page.size() < TENANT_PAGE) {
-        break;
-      }
+    try {
+      recoverStuck(threshold, tally);
+    } catch (RuntimeException e) {
+      log.warn("stuck queue recovery failed: {}", e.getClass().getSimpleName());
     }
-    return finish(tally.run(RecoveryRun.SCHEDULED, null, threshold, clock.instant()));
+    return finish(tally.run(RecoveryRun.SCHEDULED, threshold, clock.instant()));
   }
 
-  private void recoverTenant(String tenant, Duration threshold, Tally tally) {
+  private void recoverStuck(Duration threshold, Tally tally) {
     List<QueueRecoveryStore.StuckTransaction> stuck =
         store.findStuck(clock.instant().minus(threshold), properties.batchSize());
     if (stuck.isEmpty()) {
       return;
     }
     log.info(
-        "processing {} stuck queued transactions of tenant {} (threshold={})",
+        "processing {} stuck queued transactions (threshold={})",
         stuck.size(),
-        tenant,
         GoDurations.format(threshold));
     for (QueueRecoveryStore.StuckTransaction row : stuck) {
-      tally.add(processStuck(tenant, row));
+      tally.add(processStuck(row));
     }
   }
 
-  /** One stuck parent of {@code tenant} (bound by the caller for the store). */
-  Result processStuck(String tenant, QueueRecoveryStore.StuckTransaction stuck) {
+  /** One stuck parent. */
+  Result processStuck(QueueRecoveryStore.StuckTransaction stuck) {
     MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, stuck.transactionId());
     try {
-      Result result = settle(tenant, stuck);
+      Result result = settle(stuck);
       LedgerMetrics.counter(meters, METRIC, "outcome", result.tag()).increment();
       return result;
     } finally {
@@ -251,11 +209,10 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
     }
   }
 
-  private Result settle(String tenant, QueueRecoveryStore.StuckTransaction stuck) {
+  private Result settle(QueueRecoveryStore.StuckTransaction stuck) {
     int attempts = stuck.attempts() + 1;
     TransactionTask task =
-        new TransactionTask(
-            tenant, ids.next("txn"), stuck.transactionId(), clock.instant(), 0, null);
+        new TransactionTask(ids.next("txn"), stuck.transactionId(), clock.instant(), 0, null);
     if (stuck.preciseAmount().signum() <= 0) {
       log.warn("stuck transaction {} has a zero amount, rejecting", stuck.transactionId());
       return reject(task, QueuedTransactionProcessorImpl.ZERO_AMOUNT, "validation");
@@ -365,7 +322,7 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
     return e instanceof LedgerException le ? le.code().name() : e.getClass().getSimpleName();
   }
 
-  /** Counts of one run, across tenants. */
+  /** Counts of one run. */
   private static final class Tally {
     private final Instant startedAt;
     private int examined;
@@ -389,10 +346,9 @@ public class QueuedTransactionRecoveryImpl implements QueuedTransactionRecovery 
       }
     }
 
-    synchronized RecoveryRun run(
-        String trigger, @Nullable String tenant, Duration threshold, Instant finishedAt) {
+    synchronized RecoveryRun run(String trigger, Duration threshold, Instant finishedAt) {
       return new RecoveryRun(
-          trigger, tenant, threshold, startedAt, finishedAt, examined, recovered, rejected, failed);
+          trigger, threshold, startedAt, finishedAt, examined, recovered, rejected, failed);
     }
   }
 }

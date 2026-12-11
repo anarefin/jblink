@@ -22,10 +22,6 @@ public interface SweepSource {
   /** A bounded name, the metric tag of this source. */
   String name();
 
-  /**
-   * The bound tenant's overdue items at {@code now}.
-   *
-   * @param tenantId the bound tenant, for the entries it writes
-   */
-  List<Item> overdue(String tenantId, Instant now);
+  /** The overdue items at {@code now}. */
+  List<Item> overdue(Instant now);
 }

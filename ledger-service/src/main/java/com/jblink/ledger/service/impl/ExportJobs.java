@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.persistence.config.AdminDatabase;
 import com.jblink.ledger.persistence.repository.ExportRepository;
 import com.jblink.ledger.service.ExportService;
 import com.jblink.ledger.service.ExportStorage;
@@ -49,12 +48,6 @@ class ExportJobs {
     return exports.find(id).map(this::toModel);
   }
 
-  /** Any tenant's export, over the {@code ledger_admin} pool. */
-  @Transactional(transactionManager = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
-  public Optional<Export> findAny(String id) {
-    return exports.findAny(id).map(this::toModel);
-  }
-
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public boolean running(String id, Instant at) {
     return exports.markRunning(id, at);
@@ -99,7 +92,6 @@ class ExportJobs {
     ExportStorage store = storage.getIfAvailable();
     return new Export(
         r.exportId(),
-        r.tenantId(),
         r.from(),
         r.to(),
         r.kinds(),

@@ -4,8 +4,8 @@ import com.jblink.ledger.service.model.MatchingRule;
 import com.jblink.ledger.service.model.NewMatchingRule;
 
 /**
- * Matching rules of the bound tenant (08 §5.2, 05 §11), a port of Jblink {@code reconciliation.go}
- * ({@code CreateMatchingRule}, {@code UpdateMatchingRule}, {@code DeleteMatchingRule}, {@code
+ * Matching rules (08 §5.2, 05 §11), a port of Jblink {@code reconciliation.go} ({@code
+ * CreateMatchingRule}, {@code UpdateMatchingRule}, {@code DeleteMatchingRule}, {@code
  * GetMatchingRule}). Ticket 36 loads a run's rules through {@link #get}.
  */
 public interface MatchingRuleService {

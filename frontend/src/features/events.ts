@@ -16,18 +16,18 @@ export const events: FeatureSpec = {
 
 Jblink does not push events to you (there are no webhooks). **You pull them**: call \`GET /events?after=<cursor>\` and Jblink answers with the events that came after your cursor, oldest first, plus a \`next_cursor\`.
 
-Every event has a **seq**: 1, 2, 3, … for your tenant, with no gaps and no duplicates. Your cursor is simply the last seq you handled. Start at 0. Save \`next_cursor\` after you process a page, and pass it as \`after\` next time. When a page comes back empty, nothing new has happened: wait a little and ask again with the same cursor. Deduplicate on \`event_id\` if your consumer can process a page twice.
+Every event has a **seq**: 1, 2, 3, … for the whole ledger, with no gaps and no duplicates. Your cursor is simply the last seq you handled. Start at 0. Save \`next_cursor\` after you process a page, and pass it as \`after\` next time. When a page comes back empty, nothing new has happened: wait a little and ask again with the same cursor. Deduplicate on \`event_id\` if your consumer can process a page twice.
 
-Use the **Cursor polling** tab to try it step by step. It needs the \`events:read\` scope when you use an API key.`,
+Use the **Cursor polling** tab to try it step by step. It needs the \`reader\` role, which the console has.`,
   diagram: `your app                         Jblink
 cursor = 0 ───► GET /events?after=0 ───► events 1..20, next_cursor 20
    save 20 ◄─────────────────────────────┘
 cursor = 20 ──► GET /events?after=20 ──► events 21..23, next_cursor 23
 cursor = 23 ──► GET /events?after=23 ──► [] (nothing new), next_cursor 23
               … wait, then ask again with 23`,
-  concepts: ['event-log', 'cursor', 'scope'],
+  concepts: ['event-log', 'cursor', 'role'],
   folders: ['22'],
-  related: ['transactions', 'metadata', 'api-keys'],
+  related: ['transactions', 'metadata', 'system'],
   panel: 'events-feed',
   endpoints: [
     {
@@ -40,7 +40,7 @@ cursor = 23 ──► GET /events?after=23 ──► [] (nothing new), next_curs
         '`after` is your cursor (default 0, the start of the log). `limit` is 1 to 100 (default 20). `type` keeps only one event type, for example `transaction.applied`. `next_cursor` is the seq of the last event returned, or your `after` when nothing is new.',
       successStatus: 200,
       tips: [
-        'Needs events:read with an API key. Each tenant sees only its own events.',
+        'Needs the reader role (the console has it).',
         'A limit above 100, a negative after or a non-number is 400 GEN_VALIDATION_ERROR.',
         'Post a transaction on the Transactions page, then come back and fetch again: its transaction.applied event is there.',
       ],

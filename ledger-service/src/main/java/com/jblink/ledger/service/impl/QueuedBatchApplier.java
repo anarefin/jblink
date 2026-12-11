@@ -85,7 +85,7 @@ public class QueuedBatchApplier {
   }
 
   /**
-   * Applies {@code task}'s parent with its siblings, bound to the task's tenant.
+   * Applies {@code task}'s parent with its siblings.
    *
    * @return the leader's outcome, or empty when the caller must apply it alone
    */
@@ -113,11 +113,11 @@ public class QueuedBatchApplier {
       balanceIds.add(Objects.requireNonNull(s.getDestination()));
     }
     // Jledger 14 (D-114): hot balances are applied one transaction at a time (QueuedBatchWriter).
-    if (balanceIds.stream().anyMatch(id -> hotLocks.isHot(task.tenantId(), id))) {
+    if (balanceIds.stream().anyMatch(id -> hotLocks.isHot(id))) {
       result("skipped");
       return Optional.empty();
     }
-    List<String> keys = BalanceLockKeys.of(task.tenantId(), new ArrayList<>(balanceIds));
+    List<String> keys = BalanceLockKeys.of(new ArrayList<>(balanceIds));
 
     BalanceLocker.Held held;
     try {
@@ -134,7 +134,6 @@ public class QueuedBatchApplier {
     try (held) {
       written =
           writer.write(
-              task.tenantId(),
               parent,
               task.transactionId(),
               candidates.siblings(),
@@ -174,7 +173,6 @@ public class QueuedBatchApplier {
     }
     DistributionSummary.builder(BATCH_SIZE_METRIC)
         .description("transactions applied or rejected in one coalesced batch")
-        .tags(LedgerMetrics.withTenant())
         .register(meters)
         .record(written.size());
     result("success");

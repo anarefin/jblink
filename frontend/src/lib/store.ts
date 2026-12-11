@@ -8,8 +8,8 @@ import { extractEntities, type Entity } from './entities';
 export interface Bootstrap {
   backendUp: boolean;
   ready: boolean;
-  tenantId?: string;
-  tenantName?: string;
+  /** True when the console's client certificate files are missing (run scripts/dev-certs.sh). */
+  certsMissing?: boolean;
   error?: string;
   apiUrl: string;
   checkedAt: string;
@@ -18,9 +18,6 @@ export interface Bootstrap {
 interface ConsoleState {
   /** Default credential for forms and the Request Console. */
   credential: Credential;
-  /** Plaintext of an API key you created (used when credential === 'apikey'). */
-  apiKey?: string;
-  apiKeyLabel?: string;
   /** Postman-compatible collection variables (run, now, ledger_id, bal_alice, ...). */
   vars: Record<string, string>;
   /** Every id seen in a response, by id. Feeds the "pick a seeded thing" dropdowns. */
@@ -37,7 +34,6 @@ interface ConsoleState {
   paletteOpen: boolean;
 
   setCredential: (c: Credential) => void;
-  setApiKey: (key: string | undefined, label?: string) => void;
   setVar: (k: string, v: string) => void;
   setVars: (v: Record<string, string>) => void;
   record: (r: ApiResult) => void;
@@ -67,7 +63,7 @@ function freshVars(): Record<string, string> {
 export const useConsole = create<ConsoleState>()(
   persist(
     (set) => ({
-      credential: 'master',
+      credential: 'console',
       vars: freshVars(),
       entities: {},
       scenarioRuns: {},
@@ -77,7 +73,6 @@ export const useConsole = create<ConsoleState>()(
       paletteOpen: false,
 
       setCredential: (credential) => set({ credential }),
-      setApiKey: (apiKey, apiKeyLabel) => set({ apiKey, apiKeyLabel }),
       setVar: (k, v) => set((s) => ({ vars: { ...s.vars, [k]: v } })),
       setVars: (v) => set((s) => ({ vars: { ...s.vars, ...v } })),
       record: (r) =>
@@ -88,38 +83,33 @@ export const useConsole = create<ConsoleState>()(
         }),
       setScenarioRun: (run) => set((s) => ({ scenarioRuns: { ...s.scenarioRuns, [run.id]: run } })),
       clearScenarioRuns: () => set({ scenarioRuns: {} }),
-      setBootstrap: (bootstrap) =>
-        set((s) => ({
-          bootstrap,
-          vars: bootstrap.tenantId ? { ...s.vars, tenant_id: bootstrap.tenantId } : s.vars,
-        })),
+      setBootstrap: (bootstrap) => set({ bootstrap }),
       markSeeded: () => set({ seededAt: new Date().toISOString() }),
       setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
       setGlossaryOpen: (glossaryOpen) => set({ glossaryOpen }),
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       reset: () =>
-        set((s) => ({
-          vars: { ...freshVars(), ...(s.bootstrap?.tenantId ? { tenant_id: s.bootstrap.tenantId } : {}) },
+        set(() => ({
+          vars: freshVars(),
           entities: {},
           scenarioRuns: {},
           seededAt: undefined,
-          apiKey: undefined,
-          apiKeyLabel: undefined,
-          credential: 'master',
+          credential: 'console',
           activity: [],
           lastResult: undefined,
         })),
     }),
     {
       name: 'jblink-console',
-      version: 1,
+      version: 2,
+      // v1 data (credential profiles, ids, variables) belongs to the retired key-based access model
+      // and an older database; start clean with the console identity.
+      migrate: () => ({ credential: 'console', vars: freshVars(), entities: {}, scenarioRuns: {} }) as unknown as ConsoleState,
       // Rehydrated explicitly after mount (AppShell) so server and first client render match.
       skipHydration: true,
       storage: createJSONStorage(() => window.localStorage),
       partialize: (s) => ({
         credential: s.credential,
-        apiKey: s.apiKey,
-        apiKeyLabel: s.apiKeyLabel,
         vars: s.vars,
         entities: s.entities,
         scenarioRuns: s.scenarioRuns,
@@ -138,7 +128,6 @@ export function entitiesOf(entities: Record<string, Entity>, kind: Entity['kind'
 
 /** Friendly names for the seed's collection variables. */
 export const VAR_LABELS: Record<string, string> = {
-  tenant_id: 'Default tenant',
   ledger_id: 'Seed ledger',
   bal_alice: 'Alice USD balance',
   bal_bob: 'Bob USD balance',
@@ -151,13 +140,10 @@ export const VAR_LABELS: Record<string, string> = {
   batch_id: 'Bulk batch',
   txn_refundable: 'Refundable payment',
   monitor_id: 'Balance monitor',
-  api_key: 'API key (plaintext)',
-  api_key_id: 'API key id',
   rule_id: 'Matching rule',
   upload_id: 'Recon upload',
   recon_id: 'Reconciliation (upload)',
   recon_instant_id: 'Reconciliation (instant)',
-  new_tenant_id: 'Tenant created by scenarios',
   run: 'Run suffix (keeps names unique)',
   now: 'Timestamp captured at run start',
   unknown: 'A UUID that never exists (for 404 cases)',

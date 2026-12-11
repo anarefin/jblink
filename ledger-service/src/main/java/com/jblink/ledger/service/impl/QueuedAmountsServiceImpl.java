@@ -8,7 +8,7 @@ import com.jblink.ledger.service.model.QueuedAmounts;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link QueuedAmountsService} under RLS in a read-only transaction. */
+/** {@link QueuedAmountsService} in a read-only transaction. */
 @Service
 @Transactional(readOnly = true)
 public class QueuedAmountsServiceImpl implements QueuedAmountsService {

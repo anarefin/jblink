@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.ChainRepository;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.domain.ChainHash;
@@ -16,12 +15,11 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The bound tenant's hash chain (03 §13; Jblink {@code ChainPendingTransactions}, {@code
- * VerifyChain}). A sealing batch locks the tenant's {@code chain_state} row {@code FOR UPDATE}, so
- * a second sealer of the same tenant waits and then reads the advanced head: two sealers never
- * assign the same {@code chain_seq} (also guarded by the unique {@code (tenant_id, chain_seq)}
- * index) and never fork the chain. Verification replays from genesis in one REPEATABLE READ
- * snapshot, so the rows and {@code chain_state} agree.
+ * The hash chain (03 §13; Jblink {@code ChainPendingTransactions}, {@code VerifyChain}). A sealing
+ * batch locks the {@code chain_state} row {@code FOR UPDATE}, so a second sealer waits and then
+ * reads the advanced head: two sealers never assign the same {@code chain_seq} (also guarded by the
+ * unique {@code chain_seq} index) and never fork the chain. Verification replays from genesis in
+ * one REPEATABLE READ snapshot, so the rows and {@code chain_state} agree.
  */
 @Service
 @Transactional
@@ -67,7 +65,6 @@ public class HashChainServiceImpl implements HashChainService {
   @Override
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public ChainReport verify() {
-    String tenant = TenantContext.require();
     Optional<ChainRepository.State> found = chain.state();
     String genesis = found.map(ChainRepository.State::genesisHash).orElse(ChainHash.GENESIS);
     ChainReplay replay = new ChainReplay(genesis);
@@ -78,7 +75,7 @@ public class HashChainServiceImpl implements HashChainService {
             replay.accept(
                 new ChainReplay.Link(row.seq(), row.prevHash(), row.hash(), fields(row.fields())));
         if (broken.isPresent()) {
-          return broken(tenant, replay, broken.get());
+          return broken(replay, broken.get());
         }
         after = row.seq();
       }
@@ -90,39 +87,35 @@ public class HashChainServiceImpl implements HashChainService {
     String stateHead = found.map(ChainRepository.State::headHash).orElse(genesis);
     Optional<ChainReplay.Divergence> end = replay.finish(stateSeq, stateHead);
     if (end.isPresent()) {
-      return broken(tenant, replay, end.get());
+      return broken(replay, end.get());
     }
-    return new ChainReport(tenant, true, replay.lastSeq(), replay.head(), null, null, null);
+    return new ChainReport(true, replay.lastSeq(), replay.head(), null, null, null);
   }
 
   @Override
   @Transactional(readOnly = true)
   public ChainStatus status(Instant cutoff) {
-    String tenant = TenantContext.require();
     Optional<ChainRepository.State> state = chain.state();
     return new ChainStatus(
-        tenant,
         state.map(ChainRepository.State::lastSeq).orElse(0L),
         state.map(ChainRepository.State::updatedAt).orElse(Instant.EPOCH),
         chain.backlog(cutoff));
   }
 
-  /** 02 §4: a tenant created before ticket 32 has no row yet; create it at genesis, then lock. */
+  /** 02 §4: without a row yet, create it at genesis, then lock. */
   private ChainRepository.State lockState() {
     Optional<ChainRepository.State> state = chain.lockState();
     if (state.isPresent()) {
       return state.get();
     }
-    chain.ensureState(TenantContext.require());
+    chain.ensureState();
     return chain
         .lockState()
         .orElseThrow(() -> new IllegalStateException("chain_state row could not be created"));
   }
 
-  private static ChainReport broken(
-      String tenant, ChainReplay replay, ChainReplay.Divergence divergence) {
+  private static ChainReport broken(ChainReplay replay, ChainReplay.Divergence divergence) {
     return new ChainReport(
-        tenant,
         false,
         replay.lastSeq(),
         replay.head(),

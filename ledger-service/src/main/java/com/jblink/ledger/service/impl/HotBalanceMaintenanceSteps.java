@@ -31,9 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The database steps of {@link HotBalanceServiceImpl} (jledger 15, D-115.1, D-115.2), each in its
- * own transaction, which binds {@code app.tenant_id} (07 §2). Split out of the service so the calls
- * go through the Spring proxy: the service takes the Redis locks first and calls these while
- * holding them, so each transaction commits before the locks are released.
+ * own transaction. Split out of the service so the calls go through the Spring proxy: the service
+ * takes the Redis locks first and calls these while holding them, so each transaction commits
+ * before the locks are released.
  */
 @Component
 class HotBalanceMaintenanceSteps {
@@ -63,7 +63,7 @@ class HotBalanceMaintenanceSteps {
     this.clock = clock;
   }
 
-  /** A page of the tenant's hot balances after {@code after}, in balance id order. */
+  /** A page of the hot balances after {@code after}, in balance id order. */
   @Transactional(readOnly = true)
   public List<Target> hotBalances(String after, int limit) {
     return maintenance.hotBalances(after, limit).stream()

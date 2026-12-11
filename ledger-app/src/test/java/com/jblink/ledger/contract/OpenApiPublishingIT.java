@@ -57,11 +57,9 @@ class OpenApiPublishingIT {
   @Nested
   @SpringBootTest(
       webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-      properties = {
-        "ledger.tenancy.master-key-bcrypt-cost=4",
-        // The test-only probe controller is not part of the API.
-        "springdoc.paths-to-exclude=/metrics,/error,/test-probe/**"
-      })
+      properties =
+          // The test-only probe controller is not part of the API.
+          "springdoc.paths-to-exclude=/metrics,/error,/test-probe/**,/ledgers/test-probe/**")
   @Import(LedgerContainersConfiguration.class)
   class Enabled {
 
@@ -114,7 +112,6 @@ class OpenApiPublishingIT {
     // 05 API-1, §10, §12: Jblink's success codes, independent of the baseline file.
     @Test
     void keepsJblinksStatusCodeQuirks() {
-      assertThat(responses("delete", "/api-keys/{id}")).containsExactly("204", "default");
       assertThat(responses("post", "/ledgers")).containsExactly("201", "default");
       assertThat(responses("post", "/transactions")).contains("201", "200");
       assertThat(doc.path("paths").properties())
@@ -145,16 +142,16 @@ class OpenApiPublishingIT {
           .doesNotContain("indicator", "allocation_strategy", "identity_id");
     }
 
-    // 05 API-6, API-7, 06 §1.
+    // 05 API-6, API-7, 06 §1; ADR 0005: mutual TLS is the only credential.
     @Test
-    void declaresBothCredentialsPublicPathsAndTheErrorEnvelope() {
+    void declaresTheMtlsSchemePublicPathsAndTheErrorEnvelope() {
       JsonNode schemes = doc.path("components").path("securitySchemes");
-      assertThat(schemes.path("X-Jblink-Key").path("type").asString()).isEqualTo("apiKey");
-      assertThat(schemes.path("X-Jblink-Key").path("in").asString()).isEqualTo("header");
-      assertThat(schemes.path("X-Jblink-Key").path("name").asString()).isEqualTo("X-Jblink-Key");
-      assertThat(schemes.path("BearerJWT").path("scheme").asString()).isEqualTo("bearer");
-      assertThat(schemes.path("BearerJWT").path("bearerFormat").asString()).isEqualTo("JWT");
-      assertThat(doc.path("security").toString()).contains("X-Jblink-Key").contains("BearerJWT");
+      assertThat(names(schemes)).containsExactly("mTLS");
+      assertThat(schemes.path("mTLS").path("type").asString()).isEqualTo("mutualTLS");
+      assertThat(schemes.path("mTLS").path("description").asString())
+          .contains("X-Forwarded-Client-Cert");
+      assertThat(doc.path("security").toString()).contains("mTLS");
+      assertThat(doc.toString()).doesNotContain("X-Jblink-Key").doesNotContain("BearerJWT");
 
       assertThat(op("get", "/").path("security").isEmpty()).isTrue();
       assertThat(op("get", "/").has("security")).isTrue();
@@ -257,9 +254,7 @@ class OpenApiPublishingIT {
   }
 
   @Nested
-  @SpringBootTest(
-      webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-      properties = "ledger.tenancy.master-key-bcrypt-cost=4")
+  @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
   @ActiveProfiles("prod")
   @Import(LedgerContainersConfiguration.class)
   class DisabledInProd {

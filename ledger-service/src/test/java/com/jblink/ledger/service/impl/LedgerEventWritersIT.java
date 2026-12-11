@@ -44,7 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, CoalescingSupport.Policy.class})
 class LedgerEventWritersIT extends CoalescingSupport {
 
@@ -57,13 +57,13 @@ class LedgerEventWritersIT extends CoalescingSupport {
 
   @BeforeEach
   void setUp() {
-    tenant(Map.of());
+    fixtures(false);
   }
 
   @Test
   void ledgerCreatedCarriesTheLedgerAsCreated() {
     long after = lastSeq();
-    String id = as(() -> ledgers.create(new NewLedger("cards", Map.of("team", "ops")))).ledgerId();
+    String id = ledgers.create(new NewLedger("cards", Map.of("team", "ops"))).ledgerId();
 
     LedgerEvent e = only(after, "ledger.created");
     assertThat(e.aggregateId()).isEqualTo(id);
@@ -94,8 +94,9 @@ class LedgerEventWritersIT extends CoalescingSupport {
   void anInflightCommitWritesOneAppliedEventWithTheChildAsCommitted() {
     String src = balance();
     String dst = balance();
+    long start = lastSeq();
     Transaction hold = queue(txn("100", src, dst).sync().allowOverdraft().inflight());
-    assertThat(data(only(0, "transaction.inflight"))).containsEntry("status", "INFLIGHT");
+    assertThat(data(only(start, "transaction.inflight"))).containsEntry("status", "INFLIGHT");
     long after = lastSeq();
 
     Transaction child = act(hold.transactionId(), InflightAction.COMMIT, 3000L);
@@ -180,16 +181,15 @@ class LedgerEventWritersIT extends CoalescingSupport {
     long after = lastSeq();
 
     BulkResult result =
-        as(() ->
-            bulk.submit(
-                new NewBulkTransaction(
-                    List.of(
-                        txn("1", src, dst).sync().allowOverdraft().build(),
-                        txn("2", src, dst).sync().allowOverdraft().build()),
-                    false,
-                    false,
-                    true,
-                    true)));
+        bulk.submit(
+            new NewBulkTransaction(
+                List.of(
+                    txn("1", src, dst).sync().allowOverdraft().build(),
+                    txn("2", src, dst).sync().allowOverdraft().build()),
+                false,
+                false,
+                true,
+                true));
     assertThat(result.status()).isEqualTo(BulkResult.PROCESSING);
     Awaitility.await()
         .atMost(Duration.ofSeconds(20))
@@ -209,14 +209,13 @@ class LedgerEventWritersIT extends CoalescingSupport {
   void aFiringMonitorWritesOneMonitorEventWithTheMonitorAndTheBalance() {
     String watched = balance();
     BalanceMonitor m =
-        as(() ->
-            monitors.create(
-                new NewBalanceMonitor(
-                    watched, "balance", "<", new BigDecimal("10"), 100, null, "low", "edge")));
+        monitors.create(
+            new NewBalanceMonitor(
+                watched, "balance", "<", new BigDecimal("10"), 100, null, "low", "edge"));
     long after = lastSeq();
 
-    assertThat(as(() -> monitors.evaluate(snapshot(watched, 2, 500)))).isEqualTo(1);
-    as(() -> monitors.evaluate(snapshot(watched, 2, 500)));
+    assertThat(monitors.evaluate(snapshot(watched, 2, 500))).isEqualTo(1);
+    monitors.evaluate(snapshot(watched, 2, 500));
 
     LedgerEvent e = only(after, "balance.monitor");
     assertThat(e.aggregateId()).isEqualTo(m.monitorId());
@@ -234,10 +233,9 @@ class LedgerEventWritersIT extends CoalescingSupport {
     Transaction parent = queue(txn("75", balance(), balance()));
     TransactionTask task = task(parent);
     String watched = balance();
-    as(() ->
-        monitors.create(
-            new NewBalanceMonitor(
-                watched, "balance", "<", new BigDecimal("10"), 100, null, null, "edge")));
+    monitors.create(
+        new NewBalanceMonitor(
+            watched, "balance", "<", new BigDecimal("10"), 100, null, null, "edge"));
     long after = lastSeq();
 
     rolledBack(() -> ledgers.create(new NewLedger("gone", Map.of())));
@@ -257,24 +255,18 @@ class LedgerEventWritersIT extends CoalescingSupport {
 
   private void rolledBack(java.util.function.Supplier<?> work) {
     assertThatThrownBy(() ->
-            as(() ->
-                tx.execute(status -> {
-                  work.get();
-                  throw new IllegalStateException("roll back");
-                })))
+            tx.execute(status -> {
+              work.get();
+              throw new IllegalStateException("roll back");
+            }))
         .hasMessage("roll back");
   }
 
   private Transaction act(String id, InflightAction action, Long precise) {
-    return as(() ->
-            inflight.act(
-                new InflightActionRequest(
-                    id,
-                    action,
-                    null,
-                    precise == null ? null : BigInteger.valueOf(precise),
-                    null,
-                    true)))
+    return inflight
+        .act(
+            new InflightActionRequest(
+                id, action, null, precise == null ? null : BigInteger.valueOf(precise), null, true))
         .transaction();
   }
 
@@ -298,7 +290,7 @@ class LedgerEventWritersIT extends CoalescingSupport {
     long cursor = after;
     while (true) {
       long from = cursor;
-      EventPage p = as(() -> feed.feed(from, 100, null));
+      EventPage p = feed.feed(from, 100, null);
       if (p.events().isEmpty()) {
         return out;
       }

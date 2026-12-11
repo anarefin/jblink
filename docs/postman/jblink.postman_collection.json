@@ -1,28 +1,8 @@
 {
   "info": {
     "name": "Jblink Ledger: seed & test",
-    "description": "Newman API suite for Jblink. Runs top to bottom against a fresh `docker compose up`, or one API folder at a time via `./gradlew apiTest -PapiFolder=05` (see api-tests/README.md). Each run seeds a ledger, balances and transactions, chaining ids through collection variables. Requests named `NEG <status> [CODE] ...` are negative cases: the collection-level test script asserts their status, the error envelope and the error code from the name.",
+    "description": "Newman API suite for Jblink. Runs top to bottom against a fresh `docker compose up`, or one API folder at a time via `./gradlew apiTest -PapiFolder=05` (see api-tests/README.md). Each run seeds a ledger, balances and transactions, chaining ids through collection variables. Requests named `NEG <status> [CODE] ...` are negative cases: the collection-level test script asserts their status, the error envelope and the error code from the name.\n\n## How Postman proves who it is (mTLS)\n\nJblink has no login keys: requests carry no credential header (only `/metrics` takes its scrape token). Every call goes to `https://localhost:8443`, where an Envoy proxy accepts it only if the caller shows a client certificate signed by the dev certificate authority (this is mutual TLS, or mTLS: both sides show a certificate). The certificate carries a SPIFFE ID such as `spiffe://jblink.local/console`, a name for the calling service. Envoy passes that ID to the ledger in the `X-Forwarded-Client-Cert` (XFCC) header, and the ledger maps it to roles (`poster`, `reader`, `ops_recon`, `admin`).\n\nSet it up once:\n\n1. From the repository root run `scripts/dev-certs.sh`. It writes the dev certificates to `dev-certs/` (the exact file names may differ slightly; use the ones the script prints).\n2. Start the stack: `docker compose up -d`.\n3. In Postman open Settings > Certificates.\n4. Under CA certificates, turn it on and pick `dev-certs/ca.crt`.\n5. Under Client certificates choose Add certificate: Host `localhost`, port `8443`, CRT file `dev-certs/console.crt`, KEY file `dev-certs/console.key`. The console identity has every role, so the whole collection runs. Use `dev-certs/gateway.crt` / `dev-certs/gateway.key` instead to see what the normal gateway caller (roles poster and reader) may do: admin and reconciliation requests then answer 403.\n\nPostman sends one certificate per host, so this collection cannot switch identity between requests. The 401 and 403 identity checks are shown with curl in docs/run-and-test-guide.html.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "auth": {
-    "type": "apikey",
-    "apikey": [
-      {
-        "key": "key",
-        "value": "X-Jblink-Key",
-        "type": "string"
-      },
-      {
-        "key": "value",
-        "value": "{{master_key}}",
-        "type": "string"
-      },
-      {
-        "key": "in",
-        "value": "header",
-        "type": "string"
-      }
-    ]
   },
   "variable": [
     {
@@ -35,14 +15,6 @@
     },
     {
       "key": "now",
-      "value": ""
-    },
-    {
-      "key": "tenant_id",
-      "value": ""
-    },
-    {
-      "key": "master_key",
       "value": ""
     },
     {
@@ -94,14 +66,6 @@
       "value": ""
     },
     {
-      "key": "api_key",
-      "value": ""
-    },
-    {
-      "key": "api_key_id",
-      "value": ""
-    },
-    {
       "key": "rule_id",
       "value": ""
     },
@@ -115,10 +79,6 @@
     },
     {
       "key": "recon_instant_id",
-      "value": ""
-    },
-    {
-      "key": "new_tenant_id",
       "value": ""
     },
     {
@@ -316,10 +276,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/",
-            "description": "Also stamps {{run}}, the suffix that keeps references and names unique per run.",
-            "auth": {
-              "type": "noauth"
-            }
+            "description": "Also stamps {{run}}, the suffix that keeps references and names unique per run."
           }
         },
         {
@@ -339,10 +296,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/health",
-            "auth": {
-              "type": "noauth"
-            }
+            "url": "{{base_url}}/health"
           }
         },
         {
@@ -364,10 +318,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/actuator/health/readiness",
-            "auth": {
-              "type": "noauth"
-            }
+            "url": "{{base_url}}/actuator/health/readiness"
           }
         },
         {
@@ -392,10 +343,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/v3/api-docs",
-            "auth": {
-              "type": "noauth"
-            }
+            "url": "{{base_url}}/v3/api-docs"
           }
         },
         {
@@ -420,30 +368,7 @@
                 "value": "Bearer {{metrics_token}}"
               }
             ],
-            "url": "{{base_url}}/metrics",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": []
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/ledgers",
-            "auth": {
-              "type": "noauth"
-            }
+            "url": "{{base_url}}/metrics"
           }
         },
         {
@@ -451,51 +376,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base_url}}/metrics",
-            "auth": {
-              "type": "noauth"
-            }
+            "url": "{{base_url}}/metrics"
           }
         }
       ]
     },
     {
-      "name": "01 Bootstrap: default tenant & master key",
+      "name": "01 Smoke: certificate and unknown routes",
       "item": [
         {
-          "name": "Find default tenant",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const t = pm.response.json().find(x => x.name === 'default');",
-                  "pm.test('default tenant exists (set JBLINK_SERVER_SECRET_KEY)', () => pm.expect(t).to.be.an('object'));",
-                  "pm.collectionVariables.set('tenant_id', t.tenant_id);",
-                  "pm.collectionVariables.set('master_key', 'mk_' + t.tenant_id + '_' + pm.variables.get('default_secret'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants?limit=100",
-            "description": "Builds master_key = mk_<tenant_id>_<JBLINK_SERVER_SECRET_KEY>. Every tenant request uses it.",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Master key works",
+          "name": "Client certificate works",
           "event": [
             {
               "listen": "test",
@@ -3275,324 +3165,6 @@
       ]
     },
     {
-      "name": "14 API keys & scopes",
-      "item": [
-        {
-          "name": "NEG 401 AUTH_INVALID_API_KEY wrong master key",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/ledgers?limit=1",
-            "auth": {
-              "type": "apikey",
-              "apikey": [
-                {
-                  "key": "key",
-                  "value": "X-Jblink-Key",
-                  "type": "string"
-                },
-                {
-                  "key": "value",
-                  "value": "mk_{{tenant_id}}_wrong-secret",
-                  "type": "string"
-                },
-                {
-                  "key": "in",
-                  "value": "header",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_MISSING_API_KEY list balances without credential",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_MISSING_API_KEY record without credential",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/transactions",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-noauth-{{run}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Create read-only key",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "const k = pm.response.json();",
-                  "pm.test('plaintext key returned once', () => pm.expect(k.key).to.be.a('string'));",
-                  "pm.collectionVariables.set('api_key', k.key);",
-                  "pm.collectionVariables.set('api_key_id', k.api_key_id);",
-                  "{",
-                  "  pm.test('scopes echoed, not revoked', () => pm.expect(pm.response.json().scopes).to.eql(['ledgers:read', 'balances:read']));",
-                  "  pm.test('api_key_ id', () => pm.expect(pm.response.json().api_key_id).to.match(/^api_key_/));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api-keys",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"seed-reader-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"ledgers:read\",\n    \"balances:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Read with key: allowed",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/ledgers?limit=1",
-            "auth": {
-              "type": "apikey",
-              "apikey": [
-                {
-                  "key": "key",
-                  "value": "X-Jblink-Key",
-                  "type": "string"
-                },
-                {
-                  "key": "value",
-                  "value": "{{api_key}}",
-                  "type": "string"
-                },
-                {
-                  "key": "in",
-                  "value": "header",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS read-only key cannot write",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": []
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/ledgers",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"should fail\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "apikey",
-              "apikey": [
-                {
-                  "key": "key",
-                  "value": "X-Jblink-Key",
-                  "type": "string"
-                },
-                {
-                  "key": "value",
-                  "value": "{{api_key}}",
-                  "type": "string"
-                },
-                {
-                  "key": "in",
-                  "value": "header",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS key without api-keys scope cannot mint keys",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": []
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api-keys",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"escalate\",\n  \"scopes\": [\n    \"*:*\"\n  ],\n  \"expires_at\": \"2029-01-01T00:00:00Z\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "apikey",
-              "apikey": [
-                {
-                  "key": "key",
-                  "value": "X-Jblink-Key",
-                  "type": "string"
-                },
-                {
-                  "key": "value",
-                  "value": "{{api_key}}",
-                  "type": "string"
-                },
-                {
-                  "key": "in",
-                  "value": "header",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "List keys for owner",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('no plaintext keys in listing', () => pm.response.json().forEach(k => pm.expect(k).to.not.have.property('key')));",
-                  "  pm.test('includes seed key', () => pm.expect(pm.response.json().map(k => k.api_key_id)).to.include(pm.collectionVariables.get('api_key_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/api-keys?owner=seed-user"
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR create key with empty body",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api-keys",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 APIKEY_INVALID create key with unknown scope",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api-keys",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"nope:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "16 Reconciliation",
       "item": [
         {
@@ -3985,183 +3557,8 @@
       ]
     },
     {
-      "name": "18 Platform admin",
+      "name": "18 Admin",
       "item": [
-        {
-          "name": "Create tenant",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));",
-                  "pm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);",
-                  "pm.test('timezone stored (jledger 09)', () => pm.expect(pm.response.json().timezone).to.eql('Asia/Kolkata'));",
-                  "{",
-                  "  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "List tenants",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('includes new tenant', () => pm.expect(pm.response.json().map(t => t.tenant_id)).to.include(pm.collectionVariables.get('new_tenant_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants?limit=20&offset=0",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Get tenant",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('no webhook settings (jledger ticket 03)', () => pm.expect(pm.response.json()).to.not.have.any.keys('webhook_url', 'webhook_secret_set', 'webhook_headers'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/{{new_tenant_id}}",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Suspend tenant",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('SUSPENDED', () => pm.expect(pm.response.json().status).to.eql('SUSPENDED'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/{{new_tenant_id}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Rotate master key",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('new master key for tenant', () => pm.expect(pm.response.json().master_key).to.match(new RegExp('^mk_' + pm.collectionVariables.get('new_tenant_id') + '_')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/{{new_tenant_id}}/rotate-master-key",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
         {
           "name": "Verify hash chain",
           "event": [
@@ -4172,225 +3569,15 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('verified flag', () => pm.expect(pm.response.json()).to.have.property('verified'));",
-                  "{",
-                  "  pm.test('every tenant verified', () => { const b = pm.response.json(); pm.expect(b.verified).to.eql(true); b.tenants.forEach(t => pm.expect(t.verified, t.tenant_id).to.eql(true)); });",
-                  "}"
+                  "pm.test('chain verified', () => pm.expect(pm.response.json().verified).to.eql(true));"
                 ]
               }
             }
           ],
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/verify-chain",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": []
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/admin/tenants"
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_MISSING_API_KEY admin without credential",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/admin/tenants",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "wrong-platform-key"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS verify-chain with tenant key",
-          "request": {
-            "method": "GET",
             "header": [],
             "url": "{{base_url}}/admin/verify-chain"
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR create tenant without name",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 TENANT_INVALID_TIMEZONE create tenant with an offset timezone",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Bad zone {{run}}\",\n  \"timezone\": \"+06:00\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR set unknown tenant status",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/{{new_tenant_id}}",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"DELETED\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 TENANT_NOT_FOUND get unknown tenant",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/tnt_{{unknown}}",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 404 TENANT_NOT_FOUND patch unknown tenant",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/tnt_{{unknown}}",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/tenants/tnt_{{unknown}}/rotate-master-key",
-            "auth": {
-              "type": "noauth"
-            }
           }
         }
       ]
@@ -4456,89 +3643,6 @@
             "method": "DELETE",
             "header": [],
             "url": "{{base_url}}/reconciliation/matching-rules/{{rule_id}}"
-          }
-        },
-        {
-          "name": "Revoke API key",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/api-keys/{{api_key_id}}?owner=seed-user"
-          }
-        },
-        {
-          "name": "Revoke again is idempotent",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/api-keys/{{api_key_id}}?owner=seed-user"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "NEG 404 APIKEY_NOT_FOUND revoke with another owner",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": "{{base_url}}/api-keys/{{api_key_id}}?owner=someone-else"
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_INVALID_API_KEY revoked key is rejected",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": []
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/ledgers?limit=1",
-            "auth": {
-              "type": "apikey",
-              "apikey": [
-                {
-                  "key": "key",
-                  "value": "X-Jblink-Key",
-                  "type": "string"
-                },
-                {
-                  "key": "value",
-                  "value": "{{api_key}}",
-                  "type": "string"
-                },
-                {
-                  "key": "in",
-                  "value": "header",
-                  "type": "string"
-                }
-              ]
-            }
           }
         }
       ],
@@ -5536,7 +4640,7 @@
     },
     {
       "name": "21 Hot balances",
-      "description": "Hot balances (jledger 14, D-114): POST /balances with hot: {shard_count} spreads postings over 8/16/32/64 shards. Credits go to shard hash(txn_id) % n; a debit tries that shard, the next, then all shards in order. Reads and the overdraft check always use the aggregate. See docs/hot-balances.md. Ticket 15 (D-115.1, D-115.2): POST /balances/{id}/shard makes an existing balance hot (tenant admin; 409 BAL_ALREADY_HOT / BAL_HAS_INFLIGHT, 404 BAL_NOT_FOUND) with its amounts unchanged; the leader-elected rebalancer (worker profile) levels shards with internal.rebalance.* transfers, listed only with a reference filter.",
+      "description": "Hot balances (jledger 14, D-114): POST /balances with hot: {shard_count} spreads postings over 8/16/32/64 shards. Credits go to shard hash(txn_id) % n; a debit tries that shard, the next, then all shards in order. Reads and the overdraft check always use the aggregate. See docs/hot-balances.md. Ticket 15 (D-115.1, D-115.2): POST /balances/{id}/shard makes an existing balance hot (409 BAL_ALREADY_HOT / BAL_HAS_INFLIGHT, 404 BAL_NOT_FOUND) with its amounts unchanged; the leader-elected rebalancer (worker profile) levels shards with internal.rebalance.* transfers, listed only with a reference filter.",
       "item": [
         {
           "name": "Create hot-balances ledger",
@@ -5686,14 +4790,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.",
-                  "// Kept under the per-address auth-failure guard (20 in-flight tokens, less the 401s a full run spends).",
+                  "// Postman sends the client certificate from Settings > Certificates with these calls too.",
                   "// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.",
                   "pm.collectionVariables.set('hot_parallel_ok', '0');",
                   "for (let i = 0; i < 9; i++) {",
                   "  pm.sendRequest({",
                   "    url: pm.variables.replaceIn('{{base_url}}/transactions'),",
                   "    method: 'POST',",
-                  "    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },",
+                  "    header: { 'Content-Type': 'application/json' },",
                   "    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',",
                   "      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',",
                   "      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }",
@@ -6709,7 +5813,7 @@
     },
     {
       "name": "25 Self-reconciliation",
-      "description": "The daily self-reconciliation (jledger ticket 12, D-112.1, D-112.2): POST /admin/self-recon/run recomputes every balance from its transactions now and compares with the stored amounts; the result also lands in the event feed as ledger.self_recon.completed (or ledger.self_recon.drift). The master key runs its own tenant; the platform key names one with ?tenant=. The daily schedule is ledger.self-recon.cron (JBLINK_SELF_RECON_CRON), read in each tenant's timezone.",
+      "description": "The daily self-reconciliation (jledger ticket 12, D-112.1, D-112.2): POST /admin/self-recon/run recomputes every balance from its transactions now and compares with the stored amounts; the result also lands in the event feed as ledger.self_recon.completed (or ledger.self_recon.drift). It needs the admin role. The daily schedule is ledger.self-recon.cron (JBLINK_SELF_RECON_CRON), read in the ledger's business timezone (JBLINK_TIMEZONE, default UTC).",
       "item": [
         {
           "name": "Self-recon: find the feed's end",
@@ -6735,18 +5839,17 @@
           }
         },
         {
-          "name": "Self-recon: run now with the master key",
+          "name": "Self-recon: run now",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Recomputes every balance of the default tenant from its transactions and compares.",
+                  "// Recomputes every balance of the ledger from its transactions and compares.",
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
-                  "pm.test('own tenant, manual run', () => {",
-                  "  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));",
+                  "pm.test('manual run', () => {",
                   "  pm.expect(b.trigger).to.eql('manual');",
                   "  pm.expect(b.run_id).to.match(/^sr_/);",
                   "  pm.expect(b, 'nulls are omitted').to.not.have.property('scheduled_for');",
@@ -6796,93 +5899,12 @@
             "header": [],
             "url": "{{base_url}}/events?after={{sr_cursor}}&type=ledger.self_recon.completed&limit=100"
           }
-        },
-        {
-          "name": "Self-recon: run now as the platform admin",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const b = pm.response.json();",
-                  "pm.test('the named tenant', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));",
-                  "pm.test('clean is a boolean', () => pm.expect(b.clean).to.be.a('boolean'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/self-recon/run?tenant={{tenant_id}}",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR platform admin without tenant",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/self-recon/run",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 404 TENANT_NOT_FOUND platform admin with unknown tenant",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/self-recon/run?tenant=tnt_{{unknown}}",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS master key naming another tenant",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": "{{base_url}}/admin/self-recon/run?tenant=tnt_{{unknown}}"
-          }
-        },
-        {
-          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": "{{base_url}}/admin/self-recon/run",
-            "auth": {
-              "type": "noauth"
-            }
-          }
         }
       ]
     },
     {
       "name": "26 EOD exports",
-      "description": "CSV exports to MinIO/S3 (jledger ticket 17, D-117.2), platform admin only: start an export of the default tenant's transactions and balance snapshots for a range of its business dates, then poll it until done and read the object keys and row counts. The files are in the MinIO bucket jblink-exports (console http://localhost:9001). The per-tenant EOD run (snapshots + integrity check) is scheduled on the worker; see docs/retention-policy.md and the run-and-test guide.",
+      "description": "CSV exports to MinIO/S3 (jledger ticket 17, D-117.2), admin role only: start an export of the ledger's transactions and balance snapshots for a range of business dates, then poll it until done and read the object keys and row counts. The files are in the MinIO bucket jblink-exports (console http://localhost:9001). The EOD run (snapshots + integrity check) is scheduled on the worker; see docs/retention-policy.md and the run-and-test guide.",
       "item": [
         {
           "name": "Start export: transactions and balance snapshots",
@@ -6892,8 +5914,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// The export range is in the tenant's business dates (its timezone, default Asia/Dhaka).",
-                  "// Yesterday..tomorrow in UTC covers 'today' wherever the tenant is.",
+                  "// The export range is in the ledger's business dates (JBLINK_TIMEZONE, default UTC).",
+                  "// Yesterday..tomorrow in UTC covers 'today' in any business timezone.",
                   "const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);",
                   "pm.collectionVariables.set('export_from', day(-1));",
                   "pm.collectionVariables.set('export_to', day(1));"
@@ -6909,7 +5931,6 @@
                   "pm.test('status is 202', () => pm.response.to.have.status(202));",
                   "const b = pm.response.json();",
                   "pm.test('export id and pending/running state', () => { pm.expect(b.export_id).to.match(/^exp_/); pm.expect(['pending', 'running', 'done']).to.include(b.status); });",
-                  "pm.test('tenant-scoped', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));",
                   "pm.test('started by the API', () => pm.expect(b.trigger).to.eql('API'));",
                   "pm.collectionVariables.set('export_id', b.export_id);",
                   "pm.collectionVariables.set('poll_count', '0');"
@@ -6923,24 +5944,17 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
               }
             ],
             "url": "{{base_url}}/admin/exports",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"{{export_from}}\",\n  \"to\": \"{{export_to}}\",\n  \"kinds\": [\"transactions\", \"balance_snapshots\"]\n}",
+              "raw": "{\n  \"from\": \"{{export_from}}\",\n  \"to\": \"{{export_to}}\",\n  \"kinds\": [\"transactions\", \"balance_snapshots\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "noauth"
             }
           }
         },
@@ -6980,16 +5994,8 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/exports/{{export_id}}",
-            "auth": {
-              "type": "noauth"
-            }
+            "header": [],
+            "url": "{{base_url}}/admin/exports/{{export_id}}"
           }
         },
         {
@@ -7000,24 +6006,17 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
               }
             ],
             "url": "{{base_url}}/admin/exports",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-02-01\",\n  \"to\": \"2026-01-01\"\n}",
+              "raw": "{\n  \"from\": \"2026-02-01\",\n  \"to\": \"2026-01-01\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "noauth"
             }
           }
         },
@@ -7029,82 +6028,17 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
               }
             ],
             "url": "{{base_url}}/admin/exports",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"kinds\": [\"ledgers\"]\n}",
+              "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"kinds\": [\"ledgers\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 400 GEN_MISSING_PARAMETER no tenant",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/exports",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "NEG 404 TENANT_NOT_FOUND unknown tenant",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/exports",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tenant\": \"tnt_{{unknown}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
             }
           }
         },
@@ -7112,16 +6046,8 @@
           "name": "NEG 404 GEN_NOT_FOUND unknown export",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/admin/exports/exp_{{unknown}}",
-            "auth": {
-              "type": "noauth"
-            }
+            "header": [],
+            "url": "{{base_url}}/admin/exports/exp_{{unknown}}"
           }
         }
       ]

@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The event feed (jledger 10) in one read-only transaction of the bound tenant (RLS). */
+/** The event feed (jledger 10) in one read-only transaction. */
 @Service
 @Transactional(readOnly = true)
 public class LedgerEventServiceImpl implements LedgerEventService {

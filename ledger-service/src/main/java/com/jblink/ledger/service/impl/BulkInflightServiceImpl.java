@@ -3,9 +3,7 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BulkInflightService;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.config.BulkInflightProperties;
@@ -38,7 +36,7 @@ import org.springframework.stereotype.Service;
  * Bulk inflight commit and void (03 §7 IF-12; Jblink {@code BulkInflightUpdate}, {@code
  * queueBulkInflight}). Each item is exactly one {@link InflightService#act} with no reference, so
  * it gets the per-hold rules, locks (action lock, then balance locks), database transaction, child
- * row, outbox rows and metrics of a single action, and an id of another tenant is not found (RLS).
+ * row, outbox rows and metrics of a single action.
  *
  * <p>Items run on {@link BulkInflightProperties#workersFor} virtual-thread workers (4–16) of the
  * request, and every item holds one of the node's {@link BulkInflightProperties#permits} while it
@@ -78,10 +76,7 @@ public class BulkInflightServiceImpl implements BulkInflightService {
   @Override
   public BulkInflightOutcome act(
       InflightAction action, List<BulkInflightItem> items, boolean skipQueue) {
-    String tenant =
-        TenantContext.current()
-            .orElseThrow(() ->
-                new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
+    @Nullable String actor = ActorScope.capture();
     if (items.isEmpty()) {
       throw new ValidationException(ErrorCode.TXN_BULK_EMPTY, "transactions cannot be empty");
     }
@@ -100,15 +95,14 @@ public class BulkInflightServiceImpl implements BulkInflightService {
             MDC.setContextMap(mdc);
           }
           try {
-            TenantContext.callAs(
-                tenant,
+            ActorScope.run(
+                actor,
                 () -> {
                   for (int i = next.getAndIncrement();
                       i < items.size();
                       i = next.getAndIncrement()) {
                     results[i] = guarded(action, items.get(i), skipQueue);
                   }
-                  return null;
                 });
           } finally {
             MDC.clear();

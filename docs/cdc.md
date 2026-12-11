@@ -25,10 +25,10 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --property print.key=true --property print.headers=true
 ```
 
-Each line shows the headers, the key (the tenant ID) and the value (the event's payload), for example:
+Each line shows the headers, the key (the event ID) and the value (the event's payload), for example:
 
 ```
-id:"5b7b0a45-…",tenant_id:"tnt_01a2…",seq:1,type:"ledger.created",aggregate_type:"ledger",aggregate_id:"ldg_01a2…"	tnt_01a2…	{"event":"ledger.created","ledger_id":"ldg_01a2…"}
+id:"5b7b0a45-…",seq:1,type:"ledger.created",aggregate_type:"ledger",aggregate_id:"ldg_01a2…"	5b7b0a45-…	{"event":"ledger.created","ledger_id":"ldg_01a2…"}
 ```
 
 Stop it and delete its data (Kafka log, Debezium offsets, database):
@@ -39,28 +39,25 @@ docker compose --profile cdc down -v
 
 ## The topic (D-113.1)
 
-One topic, `jblink.events`, for all tenants. Each record is one `ledger_events` row:
+One topic, `jblink.events`, for the whole ledger. Jblink is single-tenant (ADR 0005), so every event on the topic belongs to the same ledger. Each record is one `ledger_events` row:
 
 | Part | Content |
 |---|---|
-| Key | `tenant_id`, as plain text. One tenant's events go to one partition, so they arrive in `seq` order |
+| Key | The event ID (`event_id`), as plain text. If the topic has more than one partition, records can arrive out of `seq` order; use the `seq` header to put them back in order |
 | Value | `payload`, the JSON object `GET /events` returns as `payload` |
 | Header `id` | `event_id` (UUID). Use it to dedupe |
-| Headers `tenant_id`, `seq`, `type`, `aggregate_type`, `aggregate_id` | The row's columns. String values are JSON-quoted (`"tnt_…"`), numbers are not |
-
-Why one topic keyed by tenant and not a topic per tenant: tenants are created at runtime, and a topic per tenant would need topic creation and ACLs for each. One keyed topic keeps per-tenant order and needs nothing per tenant.
+| Headers `seq`, `type`, `aggregate_type`, `aggregate_id` | The row's columns. String values are JSON-quoted (`"ldg_…"`), numbers are not |
 
 ## Rules for consumers
 
-- **Filter on `tenant_id`.** Debezium connects as the role `jblink_cdc`, which bypasses row-level security (it must, to read every tenant's rows). The topic therefore holds every tenant's events. A consumer that serves one tenant must drop records whose key is another tenant's ID. Don't give a tenant direct access to this topic.
 - **Dedupe on `event_id`.** Delivery is at least once. After Debezium or Kafka is killed, Debezium resumes from its last stored offset and can send some events again. Keep the `event_id`s you have processed (for example a unique key in your database) and skip repeats.
-- Within a tenant, `seq` increases with no gaps. A consumer can also use it to detect a missed record and fall back to `GET /events?after=<seq>`.
+- `seq` is one sequence for the whole ledger and increases with no gaps. A consumer can also use it to detect a missed record and fall back to `GET /events?after=<seq>`.
 
 ## How it is wired
 
 - PostgreSQL runs with `wal_level=logical` in every compose run (D-113.2). Without a replication slot this only makes the WAL slightly bigger, so the default stack behaves and starts as before.
-- `ops/postgres/init/02-jblink-cdc.sh` creates the role `jblink_cdc` (`LOGIN REPLICATION BYPASSRLS`, password `JBLINK_CDC_PASSWORD`, default `jblink_cdc_dev`) when the database is first initialised. Only a superuser can grant `REPLICATION`, so a migration cannot do it.
-- Migration `V113.1__cdc_publication.sql` grants `jblink_cdc` `SELECT` on `ledger.ledger_events` and creates the publication `jblink_cdc_events` for that table only, inserts only, with `publish_via_partition_root = true`. `ledger_events` is partitioned by month; through the root, rows of every partition (including future ones) arrive as `ledger.ledger_events`. Where the role does not exist yet the migration creates it without login; enable it as a superuser with `ALTER ROLE jblink_cdc LOGIN REPLICATION BYPASSRLS PASSWORD '…'`.
+- `ops/postgres/init/02-jblink-cdc.sh` creates the role `jblink_cdc` (`LOGIN REPLICATION`, password `JBLINK_CDC_PASSWORD`, default `jblink_cdc_dev`) when the database is first initialised. Only a superuser can grant `REPLICATION`, so a migration cannot do it.
+- Migration `V113.1__cdc_publication.sql` grants `jblink_cdc` `SELECT` on `ledger.ledger_events` and creates the publication `jblink_cdc_events` for that table only, inserts only, with `publish_via_partition_root = true`. `ledger_events` is partitioned by month; through the root, rows of every partition (including future ones) arrive as `ledger.ledger_events`. Where the role does not exist yet the migration creates it without login; enable it as a superuser with `ALTER ROLE jblink_cdc LOGIN REPLICATION PASSWORD '…'`. The role needs no special rights beyond that `SELECT` grant: it reads every row of `ledger_events`, which all belong to the one ledger.
 - Debezium uses the replication slot `jblink_cdc_events`. On its first start it snapshots the events already written, then streams. Its offsets live in the `debezium-data` volume.
 - While Kafka is down Debezium waits (its producer never times out). If it dies, compose restarts it (`restart: unless-stopped`). Either way the slot keeps the WAL until Debezium has confirmed it.
 

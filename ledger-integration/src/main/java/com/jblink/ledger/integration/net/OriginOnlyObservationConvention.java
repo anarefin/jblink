@@ -6,7 +6,7 @@ import org.springframework.http.client.observation.ClientRequestObservationConte
 import org.springframework.http.client.observation.DefaultClientRequestObservationConvention;
 
 /**
- * The {@code RestClient} observation for tenant-set URLs (item 8, 09 §2): a webhook or hook URL may
+ * The {@code RestClient} observation for client-set URLs (item 8, 09 §2): a webhook or hook URL may
  * carry a secret token in its path or query, so the span and metric record only its origin ({@code
  * http.url = scheme://host[:port]}) and {@code uri = none}.
  */

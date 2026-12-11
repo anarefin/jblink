@@ -23,9 +23,10 @@ class ErrorCodeTest {
     "GEN_PAYLOAD_TOO_LARGE, 413",
     "GEN_RATE_LIMITED, 429",
     "GEN_INTERNAL, 500",
-    "AUTH_MISSING_API_KEY, 401",
+    "AUTH_MISSING_PRINCIPAL, 401",
+    "AUTH_INSUFFICIENT_PERMISSIONS, 403",
+    "AUTH_UNKNOWN_RESOURCE, 403",
     "AUTH_METRICS_DISABLED, 403",
-    "APIKEY_OWNER_REQUIRED, 400",
     "TXN_INSUFFICIENT_FUNDS, 400",
     "TXN_DUPLICATE_REFERENCE, 409",
     "TXN_IDEMPOTENCY_MISMATCH, 409",
@@ -39,9 +40,6 @@ class ErrorCodeTest {
     "RECON_START_FAILED, 500",
     "META_INVALID_ENTITY_ID, 400",
     "QUEUE_BACKPRESSURE, 503",
-    "TENANT_NOT_FOUND, 404",
-    "TENANT_SUSPENDED, 403",
-    "TENANT_INVALID_TIMEZONE, 400",
   })
   void eachCodeCarriesItsCatalogueStatus(String name, int status) {
     assertThat(ErrorCode.valueOf(name).status()).isEqualTo(status);
@@ -49,12 +47,14 @@ class ErrorCodeTest {
 
   @Test
   void theFullCatalogueIsDefined() {
-    // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
-    // TENANT_SUSPENDED. jledger ticket 04 removed the 3 ACC_* and 4 SRCH_* codes; jledger 06
+    // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH. jledger ticket 04 removed
+    // the 3 ACC_* and 4 SRCH_* codes; jledger 06
     // added TXN_ALREADY_REVERSED; jledger 02 removed ADMIN_BACKUP_FAILED; jledger 03 removed
     // AUTH_MASTER_KEY_REQUIRED and the three HOOK_*; jledger 05 removed the 7 IDT_*; jledger 15
-    // added BAL_ALREADY_HOT and BAL_HAS_INFLIGHT; jledger 09 added TENANT_INVALID_TIMEZONE.
-    assertThat(ErrorCode.values()).hasSize(67);
+    // added BAL_ALREADY_HOT and BAL_HAS_INFLIGHT. The single-tenant rewrite removed the 3 TENANT_*
+    // codes and the 8 API-key codes (AUTH_*_API_KEY, APIKEY_*, AUTH_CROSS_OWNER_ACCESS,
+    // AUTH_SCOPE_ESCALATION).
+    assertThat(ErrorCode.values()).hasSize(56);
   }
 
   @ParameterizedTest

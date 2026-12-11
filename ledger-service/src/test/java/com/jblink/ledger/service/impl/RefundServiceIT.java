@@ -7,7 +7,6 @@ import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
@@ -15,7 +14,6 @@ import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
 import com.jblink.ledger.service.RefundService;
 import com.jblink.ledger.service.SplitTransactionService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.Distribution;
@@ -24,7 +22,6 @@ import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.RefundRequest;
 import com.jblink.ledger.service.model.SplitTransaction;
 import com.jblink.ledger.service.model.TaskOutcome;
@@ -46,7 +43,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +59,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 class RefundServiceIT {
 
@@ -75,17 +71,14 @@ class RefundServiceIT {
   @Autowired QueuedTransactionRejecter rejecter;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("refunds", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance();
     dst = balance();
   }
@@ -117,7 +110,7 @@ class RefundServiceIT {
   void aRefundIsQueuedByDefaultAndAppliedByTheWorker() {
     Transaction original = pay("100");
 
-    Transaction refund = as(() -> refunds.refund(RefundRequest.of(original.transactionId())));
+    Transaction refund = refunds.refund(RefundRequest.of(original.transactionId()));
 
     assertThat(refund.status()).isEqualTo(TransactionStatus.QUEUED);
     assertThat(refund.parentTransaction()).isEqualTo(original.transactionId());
@@ -132,14 +125,13 @@ class RefundServiceIT {
   @Test
   void theRefundOfAVoidIsInflight() {
     Transaction hold =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("100", src, dst).allowOverdraft().inflight().build()));
+        transactions.record(
+            TransactionServiceIT.txn("100", src, dst).allowOverdraft().inflight().build());
     Transaction voided =
-        as(() ->
-                inflight.act(
-                    new InflightActionRequest(
-                        hold.transactionId(), InflightAction.VOID, null, null, null, true)))
+        inflight
+            .act(
+                new InflightActionRequest(
+                    hold.transactionId(), InflightAction.VOID, null, null, null, true))
             .transaction();
 
     Transaction refund = refundNow(voided.transactionId());
@@ -155,9 +147,8 @@ class RefundServiceIT {
   @Test
   void anInflightOrRejectedTransactionCannotBeRefunded() {
     Transaction hold =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("100", src, dst).allowOverdraft().inflight().build()));
+        transactions.record(
+            TransactionServiceIT.txn("100", src, dst).allowOverdraft().inflight().build());
     assertCode(
         () -> refundNow(hold.transactionId()),
         ErrorCode.TXN_INVALID_STATUS_ACTION,
@@ -190,27 +181,18 @@ class RefundServiceIT {
         ErrorCode.TXN_ALREADY_REFUNDED,
         "transaction " + original.transactionId() + " has already been refunded");
     assertCode(
-        () -> as(() -> refunds.refund(RefundRequest.of(original.transactionId()))),
+        () -> refunds.refund(RefundRequest.of(original.transactionId())),
         ErrorCode.TXN_ALREADY_REFUNDED,
         "has already been refunded");
     assertBalances(0, 0);
   }
 
-  // TestRefundTransaction_NonexistentFails; another tenant's id is unknown too (RLS).
+  // TestRefundTransaction_NonexistentFails.
   @Test
-  void anUnknownOrForeignTransactionIsNotFound() {
-    Transaction original = pay("100");
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
+  void anUnknownTransactionIsNotFound() {
+    pay("100");
 
     assertCode(() -> refundNow("txn_" + UUID.randomUUID()), ErrorCode.TXN_NOT_FOUND, "not found");
-    assertThatThrownBy(() ->
-            TenantContext.callAs(
-                other,
-                () ->
-                    refunds.refund(
-                        new RefundRequest(original.transactionId(), true, null, Map.of(), false))))
-        .isInstanceOfSatisfying(
-            LedgerException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_NOT_FOUND));
     assertBalances(-10_000, 10_000);
   }
 
@@ -226,10 +208,9 @@ class RefundServiceIT {
         results.add(
             pool.submit(() -> {
               try {
-                return as(() ->
-                        refunds.refund(
-                            new RefundRequest(
-                                original.transactionId(), sync, null, Map.of(), false)))
+                return refunds
+                    .refund(
+                        new RefundRequest(original.transactionId(), sync, null, Map.of(), false))
                     .transactionId();
               } catch (LedgerException e) {
                 return e.code().name();
@@ -254,21 +235,19 @@ class RefundServiceIT {
   @Test
   void theDescriptionAndMetadataOptionsApply() {
     Transaction original =
-        as(() ->
-            transactions.record(
-                withMeta(
-                    TransactionServiceIT.txn("100", src, dst).allowOverdraft().build(),
-                    Map.of("type", "deposit", "order", "o-1"))));
+        transactions.record(
+            withMeta(
+                TransactionServiceIT.txn("100", src, dst).allowOverdraft().build(),
+                Map.of("type", "deposit", "order", "o-1")));
 
     Transaction refund =
-        as(() ->
-            refunds.refund(
-                new RefundRequest(
-                    original.transactionId(),
-                    true,
-                    "refund for ticket #4821",
-                    Map.of("type", "refund", "inflight", true, "QUEUED_PARENT_TRANSACTION", "x"),
-                    false)));
+        refunds.refund(
+            new RefundRequest(
+                original.transactionId(),
+                true,
+                "refund for ticket #4821",
+                Map.of("type", "refund", "inflight", true, "QUEUED_PARENT_TRANSACTION", "x"),
+                false));
 
     assertThat(refund.description()).isEqualTo("refund for ticket #4821");
     assertThat(refund.metaData())
@@ -288,13 +267,11 @@ class RefundServiceIT {
     String a = balance();
     String b = balance();
     SplitTransaction split =
-        as(() ->
-            splits.record(
-                new NewSplitTransaction(
-                    TransactionServiceIT.txn("30", src, "").allowOverdraft().build(),
-                    List.of(),
-                    List.of(
-                        new Distribution(a, "50%", "", ""), new Distribution(b, "left", "", "")))));
+        splits.record(
+            new NewSplitTransaction(
+                TransactionServiceIT.txn("30", src, "").allowOverdraft().build(),
+                List.of(),
+                List.of(new Distribution(a, "50%", "", ""), new Distribution(b, "left", "", ""))));
     String parentId = split.transaction().transactionId();
     String legA = split.destinations().getFirst().transactionId();
     refundNow(legA);
@@ -320,16 +297,11 @@ class RefundServiceIT {
     String a = balance();
     String b = balance();
     SplitTransaction split =
-        as(() ->
-            splits.record(
-                new NewSplitTransaction(
-                    TransactionServiceIT.txn("30", src, "")
-                        .allowOverdraft()
-                        .skipQueue(false)
-                        .build(),
-                    List.of(),
-                    List.of(
-                        new Distribution(a, "50%", "", ""), new Distribution(b, "left", "", "")))));
+        splits.record(
+            new NewSplitTransaction(
+                TransactionServiceIT.txn("30", src, "").allowOverdraft().skipQueue(false).build(),
+                List.of(),
+                List.of(new Distribution(a, "50%", "", ""), new Distribution(b, "left", "", ""))));
     String legA = split.destinations().getFirst().transactionId();
     String legB = split.destinations().get(1).transactionId();
     TaskOutcome appliedA = processor.process(taskFor(legA));
@@ -415,26 +387,22 @@ class RefundServiceIT {
   void aDryRunIsNeverRefundedForReal() {
     Transaction original = pay("100");
     assertThatThrownBy(() ->
-            as(() ->
-                refunds.refund(
-                    new RefundRequest(original.transactionId(), true, null, Map.of(), true))))
+            refunds.refund(new RefundRequest(original.transactionId(), true, null, Map.of(), true)))
         .isInstanceOf(LedgerException.class);
     assertBalances(-10_000, 10_000);
   }
 
   private Transaction pay(String amount) {
-    return as(() ->
-        transactions.record(TransactionServiceIT.txn(amount, src, dst).allowOverdraft().build()));
+    return transactions.record(TransactionServiceIT.txn(amount, src, dst).allowOverdraft().build());
   }
 
   private Transaction queue(String amount, String from, String to) {
-    return as(() ->
-        transactions.record(
-            TransactionServiceIT.txn(amount, from, to).allowOverdraft().skipQueue(false).build()));
+    return transactions.record(
+        TransactionServiceIT.txn(amount, from, to).allowOverdraft().skipQueue(false).build());
   }
 
   private Transaction refundNow(String id) {
-    return as(() -> refunds.refund(new RefundRequest(id, true, null, Map.of(), false)));
+    return refunds.refund(new RefundRequest(id, true, null, Map.of(), false));
   }
 
   private TaskOutcome process(Transaction queuedRow) {
@@ -442,8 +410,7 @@ class RefundServiceIT {
   }
 
   private TransactionTask taskFor(String parentId) {
-    return new TransactionTask(
-        tenant, "txn_" + UUID.randomUUID(), parentId, Instant.now(), 0, null);
+    return new TransactionTask("txn_" + UUID.randomUUID(), parentId, Instant.now(), 0, null);
   }
 
   private static com.jblink.ledger.service.model.NewTransaction withMeta(
@@ -481,16 +448,11 @@ class RefundServiceIT {
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> call) {
-    return TenantContext.callAs(tenant, call::get);
+    return balances.create(new NewBalance(ledger, "USD", null, null, Map.of())).balanceId();
   }
 
   /** The balance an ENQUEUE event of {@code parentId} is partitioned and ordered by. */

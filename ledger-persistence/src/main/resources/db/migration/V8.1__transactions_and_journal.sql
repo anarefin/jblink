@@ -1,7 +1,6 @@
 -- Ticket 08 (02 §2.7, §2.8; 01 §3.3 TXN-1..4; D-9, D-10, D-13). Runs as ledger_owner.
 CREATE TABLE ledger.transactions (
   id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- apply order (ID-5)
-  tenant_id            TEXT NOT NULL REFERENCES ledger.tenants,
   transaction_id       TEXT NOT NULL UNIQUE,
   parent_transaction   TEXT, -- no FK (Jblink parity; may reference bulk_ ids)
   source               TEXT REFERENCES ledger.balances (balance_id),
@@ -32,8 +31,8 @@ CREATE TABLE ledger.transactions (
   CONSTRAINT txn_status CHECK
     (status IN ('QUEUED', 'SCHEDULED', 'APPLIED', 'INFLIGHT', 'VOID', 'REJECTED')),
   CONSTRAINT txn_precision_positive CHECK (precision >= 1),
-  -- TXN-4, D-10: tenant-scoped.
-  CONSTRAINT uq_txn_reference UNIQUE (tenant_id, reference),
+  -- TXN-4, D-10.
+  CONSTRAINT uq_txn_reference UNIQUE (reference),
   -- TXN-2.
   CONSTRAINT src_ne_dst CHECK (source IS DISTINCT FROM destination)
 );
@@ -42,13 +41,13 @@ CREATE TABLE ledger.transactions (
 CREATE INDEX transactions_parent_status_idx ON ledger.transactions (parent_transaction, status);
 CREATE INDEX transactions_parent_created_idx
   ON ledger.transactions (parent_transaction, created_at DESC);
-CREATE INDEX transactions_tenant_status_idx ON ledger.transactions (tenant_id, status);
+CREATE INDEX transactions_status_idx ON ledger.transactions (status);
 CREATE INDEX transactions_source_created_idx ON ledger.transactions (source, created_at);
 CREATE INDEX transactions_destination_created_idx ON ledger.transactions (destination, created_at);
-CREATE INDEX transactions_tenant_currency_created_idx
-  ON ledger.transactions (tenant_id, currency, created_at DESC) INCLUDE (precision);
-CREATE INDEX transactions_tenant_created_not_queued_idx
-  ON ledger.transactions (tenant_id, created_at DESC) WHERE status <> 'QUEUED';
+CREATE INDEX transactions_currency_created_idx
+  ON ledger.transactions (currency, created_at DESC) INCLUDE (precision);
+CREATE INDEX transactions_created_not_queued_idx
+  ON ledger.transactions (created_at DESC) WHERE status <> 'QUEUED';
 CREATE INDEX transactions_queued_created_idx
   ON ledger.transactions (created_at) WHERE status = 'QUEUED';
 CREATE INDEX transactions_queued_source_idx
@@ -91,14 +90,12 @@ CREATE TRIGGER transactions_guard_immutable
   BEFORE UPDATE OR DELETE ON ledger.transactions
   FOR EACH ROW EXECUTE FUNCTION ledger.transactions_guard_immutable();
 
-SELECT ledger.apply_tenant_rls('ledger.transactions');
 GRANT SELECT, INSERT, UPDATE ON ledger.transactions TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.transactions_id_seq TO ledger_app;
 
 -- 02 §2.8 (port of sql/1742100059.sql): an audit row for every insert and update.
 CREATE TABLE ledger.transaction_journal (
   id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tenant_id      TEXT NOT NULL,
   transaction_id TEXT NOT NULL,
   action_type    TEXT NOT NULL,
   client_addr    INET,
@@ -116,10 +113,10 @@ CREATE FUNCTION ledger.transactions_journal() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO ledger.transaction_journal
-    (tenant_id, transaction_id, action_type, client_addr, backend_pid, old_data, new_data,
+    (transaction_id, action_type, client_addr, backend_pid, old_data, new_data,
      succeeded)
   VALUES
-    (NEW.tenant_id, NEW.transaction_id, TG_OP, inet_client_addr(), pg_backend_pid(),
+    (NEW.transaction_id, TG_OP, inet_client_addr(), pg_backend_pid(),
      CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) END, to_jsonb(NEW), TRUE);
   RETURN NULL;
 END
@@ -128,7 +125,5 @@ CREATE TRIGGER transactions_journal
   AFTER INSERT OR UPDATE ON ledger.transactions
   FOR EACH ROW EXECUTE FUNCTION ledger.transactions_journal();
 
--- The trigger runs as the writing role, so the journal row passes the same RLS check.
-SELECT ledger.apply_tenant_rls('ledger.transaction_journal');
 GRANT SELECT, INSERT ON ledger.transaction_journal TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.transaction_journal_id_seq TO ledger_app;

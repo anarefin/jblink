@@ -125,8 +125,6 @@ function RunnerBody({ tutorial: t, onStartOver }: { tutorial: Tutorial; onStartO
   const [running, setRunning] = React.useState<number | null>(null);
   const [batch, setBatch] = React.useState(false);
   const vars = useConsole((s) => s.vars);
-  const apiKeyLabel = useConsole((s) => s.apiKeyLabel);
-  const hasApiKey = useConsole((s) => !!s.apiKey);
   const setVars = useConsole((s) => s.setVars);
   const mainRef = React.useRef<HTMLDivElement>(null);
 
@@ -221,7 +219,7 @@ function RunnerBody({ tutorial: t, onStartOver }: { tutorial: Tutorial; onStartO
             <Prose text={step.explain} className="text-sm text-muted-foreground" />
             {step.concepts && <ConceptLinks ids={step.concepts} />}
 
-            <RequestPreview step={step} vars={vars} apiKeyLabel={hasApiKey ? apiKeyLabel ?? 'stored key' : undefined} />
+            <RequestPreview step={step} vars={vars} />
 
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => runStep(current)} disabled={busy} data-testid="run-step">
@@ -337,7 +335,7 @@ function StepRail({
   );
 }
 
-function RequestPreview({ step, vars, apiKeyLabel }: { step: TutorialStep; vars: Record<string, string>; apiKeyLabel?: string }) {
+function RequestPreview({ step, vars }: { step: TutorialStep; vars: Record<string, string> }) {
   const req = resolveRequest(step.request, vars);
   const missing = [...new Set([...missingVars(step.request.path, vars), ...missingVars(step.request.body, vars)])];
   const cred = CREDENTIAL_INFO[req.credential];
@@ -349,12 +347,7 @@ function RequestPreview({ step, vars, apiKeyLabel }: { step: TutorialStep; vars:
         <code className="min-w-0 font-mono text-xs break-all">{req.path}</code>
       </div>
       <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-        <KeyRound className="size-3.5" /> Signed with <span className="font-medium text-foreground">{cred.label}</span>
-        {req.credential === 'apikey' && (
-          <span className={cn(!apiKeyLabel && 'text-amber-700 dark:text-amber-300')}>
-            ({apiKeyLabel ? `using "${apiKeyLabel}"` : 'no key stored yet'})
-          </span>
-        )}
+        <KeyRound className="size-3.5" /> Sent as <span className="font-medium text-foreground">{cred.label}</span>
         <span className="hidden sm:inline">: {cred.help}</span>
       </p>
       {req.body && <JsonView value={req.body} maxHeight={280} />}

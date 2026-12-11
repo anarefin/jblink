@@ -16,8 +16,8 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import org.springframework.web.util.UriUtils;
 
 /**
- * Evaluates {@link ScopeMatrix} for every authenticated tenant request (07 §5). A caller without a
- * tenant credential is denied, which the entry point turns into 401 for anonymous requests.
+ * Evaluates {@link ScopeMatrix} for every authenticated request (07 §5, ADR 0005), {@code
+ * /admin/**} included. An anonymous request is denied, which the entry point turns into 401.
  *
  * <p>The table is evaluated on the percent-decoded path within the application, the path Spring MVC
  * dispatches on, never on the raw URI: {@code /ledgers/f%69lter} is judged as {@code
@@ -58,17 +58,16 @@ public final class ScopeAuthorizationManager
   @Override
   public AuthorizationResult authorize(
       Supplier<? extends Authentication> authentication, RequestAuthorizationContext context) {
-    Optional<Caller> caller =
-        authentication.get() instanceof LedgerAuthentication l ? l.caller() : Optional.empty();
-    if (caller.isEmpty()) {
+    if (!(authentication.get() instanceof LedgerAuthentication l)) {
       return new AuthorizationDecision(false);
     }
+    Caller caller = l.caller();
     Optional<String> path = decodedPath(context.getRequest());
     if (path.isEmpty()) {
       return UNRESOLVABLE;
     }
     ScopeMatrix.Decision d =
-        ScopeMatrix.decide(caller.get(), context.getRequest().getMethod(), path.get());
+        ScopeMatrix.decide(caller, context.getRequest().getMethod(), path.get());
     ErrorCode code = d.code();
     if (d.granted() || code == null) {
       return new AuthorizationDecision(true);

@@ -1,7 +1,7 @@
 -- Jledger review fix pass A: hot-balance guards and readability. Runs as ledger_owner.
 
 -- (1) Shards are append-only like the balance row (V106.1 balances_guard_append_only): identity
--- (tenant_id, balance_id, shard_no) never changes, credit_balance and debit_balance only grow, and
+-- (balance_id, shard_no) never changes, credit_balance and debit_balance only grow, and
 -- a shard is never deleted. Postings add to one or more shards; the rebalancer's zero-sum transfer
 -- debits one shard and credits another (both totals grow); a conversion (V115.1) inserts its shards,
 -- so none of them is affected. Inflight totals may fall (a commit or void releases them).
@@ -13,9 +13,8 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.balance_id IS DISTINCT FROM OLD.balance_id
-     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
      OR NEW.shard_no IS DISTINCT FROM OLD.shard_no THEN
-    RAISE EXCEPTION 'shard % of balance % identity (tenant_id, balance_id, shard_no) cannot change',
+    RAISE EXCEPTION 'shard % of balance % identity (balance_id, shard_no) cannot change',
       OLD.shard_no, OLD.balance_id
       USING ERRCODE = 'check_violation';
   END IF;
@@ -40,7 +39,7 @@ CREATE TRIGGER balance_shards_guard_append_only
 CREATE TRIGGER balance_shards_no_truncate
   BEFORE TRUNCATE ON ledger.balance_shards
   FOR EACH STATEMENT EXECUTE FUNCTION ledger.guard_append_only();
-REVOKE DELETE, TRUNCATE ON ledger.balance_shards FROM ledger_app, ledger_admin;
+REVOKE DELETE, TRUNCATE ON ledger.balance_shards FROM ledger_app;
 
 -- (2) The floor a writing transaction declared for a balance in jblink.balance_floors (V107.1):
 -- the declared minor-unit floor, 0 when the balance is not named, NULL when it is named with null
@@ -168,7 +167,7 @@ GRANT EXECUTE ON FUNCTION
 
 CREATE OR REPLACE VIEW ledger.balances_aggregate WITH (security_invoker = true) AS
 SELECT
-  b.id, b.tenant_id, b.balance_id, b.ledger_id, b.indicator, b.currency,
+  b.id, b.balance_id, b.ledger_id, b.indicator, b.currency,
   b.precision,
   CASE WHEN b.shard_count IS NULL THEN b.balance
        ELSE b.balance + ledger.shards_net(b.balance_id) END AS balance,

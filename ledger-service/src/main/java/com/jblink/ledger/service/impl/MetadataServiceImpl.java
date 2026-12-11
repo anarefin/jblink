@@ -1,9 +1,9 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.actor.ActorContext;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.MetadataRepository;
 import com.jblink.ledger.service.MetadataService;
 import com.jblink.ledger.service.domain.MetadataEntities;
@@ -15,8 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Metadata merges (05 §9) in one database statement each, under RLS: an entity of another tenant is
- * not found. The audit line carries identifiers and the number of keys, never values.
+ * Metadata merges (05 §9) in one database statement each. The audit line carries identifiers and
+ * the number of keys, never values.
  */
 @Service
 @Transactional
@@ -35,7 +35,6 @@ public class MetadataServiceImpl implements MetadataService {
   @Override
   public Map<String, Object> update(String entityId, Map<String, Object> patch) {
     MetadataEntities.Type type = MetadataEntities.typeOf(entityId);
-    String tenant = TenantContext.require();
     Map<String, Object> applied = MetadataEntities.patchFor(type, patch);
     Map<String, Object> merged =
         switch (type) {
@@ -52,9 +51,9 @@ public class MetadataServiceImpl implements MetadataService {
           }
         };
     String entity = type.name().toLowerCase(java.util.Locale.ROOT);
-    events.publishEvent(new MetadataUpdated(tenant, entity, entityId, applied, merged));
+    events.publishEvent(new MetadataUpdated(entity, entityId, applied, merged));
     AuditLog.event("metadata_updated")
-        .with("tenant_id", tenant)
+        .with("actor", ActorContext.current().orElse(null))
         .with("entity", entity)
         .with("entity_id", entityId)
         .with("keys", applied.size())

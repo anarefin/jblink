@@ -6,7 +6,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.service.RefundService;
@@ -33,11 +32,11 @@ import org.springframework.stereotype.Service;
 /**
  * {@code POST /refund-transaction/{id}} (03 §8; Jblink {@code RefundTransactionWithOptions}, {@code
  * ProcessRefundsInBatches}). Not {@code @Transactional}: each unit is refunded under its refund
- * lock {@code refund:{tenant}:{txnId}} (04 §2), which is held across the check that it is not
- * refunded yet and the commit of the refund, so concurrent refunds move the money back once. The
- * refund itself goes through the normal flow: {@link TransactionApplier} (balance locks, currency,
- * precision, version checks) with {@code skip_queue}, else {@link QueuedTransactionWriter} (QUEUED
- * row plus ENQUEUE event).
+ * lock {@code refund:{txnId}} (04 §2), which is held across the check that it is not refunded yet
+ * and the commit of the refund, so concurrent refunds move the money back once. The refund itself
+ * goes through the normal flow: {@link TransactionApplier} (balance locks, currency, precision,
+ * version checks) with {@code skip_queue}, else {@link QueuedTransactionWriter} (QUEUED row plus
+ * ENQUEUE event).
  *
  * <p>A still-QUEUED original is refunded by a queued refund, whatever {@code skip_queue} says,
  * partitioned by the original's source so the worker meets it after the original (CG-4); the worker
@@ -82,7 +81,6 @@ public class RefundServiceImpl implements RefundService {
 
   @Override
   public Transaction refund(RefundRequest request) {
-    String tenant = TenantContext.require();
     if (request.dryRun()) {
       // DryRunService previews dry runs (03 §10); never refund for real on one.
       throw new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, DRY_RUN_REFUSED);
@@ -91,13 +89,13 @@ public class RefundServiceImpl implements RefundService {
     try {
       RefundTargets.Targets found = targets.resolve(request.transactionId());
       if (!found.parent()) {
-        return refundUnit(tenant, found.units().getFirst(), request, request.transactionId());
+        return refundUnit(found.units().getFirst(), request, request.transactionId());
       }
       List<Transaction> refunded = new ArrayList<>();
       List<LedgerException> failures = new ArrayList<>();
       for (String leg : found.units()) {
         try {
-          refunded.add(refundUnit(tenant, leg, request, leg));
+          refunded.add(refundUnit(leg, request, leg));
         } catch (LedgerException e) {
           failures.add(e);
         }
@@ -114,9 +112,8 @@ public class RefundServiceImpl implements RefundService {
   }
 
   /** One unit under its refund lock; {@code shownId} names it in {@code TXN_ALREADY_REFUNDED}. */
-  private Transaction refundUnit(
-      String tenant, String unitId, RefundRequest request, String shownId) {
-    try (BalanceLocker.Held lock = acquire(Refunds.lock(tenant, unitId))) {
+  private Transaction refundUnit(String unitId, RefundRequest request, String shownId) {
+    try (BalanceLocker.Held lock = acquire(Refunds.lock(unitId))) {
       RefundTargets.Unit unit = targets.unit(unitId);
       TransactionEntity reversed = unit.effective();
       boolean pending = unit.pending();
@@ -145,11 +142,9 @@ public class RefundServiceImpl implements RefundService {
       try {
         written =
             sync
-                ? applier.apply(tenant, row, TransactionApplier.Path.SYNC)
+                ? applier.apply(row, TransactionApplier.Path.SYNC)
                 : enqueue(
-                    tenant,
-                    row,
-                    pending ? Objects.requireNonNull(reversed.getSource()) : row.source());
+                    row, pending ? Objects.requireNonNull(reversed.getSource()) : row.source());
       } catch (ConflictException e) {
         if (e.code() == ErrorCode.TXN_DUPLICATE_REFERENCE) {
           throw Refunds.alreadyRefunded(shownId);
@@ -165,11 +160,10 @@ public class RefundServiceImpl implements RefundService {
   }
 
   /** The QUEUED refund and its ENQUEUE event, partitioned by {@code partitionBalanceId}. */
-  private Transaction enqueue(String tenant, PreparedTransaction row, String partitionBalanceId) {
+  private Transaction enqueue(PreparedTransaction row, String partitionBalanceId) {
     PreparedTransaction parent = QueueCopies.markedAsQueuedParent(row);
     TransactionTask task =
         new TransactionTask(
-            tenant,
             ids.next("txn"),
             parent.transactionId(),
             clock.instant(),

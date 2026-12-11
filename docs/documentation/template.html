@@ -167,14 +167,14 @@ pre.blk .copy{position:absolute;right:8px;top:8px;background:#1a2132;border-colo
 <h1>Jblink API</h1>
 <p class="lead">Jblink is a double-entry ledger that runs beside your product. Over a plain JSON HTTP API you create ledgers and balances, move money between balances with transactions, hold funds while an external party confirms, and reconcile against your bank statements. This reference documents every endpoint and the rules behind them.</p>
 <div class="cards">
-  <a class="card" href="#authentication">Authenticate<span>Master key, scoped API keys and JWTs.</span></a>
+  <a class="card" href="#authentication">Authenticate<span>mTLS client certificates, SPIFFE IDs and roles.</span></a>
   <a class="card" href="#core-concepts">Core concepts<span>Ledgers, balances, precision and the transaction lifecycle.</span></a>
   <a class="card" href="#record-transaction">Record a transaction<span>The endpoint you will call most.</span></a>
   <a class="card" href="#errors">Errors<span>Envelope shape and every error code.</span></a>
   <a class="card" href="#recipes">Integration recipes<span>Hold then commit, payouts, fees, retries.</span></a>
 </div>
 <h2 id="base-url">Base URL and conventions</h2>
-<p>Jblink is self-hosted, so the base URL is your instance, for example <code>http://localhost:5001</code> for a local install or <code>https://ledger.internal.example.com</code> in your network. Paths have <b>no version prefix</b>.</p>
+<p>Jblink is self-hosted, so the base URL is your instance, for example <code>https://localhost:8443</code> for a local install (the mTLS proxy in front of the ledger) or <code>https://ledger.internal.example.com</code> in your network. Every call uses HTTPS with a client certificate; see <a href="#authentication">Authentication</a>. Paths have <b>no version prefix</b>.</p>
 <ul>
 <li>Request and response bodies are JSON with <code>snake_case</code> keys. Send <code>Content-Type: application/json</code>.</li>
 <li>Timestamps are RFC 3339. Responses are always UTC with a <code>Z</code> suffix, for example <code>2026-12-09T04:15:10.924007Z</code>.</li>
@@ -182,109 +182,142 @@ pre.blk .copy{position:absolute;right:8px;top:8px;background:#1a2132;border-colo
 <li>IDs are prefixed UUIDv7 strings, such as <code>ldg_01a2…</code> for a ledger and <code>txn_01a2…</code> for a transaction.</li>
 <li>Every response carries an <code>X-Request-Id</code> header. Send your own (letters, digits, <code>. _ : -</code>, up to 128 characters) to correlate logs; quote it when you report a problem.</li>
 </ul>
-<div class="call warning"><b>Call Jblink from your backend only</b>Keys grant direct access to money movement. The API does not allow cross-origin browser calls (CORS is off); keep keys on your servers.</div>
+<div class="call warning"><b>Call Jblink from your backend only</b>A client certificate and its private key grant direct access to money movement. The API does not allow cross-origin browser calls (CORS is off); keep certificates and keys on your servers.</div>
 <h2 id="setup">Set up your shell</h2>
-<p>All examples in this reference read the base URL and your key from environment variables. Ask your Jblink operator for a master key or a scoped API key.</p>
-<pre class="blk" data-lang="bash">export JBLINK_URL=http://localhost:5001
-export JBLINK_KEY=&lt;your master key or API key&gt;</pre>
+<p>Jblink identifies you by the client certificate you present, not by a key in a header. For local development, generate the development certificates once from the repository root, then start the stack with docker compose:</p>
+<pre class="blk" data-lang="bash">scripts/dev-certs.sh          # writes dev-certs/ca.crt, dev-certs/gateway.crt, dev-certs/gateway.key, ...
+docker compose up -d</pre>
+<p>The examples in this reference call <code>https://localhost:8443</code> with the <code>gateway</code> certificate, which may post and read. Administration examples use the <code>admin</code> certificate and reconciliation examples the <code>recon</code> certificate. The certificate file names are the ones the development script produces today; if yours differ, adjust the paths. The cURL examples spell the three flags out each time; the Node.js, Python and Java examples read the base URL from <code>JBLINK_URL</code>:</p>
+<pre class="blk" data-lang="bash">export JBLINK_URL=https://localhost:8443</pre>
 <h2 id="quickstart">Quickstart: move your first money</h2>
 <p>These five calls create a ledger and two USD wallets, fund one from the outside world, transfer between them and read the result. They use <code>jq</code> to keep the returned IDs.</p>
 <ol class="steps">
 <li><h3>Create a ledger</h3><p>A ledger groups related balances, for example all customer wallets.</p>
-<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s "$JBLINK_URL/ledgers" \
-  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers \
+  -H "Content-Type: application/json" \
   -d '{"name": "Customer wallets", "meta_data": {"team": "payments"}}' | jq -r .ledger_id)</pre></li>
 <li><h3>Create two balances</h3><p><code>precision: 100</code> means amounts are stored in cents. A balance's precision is fixed once set.</p>
-<pre class="blk" data-lang="bash">ALICE=$(curl -s "$JBLINK_URL/balances" \
-  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+<pre class="blk" data-lang="bash">ALICE=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/balances \
+  -H "Content-Type: application/json" \
   -d "{\"ledger_id\": \"$LEDGER_ID\", \"currency\": \"USD\", \"precision\": 100}" | jq -r .balance_id)
-BOB=$(curl -s "$JBLINK_URL/balances" \
-  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+BOB=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/balances \
+  -H "Content-Type: application/json" \
   -d "{\"ledger_id\": \"$LEDGER_ID\", \"currency\": \"USD\", \"precision\": 100}" | jq -r .balance_id)</pre></li>
 <li><h3>Fund Alice from the outside world</h3><p><code>@World</code> is an indicator balance that stands for money entering or leaving the system. It is created on first use and must be allowed to go negative.</p>
-<pre class="blk" data-lang="bash">curl -s "$JBLINK_URL/transactions" \
-  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/transactions \
+  -H "Content-Type: application/json" \
   -d "{\"amount\": 500, \"precision\": 100, \"currency\": \"USD\",
        \"reference\": \"deposit-0001\", \"description\": \"Card top-up\",
        \"source\": \"@World\", \"destination\": \"$ALICE\",
        \"allow_overdraft\": true, \"skip_queue\": true}"</pre></li>
 <li><h3>Transfer from Alice to Bob</h3><p><code>skip_queue: true</code> applies the transaction before the response, so the status is final: <code>APPLIED</code>.</p>
-<pre class="blk" data-lang="bash">curl -s "$JBLINK_URL/transactions" \
-  -H "X-Jblink-Key: $JBLINK_KEY" -H "Content-Type: application/json" \
+<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/transactions \
+  -H "Content-Type: application/json" \
   -d "{\"amount\": 125.50, \"precision\": 100, \"currency\": \"USD\",
        \"reference\": \"p2p-0001\", \"description\": \"Dinner split\",
        \"source\": \"$ALICE\", \"destination\": \"$BOB\", \"skip_queue\": true}"</pre></li>
 <li><h3>Read Alice's balance</h3><p>Amounts come back in minor units: <code>37450</code> is $374.50.</p>
-<pre class="blk" data-lang="bash">curl -s "$JBLINK_URL/balances/$ALICE" -H "X-Jblink-Key: $JBLINK_KEY" | jq '{balance, credit_balance, debit_balance, precision}'</pre>
+<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt "https://localhost:8443/balances/$ALICE" | jq '{balance, credit_balance, debit_balance, precision}'</pre>
 <pre class="blk" data-lang="json">__QS_RESULT__</pre></li>
 </ol>
 <p>Next, read <a href="#core-concepts">Core concepts</a> to understand queued versus synchronous processing, then <a href="#idempotency">Idempotency &amp; retries</a> before you go to production.</p>
 </template>
 
-<template id="g-authentication" data-title="Authentication" data-sum="Credentials, scopes and authentication errors.">
+<template id="g-authentication" data-title="Authentication" data-sum="mTLS client certificates, SPIFFE IDs, roles and authentication errors.">
 <p class="eyebrow">Get started</p>
 <h1>Authentication</h1>
-<p class="lead">Every request except a few public paths must carry one credential. Jblink is multi-tenant: the credential decides which tenant's data you see, and its scopes decide what you may do.</p>
-<h2 id="credentials">Credentials</h2>
-<div class="tbl"><table>
-<thead><tr><th>Credential</th><th>How to send it</th><th>Access</th></tr></thead>
-<tbody>
-<tr><td>Master key</td><td><code>X-Jblink-Key: mk_&lt;tenant_id&gt;_&lt;secret&gt;</code></td><td>Everything in the tenant. Issued by your Jblink operator when the tenant is created.</td></tr>
-<tr><td>API key</td><td><code>X-Jblink-Key: &lt;key&gt;</code></td><td>Only its scopes. Created with <a href="#create-api-key">Create API key</a>; can expire and be revoked.</td></tr>
-<tr><td>Bearer JWT</td><td><code>Authorization: Bearer &lt;jwt&gt;</code></td><td>Available when your operator connects an identity provider. Scopes come from the token.</td></tr>
-<tr><td>Platform key</td><td><code>X-Platform-Key: &lt;key&gt;</code></td><td>Operators only: tenant administration and chain verification.</td></tr>
-</tbody></table></div>
-<pre class="blk" data-lang="bash">curl "$JBLINK_URL/ledgers" -H "X-Jblink-Key: $JBLINK_KEY"</pre>
-<div class="call tip"><b>Use the master key to mint keys, not to run your services</b>Give each service its own API key with the narrowest scopes it needs and an expiry date. A leaked scoped key can be revoked without rotating the tenant's master key.</div>
-<h2 id="api-keys">API keys</h2>
-<p>Create a key with <a href="#create-api-key"><code>POST /api-keys</code></a>, naming its <code>scopes</code>, an <code>owner</code> and an <code>expires_at</code>. The plaintext key is returned <b>once</b>, in that response; store it in your secrets manager. Every write made with an API key or JWT is stamped with <code>meta_data.JBLINK_GENERATED_BY</code> set to the key ID (or the JWT subject), so you can audit who created what.</p>
-<h2 id="jwt">Bearer JWTs</h2>
-<p>If your operator configured an OIDC issuer, Jblink accepts its access tokens. Issuer and audience are enforced. The token must carry:</p>
+<p class="lead">Jblink knows who is calling from the client certificate the caller presents when it opens the connection. There are no passwords or tokens to send in headers. The certificate names the caller with a SPIFFE ID, and the ledger maps that ID to one or more roles that decide what the caller may do.</p>
+<h2 id="mtls">What is mTLS?</h2>
+<p>TLS is the encryption behind every <code>https://</code> address. In ordinary TLS only the server shows a certificate, so you know you reached the real server. In <b>mutual TLS (mTLS)</b> the client shows a certificate too, so the server also knows exactly who the client is. A certificate is a small file signed by a certificate authority (CA) that both sides trust; it comes with a private key that never leaves the caller. Nobody can pretend to be you without that private key.</p>
+<p>Jblink does not check certificates itself. A proxy in front of it does the TLS handshake and passes the verified identity on:</p>
 <ul>
-<li>a tenant claim, <code>ledger.tenant_id</code> by default, naming your tenant;</li>
-<li>optionally a <code>roles</code> claim: <code>tenant_admin</code> acts like the master key;</li>
-<li>scopes in <code>scope</code> or <code>scp</code>, written as <code>ledger:&lt;resource&gt;:&lt;action&gt;</code>, for example <code>ledger:transactions:write</code>.</li>
+<li><b>Local development:</b> an Envoy container started by docker compose listens on <code>https://localhost:8443</code>. It only accepts clients whose certificate was signed by the development CA in <code>dev-certs/ca.crt</code>.</li>
+<li><b>Production:</b> the reference setup is a service mesh (Istio) that requires mTLS between every service and only lets an allow-list of callers reach the ledger.</li>
 </ul>
-<h2 id="scopes">Scopes</h2>
-<p>A scope is <code>resource:action</code>. Either side may be <code>*</code>: <code>transactions:*</code> grants every action on transactions, <code>*:read</code> grants read everywhere. A <code>write</code> scope also satisfies <code>read</code> checks on related resources.</p>
+<p>In both cases the proxy forwards the verified certificate details to the ledger in the <code>X-Forwarded-Client-Cert</code> header (often shortened to XFCC) and removes any copy of that header a client tried to send itself. You never set this header yourself.</p>
+<h2 id="spiffe">What is a SPIFFE ID?</h2>
+<p>A SPIFFE ID is a name for a piece of software, written like a URL, for example <code>spiffe://jblink.local/gateway</code>. It is stored inside the certificate. The part after <code>spiffe://</code> is the trust domain (who issued the name, here <code>jblink.local</code>) and the path names the service (<code>/gateway</code>). Jblink reads the SPIFFE ID from the certificate, looks up its roles, and records it as the actor of every change in the audit trail and the journal, so you can always see which service moved money.</p>
+<h2 id="roles">Roles</h2>
+<p>Each endpoint page shows the role it needs under <b>Authorization</b>. A caller may hold several roles.</p>
 <div class="tbl"><table>
-<thead><tr><th>Resource</th><th>Covers</th></tr></thead>
+<thead><tr><th>Role</th><th>May call</th></tr></thead>
 <tbody>
-<tr><td><code>ledgers</code></td><td><code>/ledgers</code></td></tr>
-<tr><td><code>balances</code></td><td><code>/balances</code>, <code>/balances-snapshots</code></td></tr>
-<tr><td><code>balance-monitors</code></td><td><code>/balance-monitors</code></td></tr>
-<tr><td><code>transactions</code></td><td><code>/transactions</code>, <code>/refund-transaction</code></td></tr>
-<tr><td><code>metadata</code></td><td><code>/{id}/metadata</code></td></tr>
-<tr><td><code>reconciliation</code></td><td><code>/reconciliation</code></td></tr>
-<tr><td><code>api-keys</code></td><td><code>/api-keys</code></td></tr>
-<tr><td><code>events</code></td><td><code>/events</code> (read only)</td></tr>
+<tr><td><code>poster</code></td><td>Create, commit, void, refund and reverse transactions, including inflight holds and bulk requests. Also creating and updating ledgers, balances and balance monitors, and metadata updates.</td></tr>
+<tr><td><code>reader</code></td><td>Every <code>GET</code> endpoint and every read-only query sent as <code>POST</code>, such as <code>POST /transactions/filter</code>. This includes <code>GET /events</code> and metadata history.</td></tr>
+<tr><td><code>ops_recon</code></td><td>Reconciliation: uploads, matching rules and reconciliation runs.</td></tr>
+<tr><td><code>admin</code></td><td>Everything, including the <a href="#verify-chain">administration endpoints</a> under <code>/admin</code>: chain verification, exports and self-reconciliation.</td></tr>
 </tbody></table></div>
-<p>The action comes from the HTTP method:</p>
+<h2 id="dev-identities">Development identities</h2>
+<p><code>scripts/dev-certs.sh</code> creates one certificate per identity below. File names such as <code>dev-certs/gateway.crt</code> follow the identity name; if the script in your checkout writes different names, use those.</p>
 <div class="tbl"><table>
-<thead><tr><th>Method</th><th>Action</th></tr></thead>
-<tbody><tr><td><code>GET</code>, <code>HEAD</code></td><td><code>read</code></td></tr><tr><td><code>POST</code>, <code>PUT</code>, <code>PATCH</code></td><td><code>write</code></td></tr><tr><td><code>DELETE</code></td><td><code>delete</code></td></tr></tbody></table></div>
-<h3>Special cases</h3>
-<ul>
-<li><code>POST /{ledgers,balances,transactions}/filter</code> are queries: <code>read</code> or <code>write</code> is enough.</li>
-<li>Some endpoints touch more than one resource. Each endpoint page lists these extra scopes.</li>
-<li>An API key cannot create a key with broader scopes than its own, or one that outlives it.</li>
-</ul>
-<h2 id="public">Public endpoints</h2>
-<p><code>GET /</code>, <code>GET /health</code>, <code>GET /actuator/health/liveness</code>, <code>GET /actuator/health/readiness</code> and <code>GET /v3/api-docs</code> (the OpenAPI document, when enabled) need no credential.</p>
-<h2 id="auth-errors">Authentication errors</h2>
-<div class="tbl"><table>
-<thead><tr><th class="n">Status</th><th>Code</th><th>Meaning</th></tr></thead>
+<thead><tr><th>SPIFFE ID</th><th>Roles</th><th>Used by</th></tr></thead>
 <tbody>
-<tr><td class="n st s4">401</td><td><code>AUTH_MISSING_API_KEY</code></td><td>No credential was sent.</td></tr>
-<tr><td class="n st s4">401</td><td><code>AUTH_INVALID_API_KEY</code></td><td>Unknown, wrong or revoked key.</td></tr>
-<tr><td class="n st s4">401</td><td><code>AUTH_EXPIRED_API_KEY</code></td><td>The API key's <code>expires_at</code> has passed.</td></tr>
-<tr><td class="n st s4">401</td><td><code>AUTH_INVALID_BEARER_TOKEN</code></td><td>JWT signature, issuer, audience or expiry check failed.</td></tr>
-<tr><td class="n st s4">401</td><td><code>AUTH_MISSING_PRINCIPAL</code></td><td>The credential resolves to no tenant, for example a platform key on a tenant route.</td></tr>
-<tr><td class="n st s4">403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>The key lacks the scope; the message names it, e.g. <code>Insufficient permissions for transactions:write</code>.</td></tr>
-<tr><td class="n st s4">403</td><td><code>AUTH_UNKNOWN_RESOURCE</code></td><td>The path maps to no known resource, or is not in canonical form.</td></tr>
-<tr><td class="n st s4">403</td><td><code>TENANT_SUSPENDED</code></td><td>Your operator suspended the tenant.</td></tr>
-<tr><td class="n st s4">429</td><td><code>GEN_RATE_LIMITED</code></td><td>More than 20 failed authentications from your address in a minute. Fix the credential, then wait.</td></tr>
+<tr><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Your product's backend. Most examples in this reference use it.</td></tr>
+<tr><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td>Operators calling <code>/admin</code> endpoints.</td></tr>
+<tr><td><code>spiffe://jblink.local/recon</code></td><td><code>ops_recon</code></td><td>Reconciliation jobs.</td></tr>
+<tr><td><code>spiffe://jblink.local/console</code></td><td>all roles</td><td>The test console.</td></tr>
+<tr><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>Load tests.</td></tr>
 </tbody></table></div>
+<p>A call with the gateway certificate:</p>
+<pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers</pre>
+<p><code>--cert</code> and <code>--key</code> are your certificate and its private key; <code>--cacert</code> tells cURL which CA to trust for the server's own certificate. An administration call uses the admin certificate instead:</p>
+<pre class="blk" data-lang="bash">curl --cert dev-certs/admin.crt --key dev-certs/admin.key --cacert dev-certs/ca.crt https://localhost:8443/admin/verify-chain</pre>
+<div class="call tip"><b>One identity per service</b>Give each calling service its own certificate and only the roles it needs. A reporting job needs <code>reader</code>, not <code>poster</code>. Certificates are short-lived and rotated by the mesh in production, so there is no long-lived secret to leak.</div>
+<h2 id="from-code">Calling from code</h2>
+<p>Every HTTP client can present a client certificate. Load it once and reuse the client for all calls.</p>
+<h3>Node.js</h3>
+<pre class="blk" data-lang="javascript">import fs from "node:fs";
+import { Agent } from "undici";
+
+const dispatcher = new Agent({ connect: {
+  cert: fs.readFileSync("dev-certs/gateway.crt"),
+  key: fs.readFileSync("dev-certs/gateway.key"),
+  ca: fs.readFileSync("dev-certs/ca.crt"),
+} });
+const res = await fetch("https://localhost:8443/ledgers", { dispatcher });</pre>
+<h3>Python</h3>
+<pre class="blk" data-lang="python">import requests
+
+res = requests.get(
+    "https://localhost:8443/ledgers",
+    cert=("dev-certs/gateway.crt", "dev-certs/gateway.key"),
+    verify="dev-certs/ca.crt",
+)</pre>
+<h3>Java</h3>
+<p>Java's <code>HttpClient</code> reads certificates from a key store. Bundle the certificate and key into a PKCS#12 file once:</p>
+<pre class="blk" data-lang="bash">openssl pkcs12 -export -in dev-certs/gateway.crt -inkey dev-certs/gateway.key \
+  -out dev-certs/gateway.p12 -passout pass:changeit</pre>
+<p>Then build the <code>sslContext</code> that the Java examples on each endpoint page use:</p>
+<pre class="blk" data-lang="java">char[] pw = "changeit".toCharArray();
+var keyStore = KeyStore.getInstance("PKCS12");
+keyStore.load(new FileInputStream("dev-certs/gateway.p12"), pw);
+var kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+kmf.init(keyStore, pw);
+
+var trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+trustStore.load(null, null);
+trustStore.setCertificateEntry("jblink-ca", CertificateFactory.getInstance("X.509")
+    .generateCertificate(new FileInputStream("dev-certs/ca.crt")));
+var tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+tmf.init(trustStore);
+
+var sslContext = SSLContext.getInstance("TLS");
+sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);</pre>
+<p>In production the mesh sidecar usually handles mTLS for your service, so your code calls the ledger's in-mesh address and does not load certificates at all. Ask your operator which applies to you.</p>
+<h2 id="public">Endpoints that need no role</h2>
+<p><code>GET /</code>, <code>GET /health</code>, <code>GET /actuator/health/liveness</code>, <code>GET /actuator/health/readiness</code> and <code>GET /v3/api-docs</code> (the OpenAPI document, when enabled) need no role. Through the proxy the connection itself still uses mTLS.</p>
+<h2 id="auth-errors">401 or 403?</h2>
+<p>The two statuses answer different questions. <b>401</b> means "I do not know who you are": no verified identity reached the ledger. <b>403</b> means "I know who you are, but you may not do this": the SPIFFE ID is unknown to the ledger or lacks the role.</p>
+<div class="tbl"><table>
+<thead><tr><th class="n">Status</th><th>Code</th><th>Meaning</th><th>What to check</th></tr></thead>
+<tbody>
+<tr><td class="n st s4">401</td><td><code>AUTH_MISSING_PRINCIPAL</code></td><td>No verified client certificate reached the ledger.</td><td>You called the ledger directly instead of through the mTLS proxy, or the proxy is not on the ledger's list of trusted addresses.</td></tr>
+<tr><td class="n st s4">403</td><td><code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>The SPIFFE ID is not configured on the ledger, or none of its roles allows this endpoint.</td><td>Use the certificate for the right identity, for example the admin certificate for <code>/admin</code>, or ask your operator to grant the role.</td></tr>
+<tr><td class="n st s4">403</td><td><code>AUTH_UNKNOWN_RESOURCE</code></td><td>The path maps to no known resource, or is not in canonical form.</td><td>Check the path spelling and remove double slashes or encoded characters.</td></tr>
+<tr><td class="n st s4">429</td><td><code>GEN_RATE_LIMITED</code></td><td>More than 20 failed authentications from your address in a minute.</td><td>Fix the certificate or role, then wait.</td></tr>
+</tbody></table></div>
+<p>If the TLS handshake itself fails (for example the certificate was not signed by the trusted CA, or it expired), the proxy closes the connection before any HTTP response, so you see a connection or TLS error rather than a status code.</p>
+<p>The design and its reasons are recorded in ADR 0005 (<code>docs/adr/0005-single-tenant-mtls-caller-identity.md</code>).</p>
 </template>
 
 <template id="g-core-concepts" data-title="Core concepts" data-sum="Resources, amounts, precision and the transaction lifecycle.">
@@ -295,12 +328,11 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <div class="tbl"><table>
 <thead><tr><th>Object</th><th>ID prefix</th><th>What it is</th></tr></thead>
 <tbody>
-<tr><td><a href="#create-ledger">Ledger</a></td><td><code>ldg_</code></td><td>A named group of balances, such as "Customer wallets". Every tenant also has a system ledger, <code>general_ledger_id</code>, that holds indicator balances.</td></tr>
+<tr><td><a href="#create-ledger">Ledger</a></td><td><code>ldg_</code></td><td>A named group of balances, such as "Customer wallets". Jblink also has a built-in system ledger, <code>general_ledger_id</code>, that holds indicator balances.</td></tr>
 <tr><td><a href="#create-balance">Balance</a></td><td><code>bln_</code></td><td>Where money sits: one currency, one ledger.</td></tr>
 <tr><td><a href="#record-transaction">Transaction</a></td><td><code>txn_</code></td><td>An immutable movement of an amount from a source balance to a destination balance.</td></tr>
 <tr><td><a href="#create-monitor">Balance monitor</a></td><td><code>mon_</code></td><td>A condition on a balance; it records its condition state when it becomes true.</td></tr>
 <tr><td><a href="#bulk-transactions">Bulk batch</a></td><td><code>bulk_</code></td><td>A group of transactions submitted together.</td></tr>
-<tr><td><a href="#create-api-key">API key</a></td><td><code>api_key_</code></td><td>A scoped credential.</td></tr>
 <tr><td><a href="#start-reconciliation">Reconciliation</a></td><td><code>recon_</code>, <code>rule_</code>, <code>upload_</code></td><td>A matching run of external records against ledger transactions.</td></tr>
 </tbody></table></div>
 <p>Jblink stores no people: there are no identities, and it keeps no personal data. Your product owns customer records and personal data, and links them to balances by ID. Routes of removed features, such as <code>/identities</code> and <code>PUT /balances/{id}/identity</code>, answer <code>404</code> <code>GEN_NOT_FOUND</code>.</p>
@@ -388,7 +420,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td class="n st s2">200 / 201 / 202 / 204</td><td>Success. <code>202</code> means accepted for background processing.</td><td>No</td></tr>
 <tr><td class="n st s4">400</td><td>The request is invalid or a business rule refused it.</td><td>No: fix the request</td></tr>
 <tr><td class="n st s4">401 / 403</td><td>Credential or permission problem.</td><td>No</td></tr>
-<tr><td class="n st s4">404</td><td>Not found, or not visible to your tenant.</td><td>No</td></tr>
+<tr><td class="n st s4">404</td><td>Not found.</td><td>No</td></tr>
 <tr><td class="n st s4">409</td><td>Conflicts with current state: duplicate reference, already committed.</td><td>No</td></tr>
 <tr><td class="n st s4">413</td><td>Body over 5 MB (JSON) or 256 MB (uploads).</td><td>No</td></tr>
 <tr><td class="n st s4">423</td><td>A balance is locked by another transaction. Nothing was written.</td><td>Yes, after <code>Retry-After</code></td></tr>
@@ -407,8 +439,8 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <p class="lead">Ledgers, balances and transactions can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
 <h2 id="query">Query-string filters</h2>
 <p>On <code>GET</code> list endpoints, write each filter as <code>&lt;field&gt;_&lt;operator&gt;=&lt;value&gt;</code>:</p>
-<pre class="blk" data-lang="bash">curl "$JBLINK_URL/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;created_at_gte=2026-12-01T00:00:00Z&amp;limit=50&amp;offset=0" \
-  -H "X-Jblink-Key: $JBLINK_KEY"</pre>
+<pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt \
+  "https://localhost:8443/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;created_at_gte=2026-12-01T00:00:00Z&amp;limit=50&amp;offset=0"</pre>
 <div class="tbl"><table>
 <thead><tr><th>Operator</th><th>Meaning</th><th>Example</th></tr></thead>
 <tbody>
@@ -457,7 +489,7 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <h1>Idempotency &amp; retries</h1>
 <p class="lead">Networks fail. Jblink makes a retried transaction safe through its <code>reference</code>: one reference per business intent, reused on every retry.</p>
 <h2 id="reference">How references work</h2>
-<p>There is no <code>Idempotency-Key</code> header. The transaction <code>reference</code> plays that role and must be unique in your tenant.</p>
+<p>There is no <code>Idempotency-Key</code> header. The transaction <code>reference</code> plays that role and must be unique across the whole ledger.</p>
 <div class="tbl"><table>
 <thead><tr><th>You send</th><th>Jblink answers</th></tr></thead>
 <tbody>
@@ -486,11 +518,22 @@ BOB=$(curl -s "$JBLINK_URL/balances" \
 <tr><td>Other <code>4xx</code>, e.g. <code>TXN_INSUFFICIENT_FUNDS</code></td><td>Final. Do not retry.</td></tr>
 </tbody></table></div>
 <pre class="blk" data-lang="javascript">// Retry a transaction safely: same body and reference every attempt.
+import fs from "node:fs";
+import { Agent } from "undici";
+
+// mTLS: present the client certificate on every call (see Authentication).
+const mtls = new Agent({ connect: {
+  cert: fs.readFileSync("dev-certs/gateway.crt"),
+  key: fs.readFileSync("dev-certs/gateway.key"),
+  ca: fs.readFileSync("dev-certs/ca.crt"),
+} });
+
 async function recordWithRetry(body, attempts = 4) {
   for (let i = 0; i &lt; attempts; i++) {
     const res = await fetch(`${process.env.JBLINK_URL}/transactions`, {
       method: "POST",
-      headers: { "X-Jblink-Key": process.env.JBLINK_KEY, "Content-Type": "application/json" },
+      dispatcher: mtls,
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() =&gt; null);                       // network error: retry
     if (res &amp;&amp; res.status &lt; 500 &amp;&amp; ![423, 429].includes(res.status)) return res;
@@ -504,10 +547,10 @@ async function recordWithRetry(body, attempts = 4) {
 <template id="g-rate-limits" data-title="Rate limits & limits" data-sum="Request rates, sizes and batch limits.">
 <p class="eyebrow">Get started</p>
 <h1>Rate limits &amp; limits</h1>
-<p class="lead">Limits protect the ledger and other tenants. Your operator sets request rates per tenant; the size limits below apply to everyone.</p>
+<p class="lead">Limits protect the ledger and every caller that shares it. Your operator may set request rates; the size limits below apply to everyone.</p>
 <h2 id="rate">Request rate</h2>
 <ul>
-<li>Rates are counted per tenant and credential as a token bucket: a steady requests-per-second rate plus a burst. Your operator configures them per tenant; by default there is no limit.</li>
+<li>Rates are counted as a token bucket: a steady requests-per-second rate plus a burst. Your operator configures them; by default there is no limit.</li>
 <li>Over the limit you get <code>429 GEN_RATE_LIMITED</code> with a <code>Retry-After</code> header in seconds.</li>
 <li>Separately, more than 20 failed authentications per minute from one client address are refused with <code>429</code>.</li>
 </ul>
@@ -596,7 +639,7 @@ async function recordWithRetry(body, attempts = 4) {
 const ENDPOINTS = JSON.parse(document.getElementById('ep-data').textContent);
 const ERRORS = __ERRORS__;
 const GUIDES = ['introduction','authentication','core-concepts','errors','pagination','idempotency','rate-limits','recipes'];
-const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Metadata','Reconciliation','Events','API keys','System','Platform administration'];
+const GROUP_ORDER = ['Ledgers','Balances','Balance monitors','Transactions','Inflight','Metadata','Reconciliation','Events','System','Administration'];
 const LANGS = [['curl','cURL'],['node','Node.js'],['python','Python'],['java','Java']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -650,43 +693,41 @@ function py(v, d = 0) {
   const ks = Object.keys(v);
   return ks.length ? '{\n' + ks.map(k => pad + JSON.stringify(k) + ': ' + py(v[k], d + 1)).join(',\n') + ',\n' + end + '}' : '{}';
 }
-function authHeader(e) {
-  if (e.auth === 'public') return null;
-  if (e.auth === 'platform') return ['X-Platform-Key', 'JBLINK_PLATFORM_KEY'];
-  return ['X-Jblink-Key', 'JBLINK_KEY'];
-}
+// Development certificate used in the examples: the identity that holds the endpoint's role.
+const CERT_FOR_ROLE = { admin: 'admin', ops_recon: 'recon', poster: 'gateway', reader: 'gateway' };
+const certOf = e => CERT_FOR_ROLE[e.role] || 'gateway';
+const DEV_URL = 'https://localhost:8443';
 function genCode(e, l) {
   const r = (e.examples && e.examples.request) || {};
   const url = (r.path || e.path) + (r.query || '');
   const body = r.body ?? null;
-  const ah = authHeader(e);
+  const cert = certOf(e);
   const multipart = /multipart/.test(e.body_type || '');
   const M = e.method;
   if (l === 'curl') {
-    const lines = [`curl${M === 'GET' ? '' : ' -X ' + M} "$JBLINK_URL${url}"`];
-    if (ah) lines.push(`-H "${ah[0]}: $${ah[1]}"`);
+    const lines = [`curl${M === 'GET' ? '' : ' -X ' + M} --cert dev-certs/${cert}.crt --key dev-certs/${cert}.key --cacert dev-certs/ca.crt`, `"${DEV_URL}${url}"`];
     if (body != null && multipart) for (const [k, v] of Object.entries(body)) lines.push(`-F "${k}=${v}"`);
     else if (body != null) { lines.push('-H "Content-Type: application/json"'); lines.push(`-d '${JSON.stringify(body, null, 2).replace(/'/g, "'\\''")}'`); }
     return lines.join(' \\\n  ');
   }
   if (l === 'node') {
+    const pre = `import fs from "node:fs";\nimport { Agent } from "undici";\n\n// mTLS: present the client certificate (see Authentication).\nconst dispatcher = new Agent({ connect: {\n  cert: fs.readFileSync("dev-certs/${cert}.crt"),\n  key: fs.readFileSync("dev-certs/${cert}.key"),\n  ca: fs.readFileSync("dev-certs/ca.crt"),\n} });\n\n`;
     const h = [];
-    if (ah) h.push(`"${ah[0]}": process.env.${ah[1]}`);
     let b = '';
     if (body != null && multipart) {
-      const pre = ['const form = new FormData();'].concat(Object.entries(body).map(([k, v]) => String(v).startsWith('@')
-        ? `form.append("${k}", new Blob([await fs.readFile("${String(v).slice(1)}")]), "${String(v).slice(1)}");`
+      const form = ['const form = new FormData();'].concat(Object.entries(body).map(([k, v]) => String(v).startsWith('@')
+        ? `form.append("${k}", new Blob([fs.readFileSync("${String(v).slice(1)}")]), "${String(v).slice(1)}");`
         : `form.append("${k}", ${JSON.stringify(v)});`));
-      return `import fs from "node:fs/promises";\n\n${pre.join('\n')}\n\nconst res = await fetch(\`\${process.env.JBLINK_URL}${url}\`, {\n  method: "${M}",\n  headers: { ${h.join(', ')} },\n  body: form,\n});\nconsole.log(res.status, await res.json());`;
+      return `${pre}${form.join('\n')}\n\nconst res = await fetch(\`\${process.env.JBLINK_URL}${url}\`, {\n  method: "${M}",\n  dispatcher,\n  body: form,\n});\nconsole.log(res.status, await res.json());`;
     }
     if (body != null) { h.push('"Content-Type": "application/json"'); b = `\n  body: JSON.stringify(${indent(JSON.stringify(body, null, 2), 2)}),`; }
     const hs = h.length ? `\n  headers: {\n    ${h.join(',\n    ')},\n  },` : '';
-    const opts = (M === 'GET' && !hs && !b) ? '' : `, {\n  method: "${M}",${hs}${b}\n}`;
-    return `const res = await fetch(\`\${process.env.JBLINK_URL}${url}\`${opts});\n${M === 'DELETE' ? 'console.log(res.status);' : 'const data = await res.json();\nconsole.log(res.status, data);'}`;
+    return `${pre}const res = await fetch(\`\${process.env.JBLINK_URL}${url}\`, {\n  method: "${M}",\n  dispatcher,${hs}${b}\n});\n${M === 'DELETE' ? 'console.log(res.status);' : 'const data = await res.json();\nconsole.log(res.status, data);'}`;
   }
   if (l === 'python') {
-    const args = [`    f"{os.environ['JBLINK_URL']}${url.replace(/[{}]/g, c => c + c)}",`];
-    if (ah) args.push(`    headers={"${ah[0]}": os.environ["${ah[1]}"]},`);
+    const args = [`    f"{os.environ['JBLINK_URL']}${url.replace(/[{}]/g, c => c + c)}",`,
+      `    cert=("dev-certs/${cert}.crt", "dev-certs/${cert}.key"),  # mTLS client certificate`,
+      `    verify="dev-certs/ca.crt",`];
     if (body != null && multipart) {
       const files = [], data = [];
       for (const [k, v] of Object.entries(body)) String(v).startsWith('@') ? files.push(`"${k}": open("${String(v).slice(1)}", "rb")`) : data.push(`"${k}": ${JSON.stringify(v)}`);
@@ -697,7 +738,6 @@ function genCode(e, l) {
   }
   // java
   const hdr = [];
-  if (ah) hdr.push(`    .header("${ah[0]}", System.getenv("${ah[1]}"))`);
   let pub;
   if (body != null && multipart) {
     return `// multipart/form-data: use your HTTP client's multipart support,\n// for example OkHttp's MultipartBody or Spring's RestClient.\n// Parts: ${Object.entries(body).map(([k, v]) => k + '=' + v).join(', ')}\n// Equivalent cURL:\n// ${genCode(e, 'curl').replace(/\n/g, '\n// ')}`;
@@ -707,7 +747,7 @@ function genCode(e, l) {
     pub = `HttpRequest.BodyPublishers.ofString("""\n        ${indent(JSON.stringify(body, null, 2), 8)}\n        """)`;
   } else pub = 'HttpRequest.BodyPublishers.noBody()';
   const verb = M === 'GET' ? '    .GET()' : M === 'DELETE' ? '    .DELETE()' : M === 'PATCH' ? `    .method("PATCH", ${pub})` : `    .${M}(${pub})`;
-  return `var client = HttpClient.newHttpClient();\nvar request = HttpRequest.newBuilder()\n    .uri(URI.create(System.getenv("JBLINK_URL") + "${url.replace(/"/g, '\\"')}"))\n${hdr.concat([verb]).join('\n')}\n    .build();\nvar response = client.send(request, HttpResponse.BodyHandlers.ofString());\nSystem.out.println(response.statusCode() + " " + response.body());`;
+  return `// sslContext holds the ${cert} client certificate: see Authentication, "Calling from code".\nvar client = HttpClient.newBuilder().sslContext(sslContext).build();\nvar request = HttpRequest.newBuilder()\n    .uri(URI.create(System.getenv("JBLINK_URL") + "${url.replace(/"/g, '\\"')}"))\n${hdr.concat([verb]).join('\n')}\n    .build();\nvar response = client.send(request, HttpResponse.BodyHandlers.ofString());\nSystem.out.println(response.statusCode() + " " + response.body());`;
 }
 const hlCode = (code, l) => {
   let h = esc(code);
@@ -726,9 +766,8 @@ function paramRows(list, loc) {
 }
 function statusCls(s) { s = Number(s); return s < 300 ? 's2' : s < 500 ? 's4' : 's5'; }
 function renderEndpoint(e) {
-  const ah = authHeader(e);
-  const auth = e.auth === 'public' ? '<p>No authentication required.</p>'
-    : `<div class="auth"><span><code>${ah[0]}</code> header${e.auth === 'tenant' ? ' (or <code>Authorization: Bearer</code>)' : ''}</span>${e.scope ? `<span>Scope <code>${esc(e.scope)}</code></span>` : ''}${e.auth === 'platform' ? '<span>Operator only</span>' : ''}</div>`;
+  const auth = e.auth === 'public' ? '<p>No role required. The connection still uses mTLS through the proxy, like every other call.</p>'
+    : `<div class="auth"><span>mTLS client certificate</span>${e.role ? `<span>Role <code>${esc(e.role)}</code>${e.role === 'admin' ? '' : ' or <code>admin</code>'}</span>` : ''}<span>Example identity <code>spiffe://jblink.local/${esc(certOf(e))}</code></span></div>`;
   const sections = [];
   sections.push(`<section class="sec"><h2 id="authorization">Authorization</h2>${auth}</section>`);
   if (e.path_params && e.path_params.length) sections.push(`<section class="sec"><h2 id="path">Path parameters</h2>${paramRows(e.path_params, 'path')}</section>`);

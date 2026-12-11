@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jblink.ledger.common.enums.TransactionStatus;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
@@ -34,8 +33,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Ticket 08 schema (02 §2.7, §2.8; TXN-1, TXN-2, TXN-4, BAL-4; 10 §4, §6): transaction rows are
  * immutable except {@code meta_data} and the chain columns, can never be deleted, are journaled on
- * every insert and update, have tenant-scoped unique references, and are isolated by RLS. Balance
- * amounts are written only by the version-checked update.
+ * every insert and update, and have unique references. Balance amounts are written only by the
+ * version-checked update.
  */
 @SpringBootTest(
     classes = PersistenceTestApplication.class,
@@ -48,8 +47,6 @@ class TransactionSchemaIT {
   @Autowired BalanceWriteRepository balanceWrites;
   @Autowired TransactionTemplate tx;
 
-  String tenantA;
-  String tenantB;
   String srcA;
   String dstA;
   String srcB;
@@ -57,32 +54,21 @@ class TransactionSchemaIT {
 
   @BeforeEach
   void seed() throws SQLException {
-    tenantA = "tnt_" + UUID.randomUUID();
-    tenantB = "tnt_" + UUID.randomUUID();
     String ledgerA = "ldg_" + UUID.randomUUID();
     String ledgerB = "ldg_" + UUID.randomUUID();
-    sql("INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'A'), (?, 'B')", tenantA, tenantB);
-    sql(
-        "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'a'), (?, ?, 'b')",
-        tenantA,
-        ledgerA,
-        tenantB,
-        ledgerB);
-    srcA = balance(tenantA, ledgerA);
-    dstA = balance(tenantA, ledgerA);
-    srcB = balance(tenantB, ledgerB);
-    dstB = balance(tenantB, ledgerB);
+    sql("INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'a'), (?, 'b')", ledgerA, ledgerB);
+    srcA = balance(ledgerA);
+    dstA = balance(ledgerA);
+    srcB = balance(ledgerB);
+    dstB = balance(ledgerB);
   }
 
   @Test
   void aTransactionRowIsStoredExactlyAndJournaled() {
-    TransactionEntity saved = inTenant(tenantA, () -> transactions.saveAndFlush(row(srcA, dstA)));
+    TransactionEntity saved = inTx(() -> transactions.saveAndFlush(row(srcA, dstA)));
 
-    assertThat(saved.getTenantId()).isEqualTo(tenantA);
     TransactionEntity reread =
-        inTenant(
-            tenantA,
-            () -> transactions.findByTransactionId(saved.getTransactionId()).orElseThrow());
+        inTx(() -> transactions.findByTransactionId(saved.getTransactionId()).orElseThrow());
     assertThat(reread.getPreciseAmount()).isEqualTo(new BigInteger("1" + "0".repeat(40)));
     assertThat(reread.getAmount()).isEqualByComparingTo("100.5");
     assertThat(reread.getStatus()).isEqualTo(TransactionStatus.APPLIED);
@@ -90,21 +76,21 @@ class TransactionSchemaIT {
 
     assertThat(
             query(
-                "SELECT tenant_id || ',' || action_type || ',' || (old_data IS NULL)::text || ','"
+                "SELECT action_type || ',' || (old_data IS NULL)::text || ','"
                     + " || (new_data->>'reference') FROM ledger.transaction_journal"
                     + " WHERE transaction_id = ?",
                 saved.getTransactionId()))
-        .containsExactly(tenantA + ",INSERT,true," + saved.getReference());
+        .containsExactly("INSERT,true," + saved.getReference());
   }
 
   // TXN-1: only meta_data and the chain columns may change; every update is journaled.
   @Test
   void onlyMetaDataAndTheChainColumnsMayChange() throws SQLException {
-    String id =
-        inTenant(tenantA, () -> transactions.saveAndFlush(row(srcA, dstA))).getTransactionId();
+    String id = inTx(() -> transactions.saveAndFlush(row(srcA, dstA))).getTransactionId();
 
     sql(
-        "UPDATE ledger.transactions SET meta_data = '{\"x\": 1}', chain_seq = 1,"
+        "UPDATE ledger.transactions SET meta_data = '{\"x\": 1}',"
+            + " chain_seq = (SELECT COALESCE(max(chain_seq), 0) + 1 FROM ledger.transactions),"
             + " chain_prev_hash = repeat('0', 64), chain_hash = repeat('a', 64)"
             + " WHERE transaction_id = ?",
         id);
@@ -140,24 +126,24 @@ class TransactionSchemaIT {
         .hasMessageContaining("cannot be deleted");
   }
 
-  // TXN-4, D-10: the reference is unique per tenant.
+  // TXN-4, D-10: the reference is unique.
   @Test
-  void theReferenceIsUniquePerTenant() {
+  void theReferenceIsUnique() {
     String reference = "ref_" + UUID.randomUUID();
-    inTenant(tenantA, () -> transactions.saveAndFlush(row(srcA, dstA, reference)));
+    inTx(() -> transactions.saveAndFlush(row(srcA, dstA, reference)));
 
-    assertThatThrownBy(
-            () -> inTenant(tenantA, () -> transactions.saveAndFlush(row(dstA, srcA, reference))))
+    assertThatThrownBy(() -> inTx(() -> transactions.saveAndFlush(row(dstA, srcA, reference))))
         .hasMessageContaining("uq_txn_reference");
-    inTenant(tenantB, () -> transactions.saveAndFlush(row(srcB, dstB, reference)));
-    assertThat(inTenant(tenantA, () -> transactions.existsByReference(reference))).isTrue();
-    assertThat(inTenant(tenantA, () -> transactions.existsByReference("ref_missing"))).isFalse();
+    assertThatThrownBy(() -> inTx(() -> transactions.saveAndFlush(row(srcB, dstB, reference))))
+        .hasMessageContaining("uq_txn_reference");
+    assertThat(inTx(() -> transactions.existsByReference(reference))).isTrue();
+    assertThat(inTx(() -> transactions.existsByReference("ref_missing"))).isFalse();
   }
 
   // TXN-2.
   @Test
   void sourceAndDestinationDiffer() {
-    assertThatThrownBy(() -> inTenant(tenantA, () -> transactions.saveAndFlush(row(srcA, srcA))))
+    assertThatThrownBy(() -> inTx(() -> transactions.saveAndFlush(row(srcA, srcA))))
         .hasMessageContaining("src_ne_dst");
   }
 
@@ -165,88 +151,32 @@ class TransactionSchemaIT {
   @Test
   void aBalanceWriteWithAStaleVersionAffectsNoRow() {
     int first =
-        inTenant(
-            tenantA,
-            () -> {
-              // V107.1: going below zero needs a declared floor (here: none).
-              java.util.Map<String, BigInteger> floors = new java.util.HashMap<>();
-              floors.put(srcA, null);
-              balanceWrites.declareFloors(floors);
-              return balanceWrites.updateAmounts(srcA, 1, n(0), n(250), n(0), n(10), 100L);
-            });
+        inTx(() -> {
+          // V107.1: going below zero needs a declared floor (here: none).
+          java.util.Map<String, BigInteger> floors = new java.util.HashMap<>();
+          floors.put(srcA, null);
+          balanceWrites.declareFloors(floors);
+          return balanceWrites.updateAmounts(srcA, 1, n(0), n(250), n(0), n(10), 100L);
+        });
     assertThat(first).isEqualTo(1);
-    BalanceEntity after = inTenant(tenantA, () -> balances.findByBalanceId(srcA).orElseThrow());
+    BalanceEntity after = inTx(() -> balances.findByBalanceId(srcA).orElseThrow());
     assertThat(after.getVersion()).isEqualTo(2);
     assertThat(after.getDebitBalance()).isEqualTo(n(250));
     assertThat(after.getBalance()).isEqualTo(n(-250));
     assertThat(after.getInflightBalance()).isEqualTo(n(-10));
     assertThat(after.getPrecision()).isEqualTo(100L);
 
-    int stale =
-        inTenant(
-            tenantA, () -> balanceWrites.updateAmounts(srcA, 1, n(0), n(999), n(0), n(0), 100L));
+    int stale = inTx(() -> balanceWrites.updateAmounts(srcA, 1, n(0), n(999), n(0), n(0), 100L));
     assertThat(stale).isZero();
-    // Another tenant's balance is invisible to the write.
+    // A balance that does not exist is not written.
     assertThat(
-            inTenant(
-                tenantA, () -> balanceWrites.updateAmounts(srcB, 1, n(1), n(0), n(0), n(0), null)))
+            inTx(() -> balanceWrites.updateAmounts("bln_missing", 1, n(1), n(0), n(0), n(0), null)))
         .isZero();
   }
 
-  // 10 §6: RLS on both new tables.
-  @Test
-  void tenantsCannotSeeEachOthersTransactionsOrJournal() {
-    String b =
-        inTenant(tenantB, () -> transactions.saveAndFlush(row(srcB, dstB))).getTransactionId();
-
-    inTenant(
-        tenantA,
-        () -> {
-          assertThat(transactions.findByTransactionId(b)).isEmpty();
-          assertThat(transactions.count()).isZero();
-          return null;
-        });
-    assertThat(inTenant(tenantB, () -> transactions.findByTransactionId(b))).isPresent();
-    for (String table : List.of("transactions", "transaction_journal")) {
-      assertThat(
-              query(
-                  "SELECT relrowsecurity || ',' || relforcerowsecurity FROM pg_class"
-                      + " WHERE oid = ?::regclass",
-                  "ledger." + table))
-          .containsExactly("true,true");
-    }
-    assertThat(appCount(tenantA, "ledger.transaction_journal", b)).isZero();
-    assertThat(appCount(tenantB, "ledger.transaction_journal", b)).isEqualTo(1);
-  }
-
-  private long appCount(String tenant, String table, String transactionId) {
-    try (Connection c =
-            java.sql.DriverManager.getConnection(
-                LedgerContainers.jdbcUrl(),
-                LedgerContainers.APP_USER,
-                LedgerContainers.APP_PASSWORD);
-        PreparedStatement bind =
-            c.prepareStatement("SELECT set_config('app.tenant_id', ?, false)");
-        PreparedStatement ps =
-            c.prepareStatement("SELECT count(*) FROM " + table + " WHERE transaction_id = ?")) {
-      bind.setString(1, tenant);
-      bind.execute();
-      ps.setString(1, transactionId);
-      try (ResultSet rs = ps.executeQuery()) {
-        rs.next();
-        return rs.getLong(1);
-      }
-    } catch (SQLException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  private String balance(String tenant, String ledgerId) {
-    return inTenant(
-            tenant,
-            () ->
-                balances.saveAndFlush(
-                    new BalanceEntity("bln_" + UUID.randomUUID(), ledgerId, "USD")))
+  private String balance(String ledgerId) {
+    return inTx(() ->
+            balances.saveAndFlush(new BalanceEntity("bln_" + UUID.randomUUID(), ledgerId, "USD")))
         .getBalanceId();
   }
 
@@ -279,8 +209,8 @@ class TransactionSchemaIT {
     return BigInteger.valueOf(v);
   }
 
-  private <T> T inTenant(String tenant, Supplier<T> work) {
-    return TenantContext.callAs(tenant, () -> tx.execute(s -> work.get()));
+  private <T> T inTx(Supplier<T> work) {
+    return tx.execute(s -> work.get());
   }
 
   private static void sql(String sql, String... args) throws SQLException {

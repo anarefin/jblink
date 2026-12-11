@@ -6,17 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceHistoryService;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BalanceSnapshotService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.BalanceAtTime;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -32,7 +29,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +44,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 class BalanceHistoryServiceIT {
 
@@ -57,16 +53,13 @@ class BalanceHistoryServiceIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
   Instant now;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("history", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("history", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("history", Map.of())).ledgerId();
     now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
   }
 
@@ -91,7 +84,7 @@ class BalanceHistoryServiceIT {
     transfer("@World", b, "100", null);
     // In the snapshot, but effective after t.
     transfer(b, "@Fees", "30", now.plus(Duration.ofDays(10)));
-    as(() -> snapshots.takeSnapshots(1000));
+    snapshots.takeSnapshots(1000);
     // Applied after the snapshot, but effective before t.
     transfer("@World", b, "50", now.minus(Duration.ofDays(1)));
     // Applied after the snapshot and effective after t.
@@ -99,7 +92,7 @@ class BalanceHistoryServiceIT {
 
     Instant t = now.plus(Duration.ofDays(1));
     BalanceAtTime snapshot = assertAt(b, t, false, 15_000, 0);
-    assertThat(as(() -> history.balanceAt(b, t, true)))
+    assertThat(history.balanceAt(b, t, true))
         .isEqualTo(new BalanceAtTime(b, "USD", snapshot.creditBalance(), BigInteger.ZERO, t, true));
 
     Instant later = now.plus(Duration.ofDays(30));
@@ -112,7 +105,7 @@ class BalanceHistoryServiceIT {
   void aTimestampBeforeEverySnapshotStartsFromZero() {
     String b = balance();
     transfer("@World", b, "100", now.minus(Duration.ofDays(2)));
-    as(() -> snapshots.takeSnapshots(1000));
+    snapshots.takeSnapshots(1000);
 
     assertAt(b, now.minus(Duration.ofDays(1)), false, 10_000, 0);
     assertAt(b, now.minus(Duration.ofDays(3)), false, 0, 0);
@@ -134,16 +127,12 @@ class BalanceHistoryServiceIT {
   }
 
   @Test
-  void anUnknownOrForeignBalanceIsNotFound() {
-    String b = balance();
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-
-    assertCode(() -> as(() -> history.balanceAt("bln_missing", now, false)));
-    assertCode(() -> TenantContext.callAs(other, () -> history.balanceAt(b, now, false)));
+  void anUnknownBalanceIsNotFound() {
+    assertCode(() -> history.balanceAt("bln_missing", now, false));
   }
 
   private BalanceAtTime assertAt(String b, Instant t, boolean fromSource, long credit, long debit) {
-    BalanceAtTime at = as(() -> history.balanceAt(b, t, fromSource));
+    BalanceAtTime at = history.balanceAt(b, t, fromSource);
     assertThat(at)
         .isEqualTo(
             new BalanceAtTime(
@@ -154,32 +143,30 @@ class BalanceHistoryServiceIT {
 
   private Transaction transfer(
       String source, String destination, String amount, @Nullable Instant effective) {
-    return as(() ->
-        transactions.record(
-            new NewTransaction(
-                new BigDecimal(amount),
-                null,
-                100,
-                "ref_" + UUID.randomUUID(),
-                "history",
-                "USD",
-                source,
-                destination,
-                true,
-                BigDecimal.ZERO,
-                false,
-                false,
-                true,
-                effective,
-                null,
-                null,
-                null,
-                Map.of())));
+    return transactions.record(
+        new NewTransaction(
+            new BigDecimal(amount),
+            null,
+            100,
+            "ref_" + UUID.randomUUID(),
+            "history",
+            "USD",
+            source,
+            destination,
+            true,
+            BigDecimal.ZERO,
+            false,
+            false,
+            true,
+            effective,
+            null,
+            null,
+            null,
+            Map.of()));
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 
   private void snapshot(String b, Instant at, long credit, long debit, @Nullable Long seq)
@@ -187,10 +174,10 @@ class BalanceHistoryServiceIT {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
-                "INSERT INTO ledger.balance_snapshots (tenant_id, balance_id, ledger_id, balance,"
+                "INSERT INTO ledger.balance_snapshots (balance_id, ledger_id, balance,"
                     + " credit_balance, debit_balance, inflight_balance, inflight_credit_balance,"
                     + " inflight_debit_balance, currency, snapshot_time, last_tx_seq)"
-                    + " SELECT tenant_id, balance_id, ledger_id, ?, ?, ?, 0, 0, 0, currency, ?, ?"
+                    + " SELECT balance_id, ledger_id, ?, ?, ?, 0, 0, 0, currency, ?, ?"
                     + " FROM ledger.balances WHERE balance_id = ?")) {
       ps.setLong(1, credit - debit);
       ps.setLong(2, credit);
@@ -212,10 +199,6 @@ class BalanceHistoryServiceIT {
         return rs.getLong(1);
       }
     }
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 
   private static void assertCode(Runnable call) {

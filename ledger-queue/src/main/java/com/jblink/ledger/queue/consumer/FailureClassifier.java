@@ -63,7 +63,7 @@ public final class FailureClassifier {
    * Decides what to do with {@code failure}.
    *
    * @param retryCount tries of this task that failed before this one
-   * @param insufficientFundRetries the tenant's {@code insufficient-fund-retries}
+   * @param insufficientFundRetries {@code ledger.queue.insufficient-fund-retries}
    */
   public Decision decide(
       RuntimeException failure, int retryCount, boolean insufficientFundRetries) {

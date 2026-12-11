@@ -64,7 +64,7 @@ export interface EndpointSpec {
   summary: string;
   /** Optional longer explanation: what changes in the ledger, what comes back. */
   details?: string;
-  credential?: Credential; // default credential; 'platform' for /admin
+  credential?: Credential; // default 'console'; 'metrics' for GET /metrics
   bodyMode?: 'json' | 'multipart' | 'urlencoded';
   fields: FieldSpec[];
   /** Expected status on success (shown as a hint). */
@@ -86,7 +86,7 @@ export interface FeatureSpec {
   slug: string; // url: /<slug>
   title: string;
   /** Sidebar group. */
-  group: 'Start here' | 'Core ledger' | 'Money movement' | 'Operations' | 'Platform';
+  group: 'Start here' | 'Core ledger' | 'Money movement' | 'Operations' | 'Admin';
   /** lucide-react icon name (see src/components/icons.ts). */
   icon: string;
   tagline: string; // one line under the title
@@ -100,8 +100,8 @@ export interface FeatureSpec {
   folders: string[];
   endpoints: EndpointSpec[];
   browse?: BrowseSpec;
-  /** Optional dependency banner (e.g. the platform admin key). */
-  requires?: { kind: 'platform'; message: string };
+  /** Optional dependency banner (e.g. a role or an optional service the page needs). */
+  requires?: { kind: 'role' | 'service'; message: string };
   related?: string[]; // other feature slugs
   /** Optional hands-on panel shown as the first tab (e.g. the Events page's cursor walkthrough). */
   panel?: 'events-feed';

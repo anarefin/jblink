@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -9,7 +8,6 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.util.ArrayList;
@@ -31,29 +29,20 @@ import org.springframework.context.annotation.Import;
  * and the metadata history ({@code GET /{ledgers|balances|transactions}/{id}/metadata/history},
  * D-106b). Amounts are at precision 100.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + AppendOnlyApiIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class AppendOnlyApiIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-append-only-0123456";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledgerWithTwoBalances() {
     ledger =
-        as().body(Map.of("name", "ops"))
+        as().body(Map.of("name", "ops-" + UUID.randomUUID()))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -135,12 +124,15 @@ class AppendOnlyApiIT {
   }
 
   @Test
-  void aReadOnlyKeyCannotReverse() {
+  void aReaderCannotReverse() {
     String id = pay(src, dst);
-    withKey(apiKey(List.of("transactions:read")))
+    TestCallers.as(port, TestCallers.READER)
         .post("/transactions/" + id + "/reverse")
         .then()
-        .statusCode(403);
+        .statusCode(403)
+        .body("error_detail.code", equalTo("AUTH_INSUFFICIENT_PERMISSIONS"));
+    balanceOf(src).body("balance", equalTo(-10_000));
+    balanceOf(dst).body("balance", equalTo(10_000));
   }
 
   @Test
@@ -164,9 +156,11 @@ class AppendOnlyApiIT {
         .body("$", hasSize(3))
         .body("entity_type", contains("ledger", "ledger", "ledger"))
         .body("entity_id[0]", equalTo(ledger))
-        .body("changed_by[0]", equalTo("master_key"))
+        // The caller's SPIFFE ID, recorded from app.actor (ADR 0005).
+        .body("changed_by[0]", equalTo(TestCallers.ALL))
         .body("changed_at[0]", notNullValue())
-        .body("old_value[0]", equalTo(Map.of()))
+        // API-11: the create was stamped with the caller (JBLINK_GENERATED_BY).
+        .body("old_value[0]", equalTo(Map.of("JBLINK_GENERATED_BY", TestCallers.ALL)))
         .body("new_value[0].a", equalTo(1))
         .body("old_value[1].a", equalTo(1))
         .body("new_value[1].a", equalTo(2))
@@ -194,26 +188,23 @@ class AppendOnlyApiIT {
         .post("/" + id + "/metadata")
         .then()
         .statusCode(200);
-    String reader = apiKey(List.of("transactions:read"));
-    withKey(reader)
+    TestCallers.as(port, TestCallers.READER)
         .get("/transactions/" + id + "/metadata/history")
         .then()
         .statusCode(200)
         .body("entity_type", contains("transaction"))
         .body("new_value[0].note", equalTo("n"));
-    withKey(reader).get("/ledgers/" + ledger + "/metadata/history").then().statusCode(403);
+    // Reading the history is a read; a reader still cannot change the metadata.
+    TestCallers.as(port, TestCallers.READER)
+        .body(Map.of("meta_data", Map.of("note", "r")))
+        .post("/" + id + "/metadata")
+        .then()
+        .statusCode(403);
   }
 
   @Test
-  void metadataHistoryIsTenantIsolatedAndUnknownEntitiesAre404() {
-    as().body(Map.of("meta_data", Map.of("a", 1)))
-        .post("/" + ledger + "/metadata")
-        .then()
-        .statusCode(200);
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-
-    withKey(other)
-        .get("/ledgers/" + ledger + "/metadata/history")
+  void metadataHistoryOfUnknownEntitiesIs404() {
+    as().get("/ledgers/ldg_" + UUID.randomUUID() + "/metadata/history")
         .then()
         .statusCode(404)
         .body("error_detail.code", equalTo("LGR_NOT_FOUND"));
@@ -257,15 +248,6 @@ class AppendOnlyApiIT {
     return body;
   }
 
-  private String apiKey(List<String> scopes) {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "append-only");
-    body.put("scopes", scopes);
-    body.put("owner", "owner_" + UUID.randomUUID());
-    body.put("expires_at", "2099-01-01T00:00:00Z");
-    return as().body(body).post("/api-keys").then().statusCode(201).extract().path("key");
-  }
-
   private ValidatableResponse balanceOf(String id) {
     return as().get("/balances/" + id).then().statusCode(200);
   }
@@ -279,11 +261,7 @@ class AppendOnlyApiIT {
         .path("balance_id");
   }
 
-  private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
-  }
-
   private RequestSpecification as() {
-    return withKey(master);
+    return TestCallers.as(port);
   }
 }

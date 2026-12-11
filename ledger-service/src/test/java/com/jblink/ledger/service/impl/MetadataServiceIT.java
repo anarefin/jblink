@@ -6,17 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.MetadataService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.MetadataUpdated;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -35,7 +32,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +51,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 @RecordApplicationEvents
 class MetadataServiceIT {
@@ -65,16 +61,13 @@ class MetadataServiceIT {
   @Autowired BalanceService balances;
   @Autowired TransactionService transactions;
   @Autowired TransactionQueryService queries;
-  @Autowired TenantService tenants;
   @Autowired ApplicationEvents events;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("metadata", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of("base", "1")))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of("base", "1"))).ledgerId();
   }
 
   // TestMergeMetadata: merge with existing values; override existing values.
@@ -83,8 +76,7 @@ class MetadataServiceIT {
     assertThat(update(ledger, Map.of("new", "value")))
         .isEqualTo(Map.of("base", "1", "new", "value"));
     assertThat(update(ledger, Map.of("base", "2"))).isEqualTo(Map.of("base", "2", "new", "value"));
-    assertThat(as(() -> ledgers.get(ledger)).metaData())
-        .isEqualTo(Map.of("base", "2", "new", "value"));
+    assertThat(ledgers.get(ledger).metaData()).isEqualTo(Map.of("base", "2", "new", "value"));
   }
 
   // TestMergeMetadata: merge with empty current; nested values replace whole (shallow merge).
@@ -97,9 +89,8 @@ class MetadataServiceIT {
         update(id, Map.of("nested", Map.of("b", 2), "n", new BigDecimal("1.50")));
     assertThat(merged).containsEntry("nested", Map.of("b", 2));
     assertThat(merged.get("n")).isEqualTo(new BigDecimal("1.50"));
-    assertThat(as(() -> balances.get(id, false)).metaData())
-        .containsEntry("nested", Map.of("b", 2));
-    assertThat(as(() -> balances.get(id, false)).version()).isEqualTo(1);
+    assertThat(balances.get(id, false).metaData()).containsEntry("nested", Map.of("b", 2));
+    assertThat(balances.get(id, false).version()).isEqualTo(1);
   }
 
   // TestMergeMetadataDoesNotMutateInputs.
@@ -125,7 +116,7 @@ class MetadataServiceIT {
     Map<String, Object> merged = update(t.transactionId(), patch);
 
     assertThat(merged).isEqualTo(Map.of("k", "v", "allow_overdraft", true, "tag", "vip"));
-    Transaction after = as(() -> queries.get(t.transactionId()));
+    Transaction after = queries.get(t.transactionId());
     assertThat(after.metaData()).isEqualTo(merged);
     assertThat(after.allowOverdraft()).isTrue();
     assertThat(after.inflight()).isFalse();
@@ -151,10 +142,9 @@ class MetadataServiceIT {
     Transaction parent = transaction(Map.of());
     String child = "txn_" + UUID.randomUUID();
     superuser(
-        "INSERT INTO ledger.transactions (tenant_id, transaction_id, parent_transaction,"
+        "INSERT INTO ledger.transactions (transaction_id, parent_transaction,"
             + " source, destination, reference, amount, precise_amount, currency, status,"
-            + " effective_date) VALUES (?, ?, ?, ?, ?, ?, 1, 100, 'USD', 'APPLIED', now())",
-        tenant,
+            + " effective_date) VALUES (?, ?, ?, ?, ?, 1, 100, 'USD', 'APPLIED', now())",
         child,
         parent.transactionId(),
         parent.source(),
@@ -164,10 +154,10 @@ class MetadataServiceIT {
     assertThat(update(parent.transactionId(), Map.of("tag", "x")))
         .containsEntry("tag", "x")
         .containsEntry("allow_overdraft", true);
-    assertThat(as(() -> queries.get(child)).metaData()).isEqualTo(Map.of("tag", "x"));
+    assertThat(queries.get(child).metaData()).isEqualTo(Map.of("tag", "x"));
     assertThat(update(child, Map.of("only", "child")))
         .isEqualTo(Map.of("tag", "x", "only", "child"));
-    assertThat(as(() -> queries.get(parent.transactionId())).metaData()).doesNotContainKey("only");
+    assertThat(queries.get(parent.transactionId()).metaData()).doesNotContainKey("only");
   }
 
   // TestUpdateMetadata_ConcurrentUpdatesEachCarryOwnCommit; ConcurrentKeys_RealDB.
@@ -184,7 +174,7 @@ class MetadataServiceIT {
           results.add(
               pool.submit(() -> {
                 start.await();
-                return TenantContext.callAs(tenant, () -> metadata.update(id, Map.of(key, "s")));
+                return metadata.update(id, Map.of(key, "s"));
               }));
         }
         start.countDown();
@@ -209,7 +199,6 @@ class MetadataServiceIT {
         .singleElement()
         .satisfies(e -> {
           assertThat(e.eventName()).isEqualTo("balance.metadata.updated");
-          assertThat(e.tenantId()).isEqualTo(tenant);
           assertThat(e.entityId()).isEqualTo(id);
           assertThat(e.patch()).isEqualTo(Map.of("k", "v"));
           assertThat(e.metaData()).isEqualTo(Map.of("base", "1", "k", "v"));
@@ -217,14 +206,10 @@ class MetadataServiceIT {
   }
 
   @Test
-  void anUnknownOrOtherTenantsEntityIsNotFound() {
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-    String theirs =
-        TenantContext.callAs(other, () -> ledgers.create(new NewLedger("x", Map.of())).ledgerId());
-    for (String id : List.of(theirs, "ldg_missing", "bln_missing", "txn_missing")) {
+  void anUnknownEntityIsNotFound() {
+    for (String id : List.of("ldg_missing", "bln_missing", "txn_missing")) {
       assertCode(() -> update(id, Map.of("k", "v")), ErrorCode.META_ENTITY_NOT_FOUND);
     }
-    assertThat(TenantContext.callAs(other, () -> ledgers.get(theirs)).metaData()).isEmpty();
     assertThat(events.stream(MetadataUpdated.class)).isEmpty();
   }
 
@@ -235,41 +220,36 @@ class MetadataServiceIT {
   }
 
   private Map<String, Object> update(String id, Map<String, Object> patch) {
-    return as(() -> metadata.update(id, patch));
+    return metadata.update(id, patch);
   }
 
   private String balance(Map<String, Object> meta) {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, meta))).balanceId();
+    return balances.create(new NewBalance(ledger, "USD", null, null, meta)).balanceId();
   }
 
   private Transaction transaction(Map<String, Object> meta) {
     String src = balance(Map.of());
     String dst = balance(Map.of());
-    return as(() ->
-        transactions.record(
-            new NewTransaction(
-                new BigDecimal("1"),
-                null,
-                100,
-                "ref_" + UUID.randomUUID(),
-                "test",
-                "USD",
-                src,
-                dst,
-                true,
-                BigDecimal.ZERO,
-                false,
-                false,
-                true,
-                null,
-                null,
-                null,
-                null,
-                meta)));
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return transactions.record(
+        new NewTransaction(
+            new BigDecimal("1"),
+            null,
+            100,
+            "ref_" + UUID.randomUUID(),
+            "test",
+            "USD",
+            src,
+            dst,
+            true,
+            BigDecimal.ZERO,
+            false,
+            false,
+            true,
+            null,
+            null,
+            null,
+            null,
+            meta));
   }
 
   private static void assertCode(Runnable call, ErrorCode code) {

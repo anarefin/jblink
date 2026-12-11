@@ -6,7 +6,7 @@ import com.jblink.ledger.service.model.Transaction;
 
 /**
  * Reading back what the ledger recorded (05 §5, §13; 11 §6), a port of Jblink {@code
- * transaction_queries.go}. Every read sees only the bound tenant's rows (RLS).
+ * transaction_queries.go}.
  */
 public interface TransactionQueryService {
 

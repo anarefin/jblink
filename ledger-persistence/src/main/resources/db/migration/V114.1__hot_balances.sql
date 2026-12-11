@@ -28,7 +28,6 @@ CREATE TRIGGER balances_guard_shard_count
 
 -- (2) The shards. Same component columns and BAL-1..3 checks as ledger.balances.
 CREATE TABLE ledger.balance_shards (
-  tenant_id               TEXT NOT NULL REFERENCES ledger.tenants,
   balance_id              TEXT NOT NULL REFERENCES ledger.balances (balance_id),
   shard_no                INTEGER NOT NULL,
   balance                 NUMERIC(78,0) NOT NULL DEFAULT 0,
@@ -47,7 +46,6 @@ CREATE TABLE ledger.balance_shards (
   CONSTRAINT shard_eq CHECK (balance = credit_balance - debit_balance),
   CONSTRAINT shard_if_eq CHECK (inflight_balance = inflight_credit_balance - inflight_debit_balance)
 );
-SELECT ledger.apply_tenant_rls('ledger.balance_shards');
 GRANT SELECT, INSERT, UPDATE ON ledger.balance_shards TO ledger_app;
 
 -- The shard rows are created with the balance (or when shard_count is first set).
@@ -56,8 +54,8 @@ LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.shard_count IS NOT NULL
       AND (TG_OP = 'INSERT' OR OLD.shard_count IS NULL) THEN
-    INSERT INTO ledger.balance_shards (tenant_id, balance_id, shard_no)
-    SELECT NEW.tenant_id, NEW.balance_id, s FROM generate_series(0, NEW.shard_count - 1) s;
+    INSERT INTO ledger.balance_shards (balance_id, shard_no)
+    SELECT NEW.balance_id, s FROM generate_series(0, NEW.shard_count - 1) s;
   END IF;
   RETURN NULL;
 END
@@ -135,10 +133,10 @@ $$;
 GRANT EXECUTE ON FUNCTION ledger.shard_sum(TEXT, INTEGER) TO ledger_app;
 
 -- The balance as callers see it: native reads select from this view; the JPA entity applies the
--- same expressions per column. security_invoker keeps RLS in force for the caller.
+-- same expressions per column. security_invoker checks the caller's privileges.
 CREATE VIEW ledger.balances_aggregate WITH (security_invoker = true) AS
 SELECT
-  b.id, b.tenant_id, b.balance_id, b.ledger_id, b.indicator, b.currency,
+  b.id, b.balance_id, b.ledger_id, b.indicator, b.currency,
   b.precision,
   CASE WHEN b.shard_count IS NULL THEN b.balance
        ELSE b.balance + ledger.shard_sum(b.balance_id, 1) END AS balance,

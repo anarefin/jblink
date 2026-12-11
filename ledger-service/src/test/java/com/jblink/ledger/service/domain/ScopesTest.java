@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Port of Jblink {@code api/middleware/scope.go} behaviour ({@code HasPermission}, {@code
- * ScopeCovers}, {@code CanGrantScopes}) and {@code api/apikeys_test.go TestValidateGrantedScopes}.
+ * ScopeCovers}).
  */
 class ScopesTest {
 
@@ -32,36 +32,6 @@ class ScopesTest {
     assertThat(Scopes.permits(List.of("read", "ledgers:read:x", ""), "ledgers", "read")).isFalse();
   }
 
-  // TestValidateGrantedScopes
-  @Test
-  void apiKeyCanGrantExactOwnedScopes() {
-    assertThat(Scopes.canGrant(List.of("ledgers:read"), List.of("ledgers:read"))).isTrue();
-  }
-
-  @Test
-  void apiKeyCanGrantScopesCoveredByWildcardAction() {
-    assertThat(Scopes.canGrant(List.of("ledgers:*"), List.of("ledgers:read", "ledgers:write")))
-        .isTrue();
-    assertThat(Scopes.canGrant(List.of("*:*"), List.of("balance-monitors:*", "balances:delete")))
-        .isTrue();
-  }
-
-  @Test
-  void apiKeyCannotGrantBroaderScopes() {
-    assertThat(Scopes.canGrant(List.of("ledgers:read"), List.of("ledgers:*"))).isFalse();
-    assertThat(Scopes.canGrant(List.of("ledgers:*"), List.of("*:read"))).isFalse();
-  }
-
-  @Test
-  void apiKeyCannotGrantOtherResourceScopes() {
-    assertThat(Scopes.canGrant(List.of("ledgers:read"), List.of("transactions:write"))).isFalse();
-  }
-
-  @Test
-  void apiKeyCannotGrantInvalidScopes() {
-    assertThat(Scopes.canGrant(List.of("*:*"), List.of("invalid"))).isFalse();
-  }
-
   @Test
   void validScopesNameAKnownResourceAndAction() {
     assertThat(Scopes.isValid("balance-monitors:delete")).isTrue();
@@ -69,5 +39,15 @@ class ScopesTest {
     assertThat(Scopes.isValid("ledgers:admin")).isFalse();
     assertThat(Scopes.isValid("widgets:read")).isFalse();
     assertThat(Scopes.isValid("read")).isFalse();
+    assertThat(Scopes.isValid("api-keys:read")).isFalse();
+  }
+
+  @Test
+  void everyRoleGrantsOnlyValidScopes() {
+    for (Role role : Role.values()) {
+      assertThat(role.scopes()).allMatch(Scopes::isValid);
+    }
+    assertThat(Role.fromWireName(" OPS_RECON ")).contains(Role.OPS_RECON);
+    assertThat(Role.fromWireName("owner")).isEmpty();
   }
 }

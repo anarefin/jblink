@@ -5,16 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.ServiceTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceHistoryService;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BalanceSnapshotService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -37,7 +34,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, BalanceSnapshotServiceIT.Clocks.class})
 class BalanceSnapshotServiceIT {
 
@@ -72,19 +68,16 @@ class BalanceSnapshotServiceIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired MutableClock clock;
   @Autowired BalanceHistoryService history;
   @Autowired TransactionTemplate tx;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
+  void setUp() {
     clock.set(Instant.parse("2026-11-20T10:00:00Z"));
-    tenant = tenants.create(NewTenant.named("snapshots", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("snapshots", Map.of()))).ledgerId();
+    ledger = ledgers.create(new NewLedger("snapshots", Map.of())).ledgerId();
   }
 
   // TestTakeBalanceSnapshots: six fields, the last APPLIED row, snapshot_time = now.
@@ -96,7 +89,7 @@ class BalanceSnapshotServiceIT {
     // INFLIGHT rows move inflight sums but are not APPLIED, so they are not last_tx.
     transfer(b, "@Fees", "5", true);
 
-    assertThat(as(() -> snapshots.takeSnapshots(1000))).isGreaterThanOrEqualTo(1);
+    assertThat(snapshots.takeSnapshots(1000)).isGreaterThanOrEqualTo(1);
 
     assertThat(
             snapshotRows(
@@ -113,7 +106,7 @@ class BalanceSnapshotServiceIT {
   @Test
   void aBalanceWithNoAppliedRowGetsANullSequence() {
     String b = balance();
-    as(() -> snapshots.takeSnapshots(1000));
+    snapshots.takeSnapshots(1000);
 
     assertThat(
             snapshotRows(
@@ -130,15 +123,16 @@ class BalanceSnapshotServiceIT {
     for (int i = 0; i < 5; i++) {
       ids.add(balance());
     }
-    assertThat(as(() -> snapshots.takeSnapshots(2))).isEqualTo(5);
+    // A run covers every balance of the shared database: counts are at least this test's.
+    assertThat(snapshots.takeSnapshots(2)).isGreaterThanOrEqualTo(5);
 
     clock.set(Instant.parse("2026-11-20T23:59:59Z"));
     String late = balance();
-    assertThat(as(() -> snapshots.takeSnapshots(2))).isEqualTo(1);
-    assertThat(as(() -> snapshots.takeSnapshots(2))).isZero();
+    assertThat(snapshots.takeSnapshots(2)).isGreaterThanOrEqualTo(1);
+    assertThat(snapshots.takeSnapshots(2)).isZero();
 
     clock.set(Instant.parse("2026-11-21T00:00:00Z"));
-    assertThat(as(() -> snapshots.takeSnapshots(2))).isEqualTo(6);
+    assertThat(snapshots.takeSnapshots(2)).isGreaterThanOrEqualTo(6);
 
     ids.add(late);
     for (String id : ids) {
@@ -153,27 +147,24 @@ class BalanceSnapshotServiceIT {
   }
 
   @Test
-  void startSnapshotsRunsInTheBackgroundInTheCallersTenant() {
+  void startSnapshotsRunsInTheBackground() {
     String b = balance();
-    as(() -> {
-      snapshots.startSnapshots(1000);
-      return null;
-    });
+    snapshots.startSnapshots(1000);
 
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() ->
             assertThat(
                     snapshotRows(
-                        "SELECT tenant_id FROM ledger.balance_snapshots WHERE balance_id = ?", b))
-                .containsExactly(tenant));
+                        "SELECT balance_id FROM ledger.balance_snapshots WHERE balance_id = ?", b))
+                .containsExactly(b));
   }
 
   // Jledger 17 (D-117.1): a snapshot is append-only; not even meta_data changes, nor can it go.
   @Test
   void aSnapshotIsAppendOnly() throws SQLException {
     String b = balance();
-    as(() -> snapshots.takeSnapshots(1000));
+    snapshots.takeSnapshots(1000);
 
     for (String sql :
         List.of(
@@ -190,26 +181,6 @@ class BalanceSnapshotServiceIT {
                     + " WHERE balance_id = ?",
                 b))
         .containsExactly("0,{}");
-  }
-
-  // 10 §6: tenant A's run never snapshots tenant B, and B never reads A's snapshots.
-  @Test
-  void snapshotsAreTenantIsolated() throws SQLException {
-    String mine = balance();
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-    as(() -> snapshots.takeSnapshots(1000));
-
-    assertThat(
-            snapshotRows(
-                "SELECT tenant_id FROM ledger.balance_snapshots WHERE tenant_id = ?", other))
-        .isEmpty();
-    assertThat(appRows(other, mine)).isZero();
-    assertThat(appRows(tenant, mine)).isOne();
-    assertThat(
-            snapshotRows(
-                "SELECT relrowsecurity || ',' || relforcerowsecurity FROM pg_class"
-                    + " WHERE oid = 'ledger.balance_snapshots'::regclass"))
-        .containsExactly("true,true");
   }
 
   /**
@@ -230,18 +201,17 @@ class BalanceSnapshotServiceIT {
       CompletableFuture<Transaction> late =
           CompletableFuture.supplyAsync(
               () ->
-                  as(() ->
-                      tx.execute(s -> {
-                        Transaction t = transfer("@World", b, "50", false);
-                        written.countDown();
-                        hold(release);
-                        return t;
-                      })),
+                  tx.execute(s -> {
+                    Transaction t = transfer("@World", b, "50", false);
+                    written.countDown();
+                    hold(release);
+                    return t;
+                  }),
               pool);
       assertThat(written.await(10, TimeUnit.SECONDS)).isTrue();
 
       // The uncommitted row already has its id; the snapshot cannot see it.
-      as(() -> snapshots.takeSnapshots(1000));
+      snapshots.takeSnapshots(1000);
       assertThat(
               snapshotRows(
                   "SELECT credit_balance || ',' || last_tx_id FROM ledger.balance_snapshots"
@@ -275,9 +245,9 @@ class BalanceSnapshotServiceIT {
                   b))
           .containsExactly("true");
       clock.set(clock.instant().plusSeconds(60));
-      var live = as(() -> balances.get(b, false));
-      var replayed = as(() -> history.balanceAt(b, clock.instant(), false));
-      var fromSource = as(() -> history.balanceAt(b, clock.instant(), true));
+      var live = balances.get(b, false);
+      var replayed = history.balanceAt(b, clock.instant(), false);
+      var fromSource = history.balanceAt(b, clock.instant(), true);
       assertThat(replayed.creditBalance()).isEqualTo(live.creditBalance());
       assertThat(replayed.debitBalance()).isEqualTo(live.debitBalance());
       assertThat(replayed.creditBalance()).isEqualTo(fromSource.creditBalance());
@@ -299,63 +269,30 @@ class BalanceSnapshotServiceIT {
   }
 
   private Transaction transfer(String source, String destination, String amount, boolean held) {
-    return as(() ->
-        transactions.record(
-            new NewTransaction(
-                new BigDecimal(amount),
-                null,
-                100,
-                "ref_" + UUID.randomUUID(),
-                "snapshots",
-                "USD",
-                source,
-                destination,
-                true,
-                BigDecimal.ZERO,
-                held,
-                false,
-                true,
-                null,
-                null,
-                null,
-                null,
-                Map.of())));
+    return transactions.record(
+        new NewTransaction(
+            new BigDecimal(amount),
+            null,
+            100,
+            "ref_" + UUID.randomUUID(),
+            "snapshots",
+            "USD",
+            source,
+            destination,
+            true,
+            BigDecimal.ZERO,
+            held,
+            false,
+            true,
+            null,
+            null,
+            null,
+            null,
+            Map.of()));
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
-  }
-
-  /**
-   * Rows of {@code balance_snapshots} {@code ledger_app} sees for {@code balanceId} as a tenant.
-   */
-  private static int appRows(String tenantId, String balanceId) throws SQLException {
-    try (Connection c =
-        java.sql.DriverManager.getConnection(
-            LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD)) {
-      c.setAutoCommit(false);
-      try (PreparedStatement bind =
-          c.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
-        bind.setString(1, tenantId);
-        bind.execute();
-      }
-      try (PreparedStatement ps =
-          c.prepareStatement(
-              "SELECT count(*) FROM ledger.balance_snapshots WHERE balance_id = ?")) {
-        ps.setString(1, balanceId);
-        try (ResultSet rs = ps.executeQuery()) {
-          rs.next();
-          return rs.getInt(1);
-        }
-      } finally {
-        c.rollback();
-      }
-    }
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 
   private static void superuser(String sql, String arg) throws SQLException {

@@ -1,10 +1,10 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.actor.ActorContext;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.InternalErrorException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.ExternalTransactionRow;
 import com.jblink.ledger.persistence.repository.ExternalTransactionRepository;
@@ -27,9 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Stores an external statement (08 §5.1) as {@code ledger_app} under RLS, in one transaction, in
- * JDBC batches of {@value ReconciliationUploadService#BATCH_SIZE}. Logs and metrics carry the
- * upload id and counts only, never statement contents (10 §6).
+ * Stores an external statement (08 §5.1) as {@code ledger_app}, in one transaction, in JDBC batches
+ * of {@value ReconciliationUploadService#BATCH_SIZE}. Logs and metrics carry the upload id and
+ * counts only, never statement contents (10 §6).
  */
 @Service
 @Transactional
@@ -81,7 +81,7 @@ public class ReconciliationUploadServiceImpl implements ReconciliationUploadServ
     }
     meters.counter("ledger.reconciliation.upload.records").increment((double) count);
     AuditLog.event("reconciliation_upload_stored")
-        .with("tenant_id", TenantContext.current().orElse(null))
+        .with("actor", ActorContext.current().orElse(null))
         .with("upload_id", uploadId)
         .with("record_count", count)
         .info();

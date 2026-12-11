@@ -1,13 +1,11 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.util.ArrayList;
@@ -27,35 +25,16 @@ import org.springframework.context.annotation.Import;
  * Jledger 14 (Q12, D-114) over HTTP: {@code POST /balances} with {@code hot}, the shard count in
  * the response, shards never exposed, and concurrent credits seen as one aggregate.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + HotBalancesIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(LedgerContainersConfiguration.class)
 class HotBalancesIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-hot-balances-01";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master =
-        given()
-            .port(port)
-            .header("X-Platform-Key", PLATFORM_KEY)
-            .contentType(ContentType.JSON)
-            .body(Map.of("name", "hot-" + UUID.randomUUID()))
-            .post("/admin/tenants")
-            .then()
-            .statusCode(201)
-            .extract()
-            .path("master_key");
+  void ownLedger() {
     ledger =
         json()
             .body(Map.of("name", "hot-ledger"))
@@ -162,10 +141,10 @@ class HotBalancesIT {
   }
 
   private RequestSpecification json() {
-    return as().contentType(ContentType.JSON);
+    return as();
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master);
+    return TestCallers.as(port);
   }
 }

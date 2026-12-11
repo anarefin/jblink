@@ -1,8 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.UnauthorizedException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.repository.InflightRepository;
 import com.jblink.ledger.service.InflightTimerRecovery;
 import com.jblink.ledger.service.InflightTimerScheduler;
@@ -13,7 +10,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link InflightTimerRecovery} from the timer date columns, under the bound tenant's RLS. */
+/**
+ * {@link InflightTimerRecovery} from the timer date columns, under the primary transaction manager.
+ */
 @Service
 @Transactional(readOnly = true)
 public class InflightTimerRecoveryImpl implements InflightTimerRecovery {
@@ -29,14 +28,9 @@ public class InflightTimerRecoveryImpl implements InflightTimerRecovery {
 
   @Override
   public List<InflightTimer> overdue(Instant dueBy, int limit) {
-    String tenant =
-        TenantContext.current()
-            .orElseThrow(() ->
-                new UnauthorizedException(ErrorCode.AUTH_MISSING_PRINCIPAL, "no tenant bound"));
     return inflight.overdueTimers(dueBy, limit).stream()
         .flatMap(row ->
-            InflightTimer.of(tenant, row.transactionId(), row.expiryDate(), row.commitDate())
-                .stream())
+            InflightTimer.of(row.transactionId(), row.expiryDate(), row.commitDate()).stream())
         .filter(t -> !t.dueAt().isAfter(dueBy))
         .toList();
   }

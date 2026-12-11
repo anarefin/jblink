@@ -5,7 +5,6 @@
 -- the balance version of the last evaluation that won the CAS, so an older evaluation never wins.
 CREATE TABLE ledger.balance_monitors (
   id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tenant_id        TEXT NOT NULL REFERENCES ledger.tenants,
   monitor_id       TEXT NOT NULL UNIQUE,
   balance_id       TEXT NOT NULL REFERENCES ledger.balances (balance_id),
   field            TEXT NOT NULL CHECK (field IN ('debit_balance', 'credit_balance', 'balance',
@@ -23,8 +22,6 @@ CREATE TABLE ledger.balance_monitors (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX balance_monitors_balance_id_idx ON ledger.balance_monitors (balance_id);
-CREATE INDEX balance_monitors_tenant_id_idx ON ledger.balance_monitors (tenant_id, id);
 
-SELECT ledger.apply_tenant_rls('ledger.balance_monitors');
 GRANT SELECT, INSERT, UPDATE, DELETE ON ledger.balance_monitors TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.balance_monitors_id_seq TO ledger_app;

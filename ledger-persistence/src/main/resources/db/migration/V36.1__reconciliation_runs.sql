@@ -15,12 +15,12 @@ ALTER TABLE ledger.reconciliations
   ADD CONSTRAINT reconciliations_strategy
     CHECK (strategy IS NULL OR strategy IN ('one_to_one', 'one_to_many', 'many_to_one'));
 
--- The worker's poll for runs to start or resume, across tenants (ledger_admin).
+-- The worker's poll for runs to start or resume.
 CREATE INDEX reconciliations_open_idx ON ledger.reconciliations (id)
   WHERE status IN ('started', 'in_progress');
 
 -- An internal transaction is matched at most once per run; the candidate queries anti-join on it.
 CREATE UNIQUE INDEX matches_run_pair_idx
-  ON ledger.matches (tenant_id, reconciliation_id, internal_transaction_id, external_transaction_id);
+  ON ledger.matches (reconciliation_id, internal_transaction_id, external_transaction_id);
 CREATE UNIQUE INDEX unmatched_run_external_idx
-  ON ledger.unmatched (tenant_id, reconciliation_id, external_transaction_id);
+  ON ledger.unmatched (reconciliation_id, external_transaction_id);

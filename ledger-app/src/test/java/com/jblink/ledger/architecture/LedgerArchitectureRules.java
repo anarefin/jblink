@@ -177,14 +177,14 @@ final class LedgerArchitectureRules {
         .should()
         .dependOnClassesThat()
         .resideInAPackage(pkg("persistence.repository"))
-        .because("tenant tables are touched only inside a service transaction (07 §2)")
+        .because("ledger tables are touched only inside a service transaction (07 §2)")
         .allowEmptyShould(true);
   }
 
   /**
-   * 07 §2: tenant tables are touched only inside a Spring transaction, which is what binds {@code
-   * app.tenant_id}. Every method of a {@code service.impl} class that calls a repository must be
-   * {@code @Transactional}, directly or through its class. (RLS fails closed regardless.)
+   * 07 §2: ledger tables are touched only inside a Spring transaction, which is what binds {@code
+   * app.actor} for the audit trail (ADR 0005). Every method of a {@code service.impl} class that
+   * calls a repository must be {@code @Transactional}, directly or through its class.
    */
   ArchRule repositoriesOnlyCalledInsideTransactions() {
     return com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits()
@@ -192,7 +192,7 @@ final class LedgerArchitectureRules {
         .areDeclaredInClassesThat()
         .resideInAPackage(pkg("service.impl"))
         .should(callRepositoriesOnlyWhenTransactional(base + ".persistence.repository"))
-        .because("app.tenant_id is bound at the start of each transaction (07 §2)")
+        .because("app.actor is bound at the start of each transaction (07 §2)")
         .allowEmptyShould(true);
   }
 
@@ -216,6 +216,18 @@ final class LedgerArchitectureRules {
     return GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
   }
 
+  /**
+   * Repository types that read no ledger rows, so need no transaction: the database health probe,
+   * the event-partition DDL, the CDC replication-slot query, and the plain row record of the shard
+   * repository (its accessors, not queries).
+   */
+  private static final java.util.Set<String> NO_LEDGER_ROWS =
+      java.util.Set.of(
+          "DatabaseHealthRepository",
+          "LedgerEventPartitionRepository",
+          "CdcSlotRepository",
+          "ShardRow");
+
   private static ArchCondition<JavaCodeUnit> callRepositoriesOnlyWhenTransactional(
       String repositoryPackage) {
     return new ArchCondition<>("call repositories only inside @Transactional") {
@@ -228,8 +240,7 @@ final class LedgerArchitectureRules {
             unit.getMethodCallsFromSelf().stream()
                 .anyMatch(call ->
                     call.getTargetOwner().getPackageName().startsWith(repositoryPackage)
-                        && !call.getTargetOwner()
-                            .isAnnotatedWith(repositoryPackage + ".TouchesNoTenantTable"));
+                        && !NO_LEDGER_ROWS.contains(call.getTargetOwner().getSimpleName()));
         if (!callsRepository) {
           return;
         }

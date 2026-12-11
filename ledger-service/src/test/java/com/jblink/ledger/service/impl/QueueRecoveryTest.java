@@ -14,11 +14,9 @@ import static org.mockito.Mockito.when;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.RecoveryProperties;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.RecoveryRun;
@@ -43,7 +41,6 @@ import org.junit.jupiter.api.Test;
  */
 class QueueRecoveryTest {
 
-  static final String TENANT = "tnt_recovery";
   static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
 
   final QueueRecoveryStore store = mock(QueueRecoveryStore.class);
@@ -58,7 +55,6 @@ class QueueRecoveryTest {
           store,
           processor,
           rejecter,
-          mock(TenantService.class),
           properties(),
           idGenerator,
           Clock.fixed(NOW, ZoneOffset.UTC),
@@ -100,13 +96,11 @@ class QueueRecoveryTest {
               : TaskOutcome.applied(mock(Transaction.class));
         });
 
-    RecoveryRun run =
-        TenantContext.callAs(TENANT, () -> recovery.recoverBoundTenant(Duration.ofHours(1)));
+    RecoveryRun run = recovery.recover(Duration.ofHours(1));
 
     assertThat(run.recovered()).isEqualTo(1);
     assertThat(run.failed()).isEqualTo(1);
     assertThat(run.examined()).isEqualTo(2);
-    assertThat(run.tenantId()).isEqualTo(TENANT);
     verify(store).recordAttempt(eq("txn_ok"), eq(1), eq("recovered"), eq(NOW));
     verify(store).recordAttempt(eq("txn_fail"), eq(1), eq("failed"), eq(NOW));
     assertThat(
@@ -126,17 +120,16 @@ class QueueRecoveryTest {
   }
 
   @Test
-  void aReplayGoesThroughTheWorkerExecutorWithAFreshQueueCopyOfTheBoundTenant() {
+  void aReplayGoesThroughTheWorkerExecutorWithAFreshQueueCopy() {
     when(processor.process(any())).thenReturn(TaskOutcome.applied(mock(Transaction.class)));
 
-    assertThat(recovery.processStuck(TENANT, positive("txn_parent")))
+    assertThat(recovery.processStuck(positive("txn_parent")))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.RECOVERED);
 
     verify(processor)
         .process(
             argThat(task ->
-                task.tenantId().equals(TENANT)
-                    && task.parentTransactionId().equals("txn_parent")
+                task.parentTransactionId().equals("txn_parent")
                     && task.transactionId().startsWith("txn_copy")
                     && task.attempt() == 0));
   }
@@ -145,7 +138,7 @@ class QueueRecoveryTest {
   void aReferenceAlreadyUsedCountsAsDone() {
     when(processor.process(any())).thenReturn(TaskOutcome.alreadyProcessed());
 
-    assertThat(recovery.processStuck(TENANT, positive("txn_parent")))
+    assertThat(recovery.processStuck(positive("txn_parent")))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.ALREADY_PROCESSED);
     verify(store).recordAttempt("txn_parent", 1, "already_processed", NOW);
   }
@@ -161,7 +154,7 @@ class QueueRecoveryTest {
         .thenReturn(RejectionOutcome.rejected(mock(Transaction.class)));
 
     // reject write succeeds
-    assertThat(recovery.processStuck(TENANT, positive("txn_parent")))
+    assertThat(recovery.processStuck(positive("txn_parent")))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.REJECTED);
     verify(rejecter)
         .reject(
@@ -173,7 +166,7 @@ class QueueRecoveryTest {
     // reject write fails: only that failure is reported, and the row stays retryable
     when(rejecter.reject(any(), anyString(), anyString()))
         .thenThrow(new IllegalStateException("db unavailable"));
-    assertThat(recovery.processStuck(TENANT, positive("txn_parent")))
+    assertThat(recovery.processStuck(positive("txn_parent")))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.FAILED);
     verify(store, never()).recordAttempt(anyString(), any(Integer.class), anyString(), any());
   }
@@ -185,7 +178,7 @@ class QueueRecoveryTest {
             TaskOutcome.failed(
                 new IllegalStateException("upstream: transaction exceeds overdraft limit")));
 
-    assertThat(recovery.processStuck(TENANT, positive("txn_parent")))
+    assertThat(recovery.processStuck(positive("txn_parent")))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.FAILED);
     verify(rejecter, never()).reject(any(), anyString(), anyString());
     verify(store).recordAttempt("txn_parent", 1, "failed", NOW);
@@ -196,7 +189,7 @@ class QueueRecoveryTest {
     when(rejecter.reject(any(), anyString(), anyString()))
         .thenThrow(new IllegalStateException("db unavailable"));
 
-    assertThat(recovery.processStuck(TENANT, withAttempts("txn_parent", BigInteger.TEN, 3)))
+    assertThat(recovery.processStuck(withAttempts("txn_parent", BigInteger.TEN, 3)))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.FAILED);
     verify(rejecter).reject(any(), eq("exceeded max queued recovery attempts"), eq("max_retries"));
     verify(processor, never()).process(any());
@@ -208,7 +201,7 @@ class QueueRecoveryTest {
     when(rejecter.reject(any(), anyString(), anyString()))
         .thenReturn(RejectionOutcome.rejected(mock(Transaction.class)));
 
-    assertThat(recovery.processStuck(TENANT, withAttempts("txn_zero", BigInteger.ZERO, 3)))
+    assertThat(recovery.processStuck(withAttempts("txn_zero", BigInteger.ZERO, 3)))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.REJECTED);
     verify(rejecter).reject(any(), eq("zero amount"), eq("validation"));
     verify(processor, never()).process(any());
@@ -219,16 +212,14 @@ class QueueRecoveryTest {
     when(processor.process(any()))
         .thenReturn(TaskOutcome.failed(new IllegalStateException("lock contention")));
 
-    recovery.processStuck(TENANT, withAttempts("txn_parent", BigInteger.TEN, 2));
+    recovery.processStuck(withAttempts("txn_parent", BigInteger.TEN, 2));
 
     verify(store).recordAttempt("txn_parent", 3, "failed", NOW);
   }
 
   @Test
   void aManualThresholdBelowTwoMinutesIsAValidationError() {
-    assertThatThrownBy(() ->
-            TenantContext.callAs(
-                TENANT, () -> recovery.recoverBoundTenant(Duration.ofSeconds(119))))
+    assertThatThrownBy(() -> recovery.recover(Duration.ofSeconds(119)))
         .isInstanceOfSatisfying(
             ValidationException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.GEN_VALIDATION_ERROR));
@@ -238,7 +229,7 @@ class QueueRecoveryTest {
   void aDuplicateReferenceFromTheRejecterIsAlreadyProcessed() {
     when(rejecter.reject(any(), anyString(), anyString()))
         .thenReturn(RejectionOutcome.alreadyProcessed());
-    assertThat(recovery.processStuck(TENANT, withAttempts("txn_zero", BigInteger.ZERO, 0)))
+    assertThat(recovery.processStuck(withAttempts("txn_zero", BigInteger.ZERO, 0)))
         .isEqualTo(QueuedTransactionRecoveryImpl.Result.ALREADY_PROCESSED);
   }
 }

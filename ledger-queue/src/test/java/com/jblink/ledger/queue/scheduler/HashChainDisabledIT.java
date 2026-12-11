@@ -18,7 +18,6 @@ import org.springframework.context.annotation.Import;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=1",
       "ledger.queue.worker.enabled=true"
     })

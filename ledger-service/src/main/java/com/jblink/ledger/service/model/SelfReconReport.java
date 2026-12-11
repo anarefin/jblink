@@ -7,8 +7,8 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One self-reconciliation run of one tenant (jledger 12, D-112.1): every balance recomputed from
- * its transactions and compared with the stored amounts.
+ * One self-reconciliation run (jledger 12, D-112.1): every balance recomputed from its transactions
+ * and compared with the stored amounts.
  *
  * @param runId a unique id; for a scheduled run, derived from the fire time
  * @param trigger {@value #SCHEDULED} or {@value #MANUAL}
@@ -18,7 +18,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record SelfReconReport(
     String runId,
-    String tenantId,
     String trigger,
     @Nullable Instant scheduledFor,
     Instant startedAt,

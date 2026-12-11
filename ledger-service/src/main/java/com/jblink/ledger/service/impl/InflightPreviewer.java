@@ -4,7 +4,6 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.service.InflightActionQueue;
 import com.jblink.ledger.service.domain.InflightKeys;
@@ -51,11 +50,11 @@ class InflightPreviewer {
   }
 
   TransactionPreview preview(InflightActionRequest request) {
-    return support.count("inflight", project(TenantContext.require(), request));
+    return support.count("inflight", project(request));
   }
 
   /** The preview of one action, uncounted (a bulk inflight item counts with its batch). */
-  TransactionPreview project(String tenant, InflightActionRequest request) {
+  TransactionPreview project(InflightActionRequest request) {
     InflightAction action = request.action();
     PreviewDraft d = new PreviewDraft();
     d.operation = action.wire();
@@ -88,7 +87,7 @@ class InflightPreviewer {
             });
       } else {
         d.notes.add(QUEUED_ACTION_NOTE);
-        settleQueued(d, set, tenant, request, found);
+        settleQueued(d, set, request, found);
       }
     } catch (NotFoundException e) {
       throw e;
@@ -107,7 +106,6 @@ class InflightPreviewer {
   private void settleQueued(
       PreviewDraft d,
       PreviewBalances set,
-      String tenant,
       InflightActionRequest request,
       List<InflightLegs.Leg> found) {
     String reference = request.reference();
@@ -125,7 +123,7 @@ class InflightPreviewer {
             found.getFirst().row(), request.action(), request.amount(), request.preciseAmount()),
         found);
     InflightActionQueue queue = actionQueue.getIfAvailable();
-    if (queue != null && queue.pending(tenant, request.transactionId())) {
+    if (queue != null && queue.pending(request.transactionId())) {
       throw new ConflictException(ErrorCode.GEN_CONFLICT, InflightServiceImpl.ALREADY_QUEUED);
     }
     boolean settled = false;

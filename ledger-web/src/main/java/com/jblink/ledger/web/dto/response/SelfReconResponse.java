@@ -18,7 +18,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record SelfReconResponse(
     String runId,
-    String tenantId,
     String trigger,
     @Nullable Instant scheduledFor,
     Instant startedAt,
@@ -43,7 +42,6 @@ public record SelfReconResponse(
   public static SelfReconResponse of(SelfReconReport report) {
     return new SelfReconResponse(
         report.runId(),
-        report.tenantId(),
         report.trigger(),
         report.scheduledFor(),
         report.startedAt(),

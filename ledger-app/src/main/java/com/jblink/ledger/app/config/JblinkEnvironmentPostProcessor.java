@@ -54,6 +54,19 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
           "JBLINK_CERT_STORAGE_PATH",
           "JBLINK_REDIS_SKIP_TLS_VERIFY");
 
+  /**
+   * Settings removed with multi-tenancy and credential checks (ADR 0005): callers authenticate only
+   * by mTLS, and the business timezone is {@code JBLINK_TIMEZONE}. A set one is ignored with one
+   * start-up WARN.
+   */
+  static final List<String> REMOVED_AUTH_VARIABLES =
+      List.of(
+          "JBLINK_SERVER_SECRET_KEY",
+          "JBLINK_AUTH_MODE",
+          "JBLINK_GATEWAY_SHARED_SECRET",
+          "JBLINK_DEFAULT_TENANT_NAME",
+          "JBLINK_DEFAULT_TENANT_TIMEZONE");
+
   private final Log log;
 
   /** Used by Spring Boot: the WARN is written once logging is configured. */
@@ -91,23 +104,13 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     if (redis != null && !redis.isBlank()) {
       mapRedis(redis.trim(), mapped);
     }
-    String secretKey = environment.getProperty("JBLINK_SERVER_SECRET_KEY");
-    if (secretKey != null && !secretKey.isBlank()) {
-      mapped.put("ledger.tenancy.bootstrap.master-key", secretKey.trim());
-    }
     String secure = environment.getProperty("JBLINK_SERVER_SECURE");
     if (secure != null && !secure.isBlank()) {
       mapped.put("ledger.security.secure", secure.trim());
     }
-    // Jledger 19 (D-119.1): gateway authentication.
-    String authMode = environment.getProperty("JBLINK_AUTH_MODE");
-    if (authMode != null && !authMode.isBlank()) {
-      mapped.put("ledger.security.auth-mode", authMode.trim());
-    }
-    String gatewaySecret = environment.getProperty("JBLINK_GATEWAY_SHARED_SECRET");
-    if (gatewaySecret != null && !gatewaySecret.isBlank()) {
-      mapped.put("ledger.security.gateway-shared-secret", gatewaySecret.trim());
-    }
+    // ADR 0005: X-Forwarded-Client-Cert is believed only from these proxy addresses.
+    putTrimmed(
+        environment, mapped, "JBLINK_TRUSTED_PROXY_CIDRS", "ledger.security.trusted-proxy-cidrs");
     String bodyMb = environment.getProperty("JBLINK_SERVER_MAX_REQUEST_BODY_SIZE_MB");
     if (bodyMb != null && !bodyMb.isBlank()) {
       mapped.put(
@@ -130,11 +133,11 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapHashChain(environment, mapped);
     mapSelfRecon(environment, mapped);
     mapSnapshots(environment, mapped);
-    mapTenantBootstrap(environment, mapped);
     mapDatabasePool(environment, mapped);
     mapRedisPool(environment, mapped);
     mapQueueSizing(environment, mapped);
     warnAboutDroppedVariables(environment);
+    warnAboutRemovedAuthVariables(environment);
     if (mapped.isEmpty()) {
       return;
     }
@@ -145,14 +148,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     } else {
       sources.addLast(source);
     }
-  }
-
-  /** Jledger Q1: the auto-bootstrapped {@code default} tenant of a single-tenant deployment. */
-  private static void mapTenantBootstrap(
-      ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    putTrimmed(environment, mapped, "JBLINK_DEFAULT_TENANT_NAME", "ledger.tenancy.bootstrap.name");
-    putTrimmed(
-        environment, mapped, "JBLINK_DEFAULT_TENANT_TIMEZONE", "ledger.tenancy.bootstrap.timezone");
   }
 
   /**
@@ -248,6 +243,24 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     }
   }
 
+  /** ADR 0005: one WARN naming the removed authentication and tenancy variables that are set. */
+  private void warnAboutRemovedAuthVariables(ConfigurableEnvironment environment) {
+    TreeSet<String> set = new TreeSet<>();
+    for (String name : REMOVED_AUTH_VARIABLES) {
+      String value = environment.getProperty(name);
+      if (value != null && !value.isBlank()) {
+        set.add(name);
+      }
+    }
+    if (!set.isEmpty()) {
+      log.warn(
+          "Ignoring "
+              + String.join(", ", set)
+              + ": callers now authenticate only by mTLS (ledger.security.callers) and the"
+              + " business timezone is JBLINK_TIMEZONE (ADR 0005). Remove them.");
+    }
+  }
+
   private static void putTrimmed(
       ConfigurableEnvironment environment,
       Map<String, Object> mapped,
@@ -287,8 +300,8 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
 
   /**
    * Jledger 12 (D-112.1): the daily self-reconciliation. {@code JBLINK_SELF_RECON_CRON} is a
-   * six-field Spring cron read in each tenant's timezone, e.g. {@code 0 * * * * *} (every minute)
-   * for demos.
+   * six-field Spring cron read in the business timezone ({@code JBLINK_TIMEZONE}), e.g. {@code 0 *
+   * * * * *} (every minute) for demos.
    */
   private static void mapSelfRecon(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {
@@ -298,8 +311,9 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
   }
 
   /**
-   * Jledger 17 (D-117.1): the per-tenant end of day. {@code JBLINK_SNAPSHOTS_CRON} is a six-field
-   * Spring cron read in each tenant's timezone, e.g. {@code 0 * * * * *} (every minute) for demos.
+   * Jledger 17 (D-117.1): the end of day. {@code JBLINK_SNAPSHOTS_CRON} is a six-field Spring cron
+   * read in the business timezone ({@code JBLINK_TIMEZONE}), e.g. {@code 0 * * * * *} (every
+   * minute) for demos.
    */
   private static void mapSnapshots(
       ConfigurableEnvironment environment, Map<String, Object> mapped) {

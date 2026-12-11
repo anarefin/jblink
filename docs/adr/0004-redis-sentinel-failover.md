@@ -1,5 +1,7 @@
 # Redis stays available through Sentinel failover
 
+> Superseded in part by ADR 0005 (single tenant): `(tenant_id, reference)` uniqueness is now `reference` alone.
+
 Jblink keeps its partition queues, balance locks, partition leases, scheduler locks, rate limits and the delayed ZSET in one Redis (ADR 0001). No money is lost if that Redis crashes, because Postgres is the permanent record and the outbox, sweeper and recovery jobs send again anything Redis drops. Queued work stalls until Redis is back, though. To shorten that stall we run Redis as a primary with at least one replica, watched by three Sentinels, and keep AOF with `appendfsync everysec`. When the Sentinels agree the primary is down, they promote a replica, and Redisson (`spring.data.redis.sentinel.master` and `.nodes`) follows the new primary without restarting the app. In the local drill (`docker-compose.redis-ha.yaml`), failover took about 6 s and the transaction API tests passed in full afterwards.
 
 What this costs, and why that is acceptable:

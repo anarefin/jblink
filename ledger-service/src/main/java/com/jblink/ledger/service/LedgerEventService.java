@@ -4,9 +4,9 @@ import com.jblink.ledger.service.model.EventPage;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code GET /events?after=<seq>&limit=&type=} (jledger 10, Q13, D-110.1): the bound tenant's
- * immutable event log, read by cursor. A product stores the last {@code seq} it handled and asks
- * for the events after it.
+ * {@code GET /events?after=<seq>&limit=&type=} (jledger 10, Q13, D-110.1): the ledger's immutable
+ * event log, read by cursor. A product stores the last {@code seq} it handled and asks for the
+ * events after it.
  */
 public interface LedgerEventService {
 

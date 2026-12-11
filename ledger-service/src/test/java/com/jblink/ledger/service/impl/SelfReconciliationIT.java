@@ -3,14 +3,13 @@ package com.jblink.ledger.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.ServiceTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InflightService;
+import com.jblink.ledger.service.IsolatedDatabase;
 import com.jblink.ledger.service.LedgerEventService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.ReversalService;
 import com.jblink.ledger.service.SelfReconciliationService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.LedgerEventNames;
 import com.jblink.ledger.service.model.InflightAction;
@@ -18,11 +17,8 @@ import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.LedgerEvent;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.SelfReconReport;
 import com.jblink.ledger.service.model.Transaction;
-import com.jblink.ledger.testsupport.LedgerContainers;
-import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -34,7 +30,6 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,18 +38,21 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Jledger 12 (Q16, Phase 2 item 7, D-112.1): the self-reconciliation recomputes every balance of
- * the bound tenant from its transactions. A clean tenant records {@code
- * ledger.self_recon.completed} with counts; a balance tampered with behind the triggers (as the
- * owner, by direct SQL) records {@code ledger.self_recon.drift} naming it and its amounts, and
- * raises the drift counter.
+ * the ledger from its transactions. A clean ledger records {@code ledger.self_recon.completed} with
+ * counts; a balance tampered with behind the triggers (as the owner, by direct SQL) records {@code
+ * ledger.self_recon.drift} naming it and its amounts, and raises the drift counter.
+ *
+ * <p>Each test runs against a database of its own, since the run covers every balance.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
-@Import({LedgerContainersConfiguration.class, SelfReconciliationIT.Meters.class})
+    properties = {"spring.flyway.enabled=false"})
+@Import({IsolatedDatabase.class, SelfReconciliationIT.Meters.class})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class SelfReconciliationIT {
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -72,10 +70,8 @@ class SelfReconciliationIT {
   @Autowired ReversalService reversals;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired MeterRegistry meters;
 
-  String tenant;
   String ledger;
   String world;
   String alice;
@@ -83,46 +79,38 @@ class SelfReconciliationIT {
   String hot;
 
   @BeforeEach
-  void tenantWithActivity() {
-    tenant = tenants.create(NewTenant.named("self-recon", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void ledgerWithActivity() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     world = balance(null);
     alice = balance(null);
     bob = balance(null);
     hot = balance(8);
-    as(() ->
-        transactions.record(
-            TransactionServiceIT.txn("100", world, alice).allowOverdraft().build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("30", alice, bob).build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("40", alice, hot).build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("15", hot, bob).build()));
+    transactions.record(TransactionServiceIT.txn("100", world, alice).allowOverdraft().build());
+    transactions.record(TransactionServiceIT.txn("30", alice, bob).build());
+    transactions.record(TransactionServiceIT.txn("40", alice, hot).build());
+    transactions.record(TransactionServiceIT.txn("15", hot, bob).build());
     Transaction hold =
-        as(() ->
-            transactions.record(TransactionServiceIT.txn("20", alice, bob).inflight().build()));
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(),
-                InflightAction.COMMIT,
-                null,
-                BigInteger.valueOf(500),
-                null,
-                true)));
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(), InflightAction.VOID, null, null, null, true)));
-    as(() -> transactions.record(TransactionServiceIT.txn("7", bob, alice).inflight().build()));
-    Transaction payout =
-        as(() -> transactions.record(TransactionServiceIT.txn("10", alice, world).build()));
-    as(() -> reversals.reverse(payout.transactionId()));
+        transactions.record(TransactionServiceIT.txn("20", alice, bob).inflight().build());
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(),
+            InflightAction.COMMIT,
+            null,
+            BigInteger.valueOf(500),
+            null,
+            true));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(), InflightAction.VOID, null, null, null, true));
+    transactions.record(TransactionServiceIT.txn("7", bob, alice).inflight().build());
+    Transaction payout = transactions.record(TransactionServiceIT.txn("10", alice, world).build());
+    reversals.reverse(payout.transactionId());
   }
 
   @Test
-  void aCleanTenantRecordsACompletedEventWithCounts() {
-    SelfReconReport report = as(() -> selfRecon.run(null));
+  void aCleanLedgerRecordsACompletedEventWithCounts() {
+    SelfReconReport report = selfRecon.run(null);
 
-    assertThat(report.tenantId()).isEqualTo(tenant);
     assertThat(report.trigger()).isEqualTo(SelfReconReport.MANUAL);
     assertThat(report.balancesChecked()).isEqualTo(4);
     assertThat(report.drifts()).isEmpty();
@@ -151,7 +139,7 @@ class SelfReconciliationIT {
             + " balance = balance - 3 WHERE balance_id = ? AND shard_no = 0",
         hot);
 
-    SelfReconReport report = as(() -> selfRecon.run(null));
+    SelfReconReport report = selfRecon.run(null);
 
     assertThat(report.clean()).isFalse();
     assertThat(report.drifts())
@@ -191,8 +179,8 @@ class SelfReconciliationIT {
   void aScheduledFireIsRecordedOnceEvenIfRunTwice() {
     Instant fire = Instant.parse("2026-12-10T18:30:00Z");
 
-    SelfReconReport first = as(() -> selfRecon.run(fire));
-    as(() -> selfRecon.run(fire));
+    SelfReconReport first = selfRecon.run(fire);
+    selfRecon.run(fire);
 
     assertThat(first.trigger()).isEqualTo(SelfReconReport.SCHEDULED);
     assertThat(first.scheduledFor()).isEqualTo(fire);
@@ -207,11 +195,11 @@ class SelfReconciliationIT {
   // before any run, so the SelfReconDrift alert sees the first drift as an increase.
   @Test
   void theDriftAndRunSeriesExistBeforeAnyRun() {
-    assertThat(untagged(meters.find(SelfReconciliationServiceImpl.DRIFT_METRIC).counters()))
+    assertThat(registered(meters.find(SelfReconciliationServiceImpl.DRIFT_METRIC).counters()))
         .isTrue();
     for (String outcome : List.of("clean", "drift")) {
       assertThat(
-              untagged(
+              registered(
                   meters
                       .find(SelfReconciliationServiceImpl.RUNS_METRIC)
                       .tag("outcome", outcome)
@@ -220,19 +208,18 @@ class SelfReconciliationIT {
     }
   }
 
-  /** One of {@code counters} has no tenant tag: registered at start-up, outside any tenant. */
-  private static boolean untagged(java.util.Collection<Counter> counters) {
-    return counters.stream().anyMatch(c -> c.getId().getTag("tenant") == null);
+  /** One of {@code counters} was registered at start-up, before any run. */
+  private static boolean registered(java.util.Collection<Counter> counters) {
+    return !counters.isEmpty();
   }
 
   private double driftCount() {
-    Counter c =
-        meters.find(SelfReconciliationServiceImpl.DRIFT_METRIC).tag("tenant", tenant).counter();
+    Counter c = meters.find(SelfReconciliationServiceImpl.DRIFT_METRIC).counter();
     return c == null ? 0 : c.count();
   }
 
   private List<LedgerEvent> events(String type) {
-    return as(() -> feed.feed(0, LedgerEventService.MAX_LIMIT, type)).events();
+    return feed.feed(0, LedgerEventService.MAX_LIMIT, type).events();
   }
 
   private static BigInteger bi(long v) {
@@ -241,7 +228,7 @@ class SelfReconciliationIT {
 
   /** Writes behind the triggers (replica role), as corruption or a bug in a raw path would. */
   private void tamper(String sql, String balanceId) throws SQLException {
-    try (Connection c = LedgerContainers.superuserConnection()) {
+    try (Connection c = IsolatedDatabase.superuserConnection()) {
       try (Statement s = c.createStatement()) {
         s.execute("SET session_replication_role = replica");
       }
@@ -253,12 +240,8 @@ class SelfReconciliationIT {
   }
 
   private String balance(@Nullable Integer shardCount) {
-    return as(
-            () -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of(), shardCount)))
+    return balances
+        .create(new NewBalance(ledger, "USD", 100L, null, Map.of(), shardCount))
         .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

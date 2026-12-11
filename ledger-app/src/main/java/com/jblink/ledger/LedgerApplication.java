@@ -6,8 +6,15 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** Ledger service entry point. Sits at the base package so component scan covers every module. */
-@SpringBootApplication
+/**
+ * Ledger service entry point. Sits at the base package so component scan covers every module.
+ *
+ * <p>Callers are authenticated only by mTLS (ADR 0005), never by user name and password, so Spring
+ * Boot's default in-memory user (and the generated password it logs) is switched off.
+ */
+@SpringBootApplication(
+    excludeName =
+        "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration")
 @ConfigurationPropertiesScan
 public class LedgerApplication {
 

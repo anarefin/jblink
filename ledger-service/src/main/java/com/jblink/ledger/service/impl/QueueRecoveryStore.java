@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The Postgres side of recovery, the sweeper and the tenant quota (04 §5, §6; 07 §3), each call in
- * its own transaction of the bound tenant (RLS).
+ * The Postgres side of recovery, the sweeper and the pending quota (04 §5, §6; 07 §3), each call in
+ * its own transaction.
  */
 @Service
 @Transactional(readOnly = true)
@@ -62,7 +62,7 @@ public class QueueRecoveryStore implements OverdueScheduledTransactions {
         .toList();
   }
 
-  /** Whether the tenant has at least {@code limit} QUEUED rows with no child. */
+  /** Whether there are at least {@code limit} QUEUED rows with no child. */
   public boolean pendingReaches(int limit) {
     return repository.countPendingQueued(limit) >= limit;
   }

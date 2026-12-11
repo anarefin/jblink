@@ -51,7 +51,7 @@ POST /transactions/bulk
 - **The rate goes in `meta_data`, as a string** (`"110.50"`), so it is stored exactly as quoted.
 - **The counter leg is named by its reference.** Transaction ids are assigned by the server, so
   neither leg can know the other's id when the bulk is sent. Each leg stores the other's
-  **reference** in `counter_leg_reference`; references are unique per tenant, so this identifies the
+  **reference** in `counter_leg_reference`; references are unique across the ledger, so this identifies the
   counter leg just as well (`GET /transactions/reference/fx-7f3a-bdt`). Both legs also get
   `parent_transaction` = the bulk's `batch_id`, so one filter returns the pair:
 

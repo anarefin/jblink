@@ -24,7 +24,7 @@ import org.redisson.client.codec.StringCodec;
  */
 public class RetryStream {
 
-  /** The retry delay ZSET of every partition (ruling 9: a global key, no tenant). */
+  /** The retry delay ZSET of every partition (ruling 9). */
   public static final String DELAYED = "ledger:q:retry-delayed";
 
   /** The metric tag and mover-lock suffix of {@link #DELAYED}. */

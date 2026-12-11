@@ -2,7 +2,7 @@
 # Jledger 19: runs the whole k6 load suite against the capped compose stack and checks the ledger
 # invariants after every run. Read load-tests/README.md first.
 #
-#   load-tests/run-suite.sh                 # all 10 runs, about 45 minutes
+#   load-tests/run-suite.sh                 # all 9 runs, about 40 minutes
 #   ONLY=p2p,fee-unsharded load-tests/run-suite.sh   # just these runs
 #   DURATION=30 RATE=500 BURST_RATE=1000 load-tests/run-suite.sh   # a quick smoke of everything
 #
@@ -24,8 +24,9 @@ SHARDS="${SHARDS:-32}"
 ONLY="${ONLY:-}"
 SKIP_BUILD="${SKIP_BUILD:-false}"
 PROM="http://localhost:9090"
-# Must match docker-compose.loadtest.yaml / the ledger service.
-GATEWAY_SECRET="${JBLINK_GATEWAY_SHARED_SECRET:-ledger_gateway_dev_secret}"
+# The ledger answers only through Envoy, and only to callers with a dev client certificate.
+API="https://localhost:8443"
+CERTS="$ROOT/dev-certs"
 export JBLINK_TRANSACTION_HASHCHAIN_ENABLED=false
 
 log() { printf '\n\033[1m[%s] %s\033[0m\n' "$(date +%H:%M:%S)" "$*"; }
@@ -34,7 +35,8 @@ wanted() { [[ -z "$ONLY" || ",$ONLY," == *",$1,"* ]]; }
 
 wait_healthy() {
   for _ in $(seq 1 120); do
-    curl -sf http://localhost:5001/health >/dev/null && return 0
+    curl -sf --cacert "$CERTS/ca.pem" --cert "$CERTS/k6.pem" --key "$CERTS/k6-key.pem" \
+      "$API/health" >/dev/null && return 0
     sleep 2
   done
   echo "the ledger did not become healthy" >&2
@@ -47,7 +49,7 @@ start_stack() {
   local build="--build"
   [[ "$SKIP_BUILD" == "true" ]] && build="--no-build"
   log "starting the capped stack (hash chain: $1)"
-  "${COMPOSE[@]}" up -d "$build" postgres redis minio ledger prometheus alertmanager alert-log grafana
+  "${COMPOSE[@]}" up -d "$build" postgres redis minio ledger envoy prometheus alertmanager alert-log grafana
   SKIP_BUILD=true
   wait_healthy
   # A fresh JVM is slow until the JIT has warmed up: a short unrecorded run first.
@@ -63,7 +65,7 @@ k6_run() {
   local envs=() kv key
   for kv in "$@"; do envs+=(-e "$kv"); done
   for kv in "RUN_ID=$run_id" "SHARDS=$shards" "RATE=$RATE" "BURST_RATE=$BURST_RATE" \
-    "DURATION=$DURATION" "USERS=$USERS" "CHUNK_SIZE=$CHUNK_SIZE" "GATEWAY_SECRET=$GATEWAY_SECRET"; do
+    "DURATION=$DURATION" "USERS=$USERS" "CHUNK_SIZE=$CHUNK_SIZE"; do
     key="${kv%%=*}"
     [[ " $* " == *" $key="* ]] || envs+=(-e "$kv")
   done
@@ -124,16 +126,17 @@ run_one() {
   stop_samplers
 
   local window=$((end - start))
-  local tenant unlimited
-  tenant=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tenant_id"] or "")' "$dir/result.json")
+  local unlimited
   unlimited=$(python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["unlimited_balances"]))' "$dir/result.json")
 
-  log "invariants of $tenant (queue drain, sum = 0, floors, recompute$([[ $chain == true ]] && echo ', hash chain'))"
+  log "invariants of the ledger (queue drain, sum = 0, floors, recompute$([[ $chain == true ]] && echo ', hash chain'))"
   local chain_url=""
-  [[ "$chain" == "true" ]] && chain_url=http://localhost:5001/admin/verify-chain
+  [[ "$chain" == "true" ]] && chain_url="$API/admin/verify-chain"
   set +e
-  env TENANT_ID="$tenant" UNLIMITED_BALANCES="$unlimited" GATEWAY_SECRET="$GATEWAY_SECRET" \
-    DRAIN_TIMEOUT_SECONDS=600 CHAIN_VERIFY_URL="$chain_url" \
+  # The chain verify is an admin call through Envoy: the checker presents the `admin` certificate
+  # (PKCS#12, password changeit) and trusts the dev CA.
+  env UNLIMITED_BALANCES="$unlimited" DRAIN_TIMEOUT_SECONDS=600 CHAIN_VERIFY_URL="$chain_url" \
+    CLIENT_P12="$CERTS/admin.p12" CLIENT_P12_PASSWORD=changeit CA_CERT="$CERTS/ca.pem" \
     ./gradlew -q --console=plain :ledger-test-support:loadTestInvariants >"$dir/invariants.txt" 2>&1
   local status=$?
   set -e
@@ -158,6 +161,9 @@ run_one() {
 EOF
 }
 
+# The mTLS certificates (a no-op when dev-certs/ is already complete and valid).
+scripts/dev-certs.sh
+
 mkdir -p load-tests/out
 log "suite $SUITE: RATE=$RATE BURST_RATE=$BURST_RATE DURATION=${DURATION}s USERS=$USERS SHARDS=$SHARDS"
 
@@ -167,9 +173,6 @@ SALARY_BURST=$(( BURST_RATE / CHUNK_SIZE > 0 ? BURST_RATE / CHUNK_SIZE : 1 ))
 if [[ -z "$ONLY" || "$ONLY" != "mixed-chain" ]]; then
   start_stack false
   run_one p2p p2p 0 false
-  # The same over 8 tenants: each has its own event counter row (D-110.2), so this is the machine's
-  # capacity rather than one tenant's.
-  run_one p2p-8tenants p2p 0 false TENANTS=8
   run_one fee-unsharded fee-hot 0 false
   run_one fee-sharded fee-hot "$SHARDS" false
   run_one cashin-unsharded cash-in 0 false

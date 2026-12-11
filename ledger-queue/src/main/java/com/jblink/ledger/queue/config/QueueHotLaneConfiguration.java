@@ -5,7 +5,6 @@ import com.jblink.ledger.queue.consumer.FailureClassifier;
 import com.jblink.ledger.queue.consumer.FailurePolicy;
 import com.jblink.ledger.queue.consumer.LockContentionListener;
 import com.jblink.ledger.queue.consumer.PartitionWorker;
-import com.jblink.ledger.queue.consumer.TenantQueueSettings;
 import com.jblink.ledger.queue.hotlane.HotLaneWorker;
 import com.jblink.ledger.queue.hotlane.HotPairContention;
 import com.jblink.ledger.queue.hotlane.HotPairRouter;
@@ -14,11 +13,9 @@ import com.jblink.ledger.queue.producer.QueueLaneRouter;
 import com.jblink.ledger.service.QueuedPairService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.SiblingFailurePolicy;
-import com.jblink.ledger.service.TenantService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.observation.ObservationRegistry;
-import java.time.Clock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -43,12 +40,10 @@ import org.springframework.context.annotation.Primary;
 public class QueueHotLaneConfiguration {
 
   @Bean
-  SiblingFailurePolicy queueSiblingFailurePolicy(
-      TenantService tenants, QueueRetryProperties retry, Clock clock) {
+  SiblingFailurePolicy queueSiblingFailurePolicy(QueueRetryProperties retry) {
     return new ClassifiedSiblingFailures(
         new FailureClassifier(retry.maxRetryAttempts(), retry.rejectLockContentionImmediately()),
-        new TenantQueueSettings(
-            tenants, retry.insufficientFundRetries(), retry.tenantSettingsTtl(), clock));
+        retry.insufficientFundRetries());
   }
 
   @Bean

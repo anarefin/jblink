@@ -18,11 +18,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * Reconciliation runs, their progress and results (02 §2.13, V36.1, 08 §5.4) of the bound tenant, a
- * port of Jblink {@code database/reconciliation.go} ({@code RecordReconciliation}, {@code
- * GetReconciliation}, {@code UpdateReconciliationStatus}, {@code RecordMatches}, {@code
- * RecordUnmatched}, {@code SaveReconciliationProgress}, {@code LoadReconciliationProgress}). Every
- * statement runs on the caller's transaction connection, under RLS.
+ * Reconciliation runs, their progress and results (02 §2.13, V36.1, 08 §5.4), a port of Jblink
+ * {@code database/reconciliation.go} ({@code RecordReconciliation}, {@code GetReconciliation},
+ * {@code UpdateReconciliationStatus}, {@code RecordMatches}, {@code RecordUnmatched}, {@code
+ * SaveReconciliationProgress}, {@code LoadReconciliationProgress}). Every statement runs on the
+ * caller's transaction connection.
  */
 @Repository
 public class ReconciliationRepository {
@@ -70,7 +70,7 @@ public class ReconciliationRepository {
     });
   }
 
-  /** The run, or empty when the tenant has none with that id. */
+  /** The run, or empty when there is none with that id. */
   public Optional<ReconciliationRow> find(String reconciliationId) {
     return work(c -> {
       try (PreparedStatement ps =

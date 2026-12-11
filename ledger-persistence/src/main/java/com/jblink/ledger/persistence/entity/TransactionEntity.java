@@ -14,17 +14,14 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A row of {@code ledger.transactions} (02 §2.7). Rows are append-only (TXN-1): every column but
  * {@code meta_data} is {@code updatable = false}, and a database trigger refuses any other change.
- * The chain columns belong to the hash chain (ticket 32) and are not mapped. {@code tenant_id}
- * comes from the column default.
+ * The chain columns belong to the hash chain (ticket 32) and are not mapped.
  */
 @Entity
 @Table(name = "transactions")
@@ -33,10 +30,6 @@ public class TransactionEntity {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private @Nullable Long id;
-
-  @Generated(event = EventType.INSERT)
-  @Column(name = "tenant_id", insertable = false, updatable = false)
-  private @Nullable String tenantId;
 
   @Column(name = "transaction_id", nullable = false, updatable = false)
   private String transactionId;
@@ -144,13 +137,6 @@ public class TransactionEntity {
 
   public @Nullable Long getId() {
     return id;
-  }
-
-  public String getTenantId() {
-    if (tenantId == null) {
-      throw new IllegalStateException("tenant_id is assigned by the database on insert");
-    }
-    return tenantId;
   }
 
   public String getTransactionId() {

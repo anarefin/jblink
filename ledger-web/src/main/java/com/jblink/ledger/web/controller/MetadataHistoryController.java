@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Versioned metadata (jledger 06, Q4, D-106b): every {@code meta_data} change of a ledger, balance
  * or transaction, oldest first, paged by {@code limit} (1 to 100, default 20) and {@code offset}.
  * Authorized under the entity's own read scope ({@code ledgers:read}, {@code balances:read}, {@code
- * transactions:read}); an unknown entity, or another tenant's, is 404.
+ * transactions:read}); an unknown entity is 404.
  */
 @RestController
 public class MetadataHistoryController {

@@ -58,7 +58,7 @@ type PmRequestSpec =
       body?: { mode?: string; raw?: string };
     };
 
-/** Turns a pm.sendRequest argument into a proxy request. The proxy adds the credential. */
+/** Turns a pm.sendRequest argument into a proxy request. The proxy presents the console certificate. */
 export function toPendingRequest(spec: PmRequestSpec): ApiRequest {
   const s = typeof spec === 'string' ? { url: spec } : spec;
   let path = s.url.replace('{{base_url}}', '');
@@ -67,13 +67,13 @@ export function toPendingRequest(spec: PmRequestSpec): ApiRequest {
   const list = Array.isArray(s.header)
     ? s.header.map((h) => [h.key, h.value] as const)
     : Object.entries(s.header ?? {});
-  let credential: Credential = 'none';
+  // The proxy always presents the console's client certificate; only /metrics adds a bearer token.
+  let credential: Credential = 'console';
   const headers: Record<string, string> = {};
   let contentType: string | undefined;
   for (const [k, v] of list) {
     const key = k.toLowerCase();
-    if (key === 'x-jblink-key') credential = 'master';
-    else if (key === 'x-platform-key') credential = 'platform';
+    if (key === 'authorization' && /metrics_token|^Bearer /i.test(v)) credential = 'metrics';
     else if (key === 'content-type') contentType = v;
     else headers[k] = v;
   }

@@ -20,8 +20,7 @@ import org.jspecify.annotations.Nullable;
  * @param action {@link InflightAction#VOID} for expiry, {@link InflightAction#COMMIT} for commit
  * @param dueAt the hold's date; a date already passed is due at once
  */
-public record InflightTimer(
-    String tenantId, String transactionId, InflightAction action, Instant dueAt) {
+public record InflightTimer(String transactionId, InflightAction action, Instant dueAt) {
 
   /** The stream timers are delivered to when due (09 §1.1 {@code ledger.queue.names.*}). */
   public static final String STREAM = "ledger:q:inflight-expiry";
@@ -30,7 +29,6 @@ public record InflightTimer(
   public static final String ACTION_ID = "timer";
 
   static final String EXPIRY_SUFFIX = ":expiry";
-  static final String TENANT_ID = "tenant_id";
   static final String TASK_ID = "task_id";
   static final String TRANSACTION_ID = "transaction_id";
   static final String ACTION = "action";
@@ -38,16 +36,13 @@ public record InflightTimer(
 
   /** The timers a hold recorded with these dates gets: expiry first, then commit. */
   public static List<InflightTimer> of(
-      String tenantId,
-      String transactionId,
-      @Nullable Instant expiryDate,
-      @Nullable Instant commitDate) {
+      String transactionId, @Nullable Instant expiryDate, @Nullable Instant commitDate) {
     List<InflightTimer> timers = new ArrayList<>(2);
     if (expiryDate != null) {
-      timers.add(new InflightTimer(tenantId, transactionId, InflightAction.VOID, expiryDate));
+      timers.add(new InflightTimer(transactionId, InflightAction.VOID, expiryDate));
     }
     if (commitDate != null) {
-      timers.add(new InflightTimer(tenantId, transactionId, InflightAction.COMMIT, commitDate));
+      timers.add(new InflightTimer(transactionId, InflightAction.COMMIT, commitDate));
     }
     return timers;
   }
@@ -78,7 +73,6 @@ public record InflightTimer(
   /** The stream entry (and outbox payload); the same timer always gives the same fields. */
   public Map<String, String> toFields() {
     Map<String, String> fields = new LinkedHashMap<>();
-    fields.put(TENANT_ID, tenantId);
     fields.put(TASK_ID, taskId());
     fields.put(TRANSACTION_ID, transactionId);
     fields.put(ACTION, action.wire());
@@ -94,7 +88,6 @@ public record InflightTimer(
   public static InflightTimer fromFields(Map<String, ?> fields) {
     try {
       return new InflightTimer(
-          required(fields, TENANT_ID),
           required(fields, TRANSACTION_ID),
           InflightAction.fromWire(required(fields, ACTION))
               .orElseThrow(() -> new IllegalArgumentException("unknown action")),

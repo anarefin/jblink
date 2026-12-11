@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
-/** Jledger 12 (D-112.1): the self-recon cron is evaluated in each tenant's timezone. */
+/** Jledger 12 (D-112.1): the self-recon cron is evaluated in the business timezone. */
 class SelfReconScheduleTest {
 
   static final SelfReconSchedule DAILY = SelfReconSchedule.of("0 30 0 * * *");
@@ -22,7 +22,7 @@ class SelfReconScheduleTest {
   }
 
   @Test
-  void halfPastMidnightUtcIsNotAFireForADhakaTenant() {
+  void halfPastMidnightUtcIsNotAFireInDhaka() {
     Instant before = Instant.parse("2026-12-11T00:29:50Z");
     Instant after = Instant.parse("2026-12-11T00:30:05Z");
 

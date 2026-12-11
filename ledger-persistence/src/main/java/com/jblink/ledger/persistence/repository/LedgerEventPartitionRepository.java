@@ -5,10 +5,9 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Partition maintenance of {@code ledger.ledger_events} (jledger 10, V110.1): it calls the SECURITY
- * DEFINER function that creates missing monthly partitions and reads or writes no tenant row.
+ * DEFINER function that creates missing monthly partitions and reads or writes no ledger row.
  */
 @Repository
-@TouchesNoTenantTable
 public class LedgerEventPartitionRepository {
 
   private final EntityManager entityManager;

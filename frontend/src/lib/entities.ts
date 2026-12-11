@@ -12,8 +12,6 @@ export type EntityKind =
   | 'rule'
   | 'upload'
   | 'reconciliation'
-  | 'apikey'
-  | 'tenant'
   | 'batch';
 
 export const ENTITY_PREFIX: Record<EntityKind, string> = {
@@ -24,8 +22,6 @@ export const ENTITY_PREFIX: Record<EntityKind, string> = {
   rule: 'rule_',
   upload: 'upload_',
   reconciliation: 'recon_',
-  apikey: 'api_key_',
-  tenant: 'tnt_',
   batch: 'bulk_',
 };
 
@@ -37,8 +33,6 @@ export const ENTITY_LABEL: Record<EntityKind, string> = {
   rule: 'Matching rule',
   upload: 'Recon upload',
   reconciliation: 'Reconciliation',
-  apikey: 'API key',
-  tenant: 'Tenant',
   batch: 'Bulk batch',
 };
 
@@ -51,7 +45,7 @@ export interface Entity {
 
 export function kindOf(id: string): EntityKind | undefined {
   if (id === 'general_ledger_id') return 'ledger';
-  // longest prefix first so "api_key_" wins over nothing and "recon_" over "rule_" etc.
+  // longest prefix first so "recon_" over "rule_" etc.
   const entries = Object.entries(ENTITY_PREFIX).sort((a, b) => b[1].length - a[1].length);
   return entries.find(([, p]) => id.startsWith(p))?.[0] as EntityKind | undefined;
 }
@@ -80,11 +74,9 @@ const PRIMARY_ID_FIELDS = [
   'upload_id',
   'monitor_id',
   'rule_id',
-  'api_key_id',
   'balance_id',
   'batch_id',
   'ledger_id',
-  'tenant_id',
 ];
 
 /** Find the entities a JSON response body describes (object or array of objects). */

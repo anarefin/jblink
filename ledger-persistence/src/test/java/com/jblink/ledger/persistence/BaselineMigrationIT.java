@@ -36,7 +36,7 @@ class BaselineMigrationIT {
   }
 
   @Test
-  void runtimeRoleCannotBypassRowLevelSecurity() throws SQLException {
+  void runtimeRoleIsAnOrdinaryLoginRole() throws SQLException {
     assertThat(
             querySingle(
                 "SELECT rolbypassrls || ',' || rolcanlogin FROM pg_roles WHERE rolname = 'ledger_app'"))
@@ -45,11 +45,45 @@ class BaselineMigrationIT {
         .isEqualTo("false");
   }
 
+  // The single-ledger schema: no RLS-bypass admin role, no row-level security and no
+  // per-owner partitioning column anywhere.
   @Test
-  void adminRoleBypassesRowLevelSecurity() throws SQLException {
+  void thereIsNoAdminRole() throws SQLException {
+    assertThat(querySingle("SELECT count(*) FROM pg_roles WHERE rolname = 'ledger_admin'"))
+        .isEqualTo("0");
+  }
+
+  @Test
+  void noTableUsesRowLevelSecurity() throws SQLException {
     assertThat(
-            querySingle("SELECT rolbypassrls::text FROM pg_roles WHERE rolname = 'ledger_admin'"))
-        .isEqualTo("true");
+            queryAll(
+                "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                    + " WHERE n.nspname = 'ledger' AND (c.relrowsecurity OR c.relforcerowsecurity)"))
+        .isEmpty();
+    assertThat(querySingle("SELECT count(*) FROM pg_policies WHERE schemaname = 'ledger'"))
+        .isEqualTo("0");
+  }
+
+  @Test
+  void noTableHasAnOwnerPartitionColumn() throws SQLException {
+    assertThat(
+            queryAll(
+                "SELECT table_name || '.' || column_name FROM information_schema.columns"
+                    + " WHERE table_schema = 'ledger' AND column_name LIKE 'tenant%'"))
+        .isEmpty();
+    assertThat(queryAll("SELECT tablename FROM pg_tables WHERE schemaname = 'ledger'"))
+        .doesNotContain("tenants", "api_keys");
+    assertThat(
+            queryAll(
+                "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+                    + " WHERE n.nspname = 'ledger'"))
+        .doesNotContain("apply_tenant_rls", "find_api_key_by_prefix");
+  }
+
+  @Test
+  void theGeneralLedgerIsSeeded() throws SQLException {
+    assertThat(querySingle("SELECT name FROM ledger.ledgers WHERE ledger_id = 'general_ledger_id'"))
+        .isEqualTo("General Ledger");
   }
 
   @Test

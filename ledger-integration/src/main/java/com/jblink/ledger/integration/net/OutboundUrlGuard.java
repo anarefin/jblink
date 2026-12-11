@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The 07 §10 SSRF guard for any server-side request to a client-supplied URL: reconciliation
- * uploads (host whitelist) and tenant webhook and hook URLs ({@link #anyHost}). A URL passes when:
+ * uploads (host whitelist) and client webhook and hook URLs ({@link #anyHost}). A URL passes when:
  *
  * <ul>
  *   <li>it is an absolute {@code http}/{@code https} URL with a host and no user info;
@@ -97,7 +97,7 @@ public final class OutboundUrlGuard {
     return new OutboundUrlGuard(allowed::contains, resolver, policy);
   }
 
-  /** A guard for tenant-set URLs (webhooks, hooks): any host, as long as its addresses pass. */
+  /** A guard for client-set URLs (webhooks, hooks): any host, as long as its addresses pass. */
   public static OutboundUrlGuard anyHost(HostResolver resolver, AddressPolicy policy) {
     return new OutboundUrlGuard(host -> true, resolver, policy);
   }

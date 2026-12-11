@@ -8,7 +8,7 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Jledger 17: which business date a tenant's EOD cron has made due, in the tenant's timezone. */
+/** Jledger 17: which business date the EOD cron has made due, in the business timezone. */
 class EodScheduleTest {
 
   static final Instant LONG_AGO = Instant.parse("2000-01-01T00:00:00Z");
@@ -40,7 +40,7 @@ class EodScheduleTest {
   }
 
   @Test
-  void aFireBeforeTheTenantExistedIsNotDue() {
+  void aFireBeforeTheLedgerExistedIsNotDue() {
     Instant now = Instant.parse("2026-03-10T18:00:30Z");
     assertThat(midnight.due(ZoneId.of("Asia/Dhaka"), now, Instant.parse("2026-03-10T18:00:10Z")))
         .isEmpty();
@@ -121,7 +121,7 @@ class EodScheduleTest {
   }
 
   @Test
-  void aNewTenantStartsWithTheDayItWasCreatedOn() {
+  void aNewLedgerStartsWithTheDayItWasCreatedOn() {
     EodSchedule.Due due =
         midnight.dueDates(
             ZoneId.of("UTC"),

@@ -5,8 +5,8 @@
 | Rule | Detail |
 |---|---|
 | ID-1 | Public IDs have the form `<prefix>_<uuid>`. Jblink uses UUIDv4 (`model/model.go:54`). This service **SHOULD** use **UUIDv7**, which sorts by time and indexes better. Clients MUST treat IDs as opaque strings, so the format stays compatible |
-| ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity; removed, D-105.1), `acc` (account; removed, D-104.2), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `api_key` (API key), `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
-| ID-3 | The system ledger has the fixed ID `general_ledger_id`. It is seeded per tenant (see 02 §3) |
+| ID-2 | Prefixes: `txn` (transaction), `bln` (balance), `ldg` (ledger), `idt` (identity; removed, D-105.1), `acc` (account; removed, D-104.2), `mon` (balance monitor), `bulk` (bulk batch), `ref` (generated reference), `recon` (reconciliation), `rule` (matching rule), `upload` (reconciliation upload), `loc` (lock token) |
+| ID-3 | The system ledger has the fixed ID `general_ledger_id`. It is seeded once by migration (see 02 §3) |
 | ID-4 | The metadata endpoint finds the entity type from the ID prefix: `txn_`/`bulk_` → transactions, `ldg_` → ledgers, `bln_` → balances, `idt_` → identities (`metadata.go:71`). Identities were removed by jledger ticket 05 (D-105.1), so `idt_` is `META_UNSUPPORTED_ENTITY` |
 | ID-5 | Each table also has an internal surrogate key `id BIGINT GENERATED ALWAYS AS IDENTITY`. It is never exposed, but it defines **apply order** for balance replay and the hash chain |
 
@@ -75,7 +75,7 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 | `parent_transaction` | string | yes | Links queue copies, legs, commits, voids, refunds and bulk batches |
 | `source`, `destination` | string | yes | Balance IDs. An `@indicator` is resolved before the row is stored |
 | `sources[]`, `destinations[]` | Distribution[] | no (request only) | Splits; see 03 §5 |
-| `reference` | string | yes | Required. Unique per tenant |
+| `reference` | string | yes | Required. Unique across the ledger |
 | `amount` | decimal | yes | Derived |
 | `amount_string` | string | no | Exact decimal |
 | `precise_amount` | integer | yes | Minor units |
@@ -97,7 +97,7 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 - **TXN-1:** Rows are **immutable** (a DB trigger enforces this). A status change is a new child row.
 - **TXN-2:** `source ≠ destination`.
 - **TXN-3:** `precise_amount > 0` for any row that moves money.
-- **TXN-4:** `(tenant_id, reference)` is unique.
+- **TXN-4:** `reference` is unique.
 
 ### 3.4 Distribution
 `{ identifier, distribution, precise_distribution, transaction_id }`
@@ -126,10 +126,10 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 - Tokenizable fields: `first_name`, `last_name`, `other_names`, `email_address`, `phone_number`, `street`, `post_code`. The list of tokenized fields is kept in `meta_data.tokenized_fields`.
 
 ### 3.7 Account (`model/accouunt.go:20`)
-`account_id` (`acc_`), `name`, `number` (unique per tenant), `bank_name`, `currency`, `balance_id`, `identity_id`, `ledger_id`, `created_at`, `meta_data`.
+`account_id` (`acc_`), `name`, `number` (unique), `bank_name`, `currency`, `balance_id`, `identity_id`, `ledger_id`, `created_at`, `meta_data`.
 
-### 3.8 ApiKey (`model/api_key.go`)
-`api_key_id` (`api_key_`), `key` (the plaintext, returned **only at creation**), `name`, `owner_id`, `scopes[]`, `expires_at`, `created_at`, `last_used_at`, `is_revoked`, `revoked_at`.
+### 3.8 Caller identity
+Jblink stores no credentials. A caller is identified by the SPIFFE ID in its mTLS client certificate (ADR 0005; 07). The SPIFFE ID is recorded as the actor in the audit trail and the journal. Blnk's API keys are not part of Jblink.
 
 ### 3.9 Hook
 Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink has no hooks.

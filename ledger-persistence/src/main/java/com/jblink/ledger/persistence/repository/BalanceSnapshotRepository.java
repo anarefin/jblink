@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Balance snapshots and the historical replay (03 §12, 02 §2.9; Jblink {@code database/balance.go}
  * {@code TakeBalanceSnapshots:1524}, {@code getMostRecentSnapshot:1578}, {@code
- * GetBalanceAtTime:1766}), native SQL under RLS. The apply sequence is {@code transactions.id}.
+ * GetBalanceAtTime:1766}), native SQL. The apply sequence is {@code transactions.id}.
  */
 @Repository
 public class BalanceSnapshotRepository {
@@ -32,10 +32,10 @@ public class BalanceSnapshotRepository {
       ),
       written AS (
         INSERT INTO ledger.balance_snapshots
-          (tenant_id, balance_id, ledger_id, balance, credit_balance, debit_balance,
+          (balance_id, ledger_id, balance, credit_balance, debit_balance,
            inflight_balance, inflight_credit_balance, inflight_debit_balance, currency,
            snapshot_time, last_tx_id, last_tx_seq, business_date)
-        SELECT b.tenant_id, b.balance_id, b.ledger_id, b.balance, b.credit_balance,
+        SELECT b.balance_id, b.ledger_id, b.balance, b.credit_balance,
                b.debit_balance, b.inflight_balance, b.inflight_credit_balance,
                b.inflight_debit_balance, b.currency, :now, last.transaction_id, last.id,
                CAST(:businessDate AS date)
@@ -75,10 +75,10 @@ public class BalanceSnapshotRepository {
       ),
       written AS (
         INSERT INTO ledger.balance_snapshots
-          (tenant_id, balance_id, ledger_id, balance, credit_balance, debit_balance,
+          (balance_id, ledger_id, balance, credit_balance, debit_balance,
            inflight_balance, inflight_credit_balance, inflight_debit_balance, currency,
            snapshot_time, last_tx_id, last_tx_seq, business_date)
-        SELECT b.tenant_id, b.balance_id, b.ledger_id,
+        SELECT b.balance_id, b.ledger_id,
                b.balance - (later.credit - later.debit),
                b.credit_balance - later.credit,
                b.debit_balance - later.debit,

@@ -10,7 +10,6 @@ import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigInteger;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,7 +32,7 @@ abstract class CoalescingModesIT extends CoalescingSupport {
   // applies, and a hot destination collects the rest.
   @Test
   void aMixedWorkloadEndsTheSameWay() {
-    tenant(Map.of());
+    fixtures(false);
     double before = successfulBatches();
     String src = funded("100");
     String dst = balance();
@@ -64,7 +63,7 @@ abstract class CoalescingModesIT extends CoalescingSupport {
   // Ticket 16: with queued checks on, the same debits pass or fail in either mode.
   @Test
   void queuedChecksEndTheSameWay() {
-    tenant(Map.of("enable_queued_checks", true));
+    fixtures(true);
     String src = funded("100");
     String dst = balance();
     List<Transaction> parents =
@@ -89,7 +88,7 @@ abstract class CoalescingModesIT extends CoalescingSupport {
 
   @SpringBootTest(
       classes = ServiceTestApplication.class,
-      properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+      properties = {"spring.flyway.enabled=false"})
   @Import({LedgerContainersConfiguration.class, CoalescingSupport.Policy.class})
   static class EnabledIT extends CoalescingModesIT {
     @Override
@@ -102,11 +101,7 @@ abstract class CoalescingModesIT extends CoalescingSupport {
 
   @SpringBootTest(
       classes = ServiceTestApplication.class,
-      properties = {
-        "spring.flyway.enabled=false",
-        "ledger.tenancy.master-key-bcrypt-cost=4",
-        "ledger.transaction.enable-coalescing=false"
-      })
+      properties = {"spring.flyway.enabled=false", "ledger.transaction.enable-coalescing=false"})
   @Import({LedgerContainersConfiguration.class, CoalescingSupport.Policy.class})
   static class DisabledIT extends CoalescingModesIT {
     @Override
@@ -120,7 +115,6 @@ abstract class CoalescingModesIT extends CoalescingSupport {
       classes = ServiceTestApplication.class,
       properties = {
         "spring.flyway.enabled=false",
-        "ledger.tenancy.master-key-bcrypt-cost=4",
         "ledger.transaction.disable-batch-reference-check=true",
         "ledger.transaction.batch-size=3"
       })

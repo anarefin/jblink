@@ -3,15 +3,12 @@ package com.jblink.ledger.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.ServiceTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.MetadataService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -24,7 +21,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,13 +30,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 /**
- * jledger ticket 03 (Q13): Jblink no longer pushes to tenant URLs, so no ledger change writes a
+ * jledger ticket 03 (Q13): Jblink no longer pushes to client URLs, so no ledger change writes a
  * {@code WEBHOOK} or {@code HOOK} outbox row. The former writers hand their events to {@code
  * LedgerEventSink}, which writes them to {@code ledger_events} since ticket 10.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, NoOutboundEventsIT.Meters.class})
 class NoOutboundEventsIT {
 
@@ -56,68 +52,61 @@ class NoOutboundEventsIT {
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
   @Autowired MetadataService metadata;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("no-push", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   @Test
-  void creatingALedgerOrABalanceWritesNoTenantEvent() {
+  void creatingALedgerOrABalanceWritesNoOutboundEvent() {
     balance();
 
     assertThat(outboundTypes()).isEmpty();
   }
 
   @Test
-  void syncTransfersHoldsAndIndicatorsWriteNoTenantEvent() {
+  void syncTransfersHoldsAndIndicatorsWriteNoOutboundEvent() {
     String src = balance();
     String dst = balance();
 
-    as(() ->
-        transactions.record(TransactionServiceIT.txn("1", "@World", dst).allowOverdraft().build()));
-    as(() -> transactions.record(TransactionServiceIT.txn("5", src, dst).allowOverdraft().build()));
-    as(() ->
-        transactions.record(
-            TransactionServiceIT.txn("5", src, dst).allowOverdraft().inflight().build()));
+    transactions.record(TransactionServiceIT.txn("1", "@World", dst).allowOverdraft().build());
+    transactions.record(TransactionServiceIT.txn("5", src, dst).allowOverdraft().build());
+    transactions.record(
+        TransactionServiceIT.txn("5", src, dst).allowOverdraft().inflight().build());
 
     assertThat(outboundTypes()).isEmpty();
   }
 
   @Test
-  void aQueuedTransferWritesNoTenantEvent() {
+  void aQueuedTransferWritesNoOutboundEvent() {
     String src = balance();
     String dst = balance();
 
     Transaction t =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("5", src, dst).allowOverdraft().skipQueue(false).build()));
+        transactions.record(
+            TransactionServiceIT.txn("5", src, dst).allowOverdraft().skipQueue(false).build());
 
     assertThat(outboundTypes()).isEmpty();
     assertThat(types(t.transactionId())).doesNotContain("WEBHOOK", "HOOK");
   }
 
   @Test
-  void aMetadataUpdateWritesNoTenantEvent() {
+  void aMetadataUpdateWritesNoOutboundEvent() {
     String balance = balance();
 
-    as(() -> metadata.update(balance, Map.of("tier", "gold")));
+    metadata.update(balance, Map.of("tier", "gold"));
 
     assertThat(outboundTypes()).isEmpty();
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 
-  /** The tenant's outbox rows that would push to a tenant URL. */
+  /** The outbox rows that would push to a client URL. */
   private List<String> outboundTypes() {
     return query("event_type IN ('WEBHOOK', 'HOOK')", null);
   }
@@ -128,15 +117,11 @@ class NoOutboundEventsIT {
   }
 
   private List<String> query(String condition, String arg) {
-    String sql =
-        "SELECT event_type FROM ledger.outbox_events WHERE tenant_id = ? AND "
-            + condition
-            + " ORDER BY id";
+    String sql = "SELECT event_type FROM ledger.outbox_events WHERE " + condition + " ORDER BY id";
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
       if (arg != null) {
-        ps.setString(2, arg);
+        ps.setString(1, arg);
       }
       List<String> rows = new ArrayList<>();
       try (ResultSet rs = ps.executeQuery()) {
@@ -148,9 +133,5 @@ class NoOutboundEventsIT {
     } catch (SQLException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

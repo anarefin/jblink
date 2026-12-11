@@ -8,8 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Writes outbox events (02 §2.15, 04 §3.2) as {@code ledger_app}, in the caller's database
- * transaction, so an event commits or rolls back with the ledger change that caused it (D-2). The
- * tenant comes from {@code app.tenant_id} (the column default), and RLS checks it.
+ * transaction, so an event commits or rolls back with the ledger change that caused it (D-2)..
  */
 @Repository
 public class OutboxEventRepository {
@@ -58,15 +57,15 @@ public class OutboxEventRepository {
         (event_type, aggregate_type, aggregate_id, dedup_key, payload, max_attempts)
       VALUES (:eventType, :aggregateType, :aggregateId, :dedupKey, CAST(:payload AS jsonb),
         :maxAttempts)
-      ON CONFLICT (tenant_id, event_type, dedup_key)
+      ON CONFLICT (event_type, dedup_key)
         WHERE dedup_key IS NOT NULL AND status <> 'completed'
         DO NOTHING
       RETURNING id
       """;
 
   /**
-   * Inserts a {@code pending} event unless an undelivered event of this tenant and type already has
-   * {@code dedupKey}; returns its id, or {@code null} when the existing event covers it.
+   * Inserts a {@code pending} event unless an undelivered event of this type already has {@code
+   * dedupKey}; returns its id, or {@code null} when the existing event covers it.
    */
   public @Nullable Long insertUnlessPending(
       String eventType,

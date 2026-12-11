@@ -28,27 +28,19 @@ import org.springframework.context.annotation.Import;
 @Import(LedgerContainersConfiguration.class)
 class HotBalanceShardGuardIT {
 
-  String tenant;
   String ledger;
   String id;
 
   @BeforeEach
   void seed() throws SQLException {
-    tenant = "tnt_" + UUID.randomUUID();
     ledger = "ldg_" + UUID.randomUUID();
     id = "bln_" + UUID.randomUUID();
     try (Connection c = LedgerContainers.superuserConnection()) {
-      exec(c, "INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'h')", tenant);
+      exec(c, "INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'h')", ledger);
       exec(
           c,
-          "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'h')",
-          tenant,
-          ledger);
-      exec(
-          c,
-          "INSERT INTO ledger.balances (tenant_id, balance_id, ledger_id, currency, shard_count)"
-              + " VALUES (?, ?, ?, 'USD', 8)",
-          tenant,
+          "INSERT INTO ledger.balances (balance_id, ledger_id, currency, shard_count)"
+              + " VALUES (?, ?, 'USD', 8)",
           id,
           ledger);
     }
@@ -168,11 +160,8 @@ class HotBalanceShardGuardIT {
   }
 
   private Connection app() throws SQLException {
-    Connection c =
-        DriverManager.getConnection(
-            LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
-    exec(c, "SELECT set_config('app.tenant_id', ?, false)", tenant);
-    return c;
+    return DriverManager.getConnection(
+        LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
   }
 
   private static void exec(Connection c, String sql, String... args) throws SQLException {

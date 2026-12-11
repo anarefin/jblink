@@ -15,11 +15,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The last recovery run (04 §6), kept as JSON in {@value #KEY} so {@code /actuator/queues} shows it
- * on every instance (09 §2). Counts, times and the tenant id only.
+ * on every instance (09 §2). Counts and times only.
  */
 public class RedisRecoveryRunLog implements RecoveryRunLog {
 
-  /** Ruling 9: a global key, no tenant. */
+  /** Ruling 9. */
   public static final String KEY = "ledger:recovery:last-run";
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -35,9 +35,6 @@ public class RedisRecoveryRunLog implements RecoveryRunLog {
   public void record(RecoveryRun run) {
     Map<String, Object> json = new LinkedHashMap<>();
     json.put("trigger", run.trigger());
-    if (run.tenantId() != null) {
-      json.put("tenant_id", run.tenantId());
-    }
     json.put("threshold_ms", run.threshold().toMillis());
     json.put("started_at", run.startedAt().toString());
     json.put("finished_at", run.finishedAt().toString());
@@ -55,11 +52,9 @@ public class RedisRecoveryRunLog implements RecoveryRunLog {
       return Optional.empty();
     }
     Map<String, Object> json = JSON.readValue(raw, MAP);
-    Object tenant = json.get("tenant_id");
     return Optional.of(
         new RecoveryRun(
             String.valueOf(json.get("trigger")),
-            tenant == null ? null : tenant.toString(),
             Duration.ofMillis(number(json, "threshold_ms")),
             Instant.parse(String.valueOf(json.get("started_at"))),
             Instant.parse(String.valueOf(json.get("finished_at"))),

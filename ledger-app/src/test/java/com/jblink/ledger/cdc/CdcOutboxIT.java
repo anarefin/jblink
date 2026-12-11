@@ -27,7 +27,7 @@ class CdcOutboxIT extends CdcItSupport {
 
   @Test
   void everyLedgerEventReachesKafkaAndADedupingConsumerProcessesEachOnce() throws Exception {
-    newTenant();
+    newLedger();
     List<String> before = new ArrayList<>();
     for (int i = 0; i < 3; i++) {
       before.add(pay());
@@ -36,20 +36,11 @@ class CdcOutboxIT extends CdcItSupport {
     for (int i = 0; i < 5; i++) {
       pay();
     }
-    // Another tenant's events share the topic: the consumer must filter on tenant_id.
-    String mine = tenantId;
-    String myKey = master;
-    newTenant();
-    pay();
-    tenantId = mine;
-    master = myKey;
-
     List<FeedEvent> feed = feed();
     assertThat(feed).hasSize(3 + 8); // ledger.created, 2 x balance.created, 8 payments
     assertGapFree(feed);
 
-    try (DedupingEventConsumer consumer =
-        new DedupingEventConsumer(stack.bootstrapServers(), tenantId)) {
+    try (DedupingEventConsumer consumer = new DedupingEventConsumer(stack.bootstrapServers())) {
       awaitAll(consumer, feed, Duration.ofMinutes(2));
       // Drain a little longer so a late duplicate would be seen too.
       for (int i = 0; i < 4; i++) {
@@ -58,9 +49,12 @@ class CdcOutboxIT extends CdcItSupport {
 
       assertThat(consumer.processed().keySet())
           .containsExactlyInAnyOrderElementsOf(feed.stream().map(FeedEvent::eventId).toList());
-      assertThat(consumer.otherTenants()).isPositive();
-      // One topic keyed by tenant_id: a tenant's events keep seq order.
-      assertThat(consumer.processedSeqs()).isSorted();
+      // Keyed by event_id over several partitions: the seq header restores the feed's order.
+      assertThat(consumer.processedSeqs())
+          .containsExactlyInAnyOrderElementsOf(feed.stream().map(FeedEvent::seq).toList());
+      for (FeedEvent e : feed) {
+        assertThat(consumer.processed().get(e.eventId()).seq()).isEqualTo(e.seq());
+      }
       DedupingEventConsumer.Processed first = consumer.processed().get(feed.get(3).eventId());
       assertThat(first.type()).isEqualTo("transaction.applied");
       // The value is the stored payload, as GET /events returns it.
@@ -93,13 +87,12 @@ class CdcOutboxIT extends CdcItSupport {
       assertThat(tables).containsExactly("ledger.ledger_events");
       ResultSet r =
           s.executeQuery(
-              "SELECT rolreplication, rolbypassrls, rolcanlogin, rolsuper FROM pg_roles"
+              "SELECT rolreplication, rolcanlogin, rolsuper FROM pg_roles"
                   + " WHERE rolname = 'jblink_cdc'");
       assertThat(r.next()).isTrue();
       assertThat(r.getBoolean(1)).isTrue();
       assertThat(r.getBoolean(2)).isTrue();
-      assertThat(r.getBoolean(3)).isTrue();
-      assertThat(r.getBoolean(4)).isFalse();
+      assertThat(r.getBoolean(3)).isFalse();
       ResultSet w = s.executeQuery("SHOW wal_level");
       w.next();
       assertThat(w.getString(1)).isEqualTo("logical");

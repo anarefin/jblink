@@ -33,7 +33,7 @@ public class QueuedRejectionWriter {
   }
 
   /**
-   * Rejects {@code task}'s parent in the bound tenant.
+   * Rejects {@code task}'s parent.
    *
    * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when the copy's reference is taken
    */

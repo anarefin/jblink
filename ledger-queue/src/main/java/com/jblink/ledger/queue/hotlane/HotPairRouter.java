@@ -1,6 +1,5 @@
 package com.jblink.ledger.queue.hotlane;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.config.HotLaneProperties;
 import com.jblink.ledger.queue.producer.QueueLaneRouter;
 import com.jblink.ledger.service.QueuedPairService;
@@ -61,13 +60,10 @@ public class HotPairRouter implements QueueLaneRouter {
     boolean hot;
     try {
       hot =
-          TenantContext.callAs(
-              task.tenantId(),
-              () ->
-                  hot(
-                      task,
-                      new QueuedPairService.Pair(source, destination, currency),
-                      HotPairs.pairKey(source, destination, currency)));
+          hot(
+              task,
+              new QueuedPairService.Pair(source, destination, currency),
+              HotPairs.pairKey(source, destination, currency));
     } catch (RuntimeException e) {
       log.warn(
           "hot-pair lane lookup failed, using the partition: {}", e.getClass().getSimpleName());
@@ -81,35 +77,34 @@ public class HotPairRouter implements QueueLaneRouter {
   }
 
   private boolean hot(TransactionTask task, QueuedPairService.Pair pair, String pairKey) {
-    String tenant = task.tenantId();
-    return switch (pairs.state(tenant, pairKey)) {
+    return switch (pairs.state(pairKey)) {
       case NORMAL -> false;
       case PROMOTING -> {
         if (pending(task, pair) > 0) {
           yield false;
         }
-        pairs.activateHot(tenant, pairKey);
-        log.info("hot pair promoted to the hot lane (tenant {})", tenant);
+        pairs.activateHot(pairKey);
+        log.info("hot pair promoted to the hot lane");
         yield true;
       }
       case HOT -> {
-        if (pairs.hasRecentContention(tenant, pairKey)) {
+        if (pairs.hasRecentContention(pairKey)) {
           yield true;
         }
         if (pending(task, pair) > 0) {
-          pairs.startCoolingDown(tenant, pairKey);
+          pairs.startCoolingDown(pairKey);
           yield true;
         }
-        pairs.setNormal(tenant, pairKey);
-        log.info("hot pair demoted to its partition (tenant {})", tenant);
+        pairs.setNormal(pairKey);
+        log.info("hot pair demoted to its partition");
         yield false;
       }
       case COOLING_DOWN -> {
         if (pending(task, pair) > 0) {
           yield true;
         }
-        pairs.setNormal(tenant, pairKey);
-        log.info("hot pair cooled down to its partition (tenant {})", tenant);
+        pairs.setNormal(pairKey);
+        log.info("hot pair cooled down to its partition");
         yield false;
       }
     };

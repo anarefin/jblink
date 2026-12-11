@@ -14,7 +14,6 @@ import com.jblink.ledger.service.OverdueScheduledTransactions;
 import com.jblink.ledger.service.QueueBackpressure;
 import com.jblink.ledger.service.QueuedTransactionRecovery;
 import com.jblink.ledger.service.RecoveryRunLog;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.RecoveryProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -87,14 +86,12 @@ public class QueueRecoveryConfiguration {
   @Bean
   OverdueSweeper overdueSweeper(
       RedissonClient redisson,
-      TenantService tenants,
       List<SweepSource> sources,
       RecoveryProperties recovery,
       Clock clock,
       ObjectProvider<MeterRegistry> meters) {
     return new OverdueSweeper(
         redisson,
-        tenants,
         sources,
         recovery.reenqueueCooldown(),
         clock,
@@ -106,7 +103,7 @@ public class QueueRecoveryConfiguration {
   LeaderElectedJob recoveryJob(
       RedissonClient redisson, QueuedTransactionRecovery recovery, RecoveryProperties properties) {
     return new LeaderElectedJob(
-        redisson, "recovery", properties.interval(), recovery::recoverAllTenants);
+        redisson, "recovery", properties.interval(), recovery::recoverScheduled);
   }
 
   @Bean

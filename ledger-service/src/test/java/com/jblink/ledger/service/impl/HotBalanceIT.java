@@ -10,20 +10,17 @@ import com.jblink.ledger.common.filter.FilterOperator;
 import com.jblink.ledger.common.filter.FilterQuery;
 import com.jblink.ledger.common.filter.LogicalOperator;
 import com.jblink.ledger.common.filter.SortOrder;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceHistoryService;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BalanceSnapshotService;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.InflightAction;
 import com.jblink.ledger.service.model.InflightActionRequest;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -44,7 +41,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +54,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import(LedgerContainersConfiguration.class)
 class HotBalanceIT {
 
@@ -71,23 +67,20 @@ class HotBalanceIT {
   @Autowired BalanceSnapshotService snapshots;
   @Autowired BalanceHistoryService history;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("hot", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   @Test
   void aHotBalanceShowsItsShardCountAndStartsEmpty() {
-    Balance hot = as(() -> balances.create(newBalance().hot(16)));
+    Balance hot = balances.create(newBalance().hot(16));
     assertThat(hot.shardCount()).isEqualTo(16);
     assertThat(get(hot.balanceId()).balance()).isZero();
-    assertThat(as(() -> balances.create(newBalance())).shardCount()).isNull();
+    assertThat(balances.create(newBalance()).shardCount()).isNull();
   }
 
   // Property: under concurrent random credits and debits (debits larger than any single shard is
@@ -95,7 +88,7 @@ class HotBalanceIT {
   // goes below zero: refused debits are refused as insufficient funds, not breached.
   @Test
   void theAggregateEqualsTheSumOfPostingsUnderConcurrentCreditsAndDebits() throws Exception {
-    String hot = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    String hot = balances.create(newBalance().hot(8)).balanceId();
     Totals totals = race(hot, null, 11L);
 
     Balance b = get(hot);
@@ -112,7 +105,7 @@ class HotBalanceIT {
 
   @Test
   void anOverdraftLimitIsNeverBreachedAcrossShards() throws Exception {
-    String hot = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    String hot = balances.create(newBalance().hot(8)).balanceId();
     // 5.00 major units = 500 minor.
     Totals totals = race(hot, new BigDecimal("5"), 23L);
 
@@ -128,8 +121,8 @@ class HotBalanceIT {
   // for an ordinary balance, whichever shards the hold landed on.
   @Test
   void holdsOnAHotBalanceCommitAndVoidOnTheAggregate() {
-    String hot = as(() -> balances.create(newBalance().hot(8))).balanceId();
-    String sink = as(() -> balances.create(newBalance())).balanceId();
+    String hot = balances.create(newBalance().hot(8)).balanceId();
+    String sink = balances.create(newBalance()).balanceId();
     for (int i = 0; i < 4; i++) {
       record(TransactionServiceIT.txn("10", "@World", hot).allowOverdraft().build());
     }
@@ -138,19 +131,12 @@ class HotBalanceIT {
     assertThat(held.inflightDebitBalance()).isEqualTo(BigInteger.valueOf(3500));
     assertThat(held.balance()).isEqualTo(BigInteger.valueOf(4000));
 
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(),
-                InflightAction.COMMIT,
-                new BigDecimal("20"),
-                null,
-                null,
-                true)));
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(), InflightAction.VOID, null, null, null, true)));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(), InflightAction.COMMIT, new BigDecimal("20"), null, null, true));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(), InflightAction.VOID, null, null, null, true));
 
     Balance after = get(hot);
     assertThat(after.inflightDebitBalance()).isZero();
@@ -162,30 +148,29 @@ class HotBalanceIT {
   // Every read path: get, list, snapshot and balance-at-time show the aggregate.
   @Test
   void everyReadPathShowsTheAggregate() {
-    String hot = as(() -> balances.create(newBalance().hot(8))).balanceId();
+    String hot = balances.create(newBalance().hot(8)).balanceId();
     for (int i = 0; i < 6; i++) {
       record(TransactionServiceIT.txn("7", "@World", hot).allowOverdraft().build());
     }
     BigInteger expected = BigInteger.valueOf(4200);
     assertThat(get(hot).balance()).isEqualTo(expected);
     List<Balance> listed =
-        as(() ->
-                balances.list(
-                    new FilterQuery(
-                        List.of(FilterCondition.of("balance_id", FilterOperator.EQ, hot)),
-                        LogicalOperator.AND,
-                        10,
-                        0,
-                        null,
-                        SortOrder.DESC,
-                        false)))
+        balances
+            .list(
+                new FilterQuery(
+                    List.of(FilterCondition.of("balance_id", FilterOperator.EQ, hot)),
+                    LogicalOperator.AND,
+                    10,
+                    0,
+                    null,
+                    SortOrder.DESC,
+                    false))
             .data();
     assertThat(listed).singleElement().satisfies(l -> assertThat(l.balance()).isEqualTo(expected));
 
-    as(() -> snapshots.takeSnapshots(1000));
+    snapshots.takeSnapshots(1000);
     assertThat(snapshotBalance(hot)).isEqualTo(expected);
-    assertThat(
-            as(() -> history.balanceAt(hot, Instant.now().plusSeconds(1), false)).creditBalance())
+    assertThat(history.balanceAt(hot, Instant.now().plusSeconds(1), false).creditBalance())
         .isEqualTo(expected);
   }
 
@@ -200,8 +185,8 @@ class HotBalanceIT {
     List<String> funders = new ArrayList<>();
     List<String> sinks = new ArrayList<>();
     for (int w = 0; w < WORKERS; w++) {
-      funders.add(as(() -> balances.create(newBalance())).balanceId());
-      sinks.add(as(() -> balances.create(newBalance())).balanceId());
+      funders.add(balances.create(newBalance()).balanceId());
+      sinks.add(balances.create(newBalance()).balanceId());
     }
     try (ExecutorService pool = Executors.newFixedThreadPool(WORKERS)) {
       List<Future<?>> done = new ArrayList<>();
@@ -266,10 +251,9 @@ class HotBalanceIT {
   private BigInteger appliedNet(String id) {
     return query(
         "SELECT COALESCE(sum(CASE WHEN destination = ? THEN precise_amount ELSE -precise_amount"
-            + " END), 0)::text FROM ledger.transactions WHERE status = 'APPLIED' AND tenant_id = ?"
+            + " END), 0)::text FROM ledger.transactions WHERE status = 'APPLIED'"
             + " AND (source = ? OR destination = ?)",
         id,
-        tenant,
         id,
         id);
   }
@@ -277,17 +261,15 @@ class HotBalanceIT {
   private BigInteger minShardAvailable(String id) {
     return query(
         "SELECT min(balance - inflight_debit_balance)::text FROM ledger.balance_shards"
-            + " WHERE balance_id = ? AND tenant_id = ?",
-        id,
-        tenant);
+            + " WHERE balance_id = ?",
+        id);
   }
 
   private BigInteger snapshotBalance(String id) {
     return query(
-        "SELECT balance::text FROM ledger.balance_snapshots WHERE balance_id = ? AND tenant_id = ?"
+        "SELECT balance::text FROM ledger.balance_snapshots WHERE balance_id = ?"
             + " ORDER BY snapshot_time DESC LIMIT 1",
-        id,
-        tenant);
+        id);
   }
 
   private static BigInteger query(String sql, String... args) {
@@ -310,14 +292,10 @@ class HotBalanceIT {
   }
 
   private Transaction record(NewTransaction t) {
-    return as(() -> transactions.record(t));
+    return transactions.record(t);
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.get(id, false);
   }
 }

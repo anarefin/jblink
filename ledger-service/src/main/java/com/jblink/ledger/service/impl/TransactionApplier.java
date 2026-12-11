@@ -69,19 +69,17 @@ public class TransactionApplier {
    * @throws ResourceLockedException {@code GEN_RESOURCE_LOCKED} when the locks were not all
    *     acquired within {@code ledger.transaction.lock-wait-timeout}; nothing is written then
    */
-  public Transaction apply(String tenantId, PreparedTransaction t, Path path) {
-    return apply(tenantId, t, path, null);
+  public Transaction apply(PreparedTransaction t, Path path) {
+    return apply(t, path, null);
   }
 
   /**
-   * {@link #apply(String, PreparedTransaction, Path)}, storing {@code requestFingerprint} on the
-   * row (03 §3.1; only the row that carries the client's reference has one).
+   * {@link #apply(PreparedTransaction, Path)}, storing {@code requestFingerprint} on the row (03
+   * §3.1; only the row that carries the client's reference has one).
    */
-  public Transaction apply(
-      String tenantId, PreparedTransaction t, Path path, byte @Nullable [] requestFingerprint) {
+  public Transaction apply(PreparedTransaction t, Path path, byte @Nullable [] requestFingerprint) {
     // Jledger 14 (D-114): a hot balance is locked per shard, ordinary ones per balance.
-    List<String> keys =
-        lockKeys.keys(tenantId, t.transactionId(), List.of(t.source(), t.destination()));
+    List<String> keys = lockKeys.keys(t.transactionId(), List.of(t.source(), t.destination()));
     long started = System.nanoTime();
     BalanceLocker.Held held;
     try {

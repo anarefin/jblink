@@ -1,5 +1,6 @@
-// Extracts a compact endpoint index (method, path, summary, tag, params) from the snapshotted (openapi/jblink-openapi.json, refresh with npm run gen:openapi)
-// OpenAPI contract so the Request Console can autocomplete. Re-run with `npm run gen`.
+// Extracts a compact endpoint index (method, path, summary, tag, params) from the snapshotted
+// OpenAPI contract (openapi/jblink-openapi.json; refresh it with `npm run gen:openapi`, which fetches
+// it through Envoy over mTLS with the dev certificates) so the Request Console can autocomplete. Re-run with `npm run gen`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

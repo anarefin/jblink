@@ -5,7 +5,7 @@ import com.jblink.ledger.archfixture.persistence.repository.FakeRepository;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Violates: reads a tenant table outside a transaction (07 §2). */
+/** Violates: reads a ledger table outside a transaction (07 §2). */
 public class UntransactionalService {
 
   private final FakeRepository repository = new FakeRepository();

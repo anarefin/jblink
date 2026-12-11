@@ -24,8 +24,6 @@ import org.junit.jupiter.api.Test;
  */
 class AppendOnlyMoneyRowsIT {
 
-  String tenantA;
-  String tenantB;
   String ledgerA;
   String srcA;
   String dstA;
@@ -38,25 +36,15 @@ class AppendOnlyMoneyRowsIT {
 
   @BeforeEach
   void seed() throws SQLException {
-    tenantA = "tnt_" + UUID.randomUUID();
-    tenantB = "tnt_" + UUID.randomUUID();
     ledgerA = "ldg_" + UUID.randomUUID();
-    String ledgerB = "ldg_" + UUID.randomUUID();
-    su("INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'A'), (?, 'B')", tenantA, tenantB);
-    su(
-        "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'a'), (?, ?, 'b')",
-        tenantA,
-        ledgerA,
-        tenantB,
-        ledgerB);
-    srcA = balance(tenantA, ledgerA);
-    dstA = balance(tenantA, ledgerA);
+    su("INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'a')", ledgerA);
+    srcA = balance(ledgerA);
+    dstA = balance(ledgerA);
     txnA = "txn_" + UUID.randomUUID();
     su(
-        "INSERT INTO ledger.transactions (tenant_id, transaction_id, source, destination,"
+        "INSERT INTO ledger.transactions (transaction_id, source, destination,"
             + " reference, amount, precise_amount, precision, currency, status, effective_date)"
-            + " VALUES (?, ?, ?, ?, ?, 1, 100, 100, 'USD', 'APPLIED', now())",
-        tenantA,
+            + " VALUES (?, ?, ?, ?, 1, 100, 100, 'USD', 'APPLIED', now())",
         txnA,
         srcA,
         dstA,
@@ -84,10 +72,10 @@ class AppendOnlyMoneyRowsIT {
   void theAppRoleCannotDeleteOrTruncateMoneyRows() {
     for (String table :
         List.of("transactions", "balances", "transaction_journal", "balance_snapshots")) {
-      assertThatThrownBy(() -> app(tenantA, null, "DELETE FROM ledger." + table))
+      assertThatThrownBy(() -> app(null, "DELETE FROM ledger." + table))
           .as(table)
           .hasMessageContaining("permission denied");
-      assertThatThrownBy(() -> app(tenantA, null, "TRUNCATE ledger." + table))
+      assertThatThrownBy(() -> app(null, "TRUNCATE ledger." + table))
           .as(table)
           .hasMessageContaining("permission denied");
     }
@@ -138,17 +126,15 @@ class AppendOnlyMoneyRowsIT {
 
   @Test
   void everyMetadataChangeIsVersionedWithWhoWhenOldAndNew() throws SQLException {
-    app(tenantA, "key_abc", "UPDATE ledger.ledgers SET meta_data = '{\"a\": 1}'");
-    app(tenantA, "key_abc", "UPDATE ledger.ledgers SET meta_data = '{\"a\": 2}'");
-    app(tenantA, "key_abc", "UPDATE ledger.ledgers SET name = 'renamed'");
+    app("key_abc", "UPDATE ledger.ledgers SET meta_data = '{\"a\": 1}'" + whereLedger());
+    app("key_abc", "UPDATE ledger.ledgers SET meta_data = '{\"a\": 2}'" + whereLedger());
+    app("key_abc", "UPDATE ledger.ledgers SET name = 'renamed'" + whereLedger());
     app(
-        tenantA,
         null,
         "UPDATE ledger.balances SET meta_data = meta_data || '{\"b\": true}' WHERE balance_id = '"
             + srcA
             + "'");
     app(
-        tenantA,
         "master_key",
         "UPDATE ledger.transactions SET meta_data = '{\"t\": \"x\"}' WHERE transaction_id = '"
             + txnA
@@ -156,7 +142,6 @@ class AppendOnlyMoneyRowsIT {
 
     assertThat(
             history(
-                tenantA,
                 "SELECT concat_ws('|', entity_type, changed_by, old_value::text, new_value::text)"
                     + " FROM ledger.metadata_history WHERE entity_id = '"
                     + ledgerA
@@ -164,7 +149,6 @@ class AppendOnlyMoneyRowsIT {
         .containsExactly("ledger|key_abc|{}|{\"a\": 1}", "ledger|key_abc|{\"a\": 1}|{\"a\": 2}");
     assertThat(
             history(
-                tenantA,
                 "SELECT concat_ws('|', entity_type, changed_by, new_value::text)"
                     + " FROM ledger.metadata_history WHERE entity_id = '"
                     + srcA
@@ -172,7 +156,6 @@ class AppendOnlyMoneyRowsIT {
         .containsExactly("balance|ledger_app|{\"b\": true}");
     assertThat(
             history(
-                tenantA,
                 "SELECT concat_ws('|', entity_type, changed_by, new_value::text,"
                     + " (changed_at IS NOT NULL)::text)"
                     + " FROM ledger.metadata_history WHERE entity_id = '"
@@ -182,47 +165,47 @@ class AppendOnlyMoneyRowsIT {
   }
 
   @Test
-  void metadataHistoryIsTenantIsolatedAndAppendOnly() throws SQLException {
-    app(tenantA, "key_abc", "UPDATE ledger.ledgers SET meta_data = '{\"a\": 1}'");
+  void metadataHistoryIsAppendOnly() throws SQLException {
+    app("key_abc", "UPDATE ledger.ledgers SET meta_data = '{\"a\": 1}'" + whereLedger());
 
-    assertThat(history(tenantB, "SELECT entity_id FROM ledger.metadata_history")).isEmpty();
-    assertThat(history(tenantA, "SELECT entity_id FROM ledger.metadata_history"))
-        .containsExactly(ledgerA);
-    assertThatThrownBy(
-            () -> app(tenantA, null, "UPDATE ledger.metadata_history SET changed_by = 'x'"))
+    assertThat(
+            history(
+                "SELECT entity_type FROM ledger.metadata_history WHERE entity_id = '"
+                    + ledgerA
+                    + "'"))
+        .containsExactly("ledger");
+    assertThatThrownBy(() -> app(null, "UPDATE ledger.metadata_history SET changed_by = 'x'"))
         .hasMessageContaining("permission denied");
-    assertThatThrownBy(() -> app(tenantA, null, "DELETE FROM ledger.metadata_history"))
+    assertThatThrownBy(() -> app(null, "DELETE FROM ledger.metadata_history"))
         .hasMessageContaining("permission denied");
     assertThatThrownBy(() -> su("DELETE FROM ledger.metadata_history WHERE entity_id = ?", ledgerA))
         .hasMessageContaining("append-only");
-    assertThat(
-            query(
-                "SELECT relrowsecurity || ',' || relforcerowsecurity FROM pg_class"
-                    + " WHERE oid = 'ledger.metadata_history'::regclass"))
-        .containsExactly("true,true");
   }
 
-  private String balance(String tenant, String ledger) throws SQLException {
+  private String whereLedger() {
+    return " WHERE ledger_id = '" + ledgerA + "'";
+  }
+
+  private static String balance(String ledger) throws SQLException {
     String id = "bln_" + UUID.randomUUID();
     su(
-        "INSERT INTO ledger.balances (tenant_id, balance_id, ledger_id, currency, precision)"
-            + " VALUES (?, ?, ?, 'USD', 100)",
-        tenant,
+        "INSERT INTO ledger.balances (balance_id, ledger_id, currency, precision)"
+            + " VALUES (?, ?, 'USD', 100)",
         id,
         ledger);
     return id;
   }
 
-  /** One statement as {@code ledger_app}, with the tenant and (optionally) the actor bound. */
-  private static void app(String tenant, @Nullable String actor, String sql) throws SQLException {
-    try (Connection c = appConnection(tenant, actor);
+  /** One statement as {@code ledger_app}, with (optionally) the actor bound. */
+  private static void app(@Nullable String actor, String sql) throws SQLException {
+    try (Connection c = appConnection(actor);
         PreparedStatement ps = c.prepareStatement(sql)) {
       ps.execute();
     }
   }
 
-  private static List<String> history(String tenant, String sql) throws SQLException {
-    try (Connection c = appConnection(tenant, null);
+  private static List<String> history(String sql) throws SQLException {
+    try (Connection c = appConnection(null);
         PreparedStatement ps = c.prepareStatement(sql);
         ResultSet rs = ps.executeQuery()) {
       List<String> rows = new ArrayList<>();
@@ -233,16 +216,12 @@ class AppendOnlyMoneyRowsIT {
     }
   }
 
-  private static Connection appConnection(String tenant, @Nullable String actor)
-      throws SQLException {
+  private static Connection appConnection(@Nullable String actor) throws SQLException {
     Connection c =
         DriverManager.getConnection(
             LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
-    try (PreparedStatement bind =
-        c.prepareStatement(
-            "SELECT set_config('app.tenant_id', ?, false), set_config('app.actor', ?, false)")) {
-      bind.setString(1, tenant);
-      bind.setString(2, actor == null ? "" : actor);
+    try (PreparedStatement bind = c.prepareStatement("SELECT set_config('app.actor', ?, false)")) {
+      bind.setString(1, actor == null ? "" : actor);
       bind.execute();
     }
     return c;
@@ -255,20 +234,6 @@ class AppendOnlyMoneyRowsIT {
         ps.setString(i + 1, args[i]);
       }
       ps.executeUpdate();
-    }
-  }
-
-  private static List<String> query(String sql) {
-    try (Connection c = LedgerContainers.superuserConnection();
-        PreparedStatement ps = c.prepareStatement(sql);
-        ResultSet rs = ps.executeQuery()) {
-      List<String> rows = new ArrayList<>();
-      while (rs.next()) {
-        rows.add(rs.getString(1));
-      }
-      return rows;
-    } catch (SQLException e) {
-      throw new IllegalStateException(e);
     }
   }
 }

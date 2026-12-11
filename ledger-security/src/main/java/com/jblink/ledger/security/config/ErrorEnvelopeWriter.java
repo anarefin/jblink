@@ -4,7 +4,6 @@ import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ErrorEnvelope;
 import com.jblink.ledger.security.context.LedgerAuthentication;
-import com.jblink.ledger.security.service.BearerRejectedException;
 import com.jblink.ledger.security.service.ScopeAuthorizationManager;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,7 +25,6 @@ public final class ErrorEnvelopeWriter {
 
   public static final String AUTHENTICATION_REQUIRED = "authentication required";
   public static final String INSUFFICIENT_PERMISSIONS = "insufficient permissions";
-  public static final String INVALID_BEARER_TOKEN = "invalid bearer token";
 
   private final JsonMapper json;
 
@@ -36,28 +34,7 @@ public final class ErrorEnvelopeWriter {
 
   AuthenticationEntryPoint entryPoint() {
     return (request, response, e) ->
-        reject(request, response, ErrorCode.AUTH_MISSING_API_KEY, AUTHENTICATION_REQUIRED);
-  }
-
-  /**
-   * A bearer token the resource server refused (07 §1): malformed, expired, wrongly signed or from
-   * another issuer is 401 {@code AUTH_INVALID_BEARER_TOKEN}; a valid token whose tenant is unknown
-   * or suspended keeps its own code.
-   */
-  AuthenticationEntryPoint bearerEntryPoint() {
-    return (request, response, e) -> {
-      if (e instanceof BearerRejectedException r) {
-        reject(request, response, r.code(), r.message(), r.tenantId(), r.subject());
-      } else {
-        reject(
-            request,
-            response,
-            ErrorCode.AUTH_INVALID_BEARER_TOKEN,
-            INVALID_BEARER_TOKEN,
-            null,
-            null);
-      }
-    };
+        reject(request, response, ErrorCode.AUTH_MISSING_PRINCIPAL, AUTHENTICATION_REQUIRED);
   }
 
   /** A scope-table refusal (07 §5) keeps its own code and message. */
@@ -74,34 +51,33 @@ public final class ErrorEnvelopeWriter {
   }
 
   /**
-   * Audits the failure, with the caller's tenant and principal label when one is authenticated
-   * (never the credential), and writes the envelope.
+   * Audits the failure, with the caller's SPIFFE ID when one is authenticated, and writes the
+   * envelope.
    */
   public void reject(
       HttpServletRequest request, HttpServletResponse response, ErrorCode code, String message)
       throws IOException {
-    String tenant = null;
-    String principal = null;
+    String caller = null;
     if (SecurityContextHolder.getContext().getAuthentication() instanceof LedgerAuthentication a) {
-      tenant = a.tenantId().orElse(null);
-      principal = a.getName();
+      caller = a.getName();
     }
-    reject(request, response, code, message, tenant, principal);
+    reject(request, response, code, message, caller);
   }
 
-  /** As {@link #reject(HttpServletRequest, HttpServletResponse, ErrorCode, String)}, explicitly. */
+  /**
+   * As {@link #reject(HttpServletRequest, HttpServletResponse, ErrorCode, String)}, naming the
+   * caller explicitly (a SPIFFE ID that is not authenticated, for instance).
+   */
   public void reject(
       HttpServletRequest request,
       HttpServletResponse response,
       ErrorCode code,
       String message,
-      @Nullable String tenantId,
-      @Nullable String principal)
+      @Nullable String caller)
       throws IOException {
     AuditLog.event("auth_failure")
         .with("code", code.name())
-        .with("tenant_id", tenantId)
-        .with("principal", principal)
+        .with("caller", caller)
         .with("method", request.getMethod())
         .with("path", request.getRequestURI())
         .with("remote_addr", request.getRemoteAddr())

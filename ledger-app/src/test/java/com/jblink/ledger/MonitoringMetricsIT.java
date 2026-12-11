@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.queue.consumer.PartitionWorker;
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,9 +22,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Bean;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -37,20 +38,28 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + MonitoringMetricsIT.PLATFORM_KEY,
       "ledger.security.metrics-bearer-token=" + MonitoringMetricsIT.METRICS_TOKEN,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       // The chain-verify gauge exists where the hash chain runs (worker + hashchain enabled).
       "ledger.transaction.hashchain.enabled=true",
       "ledger.queue.worker.instance-id=monitoring-it",
       "ledger.queue.worker.rebalance-interval=300ms"
     })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 @DirtiesContext
 class MonitoringMetricsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-monitoring-0123";
+  /**
+   * A database of its own: the hash chain and the worker's partition leases are ledger-wide, and
+   * this class asserts that the worker holds every partition.
+   */
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Database {
+    @Bean
+    static DynamicPropertyRegistrar db() {
+      return OwnDatabase.registrar("app_monitoringmetricsit");
+    }
+  }
+
   static final String METRICS_TOKEN = "metrics-it-token-monitoring-5e1a";
 
   /** The ops configuration, relative to the module directory tests run in. */
@@ -74,28 +83,25 @@ class MonitoringMetricsIT {
   @Test
   void everyLedgerSeriesTheDashboardsAndAlertsQueryIsExported() throws IOException {
     await().atMost(Duration.ofSeconds(10)).until(() -> worker.heldPartitions().size() == 20);
-    String master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
     String ledger =
-        as(master)
-            .body(Map.of("name", "monitoring"))
+        as().body(Map.of("name", "monitoring-" + UUID.randomUUID()))
             .post("/ledgers")
             .then()
             .statusCode(201)
             .extract()
             .path("ledger_id");
-    String src = balance(master, ledger);
-    String dst = balance(master, ledger);
-    as(master)
-        .body(transfer("sync_" + UUID.randomUUID(), src, dst, true))
+    String src = balance(ledger);
+    String dst = balance(ledger);
+    as().body(transfer("sync_" + UUID.randomUUID(), src, dst, true))
         .post("/transactions")
         .then()
         .statusCode(201);
     String queued = "queued_" + UUID.randomUUID();
-    as(master).body(transfer(queued, src, dst, false)).post("/transactions").then().statusCode(201);
+    as().body(transfer(queued, src, dst, false)).post("/transactions").then().statusCode(201);
     await()
         .atMost(Duration.ofSeconds(20))
         .until(() ->
-            as(master).get("/transactions/reference/" + queued + "_q").then().extract().statusCode()
+            as().get("/transactions/reference/" + queued + "_q").then().extract().statusCode()
                 == 200);
 
     Set<String> queried = queriedSeries();
@@ -164,9 +170,8 @@ class MonitoringMetricsIT {
         .asString();
   }
 
-  private String balance(String master, String ledger) {
-    return as(master)
-        .body(Map.of("ledger_id", ledger, "currency", "USD"))
+  private String balance(String ledger) {
+    return as().body(Map.of("ledger_id", ledger, "currency", "USD"))
         .post("/balances")
         .then()
         .statusCode(201)
@@ -191,7 +196,7 @@ class MonitoringMetricsIT {
     return body;
   }
 
-  private RequestSpecification as(String master) {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+  private RequestSpecification as() {
+    return TestCallers.as(port);
   }
 }

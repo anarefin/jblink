@@ -4,21 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.queue.support.OwnDatabase;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.metrics.ChainMetrics;
-import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.ChainReport;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
-import com.jblink.ledger.testsupport.LedgerContainers;
-import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
@@ -46,17 +41,18 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
  * The hash chain sealer (03 §13, 09 §1.1, §2) on the worker profile: {@code @Scheduled} every poll
  * interval and ShedLock-guarded. Ports Jblink {@code TestChainProcessor_ChainsAcrossTicks}, and
- * checks that queue copies applied by the partition worker are sealed in apply order.
+ * checks that queue copies applied by the partition worker are sealed in apply order. The class has
+ * a database of its own: the chain is ledger-wide.
  */
 @SpringBootTest(
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=1",
       "ledger.queue.worker.enabled=true",
       "ledger.outbox.poll-interval=200ms",
@@ -65,10 +61,9 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.transaction.hashchain.poll-interval=200ms",
       "ledger.transaction.hashchain.trailing-delay=0s",
       "ledger.transaction.hashchain.batch-size=3",
-      "ledger.transaction.hashchain.verify-interval=0s",
-      "ledger.metrics.tenant-tag-enabled=true"
+      "ledger.transaction.hashchain.verify-interval=0s"
     })
-@Import({LedgerContainersConfiguration.class, HashChainJobIT.Meters.class})
+@Import(HashChainJobIT.Meters.class)
 @DirtiesContext
 class HashChainJobIT {
 
@@ -78,7 +73,19 @@ class HashChainJobIT {
     MeterRegistry meterRegistry() {
       return new SimpleMeterRegistry();
     }
+
+    @Bean
+    static DynamicPropertyRegistrar ownDatabase() {
+      return OwnDatabase.registrar(DATABASE);
+    }
   }
+
+  static final String DATABASE = "hash_chain_job_it";
+
+  /** The rows of this test: those touching a balance of its ledger (parameter: the ledger id). */
+  static final String OWN_ROWS =
+      "(source IN (SELECT balance_id FROM ledger.balances WHERE ledger_id = ?)"
+          + " OR destination IN (SELECT balance_id FROM ledger.balances WHERE ledger_id = ?))";
 
   @Autowired HashChainJob job;
   @Autowired HashChainService chain;
@@ -87,17 +94,14 @@ class HashChainJobIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired MeterRegistry meters;
   @Autowired Clock clock;
   @Autowired com.jblink.ledger.service.ChainVerificationService verification;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("hashchain-job", null)).tenant().tenantId();
+  void freshLedger() {
     ledger = as(() -> ledgers.create(new NewLedger("chain", Map.of()))).ledgerId();
   }
 
@@ -115,21 +119,22 @@ class HashChainJobIT {
         .until(() -> count("status = 'APPLIED' AND reference LIKE '%\\_q'") == 7);
     await().atMost(Duration.ofSeconds(30)).until(() -> count("chain_seq IS NULL") == 0);
 
+    // Rows of earlier tests come first in the chain: this test's 14 follow, in id order.
     List<String> byId =
-        rows(
-            "SELECT chain_seq::text FROM ledger.transactions WHERE tenant_id = ?" + " ORDER BY id");
+        rows("SELECT chain_seq::text FROM ledger.transactions WHERE " + OWN_ROWS + " ORDER BY id");
     assertThat(byId).hasSize(14);
+    long first = Long.parseLong(byId.getFirst());
     for (int i = 0; i < byId.size(); i++) {
-      assertThat(byId.get(i)).isEqualTo(String.valueOf(i + 1));
+      assertThat(byId.get(i)).isEqualTo(String.valueOf(first + i));
     }
     ChainReport report = as(() -> chain.verify());
     assertThat(report.verified()).isTrue();
-    assertThat(report.lastSeq()).isEqualTo(14);
+    assertThat(report.lastSeq()).isEqualTo(first + 13);
 
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> {
-          assertThat(gauge(ChainMetrics.HEAD_SEQ)).isEqualTo(14);
+          assertThat(gauge(ChainMetrics.HEAD_SEQ)).isEqualTo(first + 13);
           assertThat(gauge(ChainMetrics.BACKLOG)).isZero();
           assertThat(gauge(ChainMetrics.LAG_SECONDS)).isZero();
         });
@@ -148,7 +153,6 @@ class HashChainJobIT {
       nodes.add(
           new HashChainJob(
               new DefaultLockingTaskExecutor(lockProvider),
-              tenants,
               chain,
               metrics,
               3,
@@ -174,14 +178,14 @@ class HashChainJobIT {
     await().atMost(Duration.ofSeconds(30)).until(() -> count("chain_seq IS NULL") == 0);
     assertThat(
             rows(
-                "SELECT count(DISTINCT chain_seq)::text FROM ledger.transactions"
-                    + " WHERE tenant_id = ?"))
+                "SELECT count(DISTINCT chain_seq)::text FROM ledger.transactions WHERE "
+                    + OWN_ROWS))
         .containsExactly("20");
     assertThat(as(() -> chain.verify()).verified()).isTrue();
   }
 
-  // Jledger 07 (D-107): every tick also verifies each tenant's chain; a tampered row flips the
-  // tenant's verify-status gauge to 0 (mismatch), and it reads 1 (OK) while the chain matches.
+  // Jledger 07 (D-107): every tick also verifies the chain; a tampered row flips the verify-status
+  // gauge to 0 (mismatch), and it reads 1 (OK) while the chain matches. The row is put back after.
   @Test
   void aTamperedChainRowFlipsTheVerifyStatusMetric() throws SQLException {
     String source = balance();
@@ -193,22 +197,40 @@ class HashChainJobIT {
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> assertThat(gauge(ChainMetrics.VERIFY_STATUS)).isEqualTo(1));
 
-    try (Connection c = LedgerContainers.superuserConnection();
-        PreparedStatement ps =
-            c.prepareStatement(
-                "UPDATE ledger.transactions SET chain_hash = repeat('f', 64)"
-                    + " WHERE tenant_id = ? AND chain_seq = 2")) {
-      ps.setString(1, tenant);
-      assertThat(ps.executeUpdate()).isEqualTo(1);
-    }
+    String second =
+        rows("SELECT transaction_id || ',' || chain_hash FROM ledger.transactions WHERE "
+                + OWN_ROWS
+                + " ORDER BY chain_seq")
+            .get(1);
+    String id = second.substring(0, second.indexOf(','));
+    String hash = second.substring(second.indexOf(',') + 1);
 
+    setChainHash(id, "f".repeat(64));
+    try {
+      await()
+          .atMost(Duration.ofSeconds(10))
+          .untilAsserted(() -> assertThat(gauge(ChainMetrics.VERIFY_STATUS)).isZero());
+    } finally {
+      setChainHash(id, hash);
+    }
     await()
         .atMost(Duration.ofSeconds(10))
-        .untilAsserted(() -> assertThat(gauge(ChainMetrics.VERIFY_STATUS)).isZero());
+        .untilAsserted(() -> assertThat(gauge(ChainMetrics.VERIFY_STATUS)).isEqualTo(1));
+  }
+
+  private static void setChainHash(String transactionId, String hash) throws SQLException {
+    try (Connection c = OwnDatabase.superuser(DATABASE);
+        PreparedStatement ps =
+            c.prepareStatement(
+                "UPDATE ledger.transactions SET chain_hash = ? WHERE transaction_id = ?")) {
+      ps.setString(1, hash);
+      ps.setString(2, transactionId);
+      assertThat(ps.executeUpdate()).isEqualTo(1);
+    }
   }
 
   private double gauge(String name) {
-    return meters.get(name).tag(LedgerMetrics.TENANT_TAG, tenant).gauge().value();
+    return meters.get(name).gauge().value();
   }
 
   private void queue(String source, String destination, String amount) {
@@ -249,19 +271,20 @@ class HashChainJobIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 
   private long count(String where) {
     return Long.parseLong(
-        rows("SELECT count(*)::text FROM ledger.transactions WHERE tenant_id = ? AND " + where)
+        rows("SELECT count(*)::text FROM ledger.transactions WHERE " + OWN_ROWS + " AND " + where)
             .getFirst());
   }
 
   private List<String> rows(String sql) {
-    try (Connection c = LedgerContainers.superuserConnection();
+    try (Connection c = OwnDatabase.superuser(DATABASE);
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
+      ps.setString(1, ledger);
+      ps.setString(2, ledger);
       try (ResultSet rs = ps.executeQuery()) {
         List<String> rows = new ArrayList<>();
         while (rs.next()) {

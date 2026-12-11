@@ -15,11 +15,11 @@ import org.redisson.client.codec.StringCodec;
 
 /**
  * {@link InflightActionQueue} on Redis (03 §7 IF-7, 04 §3.1; ADR 0001): one Lua script sets the
- * pending marker {@code ledger:{tenant}:inflight-action:{txnId}} with {@code SET NX} and, only if
- * it was free, adds the task to {@code ledger:q:inflight-commit}. That is Jblink's asynq task id
- * {@code inflight-action:<txnId>}: while an action is pending a second one is refused. The worker
- * clears the marker once the action is final ({@link #completed}); its TTL bounds how long a lost
- * worker can block the hold.
+ * pending marker {@code ledger:inflight-action:{txnId}} with {@code SET NX} and, only if it was
+ * free, adds the task to {@code ledger:q:inflight-commit}. That is Jblink's asynq task id {@code
+ * inflight-action:<txnId>}: while an action is pending a second one is refused. The worker clears
+ * the marker once the action is final ({@link #completed}); its TTL bounds how long a lost worker
+ * can block the hold.
  */
 public class RedisInflightActionQueue implements InflightActionQueue {
 
@@ -69,9 +69,7 @@ public class RedisInflightActionQueue implements InflightActionQueue {
                 RScript.Mode.READ_WRITE,
                 ENQUEUE,
                 RScript.ReturnType.LONG,
-                List.of(
-                    InflightKeys.pending(task.tenantId(), task.transactionId()),
-                    InflightKeys.STREAM),
+                List.of(InflightKeys.pending(task.transactionId()), InflightKeys.STREAM),
                 args.toArray());
     boolean ok = added != null && added == 1L;
     if (ok) {
@@ -81,10 +79,8 @@ public class RedisInflightActionQueue implements InflightActionQueue {
   }
 
   @Override
-  public boolean pending(String tenantId, String transactionId) {
-    return redisson
-        .getBucket(InflightKeys.pending(tenantId, transactionId), StringCodec.INSTANCE)
-        .isExists();
+  public boolean pending(String transactionId) {
+    return redisson.getBucket(InflightKeys.pending(transactionId), StringCodec.INSTANCE).isExists();
   }
 
   /** Clears the pending marker of {@code task}, unless a newer action has taken it. */
@@ -95,7 +91,7 @@ public class RedisInflightActionQueue implements InflightActionQueue {
             RScript.Mode.READ_WRITE,
             COMPLETE,
             RScript.ReturnType.LONG,
-            List.of(InflightKeys.pending(task.tenantId(), task.transactionId())),
+            List.of(InflightKeys.pending(task.transactionId())),
             task.actionId());
   }
 }

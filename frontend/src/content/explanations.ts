@@ -10,7 +10,7 @@
  */
 export const SCENARIO_WHY: Record<string, string> = {
   // ── 00 Health & public ───────────────────────────────────────────────────────────────────
-  Root: 'The simplest possible call: GET / needs no credential and answers "server running...". If this fails, the backend is not up at all.',
+  Root: 'The simplest possible call: GET / needs no role and answers "server running...". If this fails, the backend (or Envoy in front of it) is not up at all.',
   Health:
     'GET /health is public and reports whether the backend and its dependencies (database, Redis) are UP. Check it first whenever anything else looks broken.',
   Readiness:
@@ -18,17 +18,13 @@ export const SCENARIO_WHY: Record<string, string> = {
   'OpenAPI document':
     'GET /v3/api-docs is the machine-readable OpenAPI 3.1 description of every route. The test checks that the core paths (/ledgers, /balances, /transactions) are documented.',
   'Metrics (bearer token)':
-    '/metrics serves Prometheus counters and is protected by its own bearer token, not by tenant keys. With the "Metrics bearer token" credential it answers 200 with plain-text metrics.',
-  'NEG 401 AUTH_MISSING_API_KEY no credential':
-    'Every tenant route needs an X-Jblink-Key header. With no credential at all, /ledgers is refused with 401 AUTH_MISSING_API_KEY before any data is read.',
+    '/metrics serves Prometheus counters and is protected by its own bearer token on top of the client certificate. With the "Console identity + metrics token" credential it answers 200 with plain-text metrics.',
   'NEG 401 AUTH_METRICS_TOKEN_REQUIRED metrics without bearer token':
     '/metrics checks only for its bearer token. Sending nothing gets 401 AUTH_METRICS_TOKEN_REQUIRED, which shows the metrics are not public.',
 
   // ── 01 Bootstrap ─────────────────────────────────────────────────────────────────────────
-  'Find default tenant':
-    'Uses the platform key to list tenants and find the default one created at first start-up from JBLINK_SERVER_SECRET_KEY. Its id is what the tenant master key is built from.',
-  'Master key works':
-    'A first tenant call with the master key. A 200 with an array proves the key is accepted and the tenant is bound.',
+  'Console identity works':
+    'A first real call as the console. The proxy presents the console\'s client certificate to Envoy, Envoy tells the ledger the caller is spiffe://jblink.local/console, and that identity has the reader role, so the answer is 200 with an array.',
   'NEG 404 GEN_NOT_FOUND unknown route':
     'No controller handles /no-such-route, so the backend answers 404 GEN_NOT_FOUND in the standard error envelope instead of an HTML error page.',
   'NEG 404 GEN_NOT_FOUND removed accounts route':
@@ -88,7 +84,7 @@ export const SCENARIO_WHY: Record<string, string> = {
   'NEG 400 BAL_VALIDATION_ERROR create balance without ledger_id':
     'Every balance must belong to a ledger. Without ledger_id the request fails with 400 BAL_VALIDATION_ERROR, using the legacy {"errors": {...}} envelope.',
   'NEG 400 GEN_BAD_REQUEST create balance in unknown ledger':
-    'The body is complete, but the ledger_id does not exist in your tenant. That is reported as 400 GEN_BAD_REQUEST "Invalid ledger ID", not a 404, because the bad id is inside the body.',
+    'The body is complete, but the ledger_id does not exist. That is reported as 400 GEN_BAD_REQUEST "Invalid ledger ID", not a 404, because the bad id is inside the body.',
   'NEG 404 BAL_NOT_FOUND get unknown balance': 'A random bln_ id was never created, so the lookup answers 404 BAL_NOT_FOUND.',
   'NEG 404 BAL_NOT_FOUND unknown indicator':
     'No balance named @no_such_… exists in USD. A plain GET never creates indicators (only transactions do), so the answer is 404 BAL_NOT_FOUND.',
@@ -198,7 +194,7 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Create monitor':
     'Watches Alice: notify when balance > 5000.00. The value is stored exactly as precise_value 500000 (value × precision), and trigger "edge" fires once when the condition becomes true.',
   'Get monitor': 'Reads the monitor back by its mon_ id.',
-  'List monitors': 'Lists all monitors of the tenant, including the one just created.',
+  'List monitors': 'Lists all monitors, including the one just created.',
   'Monitors for balance': 'Lists only the monitors attached to Alice\'s balance.',
   'Update monitor':
     'Changes the threshold to 2500 and the description. Fields you leave out keep their values.',
@@ -223,28 +219,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'The endpoint picks the entity type from the id prefix, and only txn_, ldg_ and bln_ support metadata. "zzz_" is refused with 400 META_UNSUPPORTED_ENTITY.',
   'NEG 400 GEN_MALFORMED_REQUEST metadata without meta_data':
     'The body must contain a meta_data object to merge. An empty body has nothing to merge, which this endpoint reports as 400 GEN_MALFORMED_REQUEST.',
-
-  // ── 14 API keys & scopes ─────────────────────────────────────────────────────────────────
-  'NEG 401 AUTH_INVALID_API_KEY wrong master key':
-    'The key has the right shape but the wrong secret. Authentication fails with 401 AUTH_INVALID_API_KEY, and the response does not say which part was wrong.',
-  'NEG 401 AUTH_MISSING_API_KEY list balances without credential':
-    'Reading balances needs a credential like every tenant route. With none, the answer is 401 AUTH_MISSING_API_KEY.',
-  'NEG 401 AUTH_MISSING_API_KEY record without credential':
-    'Moving money without a credential is refused with 401 AUTH_MISSING_API_KEY before the body is even looked at.',
-  'Create read-only key':
-    'The master key creates an API key for owner seed-user with only ledgers:read and balances:read. The plaintext key is shown once in this response and never again.',
-  'Read with key: allowed':
-    'GET /ledgers needs ledgers:read, which the new key has, so it is allowed (200).',
-  'NEG 403 AUTH_INSUFFICIENT_PERMISSIONS read-only key cannot write':
-    'POST /ledgers needs ledgers:write and the key only has ledgers:read. The key is valid (not 401) but not allowed, so the answer is 403 AUTH_INSUFFICIENT_PERMISSIONS.',
-  'NEG 403 AUTH_INSUFFICIENT_PERMISSIONS key without api-keys scope cannot mint keys':
-    'Creating keys needs api-keys:write, which this key lacks, so it is stopped with 403 AUTH_INSUFFICIENT_PERMISSIONS before the *:* escalation is even considered.',
-  'List keys for owner':
-    'Lists seed-user\'s keys. Listings never include the plaintext key, only its metadata (name, scopes, expiry, revoked).',
-  'NEG 400 GEN_VALIDATION_ERROR create key with empty body':
-    'A key needs at least name, scopes and expires_at. An empty body is refused with 400 GEN_VALIDATION_ERROR.',
-  'NEG 400 APIKEY_INVALID create key with unknown scope':
-    'Scopes must be resource:action with a known resource. "nope" is not one, so the key is refused with 400 APIKEY_INVALID "invalid scope: nope:read".',
 
   // ── 16 Reconciliation ────────────────────────────────────────────────────────────────────
   'Create matching rule':
@@ -275,33 +249,9 @@ export const SCENARIO_WHY: Record<string, string> = {
     'An instant run reconciles the external_transactions in the body. None were sent, so the answer is 400 RECON_EXTERNAL_TXNS_REQUIRED.',
   'NEG 404 RECON_NOT_FOUND get unknown reconciliation': 'The recon_ id was never created, so the answer is 404 RECON_NOT_FOUND.',
 
-  // ── 18 Platform admin ────────────────────────────────────────────────────────────────────
-  'Create tenant':
-    'The platform admin creates a new isolated tenant with a custom rate limit (50 rps, burst 100). Its master key is shown once in this response, and the tenant starts ACTIVE.',
-  'List tenants': 'Lists tenants page by page. The new tenant is included.',
-  'Get tenant':
-    'Reads the tenant back. It has no webhook settings, because Jblink no longer sends webhooks.',
-  'Suspend tenant':
-    'PATCH status SUSPENDED switches the tenant off. From now on its master key and API keys get 403 TENANT_SUSPENDED.',
-  'Rotate master key':
-    'Issues a new master key for the tenant and returns it once. The old key stops working.',
+  // ── 18 Admin ────────────────────────────────────────────────────────────────────────────
   'Verify hash chain':
-    'Replays every tenant\'s tamper-evident transaction hash chain and reports verified per tenant. On a stack where chain sealing is disabled (the default), chains are empty and verify trivially.',
-  'NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused':
-    'A tenant master key is all-powerful inside its tenant but has no platform rights. /admin needs X-Platform-Key, so the answer is 403 AUTH_INSUFFICIENT_PERMISSIONS.',
-  'NEG 401 AUTH_MISSING_API_KEY admin without credential':
-    'The admin API also requires a credential. With none, the answer is 401 AUTH_MISSING_API_KEY.',
-  'NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key':
-    'An X-Platform-Key header is sent but its value is wrong, so authentication fails with 401 AUTH_INVALID_API_KEY.',
-  'NEG 403 AUTH_INSUFFICIENT_PERMISSIONS verify-chain with tenant key':
-    'Hash-chain verification spans every tenant, so it is platform-only. A tenant master key gets 403 AUTH_INSUFFICIENT_PERMISSIONS.',
-  'NEG 400 GEN_VALIDATION_ERROR create tenant without name':
-    'A tenant needs a name. An empty body is refused with 400 GEN_VALIDATION_ERROR.',
-  'NEG 400 GEN_VALIDATION_ERROR set unknown tenant status':
-    'Tenant status can only be ACTIVE or SUSPENDED. Tenants are never deleted this way, so "DELETED" is refused with 400 GEN_VALIDATION_ERROR.',
-  'NEG 404 TENANT_NOT_FOUND get unknown tenant': 'The tnt_ id does not exist, so the answer is 404 TENANT_NOT_FOUND.',
-  'NEG 404 TENANT_NOT_FOUND patch unknown tenant': 'You cannot change the status of a tenant that does not exist: 404 TENANT_NOT_FOUND.',
-  'NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant': 'There is no tenant to issue a key for: 404 TENANT_NOT_FOUND.',
+    'Replays the tamper-evident transaction hash chain and reports whether it verified. On a stack where chain sealing is disabled (the default), chains are empty and verify trivially.',
 
   // ── 19 Cleanup ───────────────────────────────────────────────────────────────────────────
   'Delete monitor': 'Deletes the balance monitor created earlier and answers with a message.',
@@ -309,14 +259,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'The monitor is already gone, so a second delete answers 404 BAL_MONITOR_NOT_FOUND. Deletes here are not silently idempotent.',
   'Delete matching rule': 'Deletes the reconciliation matching rule created earlier.',
   'NEG 404 RECON_RULE_NOT_FOUND delete rule again': 'The rule was already deleted, so a second delete is 404 RECON_RULE_NOT_FOUND.',
-  'Revoke API key':
-    'Revokes the read-only key for owner seed-user. The answer is 204 with no body, and the key stops working right away.',
-  'Revoke again is idempotent':
-    'Revoking an already-revoked key is harmless and answers 204 again, so a retried revoke is safe.',
-  'NEG 404 APIKEY_NOT_FOUND revoke with another owner':
-    'The key belongs to seed-user, not someone-else. For the master key the backend answers 404 APIKEY_NOT_FOUND rather than 403, so key ids cannot be probed across owners.',
-  'NEG 401 AUTH_INVALID_API_KEY revoked key is rejected':
-    'The revoked key is still sent, but a revoked key is treated like an unknown one: 401 AUTH_INVALID_API_KEY. This proves revocation takes effect.',
 
   // ── 22 Events (jledger ticket 11) ────────────────────────────────────────────────────────
   'Inflight: hold 5.00':

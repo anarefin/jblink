@@ -22,9 +22,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link BalanceMonitorCache} in Redis: one JSON string per balance under {@code
- * ledger:{tenant}:monitors:{balanceId}} (ruling 9) for {@link BalanceMonitorCache#TTL}. Entries
- * hold what evaluation needs (never {@code call_back_url}); amounts are decimal strings so they
- * survive the round trip exactly. A Redis failure is a miss on read and a warning on write.
+ * ledger:monitors:{balanceId}} (ruling 9) for {@link BalanceMonitorCache#TTL}. Entries hold what
+ * evaluation needs (never {@code call_back_url}); amounts are decimal strings so they survive the
+ * round trip exactly. A Redis failure is a miss on read and a warning on write.
  */
 public class RedisBalanceMonitorCache implements BalanceMonitorCache {
 
@@ -39,9 +39,9 @@ public class RedisBalanceMonitorCache implements BalanceMonitorCache {
   }
 
   @Override
-  public Optional<List<BalanceMonitor>> get(String tenantId, String balanceId) {
+  public Optional<List<BalanceMonitor>> get(String balanceId) {
     try {
-      String value = bucket(tenantId, balanceId).get();
+      String value = bucket(balanceId).get();
       return value == null ? Optional.empty() : Optional.of(decode(value));
     } catch (RuntimeException e) {
       log.warn("monitor cache read failed: {}", e.getClass().getSimpleName());
@@ -50,18 +50,18 @@ public class RedisBalanceMonitorCache implements BalanceMonitorCache {
   }
 
   @Override
-  public void put(String tenantId, String balanceId, List<BalanceMonitor> monitors) {
+  public void put(String balanceId, List<BalanceMonitor> monitors) {
     try {
-      bucket(tenantId, balanceId).set(encode(monitors), TTL);
+      bucket(balanceId).set(encode(monitors), TTL);
     } catch (RuntimeException e) {
       log.warn("monitor cache write failed: {}", e.getClass().getSimpleName());
     }
   }
 
   @Override
-  public void evict(String tenantId, String balanceId) {
+  public void evict(String balanceId) {
     try {
-      bucket(tenantId, balanceId).delete();
+      bucket(balanceId).delete();
     } catch (RuntimeException e) {
       log.error(
           "monitor cache eviction failed ({}): a changed monitor may be evaluated as it was for up"
@@ -71,8 +71,8 @@ public class RedisBalanceMonitorCache implements BalanceMonitorCache {
     }
   }
 
-  private RBucket<String> bucket(String tenantId, String balanceId) {
-    return redis.getBucket(RedisKeys.monitors(tenantId, balanceId), StringCodec.INSTANCE);
+  private RBucket<String> bucket(String balanceId) {
+    return redis.getBucket(RedisKeys.monitors(balanceId), StringCodec.INSTANCE);
   }
 
   private String encode(List<BalanceMonitor> monitors) {

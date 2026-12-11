@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.config.QueueProperties;
 import com.jblink.ledger.queue.config.QueueRetryProperties;
 import com.jblink.ledger.queue.lease.PartitionLeases;
@@ -16,16 +15,13 @@ import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.BalanceLockKeys;
 import com.jblink.ledger.service.domain.Partitions;
 import com.jblink.ledger.service.lock.BalanceLocker;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
-import com.jblink.ledger.service.model.TenantPatch;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -68,7 +64,6 @@ import org.springframework.context.annotation.Import;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=" + RetryRejectPolicyIT.PARTITIONS,
       "ledger.outbox.poll-interval=200ms",
       "ledger.transaction.lock-wait-timeout=200ms"
@@ -83,7 +78,6 @@ class RetryRejectPolicyIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired BalanceLocker locker;
   @Autowired RedissonClient redisson;
   @Autowired MeterRegistry meters;
@@ -100,7 +94,6 @@ class RetryRejectPolicyIT {
   final List<DelayedMover> movers = new ArrayList<>();
   DelayedQueue retryDelays;
   final List<String> contended = new java.util.concurrent.CopyOnWriteArrayList<>();
-  String tenant;
   String ledger;
 
   @BeforeEach
@@ -108,7 +101,6 @@ class RetryRejectPolicyIT {
     redisson.getKeys().deleteByPattern("ledger:q:*");
     redisson.getKeys().deleteByPattern(PartitionLeases.KEY_PREFIX + "*");
     redisson.getKeys().delete(WorkerRegistry.KEY);
-    tenant = tenants.create(NewTenant.named("retries", null)).tenant().tenantId();
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
   }
 
@@ -131,9 +123,7 @@ class RetryRejectPolicyIT {
     int partition = Partitions.of(src, PARTITIONS);
     BalanceLocker.Held held =
         locker.tryAcquire(
-            BalanceLockKeys.of(tenant, List.of(blocked)),
-            Duration.ofSeconds(1),
-            Duration.ofMinutes(1));
+            BalanceLockKeys.of(List.of(blocked)), Duration.ofSeconds(1), Duration.ofMinutes(1));
     assertThat(held).isNotNull();
     String poison;
     List<String> later = new ArrayList<>();
@@ -174,6 +164,7 @@ class RetryRejectPolicyIT {
     start(retrySettings(5));
     String src = balance();
     String dst = balance();
+    double retriedBefore = retries("insufficient_funds");
 
     Transaction parent = queueStrict(src, dst, "75");
 
@@ -187,7 +178,7 @@ class RetryRejectPolicyIT {
       assertThat(b.balance()).isZero();
       assertThat(b.version()).isEqualTo(1);
     }
-    assertThat(retries("insufficient_funds")).isZero();
+    assertThat(retries("insufficient_funds")).isEqualTo(retriedBefore);
     assertThat(stream(src).size()).isZero();
   }
 
@@ -215,17 +206,19 @@ class RetryRejectPolicyIT {
     assertThat(as(() -> balances.get(dst, false)).balance()).isEqualTo(BigInteger.valueOf(6000));
   }
 
-  // 09 §1 per-tenant override: with insufficient-fund retries on, a debit that cannot be covered
-  // yet is retried, and is applied once the funds arrive.
+  // 09 §1: with ledger.queue.insufficient-fund-retries on, a debit that cannot be covered yet is
+  // retried, and is applied once the funds arrive.
   @Test
-  void aTenantThatRetriesInsufficientFundsGetsTheDebitAppliedOnceFundsArrive() {
-    tenants.update(tenant, new TenantPatch(null, Map.of("insufficient_fund_retries", true)));
-    start(retrySettings(50));
+  void withInsufficientFundRetriesOnTheDebitIsAppliedOnceFundsArrive() {
+    start(retrySettings(50, true));
     String src = balance();
     String dst = balance();
 
+    double retriedBefore = retries("insufficient_funds");
     Transaction parent = queueStrict(src, dst, "30");
-    await().atMost(Duration.ofSeconds(20)).until(() -> retries("insufficient_funds") >= 4);
+    await()
+        .atMost(Duration.ofSeconds(20))
+        .until(() -> retries("insufficient_funds") >= retriedBefore + 4);
     assertThat(statusOfCopy(parent.transactionId())).isEmpty();
     fund(src, "30");
 
@@ -276,16 +269,20 @@ class RetryRejectPolicyIT {
   }
 
   private QueueRetryProperties retrySettings(int maxRetryAttempts) {
+    return retrySettings(maxRetryAttempts, false);
+  }
+
+  private QueueRetryProperties retrySettings(
+      int maxRetryAttempts, boolean insufficientFundRetries) {
     return new QueueRetryProperties(
-        false,
+        insufficientFundRetries,
         maxRetryAttempts,
         false,
         3,
         Duration.ofMillis(20),
         Duration.ofMillis(100),
         Duration.ofMillis(300),
-        Duration.ofMillis(50),
-        Duration.ofSeconds(30));
+        Duration.ofMillis(50));
   }
 
   private PartitionWorker start(QueueRetryProperties retry) {
@@ -320,11 +317,6 @@ class RetryRejectPolicyIT {
             rejecter,
             new DeadLetterQueue(redisson, meters, Clock.systemUTC()),
             retryDelays,
-            new TenantQueueSettings(
-                tenants,
-                retry.insufficientFundRetries(),
-                Duration.ofMillis(100),
-                Clock.systemUTC()),
             task -> contended.add(task.parentTransactionId()),
             retry,
             Clock.systemUTC(),
@@ -357,8 +349,8 @@ class RetryRejectPolicyIT {
   /** The parents among {@code parents} that have a queue copy, in the order copies were written. */
   private List<String> copies(List<String> parents) {
     return query(
-            "SELECT parent_transaction FROM ledger.transactions WHERE tenant_id = ?"
-                + " AND reference LIKE '%\\_q' ORDER BY id",
+            "SELECT parent_transaction FROM ledger.transactions WHERE"
+                + " reference LIKE '%\\_q' ORDER BY id",
             rs -> rs.getString(1))
         .stream()
         .filter(parents::contains)
@@ -367,8 +359,8 @@ class RetryRejectPolicyIT {
 
   private List<String> statusOfCopy(String parent) {
     return query(
-            "SELECT parent_transaction, status FROM ledger.transactions WHERE tenant_id = ?"
-                + " AND reference LIKE '%\\_q'",
+            "SELECT parent_transaction, status FROM ledger.transactions WHERE"
+                + " reference LIKE '%\\_q'",
             rs -> rs.getString(1) + "=" + rs.getString(2))
         .stream()
         .filter(r -> r.startsWith(parent + "="))
@@ -379,7 +371,7 @@ class RetryRejectPolicyIT {
   private String rejectionReason(String parent) {
     return query(
             "SELECT parent_transaction, meta_data->>'jblink_rejection_reason' FROM"
-                + " ledger.transactions WHERE tenant_id = ? AND status = 'REJECTED'",
+                + " ledger.transactions WHERE status = 'REJECTED'",
             rs -> rs.getString(1) + "=" + rs.getString(2))
         .stream()
         .filter(r -> r.startsWith(parent + "="))
@@ -395,7 +387,6 @@ class RetryRejectPolicyIT {
   private <T> List<T> query(String sql, Row<T> row) {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
       List<T> result = new ArrayList<>();
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
@@ -455,6 +446,6 @@ class RetryRejectPolicyIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

@@ -1,0 +1,22 @@
+# Only the listed callers (Istio principals = SPIFFE IDs without the "spiffe://" prefix) may
+# reach the ledger. Everyone else gets 403 from the sidecar before the request reaches the app.
+# Roles are still decided by the ledger (ledger.security.callers), keyed on the same SPIFFE IDs.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: ledger-allow-callers
+  namespace: jblink
+spec:
+  selector:
+    matchLabels:
+      app: jblink-ledger
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/jblink/sa/api-gateway
+              # - cluster.local/ns/jblink/sa/recon-job
+      to:
+        - operation:
+            ports: ["5001"]

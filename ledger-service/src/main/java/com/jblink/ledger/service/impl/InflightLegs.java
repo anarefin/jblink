@@ -22,9 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The reads of an inflight action, each in a read-only transaction of the bound tenant: the legs an
- * action addresses, what each still holds, and the replay rule for an action reference (IF-8;
- * Jblink {@code findInflightActionByRef}). The settlement itself re-checks under the locks ({@link
+ * The reads of an inflight action, each in a read-only transaction: the legs an action addresses,
+ * what each still holds, and the replay rule for an action reference (IF-8; Jblink {@code
+ * findInflightActionByRef}). The settlement itself re-checks under the locks ({@link
  * InflightActionWriter}).
  */
 @Service

@@ -3,15 +3,12 @@ package com.jblink.ledger.queue.scheduler;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.QueueTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.config.HotBalanceRebalanceConfiguration;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -51,7 +48,6 @@ import org.springframework.test.annotation.DirtiesContext;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.number-of-queues=1",
       "ledger.queue.worker.enabled=true",
       "ledger.hot-balances.rebalance.interval=1h"
@@ -68,17 +64,14 @@ class ShardRebalancerJobIT {
   LeaderElectedJob job;
 
   @Autowired RedissonClient redisson;
-  @Autowired TenantService tenants;
   @Autowired LedgerService ledgers;
   @Autowired BalanceService balances;
   @Autowired TransactionService transactions;
 
-  String tenant;
   String hot;
 
   @BeforeEach
   void skewedHotBalance() {
-    tenant = tenants.create(NewTenant.named("rebalancer-job", null)).tenant().tenantId();
     as(() -> {
       String ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
       hot = balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of()).hot(8)).balanceId();
@@ -180,12 +173,10 @@ class ShardRebalancerJobIT {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
-                "SELECT count(*) FROM ledger.transactions WHERE tenant_id = ?"
-                    + " AND source = ? AND destination = ?"
+                "SELECT count(*) FROM ledger.transactions WHERE source = ? AND destination = ?"
                     + " AND reference LIKE 'internal.rebalance.%'")) {
-      ps.setString(1, tenant);
+      ps.setString(1, hot);
       ps.setString(2, hot);
-      ps.setString(3, hot);
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         return rs.getLong(1);
@@ -196,6 +187,6 @@ class ShardRebalancerJobIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

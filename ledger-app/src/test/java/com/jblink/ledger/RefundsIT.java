@@ -1,11 +1,9 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.startsWith;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.net.URI;
@@ -33,27 +31,18 @@ import org.springframework.context.annotation.Import;
  * TestRefundTwiceDoesNotReverseTheRefund}, {@code TestRefundStillRefundsSplitLegs}). Amounts are at
  * precision 100.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + RefundsIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class RefundsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-refunds-0123456789ab";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -76,7 +65,7 @@ class RefundsIT {
             .send(
                 HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/refund-transaction/" + id))
-                    .header("X-Jblink-Key", master)
+                    .header(TestCallers.HEADER, TestCallers.xfcc(TestCallers.ALL))
                     .POST(HttpRequest.BodyPublishers.noBody())
                     .build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -139,37 +128,17 @@ class RefundsIT {
     as().body("{not json").post("/refund-transaction/" + holdId).then().statusCode(400);
   }
 
-  // Another tenant's transaction is unknown (07 §1, RLS).
+  // 07 §5: refund-transaction maps to the transactions resource and needs the poster role.
   @Test
-  void anotherTenantsTransactionIsNotFound() {
+  void aReadOnlyCallerCannotRefund() {
     String id = pay(src, dst);
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
 
-    given()
-        .port(port)
-        .header("X-Jblink-Key", other)
-        .contentType(ContentType.JSON)
-        .body(Map.of("skip_queue", true))
-        .post("/refund-transaction/" + id)
-        .then()
-        .statusCode(404)
-        .body("error_detail.code", equalTo("TXN_NOT_FOUND"));
-    assertBalances(-10_000, 10_000);
-  }
-
-  // 07 §5: refund-transaction maps to the transactions resource and needs :write.
-  @Test
-  void aReadOnlyKeyCannotRefund() {
-    String id = pay(src, dst);
-    String reader = apiKey(List.of("transactions:read"));
-    String writer = apiKey(List.of("transactions:write"));
-
-    withKey(reader)
+    TestCallers.as(port, TestCallers.READER)
         .body(Map.of("skip_queue", true))
         .post("/refund-transaction/" + id)
         .then()
         .statusCode(403);
-    withKey(writer)
+    TestCallers.as(port, TestCallers.POSTER)
         .body(Map.of("skip_queue", true))
         .post("/refund-transaction/" + id)
         .then()
@@ -258,15 +227,6 @@ class RefundsIT {
     return body;
   }
 
-  private String apiKey(List<String> scopes) {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "refunds");
-    body.put("scopes", scopes);
-    body.put("owner", "owner_" + UUID.randomUUID());
-    body.put("expires_at", "2099-01-01T00:00:00Z");
-    return as().body(body).post("/api-keys").then().statusCode(201).extract().path("key");
-  }
-
   private void assertBalances(long source, long destination) {
     balanceOf(src).body("balance", equalTo((int) source));
     balanceOf(dst).body("balance", equalTo((int) destination));
@@ -285,11 +245,7 @@ class RefundsIT {
         .path("balance_id");
   }
 
-  private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
-  }
-
   private RequestSpecification as() {
-    return withKey(master);
+    return TestCallers.as(port);
   }
 }

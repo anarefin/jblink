@@ -21,7 +21,7 @@ export const money101: Tutorial = {
 
 We put \`{{run}}\` in the name. It is replaced with a unique number, so you can repeat this tutorial without clashing with earlier runs.`,
       concepts: ['ledger'],
-      request: { method: 'POST', path: '/ledgers', credential: 'master', body: json({ name: 'Money 101 {{run}}' }) },
+      request: { method: 'POST', path: '/ledgers', credential: 'console', body: json({ name: 'Money 101 {{run}}' }) },
       expectStatus: [201],
       capture: { tut_ledger: 'ledger_id' },
       takeaway: (b) =>
@@ -36,7 +36,7 @@ We put \`{{run}}\` in the name. It is replaced with a unique number, so you can 
       request: {
         method: 'POST',
         path: '/balances',
-        credential: 'master',
+        credential: 'console',
         body: json({ ledger_id: '{{tut_ledger}}', currency: 'USD', precision: 100, meta_data: { owner: 'alice' } }),
       },
       expectStatus: [201],
@@ -51,7 +51,7 @@ We put \`{{run}}\` in the name. It is replaced with a unique number, so you can 
       request: {
         method: 'POST',
         path: '/balances',
-        credential: 'master',
+        credential: 'console',
         body: json({ ledger_id: '{{tut_ledger}}', currency: 'USD', precision: 100, meta_data: { owner: 'bob' } }),
       },
       expectStatus: [201],
@@ -71,7 +71,7 @@ We put \`{{run}}\` in the name. It is replaced with a unique number, so you can 
       request: {
         method: 'POST',
         path: '/transactions',
-        credential: 'master',
+        credential: 'console',
         body: json({
           amount: 1000,
           precision: 100,
@@ -96,7 +96,7 @@ We put \`{{run}}\` in the name. It is replaced with a unique number, so you can 
       request: {
         method: 'POST',
         path: '/transactions',
-        credential: 'master',
+        credential: 'console',
         body: json({
           amount: 250,
           precision: 100,
@@ -122,7 +122,7 @@ We **expect a 400** here. A ledger that says "no" is doing its job.`,
       request: {
         method: 'POST',
         path: '/transactions',
-        credential: 'master',
+        credential: 'console',
         body: json({
           amount: 5000,
           precision: 100,
@@ -149,7 +149,7 @@ We **expect a 400** here. A ledger that says "no" is doing its job.`,
 
 All three are in **minor units** (cents). Divide by \`precision\` to get dollars.`,
       concepts: ['balance', 'minor-units', 'precision'],
-      request: { method: 'GET', path: '/balances/{{tut_alice}}', credential: 'master' },
+      request: { method: 'GET', path: '/balances/{{tut_alice}}', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
         `Alice now has ${money(b.balance, b.precision, b.currency)} because she received ${money(b.credit_balance, b.precision, b.currency)} (credit_balance ${b.credit_balance}) and sent ${money(b.debit_balance, b.precision, b.currency)} (debit_balance ${b.debit_balance}): ${b.credit_balance} − ${b.debit_balance} = ${b.balance} cents. "version" ${b.version} counts how many times this balance changed. The failed overspend never touched it.`,
@@ -158,7 +158,7 @@ All three are in **minor units** (cents). Divide by \`precision\` to get dollars
       title: "Read Bob's balance",
       explain: `Bob only ever received money, so his debit_balance should still be zero.`,
       concepts: ['balance'],
-      request: { method: 'GET', path: '/balances/{{tut_bob}}', credential: 'master' },
+      request: { method: 'GET', path: '/balances/{{tut_bob}}', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
         `Bob has ${money(b.balance, b.precision, b.currency)}: credit_balance ${b.credit_balance}, debit_balance ${b.debit_balance}. Alice's 750.00 + Bob's 250.00 = the 1000.00 that came in from @World. Double-entry means the money always adds up.`,
@@ -167,10 +167,10 @@ All three are in **minor units** (cents). Divide by \`precision\` to get dollars
       title: 'Look at @World',
       explain: `Finally the outside world. You can look up a balance by its **indicator** (a readable name such as \`@World\`) and currency instead of its id.`,
       concepts: ['world', 'indicator'],
-      request: { method: 'GET', path: '/balances/indicator/@World/currency/USD', credential: 'master' },
+      request: { method: 'GET', path: '/balances/indicator/@World/currency/USD', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
-        `@World's balance is ${money(b.balance, b.precision, b.currency)}, which is negative. Every dollar that entered your ledger was debited from @World, so it records what the outside world has "lent" in: debit_balance ${b.debit_balance} vs credit_balance ${b.credit_balance}. Each tenant has one shared @World in its general ledger, so this includes every deposit made so far, not just this tutorial's 1000.00. A negative @World is normal and correct.`,
+        `@World's balance is ${money(b.balance, b.precision, b.currency)}, which is negative. Every dollar that entered your ledger was debited from @World, so it records what the outside world has "lent" in: debit_balance ${b.debit_balance} vs credit_balance ${b.credit_balance}. The ledger has one shared @World in its general ledger, so this includes every deposit made so far, not just this tutorial's 1000.00. A negative @World is normal and correct.`,
     },
   ],
 };

@@ -17,8 +17,8 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 /**
- * Jledger ticket 09 (Q9, Phase 5 item 4): the default-tenant bootstrap, DB and Redis pool, queue
- * sizing and hash-chain verify-interval variables, and the formally dropped variables (D-109.2).
+ * Jledger ticket 09 (Q9, Phase 5 item 4): the DB and Redis pool, queue sizing and hash-chain
+ * verify-interval variables, and the formally dropped variables (D-109.2).
  */
 class JblinkEnvironmentSizingMappingTest {
 
@@ -29,9 +29,8 @@ class JblinkEnvironmentSizingMappingTest {
 
   @ParameterizedTest(name = "{0}={1} -> {2}={3}")
   @CsvSource({
-    // Default-tenant bootstrap (Q1): the single-tenant (MFS) deployment's default tenant.
-    "JBLINK_DEFAULT_TENANT_NAME, ' bKash MFS ', ledger.tenancy.bootstrap.name, bKash MFS",
-    "JBLINK_DEFAULT_TENANT_TIMEZONE, Asia/Dhaka, ledger.tenancy.bootstrap.timezone, Asia/Dhaka",
+    // ADR 0005: the mTLS proxy addresses.
+    "JBLINK_TRUSTED_PROXY_CIDRS, ' 172.29.0.10/32 ', ledger.security.trusted-proxy-cidrs, 172.29.0.10/32",
     // DB pool (Blnk BLNK_DATABASE_*): Hikari reads its timeouts as milliseconds.
     "JBLINK_DATABASE_MAX_OPEN_CONNS, 80, spring.datasource.hikari.maximum-pool-size, 80",
     "JBLINK_DATABASE_MAX_IDLE_CONNS, 10, spring.datasource.hikari.minimum-idle, 10",
@@ -115,6 +114,27 @@ class JblinkEnvironmentSizingMappingTest {
             "JBLINK_SLACK_WEBHOOK_URL",
             "D-109.2")
         .doesNotContain("hooks.slack.example");
+  }
+
+  // ADR 0005: the removed credential, gateway and tenancy variables are ignored, with a WARN.
+  @Test
+  void removedAuthVariablesAreIgnoredWithOneWarningNamingThem() {
+    StandardEnvironment env =
+        environment(
+            Map.of(
+                "JBLINK_SERVER_SECRET_KEY", "secret-value-1",
+                "JBLINK_AUTH_MODE", "gateway",
+                "JBLINK_GATEWAY_SHARED_SECRET", "secret-value-2"));
+
+    processor.postProcessEnvironment(env, new SpringApplication());
+
+    assertThat(env.getProperty("ledger.security.auth-mode")).isNull();
+    assertThat(env.getProperty("ledger.security.gateway-shared-secret")).isNull();
+    assertThat(warnings).hasSize(1);
+    assertThat(warnings.getFirst())
+        .contains(
+            "JBLINK_AUTH_MODE", "JBLINK_GATEWAY_SHARED_SECRET", "JBLINK_SERVER_SECRET_KEY", "mTLS")
+        .doesNotContain("secret-value");
   }
 
   @Test

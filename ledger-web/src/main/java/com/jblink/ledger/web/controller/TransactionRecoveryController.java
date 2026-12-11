@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * {@code POST /transactions/recover?threshold=5m} (05 §5, 04 §6; Jblink {@code
  * RecoverQueuedTransactions}): operators and client reconciliation jobs (11 §6) re-drive the
- * caller's QUEUED transactions older than {@code threshold} that have no queue copy. The threshold
+ * ledger's QUEUED transactions older than {@code threshold} that have no queue copy. The threshold
  * is a Go-style duration, 2m when absent, and at least 2m. {@code transactions:write} (07 §5).
  */
 @RestController
@@ -43,7 +43,7 @@ public class TransactionRecoveryController {
             ErrorCode.GEN_VALIDATION_ERROR, "invalid threshold duration: " + e.getMessage());
       }
     }
-    RecoveryRun run = recovery.recoverBoundTenant(parsed);
+    RecoveryRun run = recovery.recover(parsed);
     return ResponseEntity.ok(new RecoverResponse(run.recovered(), GoDurations.format(parsed)));
   }
 }

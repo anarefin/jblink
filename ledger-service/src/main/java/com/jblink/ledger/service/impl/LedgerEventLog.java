@@ -18,14 +18,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * in the database transaction of the change it reports.
  *
  * <p>Events emitted in a transaction are kept in emission order and written just before it commits
- * ({@link TransactionSynchronization#beforeCommit}). Only then is the tenant's counter row locked,
- * so it is the last lock a posting takes and is held only through the commit: no lock-order cycle
- * with balance rows, and seq order is commit order within a tenant. An event takes the next seq
- * only if its dedup key is new, so a replayed write is recorded once and seqs stay gap-free. A
- * rollback discards the buffer, the counter update and the rows together. An event emitted after
- * the buffer was written is never dropped: from a later {@code beforeCommit} it is written at once,
- * in the same transaction; after that ({@code afterCommit}, {@code afterCompletion}) the emit fails
- * with an {@link IllegalStateException}. Event ids come from the {@link IdGenerator}.
+ * ({@link TransactionSynchronization#beforeCommit}). Only then is the counter row locked, so it is
+ * the last lock a posting takes and is held only through the commit: no lock-order cycle with
+ * balance rows, and seq order is commit order. An event takes the next seq only if its dedup key is
+ * new, so a replayed write is recorded once and seqs stay gap-free. A rollback discards the buffer,
+ * the counter update and the rows together. An event emitted after the buffer was written is never
+ * dropped: from a later {@code beforeCommit} it is written at once, in the same transaction; after
+ * that ({@code afterCommit}, {@code afterCompletion}) the emit fails with an {@link
+ * IllegalStateException}. Event ids come from the {@link IdGenerator}.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -78,7 +78,7 @@ class LedgerEventLog implements LedgerEventSink {
     return b;
   }
 
-  /** Appends {@code pending} with the next seqs of the bound tenant. */
+  /** Appends {@code pending} with the next seqs. */
   void write(List<Pending> pending) {
     if (pending.isEmpty()) {
       return;

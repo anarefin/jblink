@@ -12,8 +12,8 @@ public interface HotBalanceService {
   String REBALANCE_REFERENCE_PREFIX = "internal.rebalance.";
 
   /**
-   * Makes the bound tenant's balance {@code balanceId} hot with {@code shardCount} shards, moving
-   * its current amounts into them: the aggregate is unchanged.
+   * Makes balance {@code balanceId} hot with {@code shardCount} shards, moving its current amounts
+   * into them: the aggregate is unchanged.
    *
    * @throws com.jblink.ledger.common.exception.ValidationException {@code BAL_VALIDATION_ERROR}
    *     when {@code shardCount} is not one of 8, 16, 32, 64
@@ -26,13 +26,10 @@ public interface HotBalanceService {
   Balance convert(String balanceId, int shardCount);
 
   /**
-   * Levels every hot balance of the bound tenant whose shard skew is at least the configured
-   * threshold, one internal zero-sum transfer per balance, and records each balance's skew.
+   * Levels every hot balance whose shard skew is at least the configured threshold, one internal
+   * zero-sum transfer per balance, and records each balance's skew (the leader-elected job).
    *
    * @return the rebalance transfers written
    */
-  int rebalanceTenant();
-
-  /** {@link #rebalanceTenant} for every tenant (the leader-elected job). */
-  int rebalanceAllTenants();
+  int rebalance();
 }

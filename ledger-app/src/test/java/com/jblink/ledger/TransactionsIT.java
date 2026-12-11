@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
@@ -8,7 +7,6 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.math.BigInteger;
@@ -36,33 +34,22 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + TransactionsIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.transaction.lock-wait-timeout=300ms"
-    })
+    properties = "ledger.transaction.lock-wait-timeout=300ms")
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class TransactionsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-transactions-0123";
   static final String UUID_V7 =
       "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
   @LocalServerPort int port;
   @Autowired RedissonClient redisson;
 
-  String master;
-  String tenantId;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    Map<String, String> created = TestTenants.create(port, PLATFORM_KEY);
-    master = created.get("master_key");
-    tenantId = created.get("tenant_id");
+  void ledger() {
     ledger =
-        as(master)
-            .body(Map.of("name", "ops"))
+        as().body(Map.of("name", "ops"))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -82,8 +69,7 @@ class TransactionsIT {
     body.put("meta_data", Map.of("k", "v", "inflight", "client", "atomic", true));
 
     ValidatableResponse r =
-        as(master)
-            .body(body)
+        as().body(body)
             .post("/transactions")
             .then()
             .statusCode(201)
@@ -107,7 +93,11 @@ class TransactionsIT {
             .body("atomic", equalTo(false))
             .body("created_at", matchesPattern(".*Z"))
             // D-9: flags are server-owned; allow_overdraft is mirrored, the rest removed.
-            .body("meta_data", equalTo(Map.of("k", "v", "allow_overdraft", true)))
+            .body(
+                "meta_data",
+                equalTo(
+                    Map.of(
+                        "k", "v", "allow_overdraft", true, "JBLINK_GENERATED_BY", TestCallers.ALL)))
             .body("$", not(hasKey("sources")))
             .body("$", not(hasKey("destinations")))
             .body("$", not(hasKey("scheduled_for")))
@@ -137,35 +127,36 @@ class TransactionsIT {
     body.put("precise_amount", huge);
     body.put("precision", 100000000);
     body.put("allow_overdraft", true);
-    String json =
-        as(master).body(body).post("/transactions").then().statusCode(201).extract().asString();
+    String json = as().body(body).post("/transactions").then().statusCode(201).extract().asString();
 
     assertThat(json)
         .contains("\"precise_amount\":" + huge)
         .contains("\"amount_string\":\"1234567890123456789012.3456789\"")
         .contains("\"amount\":1234567890123456789012.3456789")
-        .contains("\"meta_data\":{\"allow_overdraft\":true}");
+        .contains("\"allow_overdraft\":true}")
+        .contains("\"JBLINK_GENERATED_BY\":\"" + TestCallers.ALL + "\"");
   }
 
-  // @indicator auto-creation in the general ledger (03 §3 step 3).
+  // @indicator auto-creation in the general ledger (03 §3 step 3). The indicator is unique to the
+  // run: @World itself is one balance shared by every test on the database, so its sum would not
+  // be this test's alone.
   @Test
   void anIndicatorSourceIsCreatedInTheGeneralLedger() {
+    String indicator = "@World" + UUID.randomUUID().toString().replace("-", "");
     String dst = balance("NGN");
-    Map<String, Object> body = txn("@World", dst, "ref_" + UUID.randomUUID());
+    Map<String, Object> body = txn(indicator, dst, "ref_" + UUID.randomUUID());
     body.put("currency", "NGN");
     body.put("amount", 100);
     body.put("allow_overdraft", true);
     String world =
-        as(master)
-            .body(body)
+        as().body(body)
             .post("/transactions")
             .then()
             .statusCode(201)
             .body("source", matchesPattern("bln_" + UUID_V7))
             .extract()
             .path("source");
-    as(master)
-        .get("/balances/indicator/@World/currency/NGN")
+    as().get("/balances/indicator/" + indicator + "/currency/NGN")
         .then()
         .statusCode(200)
         .body("balance_id", equalTo(world))
@@ -215,8 +206,7 @@ class TransactionsIT {
     body.put("destination", "bln_b");
     body.put("skip_queue", true);
     body.putAll(io.restassured.path.json.JsonPath.from(overrides).getMap("$"));
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -254,8 +244,7 @@ class TransactionsIT {
     org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
         Duration.ofSeconds(2),
         () ->
-            as(master)
-                .body(body)
+            as().body(body)
                 .post("/transactions")
                 .then()
                 .statusCode(400)
@@ -268,8 +257,7 @@ class TransactionsIT {
     org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
         Duration.ofSeconds(2),
         () ->
-            as(master)
-                .body(
+            as().body(
                     "{\"ledger_id\": \""
                         + ledger
                         + "\", \"currency\": \"USD\","
@@ -294,13 +282,7 @@ class TransactionsIT {
     }
     raw.append("\"precise_amount\": ").append(max).append('}');
     String response =
-        as(master)
-            .body(raw.toString())
-            .post("/transactions")
-            .then()
-            .statusCode(201)
-            .extract()
-            .asString();
+        as().body(raw.toString()).post("/transactions").then().statusCode(201).extract().asString();
     assertThat(response).contains("\"precise_amount\":" + max);
   }
 
@@ -309,8 +291,7 @@ class TransactionsIT {
     Map<String, Object> body = txn("bln_a", "bln_b", "ref_" + UUID.randomUUID());
     body.put("amount", 1);
     body.put("precise_amount", 100);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -321,8 +302,7 @@ class TransactionsIT {
     body.remove("precise_amount");
     body.put("amount", 1);
     body.put("destination", "bln_a");
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -336,8 +316,7 @@ class TransactionsIT {
     String dst = balance("USD");
     Map<String, Object> body = txn(src, dst, "ref_" + UUID.randomUUID());
     body.put("amount", 10);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -345,23 +324,22 @@ class TransactionsIT {
         .body("error_detail.code", equalTo("TXN_INSUFFICIENT_FUNDS"));
 
     body.put("overdraft_limit", 5);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
         .body("error", equalTo("transaction exceeds overdraft limit"))
         .body("error_detail.code", equalTo("TXN_INSUFFICIENT_FUNDS"));
 
-    // The limit applies without allow_overdraft; with no flag on, meta_data is empty and omitted.
+    // The limit applies without allow_overdraft; with no flag on, meta_data holds only the
+    // caller's API-11 stamp.
     body.put("overdraft_limit", 10);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(201)
         .body("overdraft_limit", equalTo(10))
-        .body("$", not(hasKey("meta_data")));
+        .body("meta_data", equalTo(Map.of("JBLINK_GENERATED_BY", TestCallers.ALL)));
     balanceOf(src).body("balance", equalTo(-1000));
   }
 
@@ -373,8 +351,7 @@ class TransactionsIT {
     Map<String, Object> body = txn(usd, eur, "ref_" + UUID.randomUUID());
     body.put("amount", 1);
     body.put("allow_overdraft", true);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -383,11 +360,10 @@ class TransactionsIT {
 
     String other = balance("USD");
     body.put("destination", other);
-    as(master).body(body).post("/transactions").then().statusCode(201);
+    as().body(body).post("/transactions").then().statusCode(201);
     body.put("reference", "ref_" + UUID.randomUUID());
     body.put("precision", 1000);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -407,13 +383,11 @@ class TransactionsIT {
 
     RLock held =
         redisson.getLock(
-            com.jblink.ledger.service.domain.BalanceLockKeys.of(tenantId, java.util.List.of(dst))
-                .getFirst());
+            com.jblink.ledger.service.domain.BalanceLockKeys.of(java.util.List.of(dst)).getFirst());
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
       CompletableFuture.runAsync(() -> held.lock(1, TimeUnit.MINUTES), pool).get();
       long started = System.nanoTime();
-      as(master)
-          .body(body)
+      as().body(body)
           .post("/transactions")
           .then()
           .statusCode(423)
@@ -424,7 +398,7 @@ class TransactionsIT {
     }
     balanceOf(src).body("version", equalTo(1));
     // The same request now succeeds: the reference was never stored.
-    as(master).body(body).post("/transactions").then().statusCode(201);
+    as().body(body).post("/transactions").then().statusCode(201);
   }
 
   // TestInflightTransactionFlowWithSkipQueue (IF-1, TE-3): a sync hold answers 201 INFLIGHT and
@@ -438,8 +412,7 @@ class TransactionsIT {
     body.put("skip_queue", true);
     body.put("inflight", true);
     body.put("allow_overdraft", true);
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(201)
@@ -447,20 +420,6 @@ class TransactionsIT {
         .body("inflight", equalTo(true));
     balanceOf(src).body("inflight_debit_balance", equalTo(100)).body("balance", equalTo(0));
     balanceOf(dst).body("inflight_credit_balance", equalTo(100)).body("balance", equalTo(0));
-  }
-
-  @Test
-  void anotherTenantsBalanceIsNotFound() {
-    String theirs = balanceIn(TestTenants.create(port, PLATFORM_KEY).get("master_key"));
-    Map<String, Object> body = txn(theirs, balance("USD"), "ref_" + UUID.randomUUID());
-    body.put("amount", 1);
-    body.put("allow_overdraft", true);
-    as(master)
-        .body(body)
-        .post("/transactions")
-        .then()
-        .statusCode(404)
-        .body("error_detail.code", equalTo("BAL_NOT_FOUND"));
   }
 
   private Map<String, Object> txn(String source, String destination, String reference) {
@@ -476,26 +435,7 @@ class TransactionsIT {
   }
 
   private String balance(String currency) {
-    return as(master)
-        .body(Map.of("ledger_id", ledger, "currency", currency))
-        .post("/balances")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("balance_id");
-  }
-
-  private String balanceIn(String otherMaster) {
-    String otherLedger =
-        as(otherMaster)
-            .body(Map.of("name", "x"))
-            .post("/ledgers")
-            .then()
-            .statusCode(201)
-            .extract()
-            .path("ledger_id");
-    return as(otherMaster)
-        .body(Map.of("ledger_id", otherLedger, "currency", "USD"))
+    return as().body(Map.of("ledger_id", ledger, "currency", currency))
         .post("/balances")
         .then()
         .statusCode(201)
@@ -504,10 +444,10 @@ class TransactionsIT {
   }
 
   private ValidatableResponse balanceOf(String id) {
-    return as(master).get("/balances/" + id).then().statusCode(200);
+    return as().get("/balances/" + id).then().statusCode(200);
   }
 
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
+  private RequestSpecification as() {
+    return TestCallers.as(port);
   }
 }

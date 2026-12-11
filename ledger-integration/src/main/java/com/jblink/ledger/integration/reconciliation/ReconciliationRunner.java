@@ -1,6 +1,5 @@
 package com.jblink.ledger.integration.reconciliation;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.queue.support.ExecutorShutdown;
 import com.jblink.ledger.service.ReconciliationRunService;
@@ -31,13 +30,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *
  * <ul>
  *   <li>A run recorded on this instance starts right after its transaction commits; every {@code
- *       poll-interval} the worker also picks up runs of any tenant still {@code started} or {@code
- *       in_progress}, which is how runs started by an API-only instance, and runs interrupted by a
- *       crash or restart, are (re)started. A resumed run continues after its last checkpoint.
+ *       poll-interval} the worker also picks up runs still {@code started} or {@code in_progress},
+ *       which is how runs started by an API-only instance, and runs interrupted by a crash or
+ *       restart, are (re)started. A resumed run continues after its last checkpoint.
  *   <li>At most {@code workers} runs execute at once per instance; a run that finds no free worker
  *       waits for a later poll. Across instances, the Redisson lock {@code
- *       ledger:{tenant}:lock:reconciliation:{id}} (watchdog-renewed, so a dead holder's lock
- *       expires) keeps a run on one worker.
+ *       ledger:lock:reconciliation:{id}} (watchdog-renewed, so a dead holder's lock expires) keeps
+ *       a run on one worker.
  *   <li>Each step is tried up to {@code max-retries} times, {@code retry-delay} apart; when every
  *       attempt fails the run is marked {@code failed}.
  * </ul>
@@ -70,45 +69,36 @@ public class ReconciliationRunner implements SmartLifecycle {
   /** Starts a run recorded on this instance as soon as it is committed. */
   @TransactionalEventListener
   public void onStarted(ReconciliationStarted event) {
-    submit(event.tenantId(), event.reconciliationId());
+    submit(event.reconciliationId());
   }
 
   /**
    * Hands the run to a free worker; {@code false} when none is free, the runner is stopped or the
    * run is already executing here.
    */
-  public boolean submit(String tenantId, String reconciliationId) {
+  public boolean submit(String reconciliationId) {
     ThreadPoolExecutor e = executor;
-    String key = tenantId + "/" + reconciliationId;
-    if (e == null || !active.add(key)) {
+    if (e == null || !active.add(reconciliationId)) {
       return false;
     }
     try {
       e.execute(() -> {
         try {
-          TenantContext.callAs(
-              tenantId,
-              () -> {
-                runLocked(tenantId, reconciliationId);
-                return null;
-              });
+          runLocked(reconciliationId);
         } finally {
-          active.remove(key);
+          active.remove(reconciliationId);
         }
       });
       return true;
     } catch (RejectedExecutionException full) {
-      active.remove(key);
+      active.remove(reconciliationId);
       return false;
     }
   }
 
-  /**
-   * Runs (or resumes) one run of the bound tenant to its end on the calling thread, unless another
-   * worker holds it.
-   */
-  public void runLocked(String tenantId, String reconciliationId) {
-    RLock lock = redisson.getLock(RedisKeys.reconciliationLock(tenantId, reconciliationId));
+  /** Runs (or resumes) one run to its end on the calling thread, unless another worker holds it. */
+  public void runLocked(String reconciliationId) {
+    RLock lock = redisson.getLock(RedisKeys.reconciliationLock(reconciliationId));
     if (!lock.tryLock()) {
       return;
     }
@@ -190,8 +180,8 @@ public class ReconciliationRunner implements SmartLifecycle {
       if (free <= 0) {
         return;
       }
-      for (ReconciliationRunService.OpenRun run : runs.openRuns(free + active.size())) {
-        submit(run.tenantId(), run.reconciliationId());
+      for (String reconciliationId : runs.openRuns(free + active.size())) {
+        submit(reconciliationId);
       }
     } catch (RuntimeException e) {
       log.warn("reconciliation poll failed: {}", e.getClass().getName());

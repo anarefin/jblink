@@ -1,11 +1,9 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 
 import com.jblink.ledger.queue.consumer.PartitionWorker;
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,8 +29,6 @@ import org.springframework.test.annotation.DirtiesContext;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + InflightTimersIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=inflight-timers-it",
       "ledger.queue.worker.rebalance-interval=300ms",
@@ -42,19 +38,15 @@ import org.springframework.test.annotation.DirtiesContext;
 @DirtiesContext
 class InflightTimersIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-inflight-timers-0123";
-
   @LocalServerPort int port;
   @Autowired PartitionWorker worker;
 
-  String master;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -206,6 +198,6 @@ class InflightTimersIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

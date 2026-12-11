@@ -4,7 +4,7 @@ import com.jblink.ledger.service.model.QueuedAmounts;
 
 /**
  * A balance's pending queued sums for {@code GET /balances/{id}?with_queued=true} (05 §3, 03 §9),
- * computed on read in the bound tenant and never stored.
+ * computed on read and never stored.
  */
 public interface QueuedAmountsService {
 

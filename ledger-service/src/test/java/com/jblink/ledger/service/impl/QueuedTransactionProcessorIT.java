@@ -8,12 +8,10 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.SplitTransactionService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
@@ -21,7 +19,6 @@ import com.jblink.ledger.service.model.Distribution;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.SplitTransaction;
 import com.jblink.ledger.service.model.TaskOutcome;
@@ -37,7 +34,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Supplier;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,7 +51,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, QueuedTransactionProcessorIT.Dispatcher.class})
 class QueuedTransactionProcessorIT {
 
@@ -65,7 +61,6 @@ class QueuedTransactionProcessorIT {
   @Autowired TransactionQueryService queries;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RecordingDispatcher dispatcher;
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -90,13 +85,11 @@ class QueuedTransactionProcessorIT {
     }
   }
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("worker", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   // TestProcessTransaction_AppliesQueuedTransaction.
@@ -137,8 +130,7 @@ class QueuedTransactionProcessorIT {
     TaskOutcome again = processor.process(task);
     TaskOutcome republished =
         processor.process(
-            new TransactionTask(
-                tenant, "txn_other_copy", parent.transactionId(), Instant.now(), 0, null));
+            new TransactionTask("txn_other_copy", parent.transactionId(), Instant.now(), 0, null));
 
     assertThat(again.kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
     assertThat(republished.kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
@@ -171,8 +163,7 @@ class QueuedTransactionProcessorIT {
   @Test
   void aTaskForAnUnknownParentFails() {
     TaskOutcome outcome =
-        processor.process(
-            new TransactionTask(tenant, "txn_copy", "txn_missing", Instant.now(), 0, null));
+        processor.process(new TransactionTask("txn_copy", "txn_missing", Instant.now(), 0, null));
 
     assertThat(outcome.kind()).isEqualTo(TaskOutcome.Kind.FAILED);
     assertThat(outcome.failure())
@@ -195,13 +186,11 @@ class QueuedTransactionProcessorIT {
             .skipQueue(false)
             .build();
     SplitTransaction split =
-        as(() ->
-            splits.record(
-                new NewSplitTransaction(
-                    base,
-                    List.of(
-                        new Distribution(a, "60%", "", ""), new Distribution(b, "left", "", "")),
-                    List.of())));
+        splits.record(
+            new NewSplitTransaction(
+                base,
+                List.of(new Distribution(a, "60%", "", ""), new Distribution(b, "left", "", "")),
+                List.of()));
 
     assertThat(split.transaction().status()).isEqualTo(TransactionStatus.QUEUED);
     assertThat(split.transaction().skipQueue()).isFalse();
@@ -236,8 +225,7 @@ class QueuedTransactionProcessorIT {
   @Test
   void aQueuedSplitStoresAllItsLegsOrNone() {
     String usd = balance();
-    String eur =
-        as(() -> balances.create(new NewBalance(ledger, "EUR", 100L, null, Map.of()))).balanceId();
+    String eur = balances.create(new NewBalance(ledger, "EUR", 100L, null, Map.of())).balanceId();
     String dst = balance();
     String reference = "split_atomic_" + System.nanoTime();
     NewTransaction base =
@@ -252,7 +240,7 @@ class QueuedTransactionProcessorIT {
             List.of(new Distribution(usd, "50%", "", ""), new Distribution(eur, "left", "", "")),
             List.of());
 
-    assertThatThrownBy(() -> as(() -> splits.record(mismatched)))
+    assertThatThrownBy(() -> splits.record(mismatched))
         .isInstanceOfSatisfying(
             LedgerException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_VALIDATION_ERROR));
@@ -264,10 +252,10 @@ class QueuedTransactionProcessorIT {
             base,
             List.of(new Distribution(usd, "50%", "", ""), new Distribution(other, "left", "", "")),
             List.of());
-    as(() -> splits.record(valid));
+    splits.record(valid);
     assertThat(stored(reference + "_1")).isTrue();
     assertThat(stored(reference + "_2")).isTrue();
-    assertThatThrownBy(() -> as(() -> splits.record(valid)))
+    assertThatThrownBy(() -> splits.record(valid))
         .isInstanceOfSatisfying(
             LedgerException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_DUPLICATE_REFERENCE));
@@ -294,11 +282,11 @@ class QueuedTransactionProcessorIT {
   }
 
   private Transaction queue(NewTransaction t) {
-    return as(() -> transactions.record(t));
+    return transactions.record(t);
   }
 
   private Transaction byReference(String reference) {
-    return as(() -> queries.getByReference(reference));
+    return queries.getByReference(reference);
   }
 
   private boolean stored(String reference) {
@@ -311,15 +299,10 @@ class QueuedTransactionProcessorIT {
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 }

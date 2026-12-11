@@ -1,7 +1,6 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceSnapshotService;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -18,10 +17,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Snapshots of the bound tenant's balances, batch by batch in {@code balances.id} order (Jblink
- * {@code take_daily_balance_snapshots_batched}). Every batch is stamped with the same {@code now},
- * so a run that crosses midnight still writes one UTC day. Written snapshots are counted in {@value
- * #METRIC}; logs carry only counts and the tenant id.
+ * Snapshots of every balance, batch by batch in {@code balances.id} order (Jblink {@code
+ * take_daily_balance_snapshots_batched}). Every batch is stamped with the same {@code now}, so a
+ * run that crosses midnight still writes one UTC day. Written snapshots are counted in {@value
+ * #METRIC}; logs carry only counts.
  */
 @Service
 public class BalanceSnapshotServiceImpl implements BalanceSnapshotService, DisposableBean {
@@ -47,7 +46,6 @@ public class BalanceSnapshotServiceImpl implements BalanceSnapshotService, Dispo
     if (batchSize < 1) {
       throw new ValidationException("batch_size must be a positive integer");
     }
-    String tenant = TenantContext.require();
     Instant now = clock.instant();
     int written = 0;
     long after = 0;
@@ -60,7 +58,7 @@ public class BalanceSnapshotServiceImpl implements BalanceSnapshotService, Dispo
       }
     }
     LedgerMetrics.counter(meters, METRIC).increment(written);
-    log.info("tenant {}: {} balance snapshots written", tenant, written);
+    log.info("{} balance snapshots written", written);
     return written;
   }
 
@@ -69,12 +67,11 @@ public class BalanceSnapshotServiceImpl implements BalanceSnapshotService, Dispo
     if (batchSize < 1) {
       throw new ValidationException("batch_size must be a positive integer");
     }
-    String tenant = TenantContext.require();
     async.execute(() -> {
       try {
-        TenantContext.callAs(tenant, () -> takeSnapshots(batchSize));
+        takeSnapshots(batchSize);
       } catch (RuntimeException e) {
-        log.warn("tenant {}: balance snapshots failed: {}", tenant, e.toString());
+        log.warn("balance snapshots failed: {}", e.toString());
       }
     });
   }

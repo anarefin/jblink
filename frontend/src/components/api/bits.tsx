@@ -47,35 +47,20 @@ export function StatusPill({ status, className }: { status: number; className?: 
 }
 
 export const CREDENTIAL_INFO: Record<Credential, { label: string; short: string; help: string }> = {
-  master: {
-    label: 'Tenant master key',
-    short: 'Master key',
-    help: 'Full access to your tenant. Sent as X-Jblink-Key: mk_<tenant_id>_<secret>.',
-  },
-  apikey: {
-    label: 'API key (scoped)',
-    short: 'API key',
-    help: 'A key you created on the API Keys page. Only allowed what its scopes say — great for testing 403s.',
-  },
-  invalid: {
-    label: 'Invalid key (expect 401)',
-    short: 'Invalid key',
-    help: 'A deliberately wrong master key. Every protected call should answer 401 AUTH_INVALID_API_KEY.',
-  },
-  platform: {
-    label: 'Platform admin key',
-    short: 'Platform key',
-    help: 'Sent as X-Platform-Key. Needed for /admin/** (tenants, hash chain). Tenant keys are refused there.',
+  console: {
+    label: 'Console identity (mTLS)',
+    short: 'Console',
+    help: 'The console server presents its client certificate to Envoy, so the ledger sees spiffe://jblink.local/console with roles admin, poster, reader and ops_recon. Nothing to paste.',
   },
   metrics: {
-    label: 'Metrics bearer token',
+    label: 'Console identity + metrics token',
     short: 'Metrics token',
-    help: 'Authorization: Bearer <token> — only for GET /metrics (Prometheus).',
+    help: 'The console certificate plus Authorization: Bearer <token> — only needed for GET /metrics (Prometheus).',
   },
   none: {
-    label: 'No credential (expect 401)',
-    short: 'No credential',
-    help: 'Send nothing. Public routes (/, /health) still work; everything else answers 401 AUTH_MISSING_API_KEY.',
+    label: 'No certificate (expect refusal)',
+    short: 'No certificate',
+    help: 'Connect without a client certificate, like a stranger would. Envoy refuses the TLS connection before the ledger ever sees the request, so you get a "could not reach" error instead of an HTTP status.',
   },
 };
 

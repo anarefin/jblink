@@ -1,10 +1,8 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.testsupport.LedgerContainers;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.math.BigInteger;
@@ -36,24 +34,18 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + TransactionConcurrencyIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.transaction.lock-wait-timeout=500ms",
       "spring.datasource.hikari.maximum-pool-size=16"
     })
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class TransactionConcurrencyIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-concurrency-0123";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -235,6 +227,6 @@ class TransactionConcurrencyIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

@@ -4,7 +4,6 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.config.TransactionProperties;
 import com.jblink.ledger.service.domain.RequestFingerprint;
@@ -69,10 +68,9 @@ public class TransactionServiceImpl implements TransactionService {
    * 03 §3 step 6 (ticket 13): the QUEUED parent and its ENQUEUE outbox event, committed together.
    */
   private RecordedTransaction submitQueued(NewTransaction request) {
-    String tenant = TenantContext.require();
     long started = System.nanoTime();
     try {
-      RecordedTransaction recorded = queued.accept(tenant, request, idempotentReplay);
+      RecordedTransaction recorded = queued.accept(request, idempotentReplay);
       if (!recorded.replayed()) {
         LedgerMetrics.counter(
                 meters, TOTAL_METRIC, "status", recorded.transaction().status().name())
@@ -89,7 +87,6 @@ public class TransactionServiceImpl implements TransactionService {
   }
 
   private RecordedTransaction submitSync(NewTransaction request) {
-    String tenant = TenantContext.require();
     long started = System.nanoTime();
     try {
       // IF-1, TE-3: a hold is stored INFLIGHT; the writer moves the inflight sums.
@@ -112,7 +109,7 @@ public class TransactionServiceImpl implements TransactionService {
                   prepared.destination(), prepared.currency(), prepared.precision()));
       Transaction applied;
       try {
-        applied = applier.apply(tenant, resolved, TransactionApplier.Path.SYNC, fingerprint);
+        applied = applier.apply(resolved, TransactionApplier.Path.SYNC, fingerprint);
       } catch (ConflictException e) {
         if (idempotentReplay && e.code() == ErrorCode.TXN_DUPLICATE_REFERENCE) {
           // Another request took the reference first; nothing of ours was written.

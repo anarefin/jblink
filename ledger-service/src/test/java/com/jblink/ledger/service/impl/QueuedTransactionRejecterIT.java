@@ -4,18 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.RejectionOutcome;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
@@ -32,7 +29,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Supplier;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,7 +46,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, QueuedTransactionRejecterIT.Fixtures.class})
 class QueuedTransactionRejecterIT {
 
@@ -60,7 +56,6 @@ class QueuedTransactionRejecterIT {
   @Autowired TransactionQueryService queries;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RecordingDispatcher dispatcher;
   @Autowired MeterRegistry meters;
 
@@ -91,13 +86,11 @@ class QueuedTransactionRejecterIT {
     }
   }
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("rejecter", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   // TestProcessTransaction_InsufficientFundsRejects and the rejection half of
@@ -116,14 +109,14 @@ class QueuedTransactionRejecterIT {
     RejectionOutcome outcome = rejecter.reject(task, reason, "insufficient_funds");
 
     assertThat(outcome.kind()).isEqualTo(RejectionOutcome.Kind.REJECTED);
-    Transaction copy = as(() -> queries.getByReference(parent.reference() + "_q"));
+    Transaction copy = queries.getByReference(parent.reference() + "_q");
     assertThat(copy.transactionId()).isEqualTo(task.transactionId());
     assertThat(copy.status()).isEqualTo(TransactionStatus.REJECTED);
     assertThat(copy.parentTransaction()).isEqualTo(parent.transactionId());
     assertThat(copy.preciseAmount()).isEqualTo(BigInteger.valueOf(7500));
     assertThat(copy.metaData())
         .containsEntry("jblink_rejection_reason", "insufficient funds in source balance");
-    assertThat(as(() -> queries.getByReference(parent.reference())).status())
+    assertThat(queries.getByReference(parent.reference()).status())
         .isEqualTo(TransactionStatus.QUEUED);
     for (String id : List.of(src, dst)) {
       Balance b = get(id);
@@ -138,7 +131,6 @@ class QueuedTransactionRejecterIT {
           assertThat(e.aggregateType()).isEqualTo("transaction");
           assertThat(e.event()).isEqualTo("transaction.rejected");
           assertThat(e.payload()).containsEntry("transaction_id", copy.transactionId());
-          assertThat(e.tenantId()).isEqualTo(tenant);
         });
     assertThat(
             meters
@@ -161,8 +153,7 @@ class QueuedTransactionRejecterIT {
     RejectionOutcome again = rejecter.reject(task, "again", "other");
     RejectionOutcome otherCopy =
         rejecter.reject(
-            new TransactionTask(
-                tenant, "txn_other_copy", parent.transactionId(), Instant.now(), 0, null),
+            new TransactionTask("txn_other_copy", parent.transactionId(), Instant.now(), 0, null),
             "again",
             "other");
 
@@ -175,9 +166,7 @@ class QueuedTransactionRejecterIT {
   void aTaskWithoutAQueuedParentCannotBeRejected() {
     RejectionOutcome outcome =
         rejecter.reject(
-            new TransactionTask(tenant, "txn_copy", "txn_missing", Instant.now(), 0, null),
-            "x",
-            "other");
+            new TransactionTask("txn_copy", "txn_missing", Instant.now(), 0, null), "x", "other");
 
     assertThat(outcome.kind()).isEqualTo(RejectionOutcome.Kind.NOT_REJECTABLE);
   }
@@ -202,20 +191,14 @@ class QueuedTransactionRejecterIT {
   }
 
   private Transaction queue(String amount, String src, String dst) {
-    return as(() ->
-        transactions.record(TransactionServiceIT.txn(amount, src, dst).skipQueue(false).build()));
+    return transactions.record(TransactionServiceIT.txn(amount, src, dst).skipQueue(false).build());
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 }

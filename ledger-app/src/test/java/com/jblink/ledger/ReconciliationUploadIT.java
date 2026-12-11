@@ -21,9 +21,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,8 +46,6 @@ import org.springframework.context.annotation.Primary;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + ReconciliationUploadIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "spring.servlet.multipart.max-file-size=1MB",
       "spring.servlet.multipart.max-request-size=1MB",
       "ledger.reconciliation.upload-domain-whitelist=localhost",
@@ -59,7 +54,6 @@ import org.springframework.context.annotation.Primary;
 @Import({LedgerContainersConfiguration.class, ReconciliationUploadIT.LoopbackAllowed.class})
 class ReconciliationUploadIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-recon-upload-01";
   static final String HEADER = "amount,currency,reference,description,date\n";
 
   @TestConfiguration(proxyBeanMethods = false)
@@ -75,8 +69,6 @@ class ReconciliationUploadIT {
 
   @LocalServerPort int port;
 
-  String master;
-  String tenantId;
   String source;
 
   @BeforeAll
@@ -120,10 +112,7 @@ class ReconciliationUploadIT {
   }
 
   @BeforeEach
-  void tenant() {
-    Map<String, String> created = TestTenants.create(port, PLATFORM_KEY);
-    master = created.get("master_key");
-    tenantId = created.get("tenant_id");
+  void aSourceOfItsOwn() {
     source = "bank-" + UUID.randomUUID();
   }
 
@@ -168,10 +157,10 @@ class ReconciliationUploadIT {
   @Test
   void neitherFileNorUrlIs400() {
     assertError(
-        as(master).multiPart("source", source).post("/reconciliation/upload").then(),
+        as().multiPart("source", source).post("/reconciliation/upload").then(),
         400,
         "RECON_UPLOAD_FAILED");
-    as(master).post("/reconciliation/upload").then().statusCode(400);
+    as().post("/reconciliation/upload").then().statusCode(400);
   }
 
   // TestUploadExternalData: CSV missing required columns (Jblink: 500; ticket 35: 400)
@@ -209,8 +198,7 @@ class ReconciliationUploadIT {
   // TestUploadExternalData_URLDownload: url field points to valid CSV
   @Test
   void aUrlFormFieldIsFetchedAndStored() {
-    as(master)
-        .multiPart("source", source)
+    as().multiPart("source", source)
         .multiPart("url", statementUrl("/data.csv"))
         .post("/reconciliation/upload")
         .then()
@@ -224,16 +212,14 @@ class ReconciliationUploadIT {
   // TestUploadExternalData_URLDownload: JSON body url points to valid CSV
   @Test
   void aJsonOrUrlEncodedBodyWithAUrlIsFetchedAndStored() {
-    as(master)
-        .contentType(ContentType.JSON)
+    as().contentType(ContentType.JSON)
         .body(Map.of("url", statementUrl("/data.csv"), "source", source))
         .post("/reconciliation/upload")
         .then()
         .statusCode(200)
         .body("record_count", equalTo(2))
         .body("source", equalTo(source));
-    as(master)
-        .contentType(ContentType.URLENC)
+    as().contentType(ContentType.URLENC)
         .formParam("url", statementUrl("/data.json"))
         .formParam("source", source)
         .post("/reconciliation/upload")
@@ -246,8 +232,7 @@ class ReconciliationUploadIT {
   // TestUploadExternalData_URLDownload: both file and url present, file wins
   @Test
   void aFileWinsOverAUrl() {
-    as(master)
-        .multiPart("source", source)
+    as().multiPart("source", source)
         .multiPart("url", statementUrl("/data.csv"))
         .multiPart("file", "one.csv", csv(1).getBytes(StandardCharsets.UTF_8), "text/csv")
         .post("/reconciliation/upload")
@@ -295,21 +280,22 @@ class ReconciliationUploadIT {
     assertThat((System.nanoTime() - start) / 1_000_000).isLessThan(3_900);
   }
 
-  // 07 §5
+  // 07 §5, ADR 0005: an upload needs reconciliation:write, which the ops_recon role grants.
   @Test
-  void uploadNeedsReconciliationWriteAndStaysInTheCallersTenant() {
-    String read = apiKey(List.of("reconciliation:read"));
-    String write = apiKey(List.of("reconciliation:write"));
-
-    assertError(
-        as(read)
-            .multiPart("file", "d.csv", csv(1).getBytes(StandardCharsets.UTF_8), "text/csv")
-            .post("/reconciliation/upload")
-            .then(),
-        403,
-        "AUTH_INSUFFICIENT_PERMISSIONS");
+  void uploadNeedsTheOpsReconRole() {
+    for (String caller : List.of(TestCallers.READER, TestCallers.POSTER)) {
+      assertError(
+          as(caller)
+              .multiPart("file", "d.csv", csv(1).getBytes(StandardCharsets.UTF_8), "text/csv")
+              .multiPart("source", source)
+              .post("/reconciliation/upload")
+              .then(),
+          403,
+          "AUTH_INSUFFICIENT_PERMISSIONS");
+    }
+    assertThat(count()).isZero();
     String upload =
-        as(write)
+        as(TestCallers.OPS_RECON)
             .multiPart("file", "d.csv", csv(1).getBytes(StandardCharsets.UTF_8), "text/csv")
             .multiPart("source", source)
             .post("/reconciliation/upload")
@@ -317,19 +303,13 @@ class ReconciliationUploadIT {
             .statusCode(200)
             .extract()
             .path("upload_id");
-    assertThat(
-            query(
-                "SELECT DISTINCT tenant_id FROM ledger.external_transactions WHERE upload_id = '"
-                    + upload
-                    + "'"))
-        .containsExactly(tenantId);
+    assertThat(stored("upload_id = '" + upload + "'")).hasSize(1);
   }
 
   // --- helpers ---
 
   private ValidatableResponse uploadFile(String name, String content) {
-    return as(master)
-        .multiPart(
+    return as().multiPart(
             "file", name, content.getBytes(StandardCharsets.UTF_8), "application/octet-stream")
         .multiPart("source", source)
         .post("/reconciliation/upload")
@@ -337,8 +317,7 @@ class ReconciliationUploadIT {
   }
 
   private ValidatableResponse uploadUrl(String url) {
-    return as(master)
-        .contentType(ContentType.JSON)
+    return as().contentType(ContentType.JSON)
         .body(Map.of("url", url, "source", source))
         .post("/reconciliation/upload")
         .then();
@@ -410,24 +389,13 @@ class ReconciliationUploadIT {
     }
   }
 
-  private String apiKey(List<String> scopes) {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "ci");
-    body.put("owner", "owner_" + UUID.randomUUID());
-    body.put("scopes", scopes);
-    body.put("expires_at", Instant.now().plus(1, ChronoUnit.DAYS).toString());
-    return as(master)
-        .contentType(ContentType.JSON)
-        .body(body)
-        .post("/api-keys")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("key");
+  /** As the caller with every role, without a content type, so multipart parts can be added. */
+  private RequestSpecification as() {
+    return as(TestCallers.ALL);
   }
 
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key);
+  private RequestSpecification as(String caller) {
+    return given().port(port).header(TestCallers.HEADER, TestCallers.xfcc(caller));
   }
 
   private static ValidatableResponse assertError(

@@ -162,7 +162,7 @@ class InflightTimerSchedulerIT {
   }
 
   private InflightTimer timer(String id, InflightAction action, Instant due) {
-    return new InflightTimer("tnt_a", id, action, due);
+    return new InflightTimer(id, action, due);
   }
 
   private List<Map<String, String>> entries() {

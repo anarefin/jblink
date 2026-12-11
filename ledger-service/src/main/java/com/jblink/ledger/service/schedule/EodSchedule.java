@@ -12,10 +12,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.scheduling.support.CronExpression;
 
 /**
- * A tenant's EOD schedule (jledger 17, D-117.1): the cron {@code ledger.snapshots.cron} read in the
- * tenant's timezone. A fire closes the last full tenant-local day that ended at or before it
- * ({@link #lastFullDayBefore}), whatever time of day the cron names: with the default {@code 0 0 0
- * * * *}, the day that ended at the last local midnight.
+ * The EOD schedule (jledger 17, D-117.1): the cron {@code ledger.snapshots.cron} read in the
+ * business timezone. A fire closes the last full local day that ended at or before it ({@link
+ * #lastFullDayBefore}), whatever time of day the cron names: with the default {@code 0 0 0 * * *},
+ * the day that ended at the last local midnight.
  *
  * <p>Due dates are keyed by business date, not by fire: every business date after the last closed
  * one, up to the one the latest fire closes, is due ({@link #dueDates}). An outage over several
@@ -46,8 +46,8 @@ public final class EodSchedule {
   }
 
   /**
-   * The last tenant-local day that ended at or before {@code cutoff}: the latest {@code D} whose
-   * next day starts (in {@code zone}, daylight saving included) at or before {@code cutoff}.
+   * The last local day that ended at or before {@code cutoff}: the latest {@code D} whose next day
+   * starts (in {@code zone}, daylight saving included) at or before {@code cutoff}.
    */
   public static LocalDate lastFullDayBefore(Instant cutoff, ZoneId zone) {
     LocalDate day = cutoff.atZone(zone).toLocalDate();
@@ -67,7 +67,7 @@ public final class EodSchedule {
 
   /**
    * The business date the latest fire at or before {@code now} in {@code zone} closes, unless that
-   * fire is before {@code notBefore} (the tenant did not exist yet) or there was none.
+   * fire is before {@code notBefore} (the ledger did not exist yet) or there was none.
    */
   public Optional<LocalDate> due(ZoneId zone, Instant now, Instant notBefore) {
     Optional<Instant> last = latestFire(zone, now);
@@ -78,8 +78,8 @@ public final class EodSchedule {
   }
 
   /**
-   * Every business date due at {@code now}: from the day after {@code lastClosed} (or, for a tenant
-   * with none, the first date a fire at or after {@code notBefore} closes) to the date the latest
+   * Every business date due at {@code now}: from the day after {@code lastClosed} (or, when there
+   * is none, the first date a fire at or after {@code notBefore} closes) to the date the latest
    * fire closes, oldest first. At most {@code maxDays} dates are returned, the latest ones; {@link
    * Due#skipped} counts the older ones left out.
    */

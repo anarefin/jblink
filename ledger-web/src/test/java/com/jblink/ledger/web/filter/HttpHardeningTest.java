@@ -1,6 +1,6 @@
 package com.jblink.ledger.web.filter;
 
-import static com.jblink.ledger.web.TestCallers.user;
+import static com.jblink.ledger.web.TestCallers.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jblink.ledger.security.config.SecurityConfiguration;
@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -24,41 +23,36 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @Import({SecurityConfiguration.class, WebHttpConfiguration.class})
 class HttpHardeningTest {
 
-  /** The security filter chain authenticates master keys through it. */
-  @MockitoBean com.jblink.ledger.service.TenantService tenantService;
-
-  @MockitoBean com.jblink.ledger.service.ApiKeyService apiKeyService;
-
   private static final int LIMIT = 1024;
 
   @Autowired MockMvcTester mvc;
 
   @Test
   void securityHeadersAreOnSuccessfulResponses() {
-    assertSecurityHeaders(mvc.get().uri("/probe/ok").with(user("u")).exchange());
+    assertSecurityHeaders(mvc.get().uri("/events/probe/ok").with(admin()).exchange());
   }
 
   @Test
   void securityHeadersAreOnErrorResponses() {
-    assertSecurityHeaders(mvc.get().uri("/probe/boom").with(user("u")).exchange());
-    assertSecurityHeaders(mvc.get().uri("/probe/ok").exchange()); // 401 from Spring Security
+    assertSecurityHeaders(mvc.get().uri("/events/probe/boom").with(admin()).exchange());
+    assertSecurityHeaders(mvc.get().uri("/events/probe/ok").exchange()); // 401 from Spring Security
   }
 
   @Test
   void hstsIsOmittedOnPlainHttp() {
-    assertThat(mvc.get().uri("/probe/ok").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/ok").with(admin()))
         .doesNotContainHeader("Strict-Transport-Security");
   }
 
   @Test
   void hstsIsSetWhenTheRequestIsHttps() {
-    assertThat(mvc.get().uri("/probe/ok").secure(true).with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/ok").secure(true).with(admin()))
         .hasHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
 
   @Test
   void hstsIsSetBehindATlsTerminatingProxy() {
-    assertThat(mvc.get().uri("/probe/ok").header("X-Forwarded-Proto", "HTTPS").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/ok").header("X-Forwarded-Proto", "HTTPS").with(admin()))
         .hasHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
 
@@ -66,7 +60,7 @@ class HttpHardeningTest {
   void corsStaysDisabled() {
     assertThat(
             mvc.options()
-                .uri("/probe/ok")
+                .uri("/events/probe/ok")
                 .header("Origin", "https://evil.example")
                 .header("Access-Control-Request-Method", "GET"))
         .doesNotContainHeader("Access-Control-Allow-Origin");
@@ -74,14 +68,14 @@ class HttpHardeningTest {
 
   @Test
   void anIncomingRequestIdIsEchoed() {
-    assertThat(mvc.get().uri("/probe/ok").header("X-Request-Id", "req-123").with(user("u")))
+    assertThat(mvc.get().uri("/events/probe/ok").header("X-Request-Id", "req-123").with(admin()))
         .hasHeader("X-Request-Id", "req-123");
   }
 
   @Test
   void aRequestIdIsGeneratedWhenAbsent() {
-    MvcTestResult first = mvc.get().uri("/probe/ok").with(user("u")).exchange();
-    MvcTestResult second = mvc.get().uri("/probe/ok").with(user("u")).exchange();
+    MvcTestResult first = mvc.get().uri("/events/probe/ok").with(admin()).exchange();
+    MvcTestResult second = mvc.get().uri("/events/probe/ok").with(admin()).exchange();
 
     String id = first.getResponse().getHeader("X-Request-Id");
     assertThat(id).matches("[0-9a-f-]{36}");
@@ -92,9 +86,9 @@ class HttpHardeningTest {
   void anUnsafeIncomingRequestIdIsReplaced() {
     String id =
         mvc.get()
-            .uri("/probe/ok")
+            .uri("/events/probe/ok")
             .header("X-Request-Id", "evil\nINFO forged log line")
-            .with(user("u"))
+            .with(admin())
             .exchange()
             .getResponse()
             .getHeader("X-Request-Id");
@@ -104,14 +98,14 @@ class HttpHardeningTest {
 
   @Test
   void theRequestIdIsOnErrorResponses() {
-    assertThat(mvc.get().uri("/probe/ok").header("X-Request-Id", "req-401"))
+    assertThat(mvc.get().uri("/events/probe/ok").header("X-Request-Id", "req-401"))
         .hasStatus(401)
         .hasHeader("X-Request-Id", "req-401");
   }
 
   @Test
   void bodyWithinTheLimitIsReadNormally() {
-    assertThat(mvc.post().uri("/probe/echo").content("a".repeat(512)).with(user("u")))
+    assertThat(mvc.post().uri("/events/probe/echo").content("a".repeat(512)).with(admin()))
         .hasStatusOk()
         .hasBodyTextEqualTo("read 512 bytes");
   }
@@ -120,10 +114,10 @@ class HttpHardeningTest {
   void bodyOverTheLimitIsRejectedBeforeTheController() {
     assertThat(
             mvc.post()
-                .uri("/probe/echo")
+                .uri("/events/probe/echo")
                 .content("a".repeat(LIMIT * 4))
                 .header("X-Request-Id", "req-413")
-                .with(user("u")))
+                .with(admin()))
         .hasStatus(413)
         .hasHeader("X-Request-Id", "req-413")
         .hasHeader("X-Content-Type-Options", "nosniff")
@@ -136,17 +130,17 @@ class HttpHardeningTest {
 
   @Test
   void bodyOverTheLimitIsRejectedEvenWithoutCredentials() {
-    assertThat(mvc.post().uri("/probe/echo").content("a".repeat(LIMIT * 4))).hasStatus(413);
+    assertThat(mvc.post().uri("/events/probe/echo").content("a".repeat(LIMIT * 4))).hasStatus(413);
   }
 
   @Test
   void multipartUploadsAreNotCappedByThisFilter() {
     assertThat(
             mvc.post()
-                .uri("/probe/echo")
+                .uri("/events/probe/echo")
                 .contentType("multipart/form-data; boundary=x")
                 .content("a".repeat(LIMIT * 4))
-                .with(user("u")))
+                .with(admin()))
         .hasStatusOk();
   }
 
@@ -154,10 +148,10 @@ class HttpHardeningTest {
   void anOversizedJsonBodyIsGenPayloadTooLarge() {
     assertThat(
             mvc.post()
-                .uri("/probe/plain")
+                .uri("/events/probe/plain")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"" + "a".repeat(LIMIT * 2) + "\"}")
-                .with(user("u")))
+                .with(admin()))
         .hasStatus(413)
         .bodyJson()
         .isLenientlyEqualTo("{\"error_detail\":{\"code\":\"GEN_PAYLOAD_TOO_LARGE\"}}");

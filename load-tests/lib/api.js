@@ -34,34 +34,22 @@ function must(res, what) {
 
 // ---- setup-time calls (not measured) -------------------------------------------------------
 
-export function createTenant(name) {
-  const res = call('POST', '/admin/tenants', { name }, { 'X-Jblink-Roles': 'platform_admin', 'X-Jblink-Subject': 'k6', 'X-Jblink-Gateway-Secret': config.gatewaySecret }, { kind: 'setup' });
-  return must(res, 'create tenant');
+// Every call is authenticated by k6's client certificate (options.tlsAuth in config.js): there is
+// no credential header. `headers` below are extra headers per call, normally empty.
+export const NO_HEADERS = {};
+
+export function createLedger(headers, name) {
+  return must(call('POST', '/ledgers', { name }, headers, { kind: 'setup' }), 'create ledger');
 }
 
-// What the gateway forwards for a caller of `tenantId` (gateway auth mode, D-119.1): the ledger
-// verifies no credential and trusts these headers.
-export function gatewayHeaders(tenantId) {
-  return {
-    'X-Jblink-Tenant': tenantId,
-    'X-Jblink-Subject': 'k6',
-    'X-Jblink-Roles': 'tenant_admin',
-    'X-Jblink-Gateway-Secret': config.gatewaySecret,
-  };
-}
-
-export function createLedger(auth, name) {
-  return must(call('POST', '/ledgers', { name }, auth, { kind: 'setup' }), 'create ledger');
-}
-
-export function createBalance(auth, ledgerId, shards, meta = {}) {
+export function createBalance(headers, ledgerId, shards, meta = {}) {
   const body = { ledger_id: ledgerId, currency: 'USD', precision: 100, meta_data: meta };
   if (shards > 0) body.hot = { shard_count: shards };
-  return must(call('POST', '/balances', body, auth, { kind: 'setup' }), 'create balance');
+  return must(call('POST', '/balances', body, headers, { kind: 'setup' }), 'create balance');
 }
 
 // Creates `count` ordinary balances, 50 requests at a time; returns their ids.
-export function createBalances(auth, ledgerId, count, meta = {}) {
+export function createBalances(headers, ledgerId, count, meta = {}) {
   const ids = [];
   for (let i = 0; i < count; i += 50) {
     const reqs = [];
@@ -70,7 +58,7 @@ export function createBalances(auth, ledgerId, count, meta = {}) {
         method: 'POST',
         url: `${config.baseUrl}/balances`,
         body: JSON.stringify({ ledger_id: ledgerId, currency: 'USD', precision: 100, meta_data: meta }),
-        params: { headers: Object.assign({}, auth, JSON_HEADERS), tags: { kind: 'setup' } },
+        params: { headers: Object.assign({}, headers, JSON_HEADERS), tags: { kind: 'setup' } },
       });
     }
     for (const res of http.batch(reqs)) ids.push(must(res, 'create balance').balance_id);
@@ -79,14 +67,14 @@ export function createBalances(auth, ledgerId, count, meta = {}) {
 }
 
 // Applies `items` (transaction bodies) synchronously in bulk requests of at most 1000.
-export function bulkApply(auth, items) {
+export function bulkApply(headers, items) {
   for (let i = 0; i < items.length; i += 1000) {
     const chunk = items.slice(i, i + 1000);
     const res = call(
       'POST',
       '/transactions/bulk',
       { skip_queue: true, transactions: chunk },
-      auth,
+      headers,
       { kind: 'setup' },
     );
     must(res, `bulk setup chunk ${i / 1000}`);
@@ -133,9 +121,9 @@ function account(res, count) {
 }
 
 // One transfer. queued = false sends skip_queue (applied before the answer: "sync").
-export function post(auth, body, { queued = false, name = 'transfer' } = {}) {
+export function post(headers, body, { queued = false, name = 'transfer' } = {}) {
   const payload = Object.assign({}, body, queued ? {} : { skip_queue: true });
-  const res = call('POST', '/transactions', payload, auth, {
+  const res = call('POST', '/transactions', payload, headers, {
     kind: queued ? 'queued' : 'sync',
     name,
   });
@@ -144,13 +132,13 @@ export function post(auth, body, { queued = false, name = 'transfer' } = {}) {
 }
 
 // One synchronous bulk request; every item is one posting.
-export function bulk(auth, items, name = 'bulk') {
+export function bulk(headers, items, name = 'bulk') {
   const res = call(
     'POST',
     '/transactions/bulk',
     // atomic: all items or none, so a failed chunk posts nothing (and is simply counted failed).
     { skip_queue: true, atomic: true, transactions: items },
-    auth,
+    headers,
     { kind: 'sync', name },
   );
   account(res, items.length);

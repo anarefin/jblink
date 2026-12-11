@@ -1,10 +1,9 @@
 package com.jblink.ledger.cdc;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jblink.ledger.TestCallers;
 import com.jblink.ledger.testsupport.LedgerContainers;
-import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
@@ -22,14 +21,10 @@ import org.springframework.test.context.DynamicPropertySource;
 /** The app wired to a {@link CdcStack}, plus the HTTP calls the CDC ITs make. */
 abstract class CdcItSupport {
 
-  static final String PLATFORM_KEY = "platform-it-key-cdc-kafka-0123456789";
-
   static CdcStack stack;
 
   @LocalServerPort int port;
 
-  String tenantId;
-  String master;
   String src;
   String dst;
 
@@ -43,17 +38,12 @@ abstract class CdcItSupport {
     registry.add("spring.datasource.username", () -> LedgerContainers.APP_USER);
     registry.add("spring.datasource.password", () -> LedgerContainers.APP_PASSWORD);
     registry.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
-    registry.add("ledger.datasource.admin.maximum-pool-size", () -> "2");
-    registry.add("ledger.datasource.admin.username", () -> LedgerContainers.ADMIN_USER);
-    registry.add("ledger.datasource.admin.password", () -> LedgerContainers.ADMIN_PASSWORD);
     registry.add("spring.data.redis.url", LedgerContainers::redisUrl);
     registry.add("spring.flyway.user", () -> LedgerContainers.OWNER_USER);
     registry.add("spring.flyway.password", () -> CdcStack.OWNER_PASSWORD);
     for (Map.Entry<String, String> p : LedgerContainers.flywayPlaceholders().entrySet()) {
       registry.add("spring.flyway.placeholders." + p.getKey(), p::getValue);
     }
-    registry.add("ledger.security.platform-admin-key", () -> PLATFORM_KEY);
-    registry.add("ledger.tenancy.master-key-bcrypt-cost", () -> "4");
   }
 
   @AfterAll
@@ -64,23 +54,10 @@ abstract class CdcItSupport {
     }
   }
 
-  /** A tenant with a ledger and two balances (three events: ledger and balances created). */
-  void newTenant() {
-    JsonPath created =
-        given()
-            .port(port)
-            .header("X-Platform-Key", PLATFORM_KEY)
-            .contentType(ContentType.JSON)
-            .body(Map.of("name", "cdc-" + UUID.randomUUID()))
-            .post("/admin/tenants")
-            .then()
-            .statusCode(201)
-            .extract()
-            .jsonPath();
-    tenantId = created.getString("tenant_id");
-    master = created.getString("master_key");
+  /** A ledger and two balances (three events: ledger and balances created). */
+  void newLedger() {
     String ledger =
-        as().body(Map.of("name", "ops"))
+        as().body(Map.of("name", "cdc-" + UUID.randomUUID()))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -109,7 +86,10 @@ abstract class CdcItSupport {
         .path("transaction_id");
   }
 
-  /** Every event of the tenant from {@code GET /events}, paged by cursor: event_id by seq order. */
+  /**
+   * Every event of the ledger from {@code GET /events}, paged by cursor: event_id by seq order. The
+   * CDC stack's database is this class's alone.
+   */
   List<FeedEvent> feed() {
     List<FeedEvent> all = new ArrayList<>();
     long cursor = 0;
@@ -156,7 +136,7 @@ abstract class CdcItSupport {
   }
 
   RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 
   private String balance(String ledger) {

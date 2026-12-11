@@ -1,10 +1,10 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.actor.ActorContext;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.ExternalTransactionRow;
 import com.jblink.ledger.persistence.entity.ReconciliationRow;
@@ -32,9 +32,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Starts and reads reconciliation runs (05 §11, 08 §5.4) as {@code ledger_app} under RLS. A run
- * stores its strategy, grouping and a snapshot of its rules, so whichever worker processes or
- * resumes it matches the same way. Audit lines carry ids and counts only.
+ * Starts and reads reconciliation runs (05 §11, 08 §5.4) as {@code ledger_app}. A run stores its
+ * strategy, grouping and a snapshot of its rules, so whichever worker processes or resumes it
+ * matches the same way. Audit lines carry ids and counts only.
  */
 @Service
 @Transactional
@@ -160,11 +160,10 @@ public class ReconciliationServiceImpl implements ReconciliationService {
     String reconciliationId = ids.next("recon");
     runs.insert(
         reconciliationId, uploadId, dryRun, plan.strategy(), plan.grouping(), plan.rulesJson());
-    String tenant = TenantContext.require();
-    events.publishEvent(new ReconciliationStarted(tenant, reconciliationId));
+    events.publishEvent(new ReconciliationStarted(reconciliationId));
     AuditLog audit =
         AuditLog.event("reconciliation_started")
-            .with("tenant_id", tenant)
+            .with("actor", ActorContext.current().orElse(null))
             .with("reconciliation_id", reconciliationId)
             .with("upload_id", uploadId)
             .with("strategy", plan.strategy())

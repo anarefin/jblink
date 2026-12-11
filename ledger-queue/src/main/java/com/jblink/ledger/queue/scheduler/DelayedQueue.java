@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class DelayedQueue {
 
-  /** The ZSET of scheduled transactions (ruling 9: a global key, no tenant). */
+  /** The ZSET of scheduled transactions (ruling 9). */
   public static final String KEY = "ledger:q:delayed";
 
   public static final String MALFORMED_SUFFIX = ":malformed";

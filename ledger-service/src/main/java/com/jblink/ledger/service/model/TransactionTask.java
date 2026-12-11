@@ -17,14 +17,12 @@ import org.jspecify.annotations.Nullable;
  * @param traceparent the W3C trace context of the accepting request, if any
  */
 public record TransactionTask(
-    String tenantId,
     String transactionId,
     String parentTransactionId,
     Instant enqueuedAt,
     int attempt,
     @Nullable String traceparent) {
 
-  public static final String TENANT_ID = "tenant_id";
   public static final String TRANSACTION_ID = "transaction_id";
   public static final String PARENT_TRANSACTION_ID = "parent_transaction_id";
   public static final String ENQUEUED_AT = "enqueued_at";
@@ -34,7 +32,6 @@ public record TransactionTask(
   /** The task as flat string fields: the Redis Stream entry. {@code traceparent} only if set. */
   public Map<String, String> toFields() {
     Map<String, String> fields = new LinkedHashMap<>();
-    fields.put(TENANT_ID, tenantId);
     fields.put(TRANSACTION_ID, transactionId);
     fields.put(PARENT_TRANSACTION_ID, parentTransactionId);
     fields.put(ENQUEUED_AT, enqueuedAt.toString());
@@ -55,7 +52,6 @@ public record TransactionTask(
     try {
       Object traceparent = fields.get(TRACEPARENT);
       return new TransactionTask(
-          required(fields, TENANT_ID),
           required(fields, TRANSACTION_ID),
           required(fields, PARENT_TRANSACTION_ID),
           Instant.parse(required(fields, ENQUEUED_AT)),

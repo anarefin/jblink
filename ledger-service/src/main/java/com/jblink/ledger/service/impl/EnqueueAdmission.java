@@ -3,7 +3,7 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.ServiceUnavailableException;
 import com.jblink.ledger.service.QueueBackpressure;
-import com.jblink.ledger.service.config.TenantQuotaProperties;
+import com.jblink.ledger.service.config.AdmissionProperties;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -18,36 +18,36 @@ import org.springframework.stereotype.Component;
  * <ol>
  *   <li>the queue-wide {@link QueueBackpressure} (Redis memory, queue depth), when a queue module
  *       provides it;
- *   <li>the tenant quota {@code ledger.tenancy.max-pending-per-tenant}: a tenant whose QUEUED rows
- *       without a child reach it is refused, other tenants are unaffected.
+ *   <li>the pending quota {@code ledger.admission.max-pending}: once the QUEUED rows without a
+ *       child reach it, further queued requests are refused.
  * </ol>
  *
  * Both refuse with 503 {@code QUEUE_BACKPRESSURE}; the quota refusal is counted in {@code
- * ledger.queue.backpressure.rejected.total{queue,reason=tenant_quota}}.
+ * ledger.queue.backpressure.rejected.total{queue,reason=pending_quota}}.
  */
 @Component
 public class EnqueueAdmission {
 
-  static final String TENANT_MESSAGE = "queue backpressure: tenant pending task limit reached";
+  static final String PENDING_MESSAGE = "queue backpressure: pending task limit reached";
 
   private final @Nullable QueueBackpressure backpressure;
   private final QueueRecoveryStore store;
-  private final int maxPendingPerTenant;
+  private final int maxPending;
   private final MeterRegistry meters;
 
   public EnqueueAdmission(
       ObjectProvider<QueueBackpressure> backpressure,
       QueueRecoveryStore store,
-      TenantQuotaProperties quota,
+      AdmissionProperties admission,
       ObjectProvider<MeterRegistry> meters) {
     this.backpressure = backpressure.getIfAvailable();
     this.store = store;
-    this.maxPendingPerTenant = quota.maxPendingPerTenant();
+    this.maxPending = admission.maxPending();
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
   }
 
   /**
-   * Returns when the bound tenant may queue another transaction.
+   * Returns when the caller may queue another transaction.
    *
    * @throws ServiceUnavailableException {@code QUEUE_BACKPRESSURE}
    */
@@ -55,16 +55,16 @@ public class EnqueueAdmission {
     if (backpressure != null) {
       backpressure.assertEnqueueAllowed();
     }
-    if (maxPendingPerTenant > 0 && store.pendingReaches(maxPendingPerTenant)) {
+    if (maxPending > 0 && store.pendingReaches(maxPending)) {
       LedgerMetrics.counter(
               meters,
               QueueBackpressure.REJECTED_METRIC,
               "queue",
               QueueBackpressure.QUEUE_TAG,
               "reason",
-              "tenant_quota")
+              "pending_quota")
           .increment();
-      throw new ServiceUnavailableException(ErrorCode.QUEUE_BACKPRESSURE, TENANT_MESSAGE);
+      throw new ServiceUnavailableException(ErrorCode.QUEUE_BACKPRESSURE, PENDING_MESSAGE);
     }
   }
 }

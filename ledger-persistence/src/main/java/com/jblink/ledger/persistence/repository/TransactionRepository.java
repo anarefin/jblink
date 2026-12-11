@@ -6,7 +6,7 @@ import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Transactions of the bound tenant (RLS). Rows are insert-only (TXN-1). */
+/** Transactions. Rows are insert-only (TXN-1). */
 public interface TransactionRepository extends JpaRepository<TransactionEntity, Long> {
 
   Optional<TransactionEntity> findByTransactionId(String transactionId);

@@ -18,7 +18,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record Export(
     String exportId,
-    String tenantId,
     LocalDate from,
     LocalDate to,
     List<String> kinds,

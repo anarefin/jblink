@@ -283,10 +283,10 @@ General ledger (general_ledger_id)
       method: 'POST',
       path: '/balances/{id}/shard',
       summary: 'Turns an existing, busy balance into a hot balance whose money is spread over hidden shards.',
-      details: 'Use this when a balance that already exists (a fee pool, a merchant) starts taking many postings at the same moment. The money is moved into 8, 16, 32 or 64 hidden shards so postings stop waiting for each other; the balance, credit and debit totals read exactly the same afterwards. Only the tenant admin (the master key) can do it. Afterwards a background job (the rebalancer) keeps the shards level with internal transfers whose reference starts with internal.rebalance.; they are hidden from the transaction list unless you filter for that reference.',
+      details: 'Use this when a balance that already exists (a fee pool, a merchant) starts taking many postings at the same moment. The money is moved into 8, 16, 32 or 64 hidden shards so postings stop waiting for each other; the balance, credit and debit totals read exactly the same afterwards. Only a caller with the admin role can do it (the console has it). Afterwards a background job (the rebalancer) keeps the shards level with internal transfers whose reference starts with internal.rebalance.; they are hidden from the transaction list unless you filter for that reference.',
       successStatus: 200,
       tips: [
-        'Send it with the master key: an API key gets 403 AUTH_INSUFFICIENT_PERMISSIONS, whatever its scopes.',
+        'A certificate whose SPIFFE ID lacks the admin role gets 403 AUTH_INSUFFICIENT_PERMISSIONS.',
         'A balance with money on hold answers 409 BAL_HAS_INFLIGHT: commit or void the holds first.',
         'A balance that is already hot answers 409 BAL_ALREADY_HOT; an unknown one 404 BAL_NOT_FOUND.',
         'A shard_count other than 8, 16, 32 or 64 answers 400 BAL_VALIDATION_ERROR. Leave it empty for 32.',
@@ -343,7 +343,7 @@ General ledger (general_ledger_id)
       title: 'Take balance snapshots',
       method: 'POST',
       path: '/balances-snapshots',
-      summary: 'Starts a background job that records the current amounts of every balance in your tenant.',
+      summary: 'Starts a background job that records the current amounts of every balance in the ledger.',
       details:
         'Snapshots make **Balance at a point in time** faster, because Jblink can start from a recent snapshot instead of replaying every transaction. The call returns at once with a message; the work continues in the background.',
       successStatus: 200,

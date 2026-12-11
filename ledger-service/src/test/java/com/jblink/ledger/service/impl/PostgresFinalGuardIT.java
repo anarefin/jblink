@@ -11,19 +11,16 @@ import static org.mockito.Mockito.when;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.FundsCheck;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
@@ -43,7 +40,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Supplier;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +58,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, PostgresFinalGuardIT.Dispatcher.class})
 class PostgresFinalGuardIT {
 
@@ -70,7 +66,6 @@ class PostgresFinalGuardIT {
   @Autowired QueuedTransactionProcessor processor;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RecordingDispatcher dispatcher;
 
   @MockitoSpyBean BalanceRepository balanceRows;
@@ -98,13 +93,11 @@ class PostgresFinalGuardIT {
     }
   }
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("final-guard", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   @AfterEach
@@ -157,12 +150,8 @@ class PostgresFinalGuardIT {
     String src = balance();
     String dst = balance();
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("50", src, dst)
-                    .allowOverdraft()
-                    .skipQueue(false)
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("50", src, dst).allowOverdraft().skipQueue(false).build());
     TransactionTask task = taskFor(parent.transactionId());
 
     TaskOutcome first = processor.process(task);
@@ -184,19 +173,14 @@ class PostgresFinalGuardIT {
     String src = balance();
     String dst = balance();
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("50", src, dst)
-                    .allowOverdraft()
-                    .skipQueue(false)
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("50", src, dst).allowOverdraft().skipQueue(false).build());
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
-                "INSERT INTO ledger.processed_messages (tenant_id, message_key, transaction_id)"
-                    + " VALUES (?, ?, 'txn_elsewhere')")) {
-      ps.setString(1, tenant);
-      ps.setString(2, parent.transactionId());
+                "INSERT INTO ledger.processed_messages (message_key, transaction_id)"
+                    + " VALUES (?, 'txn_elsewhere')")) {
+      ps.setString(1, parent.transactionId());
       ps.executeUpdate();
     }
 
@@ -270,10 +254,8 @@ class PostgresFinalGuardIT {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
-                "SELECT count(*) FROM ledger.processed_messages"
-                    + " WHERE tenant_id = ? AND message_key = ?")) {
-      ps.setString(1, tenant);
-      ps.setString(2, key);
+                "SELECT count(*) FROM ledger.processed_messages WHERE message_key = ?")) {
+      ps.setString(1, key);
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         return rs.getLong(1);
@@ -284,7 +266,7 @@ class PostgresFinalGuardIT {
   }
 
   private Transaction record(NewTransaction t) {
-    return as(() -> transactions.record(t));
+    return transactions.record(t);
   }
 
   private void fund(String id, String amount) {
@@ -292,15 +274,10 @@ class PostgresFinalGuardIT {
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 }

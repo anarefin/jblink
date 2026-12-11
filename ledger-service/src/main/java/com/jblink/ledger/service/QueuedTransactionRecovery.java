@@ -11,15 +11,15 @@ import java.time.Duration;
 public interface QueuedTransactionRecovery {
 
   /**
-   * {@code POST /transactions/recover}: recovers the stuck rows of the bound tenant only.
+   * {@code POST /transactions/recover}: recovers the stuck rows now.
    *
    * @param threshold how old a QUEUED row must be; at least {@code
    *     ledger.recovery.minimum-threshold} (2m)
    * @throws com.jblink.ledger.common.exception.ValidationException {@code GEN_VALIDATION_ERROR}
    *     when {@code threshold} is below the minimum
    */
-  RecoveryRun recoverBoundTenant(Duration threshold);
+  RecoveryRun recover(Duration threshold);
 
-  /** The scheduled job: every tenant, with {@code ledger.recovery.stuck-threshold}. */
-  RecoveryRun recoverAllTenants();
+  /** The scheduled job, with {@code ledger.recovery.stuck-threshold}. */
+  RecoveryRun recoverScheduled();
 }

@@ -10,7 +10,7 @@
     "gen": "node scripts/import-postman.mjs && node scripts/import-openapi.mjs",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
-    "gen:openapi": "curl -sf ${JBLINK_API_URL:-http://localhost:5001}/v3/api-docs -o openapi/jblink-openapi.json && node scripts/import-openapi.mjs"
+    "gen:openapi": "curl -sf --cert ${JBLINK_CLIENT_CERT:-../dev-certs/console.pem} --key ${JBLINK_CLIENT_KEY:-../dev-certs/console-key.pem} --cacert ${JBLINK_CA_CERT:-../dev-certs/ca.pem} ${JBLINK_API_URL:-https://localhost:8443}/v3/api-docs -o openapi/jblink-openapi.json && node scripts/import-openapi.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

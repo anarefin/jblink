@@ -8,7 +8,6 @@ import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.ResourceLockedException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.InProcessInflightActionQueue;
 import com.jblink.ledger.service.InflightService;
@@ -16,7 +15,6 @@ import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.MetadataService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.SplitTransactionService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.Distribution;
@@ -27,7 +25,6 @@ import com.jblink.ledger.service.model.InflightActionTask;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
@@ -52,7 +49,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +69,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, InflightServiceIT.Meters.class})
 class InflightServiceIT {
 
@@ -83,7 +79,6 @@ class InflightServiceIT {
   @Autowired QueuedTransactionProcessor processor;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired MetadataService metadata;
   @Autowired InProcessInflightActionQueue queue;
   @Autowired MeterRegistry meters;
@@ -96,15 +91,14 @@ class InflightServiceIT {
     }
   }
 
-  String tenant;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("inflight", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    queue.clear();
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance();
     dst = balance();
   }
@@ -227,29 +221,28 @@ class InflightServiceIT {
     Transaction hold = hold("100");
 
     Transaction child =
-        as(() ->
-                inflight.act(
-                    new InflightActionRequest(
-                        hold.transactionId(),
-                        InflightAction.COMMIT,
-                        new BigDecimal("12.34"),
-                        null,
-                        null,
-                        true)))
+        inflight
+            .act(
+                new InflightActionRequest(
+                    hold.transactionId(),
+                    InflightAction.COMMIT,
+                    new BigDecimal("12.34"),
+                    null,
+                    null,
+                    true))
             .transaction();
 
     assertThat(child.preciseAmount()).isEqualTo(BigInteger.valueOf(1234));
     assertCode(
         () ->
-            as(() ->
-                inflight.act(
-                    new InflightActionRequest(
-                        hold.transactionId(),
-                        InflightAction.COMMIT,
-                        new BigDecimal("0.001"),
-                        null,
-                        null,
-                        true))),
+            inflight.act(
+                new InflightActionRequest(
+                    hold.transactionId(),
+                    InflightAction.COMMIT,
+                    new BigDecimal("0.001"),
+                    null,
+                    null,
+                    true)),
         ErrorCode.TXN_INVALID_AMOUNT,
         "commit amount must be positive");
   }
@@ -258,8 +251,7 @@ class InflightServiceIT {
   @Test
   void aTransactionThatIsNotInflightOrUnknownIsRefused() {
     Transaction applied =
-        as(() ->
-            transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build()));
+        transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build());
     assertCode(
         () -> now(applied.transactionId(), InflightAction.COMMIT, null, null),
         ErrorCode.TXN_NOT_INFLIGHT,
@@ -368,7 +360,7 @@ class InflightServiceIT {
         ErrorCode.GEN_CONFLICT,
         "already queued");
 
-    List<InflightActionTask> tasks = queue.take(tenant);
+    List<InflightActionTask> tasks = queue.take();
     assertThat(tasks)
         .singleElement()
         .satisfies(t -> {
@@ -390,7 +382,7 @@ class InflightServiceIT {
     Transaction hold = hold("100");
     queued(hold.transactionId(), InflightAction.VOID, null, null);
 
-    TaskOutcome outcome = inflight.runQueued(queue.take(tenant).getFirst());
+    TaskOutcome outcome = inflight.runQueued(queue.take().getFirst());
 
     assertThat(outcome.kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertBalances(0, 0, 0, 0);
@@ -403,7 +395,7 @@ class InflightServiceIT {
   void aRedeliveredQueuedPartialCommitAppliesOnce() {
     Transaction hold = hold("100");
     queued(hold.transactionId(), InflightAction.COMMIT, 5000L, null);
-    InflightActionTask task = queue.take(tenant).getFirst();
+    InflightActionTask task = queue.take().getFirst();
 
     assertThat(inflight.runQueued(task).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertBalances(-5000, -5000, 5000, 5000);
@@ -425,7 +417,7 @@ class InflightServiceIT {
 
     assertThat(repeat.queued()).isFalse();
     assertThat(repeat.transaction().transactionId()).isEqualTo(first.transactionId());
-    assertThat(queue.take(tenant)).isEmpty();
+    assertThat(queue.take()).isEmpty();
     assertCode(
         () -> queued(hold.transactionId(), InflightAction.COMMIT, 2000L, reference),
         ErrorCode.TXN_DUPLICATE_REFERENCE,
@@ -440,7 +432,7 @@ class InflightServiceIT {
     queued(hold.transactionId(), InflightAction.COMMIT, 3000L, reference);
 
     Transaction sync = now(hold.transactionId(), InflightAction.COMMIT, 3000L, reference);
-    TaskOutcome worker = inflight.runQueued(queue.take(tenant).getFirst());
+    TaskOutcome worker = inflight.runQueued(queue.take().getFirst());
 
     assertThat(worker.acknowledge()).isTrue();
     assertThat(children(hold.transactionId())).containsExactly("APPLIED");
@@ -453,23 +445,17 @@ class InflightServiceIT {
   @Test
   void aQueuedHoldIsCommittedThroughItsParentsId() {
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("100", src, dst)
-                    .allowOverdraft()
-                    .inflight()
-                    .skipQueue(false)
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("100", src, dst)
+                .allowOverdraft()
+                .inflight()
+                .skipQueue(false)
+                .build());
     assertThat(parent.status()).isEqualTo(TransactionStatus.QUEUED);
     TaskOutcome applied =
         processor.process(
             new TransactionTask(
-                tenant,
-                "txn_" + UUID.randomUUID(),
-                parent.transactionId(),
-                Instant.now(),
-                0,
-                null));
+                "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null));
     assertThat(java.util.Objects.requireNonNull(applied.queueCopy()).status())
         .isEqualTo(TransactionStatus.INFLIGHT);
     assertBalances(0, -10_000, 0, 10_000);
@@ -484,38 +470,29 @@ class InflightServiceIT {
   // INFLIGHT copy, then as inflight_debit, never both; voiding it frees the funds.
   @Test
   void aQueuedHoldIsCountedOnceAgainstLaterSyncDebits() {
-    as(() ->
-        transactions.record(
-            TransactionServiceIT.txn("100", "@World", src).allowOverdraft().build()));
+    transactions.record(TransactionServiceIT.txn("100", "@World", src).allowOverdraft().build());
     String other = balance();
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("100", src, dst).inflight().skipQueue(false).build()));
+        transactions.record(
+            TransactionServiceIT.txn("100", src, dst).inflight().skipQueue(false).build());
     assertCode(
-        () -> as(() -> transactions.record(TransactionServiceIT.txn("1", src, other).build())),
+        () -> transactions.record(TransactionServiceIT.txn("1", src, other).build()),
         ErrorCode.TXN_INSUFFICIENT_FUNDS,
         "insufficient funds");
 
     TaskOutcome applied =
         processor.process(
             new TransactionTask(
-                tenant,
-                "txn_" + UUID.randomUUID(),
-                parent.transactionId(),
-                Instant.now(),
-                0,
-                null));
+                "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null));
     assertThat(applied.kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(get(src).inflightDebitBalance()).isEqualTo(BigInteger.valueOf(10_000));
     assertCode(
-        () -> as(() -> transactions.record(TransactionServiceIT.txn("1", src, other).build())),
+        () -> transactions.record(TransactionServiceIT.txn("1", src, other).build()),
         ErrorCode.TXN_INSUFFICIENT_FUNDS,
         "insufficient funds");
 
     now(parent.transactionId(), InflightAction.VOID, null, null);
-    Transaction spent =
-        as(() -> transactions.record(TransactionServiceIT.txn("100", src, other).build()));
+    Transaction spent = transactions.record(TransactionServiceIT.txn("100", src, other).build());
     assertThat(spent.status()).isEqualTo(TransactionStatus.APPLIED);
   }
 
@@ -524,18 +501,12 @@ class InflightServiceIT {
   @Test
   void aQueuedHoldThatWasNeverAppliedCannotBeCommitted() {
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("1000", src, dst).inflight().skipQueue(false).build()));
+        transactions.record(
+            TransactionServiceIT.txn("1000", src, dst).inflight().skipQueue(false).build());
     TaskOutcome failed =
         processor.process(
             new TransactionTask(
-                tenant,
-                "txn_" + UUID.randomUUID(),
-                parent.transactionId(),
-                Instant.now(),
-                0,
-                null));
+                "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null));
     assertThat(failed.kind()).isEqualTo(TaskOutcome.Kind.FAILED);
 
     assertCode(
@@ -551,14 +522,12 @@ class InflightServiceIT {
   void anActionOnASplitSettlesEveryLeg() {
     String other = balance();
     var split =
-        as(() ->
-            splits.record(
-                new NewSplitTransaction(
-                    TransactionServiceIT.txn("20", "", dst).allowOverdraft().inflight().build(),
-                    List.of(
-                        new Distribution(src, "50%", "", ""),
-                        new Distribution(other, "left", "", "")),
-                    List.of())));
+        splits.record(
+            new NewSplitTransaction(
+                TransactionServiceIT.txn("20", "", dst).allowOverdraft().inflight().build(),
+                List.of(
+                    new Distribution(src, "50%", "", ""), new Distribution(other, "left", "", "")),
+                List.of()));
     assertThat(split.transaction().status()).isEqualTo(TransactionStatus.INFLIGHT);
     assertThat(get(dst).inflightCreditBalance()).isEqualTo(BigInteger.valueOf(2000));
 
@@ -566,7 +535,7 @@ class InflightServiceIT {
         queued(split.transaction().transactionId(), InflightAction.COMMIT, null, null);
     assertThat(queued.queued()).isTrue();
     assertThat(queued.transaction().transactionId()).isEqualTo(split.transaction().transactionId());
-    assertThat(inflight.runQueued(queue.take(tenant).getFirst()).kind())
+    assertThat(inflight.runQueued(queue.take().getFirst()).kind())
         .isEqualTo(TaskOutcome.Kind.APPLIED);
 
     assertThat(get(src).balance()).isEqualTo(BigInteger.valueOf(-1000));
@@ -587,9 +556,9 @@ class InflightServiceIT {
     Map<String, Object> planted = Map.of("QUEUED_PARENT_TRANSACTION", victim.transactionId());
     NewTransaction base =
         TransactionServiceIT.txn("50", src, dst).allowOverdraft().inflight().build();
-    Transaction atCreate = as(() -> transactions.record(withMeta(base, planted)));
+    Transaction atCreate = transactions.record(withMeta(base, planted));
     Transaction patched = hold("30");
-    as(() -> metadata.update(patched.transactionId(), planted));
+    metadata.update(patched.transactionId(), planted);
     assertThat(atCreate.metaData()).doesNotContainKey("QUEUED_PARENT_TRANSACTION");
 
     now(victim.transactionId(), InflightAction.COMMIT, null, null);
@@ -625,19 +594,18 @@ class InflightServiceIT {
   }
 
   private Transaction hold(String amount) {
-    return as(() ->
-        transactions.record(
-            TransactionServiceIT.txn(amount, src, dst).allowOverdraft().inflight().build()));
+    return transactions.record(
+        TransactionServiceIT.txn(amount, src, dst).allowOverdraft().inflight().build());
   }
 
   private Transaction now(
       String id, InflightAction action, @Nullable Long precise, @Nullable String reference) {
-    return as(() -> inflight.act(request(id, action, precise, reference, true))).transaction();
+    return inflight.act(request(id, action, precise, reference, true)).transaction();
   }
 
   private InflightActionResult queued(
       String id, InflightAction action, @Nullable Long precise, @Nullable String reference) {
-    return as(() -> inflight.act(request(id, action, precise, reference, false)));
+    return inflight.act(request(id, action, precise, reference, false));
   }
 
   private static InflightActionRequest request(
@@ -674,12 +642,11 @@ class InflightServiceIT {
   }
 
   private Balance get(String id) {
-    return as(() -> balances.get(id, false));
+    return balances.get(id, false);
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, "USD", null, null, Map.of())).balanceId();
   }
 
   private String statusOf(String transactionId) {
@@ -726,9 +693,5 @@ class InflightServiceIT {
     assertThatThrownBy(call::run)
         .isInstanceOfSatisfying(LedgerException.class, e -> assertThat(e.code()).isEqualTo(code))
         .hasMessageContaining(message);
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

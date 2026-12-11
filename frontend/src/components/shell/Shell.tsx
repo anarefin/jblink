@@ -48,7 +48,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Polls /api/ui/bootstrap so the health dot and tenant badge stay current. */
+/** Polls /api/ui/bootstrap so the health dot stays current. */
 function useBootstrap() {
   const setBootstrap = useConsole((s) => s.setBootstrap);
   React.useEffect(() => {
@@ -130,13 +130,17 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 
 function HealthBadge() {
   const b = useConsole((s) => s.bootstrap);
-  const tone = !b ? 'bg-muted-foreground' : !b.backendUp ? 'bg-rose-500' : !b.ready || b.error ? 'bg-amber-500' : 'bg-emerald-500';
-  const label = !b ? 'Checking…' : !b.backendUp ? 'Backend down' : !b.ready ? 'Starting…' : b.error ? 'Tenant missing' : 'Backend up';
+  const tone = !b ? 'bg-muted-foreground' : b.certsMissing ? 'bg-amber-500' : !b.backendUp ? 'bg-rose-500' : !b.ready ? 'bg-amber-500' : 'bg-emerald-500';
+  const label = !b ? 'Checking…' : b.certsMissing ? 'Certificates missing' : !b.backendUp ? 'Backend down' : !b.ready ? 'Starting…' : 'Backend up';
   return (
-    <Link href="/" className="flex items-center gap-2 rounded-lg border px-2 py-1 text-xs hover:bg-muted" title={b?.error ?? `Tenant ${b?.tenantId ?? ''}`}>
-      <span className={cn('size-2 rounded-full', tone, b?.backendUp && b.ready && !b.error && 'animate-pulse')} />
+    <Link
+      href="/"
+      className="flex items-center gap-2 rounded-lg border px-2 py-1 text-xs hover:bg-muted"
+      title={b?.error ?? 'Connected through Envoy over mTLS as spiffe://jblink.local/console'}
+    >
+      <span className={cn('size-2 rounded-full', tone, b?.backendUp && b.ready && 'animate-pulse')} />
       <span className="hidden sm:inline">{label}</span>
-      {b?.tenantId && <span className="hidden font-mono text-muted-foreground lg:inline">{b.tenantName}</span>}
+      {b?.backendUp && <span className="hidden font-mono text-muted-foreground lg:inline">mTLS · console</span>}
     </Link>
   );
 }
@@ -145,23 +149,19 @@ function CredentialSwitcher() {
   const hydrated = useHydrated();
   const credential = useConsole((s) => s.credential);
   const setCredential = useConsole((s) => s.setCredential);
-  const apiKeyLabel = useConsole((s) => s.apiKeyLabel);
-  const options = (Object.keys(CREDENTIAL_INFO) as Credential[]).map((c) => ({
-    value: c,
-    label: c === 'apikey' && apiKeyLabel ? `API key: ${apiKeyLabel}` : CREDENTIAL_INFO[c].label,
-  }));
+  const options = (Object.keys(CREDENTIAL_INFO) as Credential[]).map((c) => ({ value: c, label: CREDENTIAL_INFO[c].label }));
   return (
     <div className="flex items-center gap-1.5">
       <NativeSelect
         aria-label="Default credential"
         className="h-8 w-32 text-xs sm:w-52"
-        value={hydrated ? credential : 'master'}
+        value={hydrated ? credential : 'console'}
         onChange={(v) => setCredential(v as Credential)}
         options={options}
       />
       <HelpTip>
         <span className="block font-medium">Default credential for new requests.</span>
-        {CREDENTIAL_INFO[hydrated ? credential : 'master'].help} Each form can override it in its “Send as” box. Scenarios always use the
+        {CREDENTIAL_INFO[hydrated ? credential : 'console'].help} Each form can override it in its “Send as” box. Scenarios always use the
         credential they were designed for.
       </HelpTip>
     </div>

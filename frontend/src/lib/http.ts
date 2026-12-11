@@ -53,7 +53,6 @@ export async function send(input: ApiRequest, opts: { record?: boolean } = {}): 
   const req = resolveRequest(input, state.vars);
   const headers = new Headers();
   headers.set('x-ui-cred', req.credential);
-  if (req.credential === 'apikey' && state.apiKey) headers.set('x-ui-apikey', state.apiKey);
   for (const [k, v] of Object.entries(req.headers ?? {})) headers.set(FORWARD_PREFIX + k.toLowerCase(), v);
   if (req.body !== undefined && !req.form) headers.set('content-type', req.contentType ?? 'application/json');
   if (req.form && req.contentType === 'application/x-www-form-urlencoded')
@@ -113,18 +112,16 @@ export async function send(input: ApiRequest, opts: { record?: boolean } = {}): 
   return result;
 }
 
-/** A copy-pasteable curl for the *direct* backend call (secrets shown as env vars). */
-export function toCurl(req: ApiRequest, apiUrl = 'http://localhost:5001'): string {
+/** Certificate name in dev-certs/ used by copied curl commands. */
+export const CURL_CERT_NAME = 'console';
+
+/** A copy-pasteable curl for the *direct* backend call through Envoy (mTLS with the dev certs). */
+export function toCurl(req: ApiRequest, apiUrl = 'https://localhost:8443'): string {
   const parts = [`curl -i -X ${req.method} '${apiUrl}${req.path}'`];
-  const cred: Record<string, string | undefined> = {
-    master: `-H "X-Jblink-Key: $JBLINK_MASTER_KEY"`,
-    apikey: `-H "X-Jblink-Key: $JBLINK_API_KEY"`,
-    invalid: `-H "X-Jblink-Key: mk_<tenant_id>_wrong-secret"`,
-    platform: `-H "X-Platform-Key: $JBLINK_PLATFORM_KEY"`,
-    metrics: `-H "Authorization: Bearer $JBLINK_METRICS_TOKEN"`,
-    none: undefined,
-  };
-  if (cred[req.credential]) parts.push(cred[req.credential]!);
+  if (req.credential !== 'none')
+    parts.push(`--cert dev-certs/${CURL_CERT_NAME}.pem --key dev-certs/${CURL_CERT_NAME}-key.pem`);
+  parts.push('--cacert dev-certs/ca.pem');
+  if (req.credential === 'metrics') parts.push(`-H "Authorization: Bearer $JBLINK_METRICS_TOKEN"`);
   for (const [k, v] of Object.entries(req.headers ?? {})) parts.push(`-H '${k}: ${v}'`);
   if (req.form) {
     if (req.contentType === 'application/x-www-form-urlencoded')
@@ -140,10 +137,10 @@ export function toCurl(req: ApiRequest, apiUrl = 'http://localhost:5001'): strin
   return parts.join(' \\\n  ');
 }
 
-/** How to build the env vars used in copied curl commands. */
-export const CURL_ENV_HELP = `# Local docker-compose defaults
-export JBLINK_PLATFORM_KEY=ledger_platform_dev_key
-TENANT=$(curl -s -H "X-Platform-Key: $JBLINK_PLATFORM_KEY" 'http://localhost:5001/admin/tenants?limit=100' \\
-  | jq -r '.[] | select(.name=="default") | .tenant_id')
-export JBLINK_MASTER_KEY="mk_\${TENANT}_ledger_default_tenant_dev_key"
+/** How to get what the copied curl commands need. */
+export const CURL_ENV_HELP = `# Run from the repo root. Create the dev CA and client certificates once:
+scripts/dev-certs.sh
+# Every curl then proves who it is with a client certificate (mTLS) — no keys or headers:
+curl --cert dev-certs/console.pem --key dev-certs/console-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers
+# Only GET /metrics also needs the metrics bearer token:
 export JBLINK_METRICS_TOKEN=ledger_metrics_dev_token`;

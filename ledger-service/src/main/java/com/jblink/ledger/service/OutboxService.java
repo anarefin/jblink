@@ -9,9 +9,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The relay's state changes on {@code ledger.outbox_events} (04 §8), each in its own short {@code
- * ledger_admin} transaction across all tenants. Events are written by the services whose change
- * they belong to, in that change's transaction.
+ * The relay's state changes on {@code ledger.outbox_events} (04 §8), each in its own short
+ * transaction. Events are written by the services whose change they belong to, in that change's
+ * transaction.
  */
 public interface OutboxService {
 

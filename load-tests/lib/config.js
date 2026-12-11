@@ -15,14 +15,13 @@ function str(name, fallback) {
 }
 
 export const config = {
-  // Where the ledger answers. Inside compose it is the `ledger` service.
-  baseUrl: str('BASE_URL', 'http://localhost:5001'),
-  // The ledger runs in gateway auth mode (JBLINK_AUTH_MODE=gateway): k6 plays the gateway and
-  // sends X-Jblink-Tenant, X-Jblink-Roles (tenant_admin; platform_admin to create the run's
-  // tenant) and this shared secret.
-  gatewaySecret: str('GATEWAY_SECRET', 'ledger_gateway_dev_secret'),
-  // Optional: post as an existing tenant (its id, tnt_...) instead of a fresh one per run.
-  tenantId: str('TENANT_ID', ''),
+  // Where the ledger answers: always through Envoy, the mTLS front door. Inside compose it is the
+  // `envoy` service; from the laptop https://localhost:8443.
+  baseUrl: str('BASE_URL', 'https://localhost:8443'),
+  // The client certificate k6 presents (spiffe://jblink.local/k6, roles poster and reader; made by
+  // scripts/dev-certs.sh). Envoy's server certificate is checked against the CA in SSL_CERT_FILE.
+  clientCert: str('CLIENT_CERT', '/certs/k6.pem'),
+  clientKey: str('CLIENT_KEY', '/certs/k6-key.pem'),
   // Names this run; it prefixes every reference and names the output folder out/<RUN_ID>/.
   runId: str('RUN_ID', `run-${Date.now()}`),
   // Offered load in transactions (iterations) per second: steady RATE, then a BURST_RATE spike.
@@ -34,9 +33,6 @@ export const config = {
   shards: num('SHARDS', 32),
   // How many user balances to spread postings over (P2P, payers, payees, employees).
   users: num('USERS', 2000),
-  // P2P only: spread the run over this many fresh tenants (USERS split between them). Each tenant
-  // has its own event counter row (D-110.2), so this measures the machine rather than one tenant.
-  tenants: num('TENANTS', 1),
   // Upper bound on concurrent virtual users (k6 has 2 GB in the capped stack).
   maxVus: num('MAX_VUS', 600),
   // Salary batch: employees paid per chunk (one bulk request each).
@@ -60,10 +56,16 @@ export function stages(rate = config.rate, burst = config.burstRate) {
   ];
 }
 
+// mTLS: the certificate is read once, in k6's init context, and offered to Envoy when it asks for
+// a client certificate. (No `domains`: k6 deprecated it and picks the certificate itself.)
+const clientCertPem = open(config.clientCert);
+const clientKeyPem = open(config.clientKey);
+
 // The k6 options shared by every scenario. `exec` is the scenario's default function.
 export function options(extra = {}) {
   return Object.assign(
     {
+      tlsAuth: [{ cert: clientCertPem, key: clientKeyPem }],
       scenarios: {
         load: {
           executor: 'ramping-arrival-rate',
@@ -74,7 +76,7 @@ export function options(extra = {}) {
           stages: stages(),
         },
       },
-      // setup() creates a tenant and funds up to a few thousand balances.
+      // setup() creates the run's ledger and funds up to a few thousand balances.
       setupTimeout: '300s',
       summaryTrendStats: ['avg', 'min', 'med', 'p(95)', 'p(99)', 'max'],
       // Reported, never aborting: the run records what the capped laptop does.

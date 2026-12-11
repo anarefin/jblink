@@ -12,7 +12,6 @@ import com.jblink.ledger.queue.consumer.PartitionWorker;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
@@ -42,9 +41,7 @@ import org.springframework.test.annotation.DirtiesContext;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + QueuedWorkerIT.PLATFORM_KEY,
       "ledger.security.metrics-bearer-token=" + QueuedWorkerIT.METRICS_TOKEN,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=" + QueuedWorkerIT.INSTANCE,
       "ledger.queue.worker.rebalance-interval=300ms",
@@ -57,7 +54,6 @@ import org.springframework.test.annotation.DirtiesContext;
 @DirtiesContext
 class QueuedWorkerIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-worker-0123456789";
   static final String METRICS_TOKEN = "metrics-it-token-worker-7c2d";
   static final String INSTANCE = "worker-it";
   static final String TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
@@ -66,12 +62,10 @@ class QueuedWorkerIT {
   @Autowired PartitionWorker worker;
   @Autowired CapturingSpans spans;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -227,7 +221,7 @@ class QueuedWorkerIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 
   /** Captures exported spans in memory, standing in for the OTLP exporter. */

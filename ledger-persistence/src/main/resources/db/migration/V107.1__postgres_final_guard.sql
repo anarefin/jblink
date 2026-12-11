@@ -42,17 +42,15 @@ CREATE TRIGGER balances_guard_floor
   AFTER UPDATE ON ledger.balances
   FOR EACH ROW EXECUTE FUNCTION ledger.balances_guard_floor();
 
--- (2) (tenant_id, reference) uniqueness already exists as uq_txn_reference (V8.1); nothing to add.
+-- (2) reference uniqueness already exists as uq_txn_reference (V8.1); nothing to add.
 
 -- (3) Consumer-side dedupe: the stream worker records the message key (the queued parent
 -- transaction id) in the same database transaction as the posting, so a redelivered message
 -- finds its key and is skipped.
 CREATE TABLE ledger.processed_messages (
-  tenant_id      TEXT NOT NULL REFERENCES ledger.tenants,
   message_key    TEXT NOT NULL,
   transaction_id TEXT NOT NULL,
   processed_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT processed_messages_pkey PRIMARY KEY (tenant_id, message_key)
+  CONSTRAINT processed_messages_pkey PRIMARY KEY (message_key)
 );
-SELECT ledger.apply_tenant_rls('ledger.processed_messages');
 GRANT SELECT, INSERT ON ledger.processed_messages TO ledger_app;

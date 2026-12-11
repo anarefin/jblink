@@ -8,10 +8,9 @@ import org.springframework.scheduling.support.CronExpression;
 
 /**
  * The self-reconciliation schedule (jledger 12, D-112.1): a Spring six-field cron ({@code
- * ledger.self-recon.cron}, default {@value #DEFAULT_CRON}: 00:30 every day) read in each tenant's
- * own timezone ({@link com.jblink.ledger.service.domain.TenantTimezone}), so {@code 0 30 0 * * *}
- * is 00:30 in Dhaka for a Dhaka tenant and 00:30 in New York for a New York one, daylight saving
- * included.
+ * ledger.self-recon.cron}, default {@value #DEFAULT_CRON}: 00:30 every day) read in the ledger's
+ * business timezone ({@link com.jblink.ledger.common.time.BusinessTimezone}), so {@code 0 30 0 * *
+ * *} is 00:30 in Dhaka when the zone is {@code Asia/Dhaka}, daylight saving included.
  */
 public final class SelfReconSchedule {
 
@@ -33,12 +32,11 @@ public final class SelfReconSchedule {
   }
 
   /**
-   * The latest fire in {@code (after, now]} for a tenant in {@code zone}, if any. A worker calls
-   * this each tick with its previous tick time (or the tenant's last scheduled run) as {@code
-   * after}, so it sees every fire once; if it was down over several fires, only the latest is run.
-   * Fires are read on the local wall clock, then placed in {@code zone}: a fire in a
-   * daylight-saving gap moves forward by the gap's length instead of not happening, one in a
-   * repeated hour happens once.
+   * The latest fire in {@code (after, now]} in {@code zone}, if any. A worker calls this each tick
+   * with its previous tick time (or the last scheduled run) as {@code after}, so it sees every fire
+   * once; if it was down over several fires, only the latest is run. Fires are read on the local
+   * wall clock, then placed in {@code zone}: a fire in a daylight-saving gap moves forward by the
+   * gap's length instead of not happening, one in a repeated hour happens once.
    */
   public Optional<Instant> dueFire(ZoneId zone, Instant after, Instant now) {
     Instant latest = null;

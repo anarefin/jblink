@@ -19,7 +19,7 @@ export const holds: Tutorial = {
       title: 'Create a ledger',
       explain: `Every tutorial builds its own data, so it never depends on anything else. First, a ledger to keep our wallets in.`,
       concepts: ['ledger'],
-      request: { method: 'POST', path: '/ledgers', credential: 'master', body: json({ name: 'Holds tutorial {{run}}' }) },
+      request: { method: 'POST', path: '/ledgers', credential: 'console', body: json({ name: 'Holds tutorial {{run}}' }) },
       expectStatus: [201],
       capture: { tut_ledger: 'ledger_id' },
       takeaway: (b) => `Ledger "${b.name}" created (${short(b.ledger_id)}).`,
@@ -31,7 +31,7 @@ export const holds: Tutorial = {
       request: {
         method: 'POST',
         path: '/balances',
-        credential: 'master',
+        credential: 'console',
         body: json({ ledger_id: '{{tut_ledger}}', currency: 'USD', precision: 100, meta_data: { owner: 'guest' } }),
       },
       expectStatus: [201],
@@ -45,7 +45,7 @@ export const holds: Tutorial = {
       request: {
         method: 'POST',
         path: '/balances',
-        credential: 'master',
+        credential: 'console',
         body: json({ ledger_id: '{{tut_ledger}}', currency: 'USD', precision: 100, meta_data: { owner: 'hotel' } }),
       },
       expectStatus: [201],
@@ -59,7 +59,7 @@ export const holds: Tutorial = {
       request: {
         method: 'POST',
         path: '/transactions',
-        credential: 'master',
+        credential: 'console',
         body: json({
           amount: 500,
           precision: 100,
@@ -84,7 +84,7 @@ export const holds: Tutorial = {
       request: {
         method: 'POST',
         path: '/transactions',
-        credential: 'master',
+        credential: 'console',
         body: json({
           amount: 200,
           precision: 100,
@@ -112,7 +112,7 @@ export const holds: Tutorial = {
 
 The money the guest can still spend is roughly \`balance + inflight_balance\`.`,
       concepts: ['inflight', 'balance'],
-      request: { method: 'GET', path: '/balances/{{tut_guest}}', credential: 'master' },
+      request: { method: 'GET', path: '/balances/{{tut_guest}}', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
         `balance is still ${money(b.balance, b.precision, b.currency)}, but inflight_balance is ${money(b.inflight_balance, b.precision, b.currency)} (inflight_debit_balance ${b.inflight_debit_balance}). So the guest has ${money(Number(b.balance) + Number(b.inflight_balance), b.precision, b.currency)} free to spend, and the other ${money(-Number(b.inflight_balance), b.precision, b.currency)} is promised to the hotel.`,
@@ -126,7 +126,7 @@ The call is \`PUT /transactions/inflight/{id}\` with \`status: "commit"\` and an
       request: {
         method: 'PUT',
         path: '/transactions/inflight/{{tut_hold}}',
-        credential: 'master',
+        credential: 'console',
         body: json({ status: 'commit', amount: 50, skip_queue: true, reference: 'holds-commit-{{run}}' }),
       },
       expectStatus: [200],
@@ -140,7 +140,7 @@ The call is \`PUT /transactions/inflight/{id}\` with \`status: "commit"\` and an
       request: {
         method: 'PUT',
         path: '/transactions/inflight/{{tut_hold}}',
-        credential: 'master',
+        credential: 'console',
         body: json({ status: 'void', skip_queue: true, reference: 'holds-void-{{run}}' }),
       },
       expectStatus: [200],
@@ -154,7 +154,7 @@ The call is \`PUT /transactions/inflight/{id}\` with \`status: "commit"\` and an
       request: {
         method: 'PUT',
         path: '/transactions/inflight/{{tut_hold}}',
-        credential: 'master',
+        credential: 'console',
         body: json({ status: 'commit', amount: 10, skip_queue: true, reference: 'holds-late-commit-{{run}}' }),
       },
       expectStatus: [409],
@@ -166,7 +166,7 @@ The call is \`PUT /transactions/inflight/{id}\` with \`status: "commit"\` and an
       title: "Check the guest's wallet again",
       explain: `With the hold settled, the inflight numbers should be back to zero, and only the 50.00 that was committed has left the wallet.`,
       concepts: ['balance', 'inflight'],
-      request: { method: 'GET', path: '/balances/{{tut_guest}}', credential: 'master' },
+      request: { method: 'GET', path: '/balances/{{tut_guest}}', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
         `The guest now has ${money(b.balance, b.precision, b.currency)} (credit ${b.credit_balance} − debit ${b.debit_balance}) and inflight_balance ${b.inflight_balance}. Only the committed 50.00 left the wallet. The voided 150.00 came straight back.`,
@@ -175,7 +175,7 @@ The call is \`PUT /transactions/inflight/{id}\` with \`status: "commit"\` and an
       title: "Check the hotel's wallet",
       explain: `The hotel should have received exactly the committed amount and nothing from the voided part.`,
       concepts: ['balance'],
-      request: { method: 'GET', path: '/balances/{{tut_hotel}}', credential: 'master' },
+      request: { method: 'GET', path: '/balances/{{tut_hotel}}', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
         `The hotel holds ${money(b.balance, b.precision, b.currency)}, the 50.00 capture. Hold, partial commit, void: that is how card pre-authorisations, ride-hailing fares and hotel deposits work.`,

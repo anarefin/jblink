@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.repository.SelfReconRepository;
 import com.jblink.ledger.service.SelfReconciliationService;
@@ -36,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SelfReconciliationServiceImpl implements SelfReconciliationService {
 
-  /** Counter: balances found drifting, summed over runs; always tagged {@code tenant}. */
+  /** Counter: balances found drifting, summed over runs. */
   public static final String DRIFT_METRIC = LedgerMetrics.SELF_RECON_DRIFT;
 
   /** Counter: runs, tagged {@code outcome} {@code clean} or {@code drift}. */
@@ -73,19 +72,17 @@ public class SelfReconciliationServiceImpl implements SelfReconciliationService 
   @Override
   @Transactional(readOnly = true)
   public Optional<Instant> lastScheduledFire() {
-    TenantContext.require();
     return repository.lastFire();
   }
 
   @Override
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public SelfReconReport run(@Nullable Instant scheduledFor) {
-    String tenant = TenantContext.require();
     Instant started = clock.instant();
     String runId =
         scheduledFor == null ? ids.next("sr") : "sr_sched_" + scheduledFor.getEpochSecond();
     if (scheduledFor != null) {
-      repository.recordFire(tenant, scheduledFor);
+      repository.recordFire(scheduledFor);
     }
     List<SelfReconRepository.Row> rows = repository.recompute();
     List<BalanceDrift> drifts = new ArrayList<>();
@@ -110,7 +107,6 @@ public class SelfReconciliationServiceImpl implements SelfReconciliationService 
     SelfReconReport report =
         new SelfReconReport(
             runId,
-            tenant,
             scheduledFor == null ? SelfReconReport.MANUAL : SelfReconReport.SCHEDULED,
             scheduledFor,
             started,
@@ -153,21 +149,16 @@ public class SelfReconciliationServiceImpl implements SelfReconciliationService 
                 : "fire:" + report.scheduledFor().getEpochSecond());
     sink.emit(event, AGGREGATE, report.runId(), dedupKey, payload);
 
-    meters
-        .counter(
-            RUNS_METRIC, LedgerMetrics.withTenant("outcome", report.clean() ? "clean" : "drift"))
-        .increment();
+    meters.counter(RUNS_METRIC, "outcome", report.clean() ? "clean" : "drift").increment();
     if (!report.clean()) {
-      meters.counter(DRIFT_METRIC, LedgerMetrics.withTenant()).increment(report.drifts().size());
+      meters.counter(DRIFT_METRIC).increment(report.drifts().size());
       log.error(
-          "self-reconciliation found drift: tenant={} run_id={} drifting_balances={}",
-          report.tenantId(),
+          "self-reconciliation found drift: run_id={} drifting_balances={}",
           report.runId(),
           report.drifts().size());
     } else {
       log.info(
-          "self-reconciliation clean: tenant={} run_id={} balances_checked={}",
-          report.tenantId(),
+          "self-reconciliation clean: run_id={} balances_checked={}",
           report.runId(),
           report.balancesChecked());
     }

@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ORDER = [
-    "p2p", "p2p-8tenants",
+    "p2p",
     "fee-unsharded", "fee-sharded",
     "cashin-unsharded", "cashin-sharded",
     "salary-unsharded", "salary-sharded",
@@ -22,7 +22,7 @@ ORDER = [
 ]
 PAIRS = [("fee", "fee-hot (all credits)"), ("cashin", "cash-in (hot debit source)"),
          ("salary", "salary batch (hot clearing balance)")]
-CONTAINERS = ["ledger", "postgres", "redis", "k6"]
+CONTAINERS = ["ledger", "envoy", "postgres", "redis", "k6"]
 
 
 def load(path, default=None):

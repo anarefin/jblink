@@ -12,10 +12,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 /**
- * Matching rules (02 §2.13, 05 §11) of the bound tenant, a port of Jblink {@code
- * database/reconciliation.go} ({@code RecordMatchingRule}, {@code GetMatchingRule}, {@code
- * UpdateMatchingRule}, {@code DeleteMatchingRule}). Rows of other tenants are invisible under RLS,
- * so they are simply not found.
+ * Matching rules (02 §2.13, 05 §11), a port of Jblink {@code database/reconciliation.go} ({@code
+ * RecordMatchingRule}, {@code GetMatchingRule}, {@code UpdateMatchingRule}, {@code
+ * DeleteMatchingRule}).
  */
 @Repository
 public class MatchingRuleRepository {
@@ -43,14 +42,14 @@ public class MatchingRuleRepository {
         .orElseThrow();
   }
 
-  /** The rule, or empty when the tenant has none with that id. */
+  /** The rule, or empty when there is none with that id. */
   public Optional<MatchingRuleRow> find(String ruleId) {
     return one("SELECT " + COLUMNS + " FROM ledger.matching_rules WHERE rule_id = ?", ruleId);
   }
 
   /**
-   * Replaces name, description and criteria and advances {@code updated_at}; empty when the tenant
-   * has no such rule.
+   * Replaces name, description and criteria and advances {@code updated_at}; empty when there is no
+   * such rule.
    */
   public Optional<MatchingRuleRow> update(
       String ruleId, String name, @Nullable String description, String criteriaJson) {

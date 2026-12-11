@@ -15,8 +15,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Jledger 18 (D-118.2): the app role reads the CDC replication slot's state for the {@code
- * ledger.cdc.slot.*} gauges, outside any tenant transaction. The test container has no logical
- * decoding, so a physical slot stands in for Debezium's: same view, same lag arithmetic.
+ * ledger.cdc.slot.*} gauges, outside any transaction. The test container has no logical decoding,
+ * so a physical slot stands in for Debezium's: same view, same lag arithmetic.
  */
 @SpringBootTest(
     classes = PersistenceTestApplication.class,

@@ -5,15 +5,12 @@ import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.Partitions;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -58,7 +55,6 @@ import org.testcontainers.toxiproxy.ToxiproxyContainer;
     classes = QueueTestApplication.class,
     properties = {
       "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.outbox.poll-interval=200ms",
       "ledger.outbox.backoff-base=200ms",
       "ledger.outbox.backoff-max=1s",
@@ -97,9 +93,6 @@ class OutboxRedisOutageIT {
     registry.add("spring.datasource.password", () -> LedgerContainers.APP_PASSWORD);
     registry.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
     registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
-    registry.add("ledger.datasource.admin.maximum-pool-size", () -> "2");
-    registry.add("ledger.datasource.admin.username", () -> LedgerContainers.ADMIN_USER);
-    registry.add("ledger.datasource.admin.password", () -> LedgerContainers.ADMIN_PASSWORD);
     registry.add(
         "spring.data.redis.url",
         () -> "redis://%s:%d".formatted(TOXIPROXY.getHost(), TOXIPROXY.getMappedPort(8666)));
@@ -125,14 +118,10 @@ class OutboxRedisOutageIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
-
-  String tenant = "";
 
   @Test
   void theOutboxDeliversAfterCommitWhenTheImmediatePublishFailed() throws IOException {
-    tenant = tenants.create(NewTenant.named("outage", null)).tenant().tenantId();
     String ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
     String src = balance(ledger);
     String dst = balance(ledger);
@@ -167,9 +156,7 @@ class OutboxRedisOutageIT {
                 .range(StreamRangeArgs.startId(StreamMessageId.MIN).endId(StreamMessageId.MAX))
                 .values())
         .anySatisfy(task ->
-            assertThat(task)
-                .containsEntry("parent_transaction_id", parent.transactionId())
-                .containsEntry("tenant_id", tenant));
+            assertThat(task).containsEntry("parent_transaction_id", parent.transactionId()));
   }
 
   private Map<String, Object> event(String parentId) {
@@ -177,9 +164,8 @@ class OutboxRedisOutageIT {
         PreparedStatement ps =
             c.prepareStatement(
                 "SELECT status, attempts, last_error FROM ledger.outbox_events"
-                    + " WHERE tenant_id = ? AND payload->>'parent_transaction_id' = ?")) {
-      ps.setString(1, tenant);
-      ps.setString(2, parentId);
+                    + " WHERE payload->>'parent_transaction_id' = ?")) {
+      ps.setString(1, parentId);
       try (ResultSet rs = ps.executeQuery()) {
         Map<String, Object> row = new LinkedHashMap<>();
         if (rs.next()) {
@@ -222,6 +208,6 @@ class OutboxRedisOutageIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

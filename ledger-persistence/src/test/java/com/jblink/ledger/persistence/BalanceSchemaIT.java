@@ -3,7 +3,6 @@ package com.jblink.ledger.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -26,8 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Ticket 07 schema (02 §2.4; BAL-1..3, AM-1, D-10, D-15; 10 §6): the database itself refuses any
- * balance row that breaks the balance equations, scopes indicator uniqueness to the tenant, keeps
- * currency and a fixed precision immutable, and isolates balances by RLS.
+ * balance row that breaks the balance equations, keeps indicator and currency unique, and keeps
+ * currency and a fixed precision immutable.
  */
 @SpringBootTest(
     classes = PersistenceTestApplication.class,
@@ -38,36 +37,20 @@ class BalanceSchemaIT {
   @Autowired BalanceRepository balances;
   @Autowired TransactionTemplate tx;
 
-  String tenantA;
-  String tenantB;
   String ledgerA;
   String ledgerB;
 
   @BeforeEach
   void seed() throws SQLException {
-    tenantA = "tnt_" + UUID.randomUUID();
-    tenantB = "tnt_" + UUID.randomUUID();
     ledgerA = "ldg_" + UUID.randomUUID();
     ledgerB = "ldg_" + UUID.randomUUID();
-    sql("INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'A'), (?, 'B')", tenantA, tenantB);
-    sql(
-        "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'a'), (?, ?, 'b'),"
-            + " (?, ?, 'General Ledger'), (?, ?, 'General Ledger')",
-        tenantA,
-        ledgerA,
-        tenantB,
-        ledgerB,
-        tenantA,
-        "general_ledger_id:" + tenantA,
-        tenantB,
-        "general_ledger_id:" + tenantB);
+    sql("INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'a'), (?, 'b')", ledgerA, ledgerB);
   }
 
   @Test
   void aNewBalanceStartsEmptyAtVersionOneAndKeepsExactAmounts() {
-    BalanceEntity saved = inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA)));
+    BalanceEntity saved = inTx(() -> balances.saveAndFlush(newBalance(ledgerA)));
 
-    assertThat(saved.getTenantId()).isEqualTo(tenantA);
     assertThat(saved.getVersion()).isEqualTo(1);
     assertThat(saved.getCreatedAt()).isNotNull();
     assertThat(saved.getBalance()).isZero();
@@ -81,8 +64,7 @@ class BalanceSchemaIT {
         huge.toString(),
         huge.toString(),
         saved.getBalanceId());
-    BalanceEntity reread =
-        inTenant(tenantA, () -> balances.findByBalanceId(saved.getBalanceId()).orElseThrow());
+    BalanceEntity reread = inTx(() -> balances.findByBalanceId(saved.getBalanceId()).orElseThrow());
     assertThat(reread.getCreditBalance()).isEqualTo(huge);
     assertThat(reread.getBalance()).isEqualTo(huge);
   }
@@ -90,7 +72,7 @@ class BalanceSchemaIT {
   // BAL-1, BAL-2, BAL-3: each CHECK fires on its own.
   @Test
   void theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations() {
-    String id = inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
+    String id = inTx(() -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
 
     assertViolates(id, "balance = 5", "bal_eq");
     assertViolates(id, "credit_balance = 5", "bal_eq");
@@ -117,8 +99,7 @@ class BalanceSchemaIT {
 
   @Test
   void precisionMustBePositiveAndOnceFixedNeverChanges() {
-    String unset =
-        inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
+    String unset = inTx(() -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
     assertViolates(unset, "precision = 0", "bal_precision_positive");
 
     // D-15: the first transaction may fix an unset precision; afterwards it is immutable.
@@ -133,72 +114,41 @@ class BalanceSchemaIT {
 
   @Test
   void currencyNeverChangesAfterCreation() {
-    String id = inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
+    String id = inTx(() -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
     assertThatThrownBy(
             () -> sql("UPDATE ledger.balances SET currency = 'EUR' WHERE balance_id = ?", id))
         .hasMessageContaining("currency");
     sqlUnchecked("UPDATE ledger.balances SET currency = 'USD' WHERE balance_id = ?", id);
   }
 
-  // D-10: an indicator and currency are unique per tenant, not globally.
+  // D-10: an indicator and currency are unique across the ledger.
   @Test
-  void indicatorAndCurrencyAreUniquePerTenant() {
-    String glA = "general_ledger_id:" + tenantA;
-    String glB = "general_ledger_id:" + tenantB;
-    inTenant(tenantA, () -> balances.saveAndFlush(indicatorBalance(glA, "@World", "USD")));
+  void indicatorAndCurrencyAreUnique() {
+    String world = "@World_" + UUID.randomUUID();
+    inTx(() -> balances.saveAndFlush(indicatorBalance(ledgerA, world, "USD")));
 
-    assertThatThrownBy(() ->
-            inTenant(tenantA, () -> balances.saveAndFlush(indicatorBalance(glA, "@World", "USD"))))
+    assertThatThrownBy(
+            () -> inTx(() -> balances.saveAndFlush(indicatorBalance(ledgerA, world, "USD"))))
         .hasMessageContaining("uq_indicator_currency");
-    inTenant(tenantA, () -> balances.saveAndFlush(indicatorBalance(glA, "@World", "EUR")));
-    inTenant(tenantB, () -> balances.saveAndFlush(indicatorBalance(glB, "@World", "USD")));
+    // Unique across ledgers too.
+    assertThatThrownBy(
+            () -> inTx(() -> balances.saveAndFlush(indicatorBalance(ledgerB, world, "USD"))))
+        .hasMessageContaining("uq_indicator_currency");
+    inTx(() -> balances.saveAndFlush(indicatorBalance(ledgerA, world, "EUR")));
     // Balances without an indicator never collide.
-    inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA)));
-    inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA)));
+    inTx(() -> balances.saveAndFlush(newBalance(ledgerA)));
+    inTx(() -> balances.saveAndFlush(newBalance(ledgerA)));
 
-    assertThat(
-            inTenant(
-                tenantA,
-                () -> balances.findByLedgerIdAndIndicatorAndCurrency(glA, "@World", "USD")))
+    assertThat(inTx(() -> balances.findByLedgerIdAndIndicatorAndCurrency(ledgerA, world, "USD")))
         .isPresent();
-    assertThat(
-            inTenant(
-                tenantB,
-                () -> balances.findByLedgerIdAndIndicatorAndCurrency(glB, "@World", "EUR")))
+    assertThat(inTx(() -> balances.findByLedgerIdAndIndicatorAndCurrency(ledgerB, world, "EUR")))
         .isEmpty();
   }
 
   @Test
   void aBalanceMustReferenceAnExistingLedger() {
-    assertThatThrownBy(
-            () -> inTenant(tenantA, () -> balances.saveAndFlush(newBalance("ldg_missing"))))
+    assertThatThrownBy(() -> inTx(() -> balances.saveAndFlush(newBalance("ldg_missing"))))
         .hasMessageContaining("ledger");
-  }
-
-  // 10 §6: RLS isolation for the new table.
-  @Test
-  void tenantsCannotSeeOrChangeEachOthersBalances() {
-    String b = inTenant(tenantB, () -> balances.saveAndFlush(newBalance(ledgerB))).getBalanceId();
-
-    inTenant(
-        tenantA,
-        () -> {
-          assertThat(balances.findByBalanceId(b)).isEmpty();
-          assertThat(balances.count()).isZero();
-          balances.deleteAll();
-          return null;
-        });
-    assertThat(inTenant(tenantB, () -> balances.findByBalanceId(b))).isPresent();
-    assertThat(
-            query(
-                "SELECT relrowsecurity || ',' || relforcerowsecurity FROM pg_class"
-                    + " WHERE oid = 'ledger.balances'::regclass"))
-        .containsExactly("true,true");
-    assertThat(
-            query(
-                "SELECT count(*)::text FROM pg_policies WHERE schemaname = 'ledger'"
-                    + " AND tablename = 'balances' AND policyname = 'tenant_isolation'"))
-        .containsExactly("1");
   }
 
   private BalanceEntity newBalance(String ledgerId) {
@@ -217,8 +167,8 @@ class BalanceSchemaIT {
         .hasMessageContaining(constraint);
   }
 
-  private <T> T inTenant(String tenant, Supplier<T> work) {
-    return TenantContext.callAs(tenant, () -> tx.execute(s -> work.get()));
+  private <T> T inTx(Supplier<T> work) {
+    return tx.execute(s -> work.get());
   }
 
   private static void sqlUnchecked(String sql, String... args) {

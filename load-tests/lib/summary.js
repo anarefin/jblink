@@ -1,6 +1,6 @@
 // Jledger 19: what a run leaves behind in out/<RUN_ID>/ (k6's handleSummary).
 //   summary.json  k6's full end-of-test data (every metric, every threshold)
-//   result.json   the few numbers docs/perf-baseline.md tabulates, plus the tenant to check
+//   result.json   the few numbers docs/perf-baseline.md tabulates, plus the balances to check
 //   summary.txt   the same, readable
 import { config } from './config.js';
 
@@ -28,12 +28,11 @@ export function handleSummary(data, scenario) {
     run_id: config.runId,
     scenario,
     shards: config.shards,
-    tenants: config.tenants,
     offered_rate: config.rate,
     burst_rate: config.burstRate,
     duration_s: testSeconds,
     wall_s: round(data.state.testRunDurationMs / 1000, 1),
-    tenant_id: setup.tenantId,
+    ledger_id: setup.ledger || null,
     unlimited_balances: setup.unlimited || [],
     hot_balances: setup.hot || {},
     postings: postings.count,
@@ -54,7 +53,7 @@ export function handleSummary(data, scenario) {
 
   const text = [
     `run ${result.run_id}: ${scenario}, shards=${result.shards}, offered ${result.offered_rate}/s (burst ${result.burst_rate}/s), ${result.duration_s}s`,
-    `  tenant            ${result.tenant_id}`,
+    `  ledger            ${result.ledger_id}`,
     `  postings          ${result.postings}  (${result.tps} TPS average over the ${testSeconds}s load window)`,
     `  error rate        ${result.error_rate} %  (423: ${result.lock_timeouts_423}, 4xx: ${result.business_rejects_4xx}, 5xx: ${result.server_errors_5xx}, transport: ${result.transport_errors})`,
     `  dropped iters     ${result.dropped_iterations}  (offered load k6 could not start: all VUs busy)`,
@@ -67,7 +66,7 @@ export function handleSummary(data, scenario) {
 
   const dir = `out/${config.runId}`;
   // Keep summary.json small enough to commit: drop the long id lists of setup().
-  const kept = Object.assign({}, data, { setup_data: { tenantId: setup.tenantId, hot: setup.hot, unlimited: setup.unlimited } });
+  const kept = Object.assign({}, data, { setup_data: { ledger: setup.ledger, hot: setup.hot, unlimited: setup.unlimited } });
   return {
     stdout: text,
     [`${dir}/summary.json`]: JSON.stringify(kept, null, 2),

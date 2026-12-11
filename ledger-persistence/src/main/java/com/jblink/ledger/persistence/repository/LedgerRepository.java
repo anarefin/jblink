@@ -7,12 +7,16 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Ledgers of the bound tenant only: every query runs under RLS (02 §3). */
+/** Ledgers (02 §2.2). */
 public interface LedgerRepository extends JpaRepository<LedgerEntity, Long> {
 
-  Optional<LedgerEntity> findByLedgerId(String ledgerId);
+  /** The general ledger's stored id (02 §2.2, ID-3), seeded by migration V3.1. */
+  String GENERAL_LEDGER_ID = "general_ledger_id";
 
-  long countByTenantId(String tenantId);
+  /** The general ledger's name. */
+  String GENERAL_LEDGER_NAME = "General Ledger";
+
+  Optional<LedgerEntity> findByLedgerId(String ledgerId);
 
   @Modifying
   @Query(

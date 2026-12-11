@@ -88,11 +88,7 @@ class LedgerInvariantProperties {
     p.put("spring.datasource.password", LedgerContainers.APP_PASSWORD);
     p.put("spring.datasource.hikari.minimum-idle", "1");
     p.put("spring.datasource.hikari.maximum-pool-size", "16");
-    p.put("ledger.datasource.admin.maximum-pool-size", "2");
-    p.put("ledger.datasource.admin.username", LedgerContainers.ADMIN_USER);
-    p.put("ledger.datasource.admin.password", LedgerContainers.ADMIN_PASSWORD);
     p.put("spring.data.redis.url", LedgerContainers.redisUrl());
-    p.put("ledger.tenancy.master-key-bcrypt-cost", "4");
     p.put("ledger.queue.number-of-queues", "4");
     p.put("ledger.queue.worker.enabled", "true");
     p.put("ledger.queue.worker.rebalance-interval", "300ms");
@@ -265,7 +261,6 @@ class LedgerInvariantProperties {
               // The same stream entry again: the task points at the same queue copy.
               processor.process(
                   new TransactionTask(
-                      s.tenant,
                       s.copyOf(parent.transactionId()),
                       parent.transactionId(),
                       Instant.now(),

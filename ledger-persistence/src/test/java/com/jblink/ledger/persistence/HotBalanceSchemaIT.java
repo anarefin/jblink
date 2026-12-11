@@ -8,7 +8,6 @@ import com.jblink.ledger.common.filter.FilterOperator;
 import com.jblink.ledger.common.filter.FilterQuery;
 import com.jblink.ledger.common.filter.LogicalOperator;
 import com.jblink.ledger.common.filter.SortOrder;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceQueryRepository;
 import com.jblink.ledger.persistence.repository.BalanceRepository;
@@ -47,23 +46,15 @@ class HotBalanceSchemaIT {
   @Autowired BalanceQueryRepository queries;
   @Autowired TransactionTemplate tx;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
   void seed() throws SQLException {
-    tenant = "tnt_" + UUID.randomUUID();
     ledger = "ldg_" + UUID.randomUUID();
     try (Connection c = LedgerContainers.superuserConnection();
-        PreparedStatement t =
-            c.prepareStatement("INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'h')");
         PreparedStatement l =
-            c.prepareStatement(
-                "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'h')")) {
-      t.setString(1, tenant);
-      t.executeUpdate();
-      l.setString(1, tenant);
-      l.setString(2, ledger);
+            c.prepareStatement("INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'h')")) {
+      l.setString(1, ledger);
       l.executeUpdate();
     }
   }
@@ -72,8 +63,7 @@ class HotBalanceSchemaIT {
   void aHotBalanceIsCreatedWithOneRowPerShard() {
     String id = balance(8);
     assertThat(shardNumbers(id)).containsExactly(0, 1, 2, 3, 4, 5, 6, 7);
-    assertThat(inTenant(() -> balances.findByBalanceId(id).orElseThrow().getShardCount()))
-        .isEqualTo(8);
+    assertThat(inTx(() -> balances.findByBalanceId(id).orElseThrow().getShardCount())).isEqualTo(8);
   }
 
   @Test
@@ -106,7 +96,7 @@ class HotBalanceSchemaIT {
           "inflight_debit_balance = inflight_debit_balance + 40,"
               + " inflight_balance = inflight_balance - 40");
     }
-    BalanceEntity b = inTenant(() -> balances.findByBalanceId(id).orElseThrow());
+    BalanceEntity b = inTx(() -> balances.findByBalanceId(id).orElseThrow());
     assertThat(b.getBalance()).isEqualTo(n(350));
     assertThat(b.getCreditBalance()).isEqualTo(n(350));
     assertThat(b.getInflightDebitBalance()).isEqualTo(n(40));
@@ -114,7 +104,7 @@ class HotBalanceSchemaIT {
     assertThat(b.getVersion()).isEqualTo(4);
 
     List<BalanceEntity> listed =
-        inTenant(() ->
+        inTx(() ->
             queries.find(
                 new FilterQuery(
                     List.of(FilterCondition.of("balance_id", FilterOperator.EQ, id)),
@@ -131,7 +121,7 @@ class HotBalanceSchemaIT {
   void aNonHotBalanceReadsItsOwnRow() {
     String id = balance(null);
     assertThat(shardNumbers(id)).isEmpty();
-    BalanceEntity b = inTenant(() -> balances.findByBalanceId(id).orElseThrow());
+    BalanceEntity b = inTx(() -> balances.findByBalanceId(id).orElseThrow());
     assertThat(b.getShardCount()).isNull();
     assertThat(b.getBalance()).isZero();
     assertThat(b.getVersion()).isEqualTo(1);
@@ -162,7 +152,7 @@ class HotBalanceSchemaIT {
       assertThatThrownBy(() -> debit(c, id, 3, 1)).hasMessageContaining("bal_available_floor");
       c.rollback();
     }
-    assertThat(inTenant(() -> balances.findByBalanceId(id).orElseThrow().getBalance()))
+    assertThat(inTx(() -> balances.findByBalanceId(id).orElseThrow().getBalance()))
         .isEqualTo(n(-500));
   }
 
@@ -193,20 +183,13 @@ class HotBalanceSchemaIT {
           .hasMessageContaining("bal_available_floor");
       b.rollback();
     }
-    assertThat(inTenant(() -> balances.findByBalanceId(id).orElseThrow().getBalance()))
+    assertThat(inTx(() -> balances.findByBalanceId(id).orElseThrow().getBalance()))
         .isEqualTo(n(-80));
   }
 
   private Connection app() throws SQLException {
-    Connection c =
-        DriverManager.getConnection(
-            LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
-    try (PreparedStatement bind =
-        c.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
-      bind.setString(1, tenant);
-      bind.execute();
-    }
-    return c;
+    return DriverManager.getConnection(
+        LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
   }
 
   private static void floors(Connection c, String json) throws SQLException {
@@ -251,9 +234,8 @@ class HotBalanceSchemaIT {
         PreparedStatement ps =
             c.prepareStatement(
                 "SELECT shard_no FROM ledger.balance_shards WHERE balance_id = ?"
-                    + " AND tenant_id = ? ORDER BY shard_no")) {
+                    + " ORDER BY shard_no")) {
       ps.setString(1, id);
-      ps.setString(2, tenant);
       try (ResultSet rs = ps.executeQuery()) {
         List<Integer> result = new java.util.ArrayList<>();
         while (rs.next()) {
@@ -267,7 +249,7 @@ class HotBalanceSchemaIT {
   }
 
   private String balance(Integer shardCount) {
-    return inTenant(
+    return inTx(
             () -> {
               BalanceEntity b = new BalanceEntity("bln_" + UUID.randomUUID(), ledger, "USD");
               b.setShardCount(shardCount);
@@ -276,8 +258,8 @@ class HotBalanceSchemaIT {
         .getBalanceId();
   }
 
-  private <T> T inTenant(Supplier<T> work) {
-    return TenantContext.callAs(tenant, () -> tx.execute(s -> work.get()));
+  private <T> T inTx(Supplier<T> work) {
+    return tx.execute(s -> work.get());
   }
 
   private static BigInteger n(long v) {

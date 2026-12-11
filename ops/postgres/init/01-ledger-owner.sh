@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Runs once, as the cluster superuser, when the postgres container initialises an empty data
 # directory. Creates ledger_owner, the role that runs Flyway and owns the ledger schema; the V1
-# baseline migration then creates ledger_app (runtime, subject to RLS) and ledger_admin (BYPASSRLS).
-# BYPASSRLS lets ledger_owner create the BYPASSRLS ledger_admin role (PostgreSQL 16+).
+# baseline migration then creates ledger_app, the runtime role.
 set -euo pipefail
 
 : "${LEDGER_OWNER_PASSWORD:?LEDGER_OWNER_PASSWORD must be set}"

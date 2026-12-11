@@ -5,7 +5,7 @@ import java.time.Instant;
 
 /**
  * One row of {@code ledger.external_transactions} (02 §2.13) as written for an upload; the upload
- * id, source and tenant are set per batch.
+ * id and source are set per batch.
  *
  * @param amount major units, exactly as the statement wrote it
  */

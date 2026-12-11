@@ -17,14 +17,14 @@ export default function (w) {
   const p2pShare = 0.55 - config.queuedShare;
   if (r < config.queuedShare) {
     const [from, to] = pair(w.users);
-    post(w.key, txn(from, to, amount(), reference('q')), { queued: true, name: 'p2p-queued' });
+    post(w.headers, txn(from, to, amount(), reference('q')), { queued: true, name: 'p2p-queued' });
   } else if (r < config.queuedShare + p2pShare) {
     const [from, to] = pair(w.users);
-    post(w.key, txn(from, to, amount(), reference('p2p')), { name: 'p2p' });
+    post(w.headers, txn(from, to, amount(), reference('p2p')), { name: 'p2p' });
   } else if (r < 0.8) {
-    post(w.key, txn(w.hot.float, pick(w.users), amount(), reference('cashin')), { name: 'cash-in' });
+    post(w.headers, txn(w.hot.float, pick(w.users), amount(), reference('cashin')), { name: 'cash-in' });
   } else {
-    post(w.key, txn(pick(w.users), w.hot.fee, amount(), reference('fee')), { name: 'fee' });
+    post(w.headers, txn(pick(w.users), w.hot.fee, amount(), reference('fee')), { name: 'fee' });
   }
 }
 

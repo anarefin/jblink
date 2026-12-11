@@ -2,21 +2,18 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Jblink ledger API",
-  "description": "Jblink-compatible ledger API (unversioned paths, snake_case JSON, integer amounts as JSON numbers, RFC 3339 UTC timestamps). Operations tagged 'extension' are not part of Jblink's API.",
+  "description": "Jblink-compatible ledger API (unversioned paths, snake_case JSON, integer amounts as JSON numbers, RFC 3339 UTC timestamps). Operations tagged 'extension' are not part of Jblink's API.\n\nMutual TLS. Every caller presents a client certificate to the service-mesh sidecar (Envoy/Istio), which forwards the verified SPIFFE ID in X-Forwarded-Client-Cert. Configuration (ledger.security.callers) maps each SPIFFE ID to one or more roles; each role grants resource:action scopes, checked per route (07 §5). No other credential is accepted. Roles:\n- `poster`: transactions:read, transactions:write, balances:read, balances:write, ledgers:read, metadata:read, metadata:write\n- `reader`: *:read\n- `ops_recon`: reconciliation:*, transactions:read, balances:read, ledgers:read, metadata:read\n- `admin`: *:*",
   "version": "1"
  },
  "servers": [
   {
-   "url": "http://localhost:5001",
-   "description": "Generated server url"
+   "url": "https://localhost:8443",
+   "description": "Envoy (mTLS) in front of the ledger"
   }
  ],
  "security": [
   {
-   "X-Jblink-Key": []
-  },
-  {
-   "BearerJWT": []
+   "mTLS": []
   }
  ],
  "tags": [
@@ -451,7 +448,6 @@
     ],
     "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
     "operationId": "list",
-    "parameters": [],
     "responses": {
      "200": {
       "description": "OK",
@@ -1082,7 +1078,6 @@
     ],
     "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
     "operationId": "list_1",
-    "parameters": [],
     "responses": {
      "200": {
       "description": "OK",
@@ -1195,7 +1190,6 @@
     ],
     "description": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
     "operationId": "list_2",
-    "parameters": [],
     "responses": {
      "200": {
       "description": "OK",
@@ -1464,250 +1458,6 @@
     }
    }
   },
-  "/api-keys": {
-   "get": {
-    "tags": [
-     "api-key-controller"
-    ],
-    "operationId": "list_4",
-    "parameters": [
-     {
-      "name": "owner",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/ApiKeyResponse"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "tags": [
-     "api-key-controller"
-    ],
-    "operationId": "create_3",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/CreateApiKeyRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
-      "description": "Created",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ApiKeyResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/admin/tenants": {
-   "get": {
-    "tags": [
-     "admin-tenant-controller",
-     "extension"
-    ],
-    "operationId": "list_5",
-    "parameters": [
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "format": "int32",
-       "default": 20,
-       "maximum": 100,
-       "minimum": 1
-      }
-     },
-     {
-      "name": "offset",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "format": "int32",
-       "default": 0,
-       "minimum": 0
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/TenantResponse"
-         }
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   },
-   "post": {
-    "tags": [
-     "admin-tenant-controller",
-     "extension"
-    ],
-    "operationId": "create_4",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/CreateTenantRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
-      "description": "Created",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CreatedTenantResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   }
-  },
-  "/admin/tenants/{id}/rotate-master-key": {
-   "post": {
-    "tags": [
-     "admin-tenant-controller",
-     "extension"
-    ],
-    "operationId": "rotateMasterKey",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/MasterKeyResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   }
-  },
   "/admin/self-recon/run": {
    "post": {
     "tags": [
@@ -1715,16 +1465,6 @@
      "extension"
     ],
     "operationId": "run",
-    "parameters": [
-     {
-      "name": "tenant",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "OK",
@@ -1747,14 +1487,7 @@
       }
      }
     },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
+    "description": "Requires the 'admin' role."
    }
   },
   "/admin/exports": {
@@ -1796,120 +1529,7 @@
       }
      }
     },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   }
-  },
-  "/admin/tenants/{id}": {
-   "get": {
-    "tags": [
-     "admin-tenant-controller",
-     "extension"
-    ],
-    "operationId": "get_2",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TenantResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
-   },
-   "patch": {
-    "tags": [
-     "admin-tenant-controller",
-     "extension"
-    ],
-    "operationId": "update_3",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/UpdateTenantRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "OK",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TenantResponse"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
+    "description": "Requires the 'admin' role."
    }
   },
   "/transactions/{id}": {
@@ -2520,16 +2140,6 @@
      "extension"
     ],
     "operationId": "verify",
-    "parameters": [
-     {
-      "name": "tenant",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
     "responses": {
      "200": {
       "description": "OK",
@@ -2552,14 +2162,7 @@
       }
      }
     },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
+    "description": "Requires the 'admin' role."
    }
   },
   "/admin/exports/{id}": {
@@ -2601,14 +2204,7 @@
       }
      }
     },
-    "security": [
-     {
-      "X-Platform-Key": []
-     },
-     {
-      "BearerJWT": []
-     }
-    ]
+    "description": "Requires the 'admin' role."
    }
   },
   "/": {
@@ -2640,47 +2236,6 @@
      }
     },
     "security": []
-   }
-  },
-  "/api-keys/{id}": {
-   "delete": {
-    "tags": [
-     "api-key-controller"
-    ],
-    "operationId": "revoke",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "owner",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "204": {
-      "description": "Revoked"
-     },
-     "default": {
-      "description": "Error (06 §1)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorResponse"
-        }
-       }
-      }
-     }
-    }
    }
   }
  },
@@ -3925,150 +3480,6 @@
      "trigger"
     ]
    },
-   "CreateApiKeyRequest": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "maxLength": 255,
-      "minLength": 0
-     },
-     "scopes": {
-      "type": "array",
-      "items": {
-       "type": "string",
-       "minLength": 1
-      },
-      "minItems": 1
-     },
-     "owner": {
-      "type": "string",
-      "maxLength": 255,
-      "minLength": 0
-     },
-     "expires_at": {
-      "type": "string",
-      "format": "date-time"
-     }
-    },
-    "required": [
-     "expires_at",
-     "name",
-     "scopes"
-    ]
-   },
-   "ApiKeyResponse": {
-    "properties": {
-     "api_key_id": {
-      "type": "string"
-     },
-     "key": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "owner_id": {
-      "type": "string"
-     },
-     "scopes": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "expires_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "last_used_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "is_revoked": {
-      "type": "boolean"
-     },
-     "revoked_at": {
-      "type": "string",
-      "format": "date-time"
-     }
-    },
-    "required": [
-     "api_key_id",
-     "created_at",
-     "expires_at",
-     "is_revoked",
-     "name",
-     "owner_id",
-     "scopes"
-    ]
-   },
-   "CreateTenantRequest": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "maxLength": 255,
-      "minLength": 0
-     },
-     "master_key": {
-      "type": "string"
-     },
-     "settings": {
-      "type": "object",
-      "additionalProperties": {}
-     },
-     "timezone": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "name"
-    ]
-   },
-   "CreatedTenantResponse": {
-    "properties": {
-     "tenant_id": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "status": {
-      "type": "string"
-     },
-     "master_key": {
-      "type": "string"
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "timezone": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "created_at",
-     "master_key",
-     "name",
-     "status",
-     "tenant_id",
-     "timezone"
-    ]
-   },
-   "MasterKeyResponse": {
-    "properties": {
-     "master_key": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "master_key"
-    ]
-   },
    "SelfReconAmounts": {
     "properties": {
      "stored": {
@@ -4103,9 +3514,6 @@
    "SelfReconResponse": {
     "properties": {
      "run_id": {
-      "type": "string"
-     },
-     "tenant_id": {
       "type": "string"
      },
      "trigger": {
@@ -4150,15 +3558,11 @@
      "run_id",
      "scheduled_for",
      "started_at",
-     "tenant_id",
      "trigger"
     ]
    },
    "CreateExportRequest": {
     "properties": {
-     "tenant": {
-      "type": "string"
-     },
      "from": {
       "type": "string"
      },
@@ -4176,9 +3580,6 @@
    "ExportResponse": {
     "properties": {
      "export_id": {
-      "type": "string"
-     },
-     "tenant_id": {
       "type": "string"
      },
      "from": {
@@ -4238,56 +3639,8 @@
      "row_counts",
      "started_at",
      "status",
-     "tenant_id",
      "to",
      "trigger"
-    ]
-   },
-   "UpdateTenantRequest": {
-    "properties": {
-     "status": {
-      "type": "string",
-      "pattern": "ACTIVE|SUSPENDED"
-     },
-     "settings": {
-      "type": "object",
-      "additionalProperties": {}
-     },
-     "timezone": {
-      "type": "string"
-     }
-    }
-   },
-   "TenantResponse": {
-    "properties": {
-     "tenant_id": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "status": {
-      "type": "string"
-     },
-     "settings": {
-      "type": "object",
-      "additionalProperties": {}
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "timezone": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "created_at",
-     "name",
-     "settings",
-     "status",
-     "tenant_id",
-     "timezone"
     ]
    },
    "MetadataChangeResponse": {
@@ -4481,26 +3834,6 @@
      "verified": {
       "type": "boolean"
      },
-     "tenants": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/TenantChain"
-      }
-     }
-    },
-    "required": [
-     "tenants",
-     "verified"
-    ]
-   },
-   "TenantChain": {
-    "properties": {
-     "tenant_id": {
-      "type": "string"
-     },
-     "verified": {
-      "type": "boolean"
-     },
      "last_seq": {
       "type": "integer",
       "format": "int64"
@@ -4525,7 +3858,6 @@
      "head_hash",
      "last_seq",
      "reason",
-     "tenant_id",
      "verified"
     ]
    },
@@ -4579,23 +3911,9 @@
    }
   },
   "securitySchemes": {
-   "X-Jblink-Key": {
-    "type": "apiKey",
-    "description": "API key, or tenant master key mk_<tenant_id>_<secret>",
-    "name": "X-Jblink-Key",
-    "in": "header"
-   },
-   "BearerJWT": {
-    "type": "http",
-    "description": "JWT; the tenant comes from a claim",
-    "scheme": "bearer",
-    "bearerFormat": "JWT"
-   },
-   "X-Platform-Key": {
-    "type": "apiKey",
-    "description": "Platform-admin key (07 §1), for /admin/** only",
-    "name": "X-Platform-Key",
-    "in": "header"
+   "mTLS": {
+    "type": "mutualTLS",
+    "description": "Mutual TLS. Every caller presents a client certificate to the service-mesh sidecar (Envoy/Istio), which forwards the verified SPIFFE ID in X-Forwarded-Client-Cert. Configuration (ledger.security.callers) maps each SPIFFE ID to one or more roles; each role grants resource:action scopes, checked per route (07 §5). No other credential is accepted. Roles:\n- `poster`: transactions:read, transactions:write, balances:read, balances:write, ledgers:read, metadata:read, metadata:write\n- `reader`: *:read\n- `ops_recon`: reconciliation:*, transactions:read, balances:read, ledgers:read, metadata:read\n- `admin`: *:*"
    }
   }
  }

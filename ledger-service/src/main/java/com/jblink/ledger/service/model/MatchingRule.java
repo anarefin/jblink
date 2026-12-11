@@ -3,7 +3,7 @@ package com.jblink.ledger.service.model;
 import java.time.Instant;
 import java.util.List;
 
-/** A stored matching rule (01 §3.10), {@code rule_<uuidv7>}, of the bound tenant. */
+/** A stored matching rule (01 §3.10), {@code rule_<uuidv7>}. */
 public record MatchingRule(
     String ruleId,
     String name,

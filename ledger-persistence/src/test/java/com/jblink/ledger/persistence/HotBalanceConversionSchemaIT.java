@@ -33,20 +33,13 @@ class HotBalanceConversionSchemaIT {
           + " debit_balance = 0, inflight_balance = 0, inflight_credit_balance = 0,"
           + " inflight_debit_balance = 0 WHERE balance_id = ?";
 
-  String tenant;
   String ledger;
 
   @BeforeEach
   void seed() throws SQLException {
-    tenant = "tnt_" + UUID.randomUUID();
     ledger = "ldg_" + UUID.randomUUID();
     try (Connection c = LedgerContainers.superuserConnection()) {
-      exec(c, "INSERT INTO ledger.tenants (tenant_id, name) VALUES (?, 'h')", tenant);
-      exec(
-          c,
-          "INSERT INTO ledger.ledgers (tenant_id, ledger_id, name) VALUES (?, ?, 'h')",
-          tenant,
-          ledger);
+      exec(c, "INSERT INTO ledger.ledgers (ledger_id, name) VALUES (?, 'h')", ledger);
     }
   }
 
@@ -118,10 +111,9 @@ class HotBalanceConversionSchemaIT {
   private void transaction(Connection c, String balance, String reference) throws SQLException {
     exec(
         c,
-        "INSERT INTO ledger.transactions (tenant_id, transaction_id, source, destination,"
+        "INSERT INTO ledger.transactions (transaction_id, source, destination,"
             + " reference, amount, precise_amount, precision, currency, status, effective_date)"
-            + " VALUES (?, ?, ?, ?, ?, 1, 100, 100, 'USD', 'APPLIED', now())",
-        tenant,
+            + " VALUES (?, ?, ?, ?, 1, 100, 100, 'USD', 'APPLIED', now())",
         "txn_" + UUID.randomUUID(),
         balance,
         balance,
@@ -142,29 +134,25 @@ class HotBalanceConversionSchemaIT {
     try (Connection c = LedgerContainers.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
-                "INSERT INTO ledger.balances (tenant_id, balance_id, ledger_id, currency,"
+                "INSERT INTO ledger.balances (balance_id, ledger_id, currency,"
                     + " precision, credit_balance, debit_balance, balance,"
                     + " inflight_debit_balance, inflight_balance)"
-                    + " VALUES (?, ?, ?, 'USD', 100, ?, ?, ?, ?, ?)")) {
-      ps.setString(1, tenant);
-      ps.setString(2, id);
-      ps.setString(3, ledger);
-      ps.setLong(4, credit);
-      ps.setLong(5, debit);
-      ps.setLong(6, credit - debit);
-      ps.setLong(7, inflightDebit);
-      ps.setLong(8, -inflightDebit);
+                    + " VALUES (?, ?, 'USD', 100, ?, ?, ?, ?, ?)")) {
+      ps.setString(1, id);
+      ps.setString(2, ledger);
+      ps.setLong(3, credit);
+      ps.setLong(4, debit);
+      ps.setLong(5, credit - debit);
+      ps.setLong(6, inflightDebit);
+      ps.setLong(7, -inflightDebit);
       ps.executeUpdate();
     }
     return id;
   }
 
   private Connection app() throws SQLException {
-    Connection c =
-        DriverManager.getConnection(
-            LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
-    exec(c, "SELECT set_config('app.tenant_id', ?, false)", tenant);
-    return c;
+    return DriverManager.getConnection(
+        LedgerContainers.jdbcUrl(), LedgerContainers.APP_USER, LedgerContainers.APP_PASSWORD);
   }
 
   private static void exec(Connection c, String sql, String... args) throws SQLException {

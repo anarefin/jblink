@@ -6,14 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.BulkInflightService;
 import com.jblink.ledger.service.BulkTransactionService;
 import com.jblink.ledger.service.InProcessInflightActionQueue;
 import com.jblink.ledger.service.InflightService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.InflightKeys;
 import com.jblink.ledger.service.lock.BalanceLocker;
@@ -29,7 +27,6 @@ import com.jblink.ledger.service.model.InflightTimer;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewBulkTransaction;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainers;
@@ -51,7 +48,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,11 +65,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.transaction.lock-wait-timeout=300ms"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.transaction.lock-wait-timeout=300ms"})
 @Import({
   com.jblink.ledger.testsupport.LedgerContainersConfiguration.class,
   BulkInflightServiceIT.Meters.class
@@ -88,7 +80,6 @@ class BulkInflightServiceIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired InProcessInflightActionQueue queue;
   @Autowired BalanceLocker locker;
   @Autowired MeterRegistry meters;
@@ -101,15 +92,14 @@ class BulkInflightServiceIT {
     }
   }
 
-  String tenant;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("bulk-inflight", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    queue.clear();
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
     src = balance();
     dst = balance();
   }
@@ -126,25 +116,22 @@ class BulkInflightServiceIT {
     act(committed, InflightAction.COMMIT);
     Transaction overAmount = hold();
     Transaction plain =
-        as(() ->
-            transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build()));
+        transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build());
     String unknown = "txn_" + UUID.randomUUID();
     double commits = count(InflightServiceImpl.COMMIT_METRIC);
 
     BulkInflightOutcome outcome =
-        as(() ->
-            bulkInflight.act(
-                InflightAction.COMMIT,
-                List.of(
-                    BulkInflightItem.of(full.transactionId()),
-                    new BulkInflightItem(partial.transactionId(), new BigDecimal("30"), null),
-                    BulkInflightItem.of(voided.transactionId()),
-                    BulkInflightItem.of(committed.transactionId()),
-                    BulkInflightItem.of(unknown),
-                    BulkInflightItem.of(plain.transactionId()),
-                    new BulkInflightItem(
-                        overAmount.transactionId(), null, BigInteger.valueOf(10_001))),
-                true));
+        bulkInflight.act(
+            InflightAction.COMMIT,
+            List.of(
+                BulkInflightItem.of(full.transactionId()),
+                new BulkInflightItem(partial.transactionId(), new BigDecimal("30"), null),
+                BulkInflightItem.of(voided.transactionId()),
+                BulkInflightItem.of(committed.transactionId()),
+                BulkInflightItem.of(unknown),
+                BulkInflightItem.of(plain.transactionId()),
+                new BulkInflightItem(overAmount.transactionId(), null, BigInteger.valueOf(10_001))),
+            true);
 
     assertThat(outcome.succeeded()).isEqualTo(2);
     assertThat(outcome.failed()).isEqualTo(5);
@@ -238,7 +225,7 @@ class BulkInflightServiceIT {
     BalanceLocker.Held held =
         Objects.requireNonNull(
             locker.tryAcquire(
-                List.of(InflightKeys.lock(tenant, busy.transactionId())),
+                List.of(InflightKeys.lock(busy.transactionId())),
                 Duration.ofSeconds(1),
                 Duration.ofMinutes(1)));
     BulkInflightOutcome outcome;
@@ -259,10 +246,9 @@ class BulkInflightServiceIT {
   @Test
   void queuedModeQueuesEachItemAndReportsTheAlreadyQueuedOnes() {
     Transaction pending = hold();
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                pending.transactionId(), InflightAction.COMMIT, null, null, null, false)));
+    inflight.act(
+        new InflightActionRequest(
+            pending.transactionId(), InflightAction.COMMIT, null, null, null, false));
     Transaction fresh = hold();
     Transaction voided = hold();
     act(voided, InflightAction.VOID);
@@ -291,7 +277,7 @@ class BulkInflightServiceIT {
     assertThat(outcome.failed()).isEqualTo(2);
     assertThat(childIds(fresh.transactionId())).isEmpty();
 
-    List<InflightActionTask> tasks = queue.take(tenant);
+    List<InflightActionTask> tasks = queue.take();
     assertThat(tasks)
         .extracting(InflightActionTask::transactionId)
         .containsExactlyInAnyOrder(fresh.transactionId(), pending.transactionId());
@@ -313,29 +299,11 @@ class BulkInflightServiceIT {
     }
 
     assertCode(
-        () -> as(() -> bulkInflight.act(InflightAction.VOID, List.of(), true)),
-        ErrorCode.TXN_BULK_EMPTY);
+        () -> bulkInflight.act(InflightAction.VOID, List.of(), true), ErrorCode.TXN_BULK_EMPTY);
     assertCode(
-        () -> as(() -> bulkInflight.act(InflightAction.VOID, tooMany, true)),
+        () -> bulkInflight.act(InflightAction.VOID, tooMany, true),
         ErrorCode.TXN_BULK_LIMIT_EXCEEDED);
     assertThat(childIds(h.transactionId())).isEmpty();
-  }
-
-  // 07 §2: another tenant's hold is NOT_FOUND and untouched.
-  @Test
-  void anotherTenantsHoldIsNotFound() {
-    Transaction mine = hold();
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-
-    BulkInflightOutcome outcome =
-        TenantContext.callAs(
-            other,
-            () ->
-                bulkInflight.act(
-                    InflightAction.VOID, List.of(BulkInflightItem.of(mine.transactionId())), true));
-
-    assertThat(outcome.results().getFirst().code()).isEqualTo(BulkInflightCode.NOT_FOUND);
-    assertThat(childIds(mine.transactionId())).isEmpty();
   }
 
   // IF-10, TestInflightCommit_QueuedBulkBatchParent: the batch id of an inflight bulk addresses
@@ -347,10 +315,8 @@ class BulkInflightServiceIT {
     assertThat(legs).hasSize(2);
 
     Transaction first =
-        as(() ->
-                inflight.act(
-                    new InflightActionRequest(
-                        batch, InflightAction.COMMIT, null, null, null, true)))
+        inflight
+            .act(new InflightActionRequest(batch, InflightAction.COMMIT, null, null, null, true))
             .transaction();
 
     assertThat(first.parentTransaction()).isEqualTo(legs.getFirst());
@@ -359,9 +325,8 @@ class BulkInflightServiceIT {
     assertBalances(-1500, 0, 1500, 0);
     assertCode(
         () ->
-            as(() ->
-                inflight.act(
-                    new InflightActionRequest(batch, InflightAction.VOID, null, null, null, true))),
+            inflight.act(
+                new InflightActionRequest(batch, InflightAction.VOID, null, null, null, true)),
         ErrorCode.TXN_ALREADY_COMMITTED);
   }
 
@@ -371,13 +336,12 @@ class BulkInflightServiceIT {
     List<String> legs = legsOf(batch);
 
     var queued =
-        as(() ->
-            inflight.act(
-                new InflightActionRequest(batch, InflightAction.VOID, null, null, null, false)));
+        inflight.act(
+            new InflightActionRequest(batch, InflightAction.VOID, null, null, null, false));
     assertThat(queued.queued()).isTrue();
     assertThat(queued.transaction().transactionId()).isEqualTo(batch);
 
-    InflightActionTask task = queue.take(tenant).getFirst();
+    InflightActionTask task = queue.take().getFirst();
     assertThat(inflight.runQueued(task).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(childAmounts(legs.get(0))).containsExactly("VOID:700");
     assertThat(childAmounts(legs.get(1))).containsExactly("VOID:800");
@@ -392,18 +356,16 @@ class BulkInflightServiceIT {
     String batch = inflightBatch("7", "8");
     List<String> legs = legsOf(batch);
 
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                batch, InflightAction.COMMIT, new BigDecimal("5"), null, null, true)));
+    inflight.act(
+        new InflightActionRequest(
+            batch, InflightAction.COMMIT, new BigDecimal("5"), null, null, true));
     assertThat(childAmounts(legs.get(0))).containsExactly("APPLIED:500");
     assertThat(childAmounts(legs.get(1))).containsExactly("APPLIED:500");
 
     // 2.50 more: the first leg has 2.00 left and is skipped; the second takes it.
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                batch, InflightAction.COMMIT, new BigDecimal("2.5"), null, null, true)));
+    inflight.act(
+        new InflightActionRequest(
+            batch, InflightAction.COMMIT, new BigDecimal("2.5"), null, null, true));
     assertThat(childAmounts(legs.get(0))).containsExactly("APPLIED:500");
     assertThat(childAmounts(legs.get(1))).containsExactly("APPLIED:500", "APPLIED:250");
     assertBalances(-1250, -250, 1250, 250);
@@ -416,12 +378,11 @@ class BulkInflightServiceIT {
     for (boolean skipQueue : List.of(true, false)) {
       String batch = mixedPrecisionBatch();
       List<String> legs = legsOf(batch);
-      as(() ->
-          inflight.act(
-              new InflightActionRequest(
-                  batch, InflightAction.COMMIT, new BigDecimal("1.5"), null, null, skipQueue)));
+      inflight.act(
+          new InflightActionRequest(
+              batch, InflightAction.COMMIT, new BigDecimal("1.5"), null, null, skipQueue));
       if (!skipQueue) {
-        InflightActionTask task = queue.take(tenant).getFirst();
+        InflightActionTask task = queue.take().getFirst();
         assertThat(inflight.runQueued(task).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
       }
       assertThat(childAmounts(legs.get(0)))
@@ -442,7 +403,7 @@ class BulkInflightServiceIT {
                 .precision(1000)
                 .allowOverdraft()
                 .build());
-    return as(() -> bulk.submit(new NewBulkTransaction(items, true, false, false, true))).batchId();
+    return bulk.submit(new NewBulkTransaction(items, true, false, false, true)).batchId();
   }
 
   // Ticket 21 x 24: an auto-expiry timer racing a bulk void applies exactly once per hold.
@@ -490,7 +451,7 @@ class BulkInflightServiceIT {
     List<String> left = new ArrayList<>(holds.stream().map(Transaction::transactionId).toList());
     for (int i = 0; i < 50 && !left.isEmpty(); i++) {
       List<BulkInflightItem> items = left.stream().map(BulkInflightItem::of).toList();
-      BulkInflightOutcome outcome = as(() -> bulkInflight.act(action, items, true));
+      BulkInflightOutcome outcome = bulkInflight.act(action, items, true);
       left.clear();
       for (BulkInflightOutcome.Result r : outcome.results()) {
         if (r.code() == BulkInflightCode.LOCKED) {
@@ -507,8 +468,7 @@ class BulkInflightServiceIT {
   private void timerUntilAcknowledged(String transactionId) {
     for (int i = 0; i < 50; i++) {
       TaskOutcome outcome =
-          inflight.runTimer(
-              new InflightTimer(tenant, transactionId, InflightAction.VOID, Instant.now()));
+          inflight.runTimer(new InflightTimer(transactionId, InflightAction.VOID, Instant.now()));
       if (outcome.acknowledge()) {
         return;
       }
@@ -520,13 +480,12 @@ class BulkInflightServiceIT {
     List<Transaction> holds = new ArrayList<>();
     for (int i = 0; i < n; i++) {
       holds.add(
-          as(() ->
-              transactions.record(
-                  TransactionServiceIT.txn("100", src, dst)
-                      .allowOverdraft()
-                      .inflight()
-                      .expiresAt(LATER)
-                      .build())));
+          transactions.record(
+              TransactionServiceIT.txn("100", src, dst)
+                  .allowOverdraft()
+                  .inflight()
+                  .expiresAt(LATER)
+                  .build()));
     }
     return holds;
   }
@@ -537,45 +496,40 @@ class BulkInflightServiceIT {
     for (String amount : amounts) {
       items.add(TransactionServiceIT.txn(amount, src, dst).allowOverdraft().build());
     }
-    BulkResult result =
-        as(() -> bulk.submit(new NewBulkTransaction(items, true, false, false, true)));
+    BulkResult result = bulk.submit(new NewBulkTransaction(items, true, false, false, true));
     assertThat(result.status()).isEqualTo(BulkResult.INFLIGHT);
     return result.batchId();
   }
 
   private BulkInflightOutcome voidAll(boolean skipQueue, String... ids) {
     List<BulkInflightItem> items = java.util.Arrays.stream(ids).map(BulkInflightItem::of).toList();
-    return as(() -> bulkInflight.act(InflightAction.VOID, items, skipQueue));
+    return bulkInflight.act(InflightAction.VOID, items, skipQueue);
   }
 
   private Transaction hold() {
-    return as(() ->
-        transactions.record(
-            TransactionServiceIT.txn("100", src, dst).allowOverdraft().inflight().build()));
+    return transactions.record(
+        TransactionServiceIT.txn("100", src, dst).allowOverdraft().inflight().build());
   }
 
   private void act(Transaction hold, InflightAction action) {
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(hold.transactionId(), action, null, null, null, true)));
+    inflight.act(new InflightActionRequest(hold.transactionId(), action, null, null, null, true));
   }
 
   private void actPrecise(Transaction hold, long precise) {
-    as(() ->
-        inflight.act(
-            new InflightActionRequest(
-                hold.transactionId(),
-                InflightAction.COMMIT,
-                null,
-                BigInteger.valueOf(precise),
-                null,
-                true)));
+    inflight.act(
+        new InflightActionRequest(
+            hold.transactionId(),
+            InflightAction.COMMIT,
+            null,
+            BigInteger.valueOf(precise),
+            null,
+            true));
   }
 
   private void assertBalances(
       long srcBalance, long srcInflight, long dstBalance, long dstInflight) {
-    Balance s = as(() -> balances.get(src, false));
-    Balance d = as(() -> balances.get(dst, false));
+    Balance s = balances.get(src, false);
+    Balance d = balances.get(dst, false);
     assertThat(s.balance()).as("source balance").isEqualTo(BigInteger.valueOf(srcBalance));
     assertThat(s.inflightBalance())
         .as("source inflight")
@@ -591,8 +545,7 @@ class BulkInflightServiceIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, Map.of())))
-        .balanceId();
+    return balances.create(new NewBalance(ledger, "USD", null, null, Map.of())).balanceId();
   }
 
   private static List<String> legsOf(String batch) {
@@ -647,9 +600,5 @@ class BulkInflightServiceIT {
   private static void assertCode(Runnable call, ErrorCode code) {
     assertThatThrownBy(call::run)
         .isInstanceOfSatisfying(LedgerException.class, e -> assertThat(e.code()).isEqualTo(code));
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
   }
 }

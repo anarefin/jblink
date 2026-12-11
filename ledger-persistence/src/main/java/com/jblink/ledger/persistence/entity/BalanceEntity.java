@@ -21,8 +21,7 @@ import org.jspecify.annotations.Nullable;
  * A row of {@code ledger.balances} (02 §2.4). Amounts are {@code NUMERIC(78,0)} minor units (AM-1).
  * Every amount, the version, the currency and the precision are {@code updatable = false}: balances
  * are never written by dirty checking (A-8), only inserted empty here and later changed by native,
- * version-checked {@code UPDATE}s (ticket 08). {@code tenant_id} comes from the column default, as
- * for every tenant table.
+ * version-checked {@code UPDATE}s (ticket 08).
  *
  * <p>Hot balances (jledger 14, D-114): when {@code shard_count} is set, the amounts live in {@code
  * ledger.balance_shards} and every amount column and the version are read as this row's value plus
@@ -37,10 +36,6 @@ public class BalanceEntity {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private @Nullable Long id;
-
-  @Generated(event = EventType.INSERT)
-  @Column(name = "tenant_id", insertable = false, updatable = false)
-  private @Nullable String tenantId;
 
   @Column(name = "balance_id", nullable = false, updatable = false)
   private String balanceId;
@@ -135,13 +130,6 @@ public class BalanceEntity {
 
   public @Nullable Long getId() {
     return id;
-  }
-
-  public String getTenantId() {
-    if (tenantId == null) {
-      throw new IllegalStateException("tenant_id is assigned by the database on insert");
-    }
-    return tenantId;
   }
 
   public String getBalanceId() {

@@ -33,11 +33,7 @@ import org.springframework.context.annotation.Import;
 @Tag("chaos")
 @SpringBootTest(
     classes = QueueTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.transaction.lock-duration=1ms"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.transaction.lock-duration=1ms"})
 @Import({LedgerContainersConfiguration.class, LockLeaseExpiryChaosIT.Meters.class})
 class LockLeaseExpiryChaosIT {
 

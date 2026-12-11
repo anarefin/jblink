@@ -25,7 +25,7 @@ public class CdcSlotServiceImpl implements CdcSlotService {
     this.slotName = slotName;
   }
 
-  /** Runs in its own read-only transaction, which binds {@code app.tenant_id} (07 §2). */
+  /** Runs in its own read-only transaction. */
   @Override
   @Transactional(readOnly = true)
   public Optional<CdcSlot> slot() {

@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.common.util.Money;
 import com.jblink.ledger.persistence.entity.BalanceMonitorRow;
@@ -35,8 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link BalanceMonitorService} under RLS in the bound tenant (ticket 28), a port of Jblink {@code
- * balance.go:79-172, 396-577} and {@code database/balance.go:1106-1520}.
+ * {@link BalanceMonitorService} (ticket 28), a port of Jblink {@code balance.go:79-172, 396-577}
+ * and {@code database/balance.go:1106-1520}.
  *
  * <p>Evaluation differs from Jblink in one way that 08 §3 asks for: the edge CAS and the {@code
  * balance.monitor} event commit in one database transaction, so there is no "release the state if
@@ -217,10 +216,9 @@ public class BalanceMonitorServiceImpl implements BalanceMonitorService {
 
   /** The balance's monitors from the cache, else the database (then cached for 5 minutes). */
   private List<BalanceMonitor> monitorsOf(String balanceId) {
-    String tenant = TenantContext.require();
     Optional<List<BalanceMonitor>> cached;
     try {
-      cached = cache.get(tenant, balanceId);
+      cached = cache.get(balanceId);
     } catch (RuntimeException e) {
       cached = Optional.empty();
     }
@@ -229,7 +227,7 @@ public class BalanceMonitorServiceImpl implements BalanceMonitorService {
     }
     List<BalanceMonitor> loaded = listByBalance(balanceId);
     try {
-      cache.put(tenant, balanceId, loaded);
+      cache.put(balanceId, loaded);
     } catch (RuntimeException e) {
       log.warn("monitor cache write failed: {}", e.getClass().getSimpleName());
     }
@@ -237,7 +235,7 @@ public class BalanceMonitorServiceImpl implements BalanceMonitorService {
   }
 
   private void changed(Set<String> balanceIds) {
-    events.publishEvent(new BalanceMonitorsChanged(TenantContext.require(), balanceIds));
+    events.publishEvent(new BalanceMonitorsChanged(balanceIds));
   }
 
   private BalanceMonitorRow find(String monitorId) {

@@ -1,0 +1,13 @@
+# Callers for the ledger-web slice tests (ADR 0005). TestCallers sends each SPIFFE ID in
+# X-Forwarded-Client-Cert from 127.0.0.1, inside the default trusted-proxy-cidrs.
+ledger:
+  security:
+    callers:
+      - spiffe-id: spiffe://jblink.local/test-admin
+        roles: [admin]
+      - spiffe-id: spiffe://jblink.local/test-poster
+        roles: [poster]
+      - spiffe-id: spiffe://jblink.local/test-reader
+        roles: [reader]
+      - spiffe-id: spiffe://jblink.local/test-recon
+        roles: [ops_recon]

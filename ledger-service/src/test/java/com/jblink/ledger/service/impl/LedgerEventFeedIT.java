@@ -4,19 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jblink.ledger.ServiceTestApplication;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerEventService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.MetadataService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.EventPage;
 import com.jblink.ledger.service.model.LedgerEvent;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.TaskOutcome;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
@@ -33,7 +30,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Supplier;
 import java.util.stream.LongStream;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,11 +44,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Jledger ticket 10 (Q13, D-110.1): every applied transaction, sync or queued, leaves one {@code
  * transaction.applied} event in {@code ledger_events}, written in the posting's own database
- * transaction with the next per-tenant {@code seq}, and read back through the cursor feed.
+ * transaction with the next {@code seq}, and read back through the cursor feed.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {"spring.flyway.enabled=false", "ledger.tenancy.master-key-bcrypt-cost=4"})
+    properties = {"spring.flyway.enabled=false"})
 @Import({LedgerContainersConfiguration.class, LedgerEventFeedIT.Dispatcher.class})
 class LedgerEventFeedIT {
 
@@ -86,18 +82,19 @@ class LedgerEventFeedIT {
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
   @Autowired MetadataService metadata;
-  @Autowired TenantService tenants;
   @Autowired EnqueueRecorder enqueued;
   @Autowired LedgerEventSink sink;
   @Autowired TransactionTemplate tx;
 
-  String tenant;
   String ledger;
 
+  /** The feed's last seq before this test: the log is shared by every test. */
+  long start;
+
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("feed", null)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  void setUp() {
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
+    start = lastSeq();
   }
 
   @Test
@@ -106,14 +103,13 @@ class LedgerEventFeedIT {
     String dst = balance();
 
     Transaction t =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("12.5", src, dst)
-                    .allowOverdraft()
-                    .metaData(Map.of("order", "o-1"))
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("12.5", src, dst)
+                .allowOverdraft()
+                .metaData(Map.of("order", "o-1"))
+                .build());
 
-    List<LedgerEvent> applied = page(0, 100, APPLIED).events();
+    List<LedgerEvent> applied = page(start, 100, APPLIED).events();
     assertThat(applied).hasSize(1);
     LedgerEvent e = applied.getFirst();
     assertThat(e.type()).isEqualTo(APPLIED);
@@ -140,16 +136,15 @@ class LedgerEventFeedIT {
     String src = balance();
     String dst = balance();
     Transaction t =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("1", src, dst)
-                    .allowOverdraft()
-                    .metaData(Map.of("tier", "silver"))
-                    .build()));
+        transactions.record(
+            TransactionServiceIT.txn("1", src, dst)
+                .allowOverdraft()
+                .metaData(Map.of("tier", "silver"))
+                .build());
 
-    as(() -> metadata.update(t.transactionId(), Map.of("tier", "gold")));
+    metadata.update(t.transactionId(), Map.of("tier", "gold"));
 
-    LedgerEvent e = page(0, 100, APPLIED).events().getFirst();
+    LedgerEvent e = page(start, 100, APPLIED).events().getFirst();
     assertThat(data(e))
         .containsEntry("meta_data", Map.of("tier", "silver", "allow_overdraft", true));
     // The update is its own later event.
@@ -161,16 +156,15 @@ class LedgerEventFeedIT {
     String src = balance();
     String dst = balance();
     Transaction parent =
-        as(() ->
-            transactions.record(
-                TransactionServiceIT.txn("5", src, dst).allowOverdraft().skipQueue(false).build()));
-    assertThat(page(0, 100, APPLIED).events()).isEmpty();
-    assertThat(page(0, 100, "transaction.queued").events()).hasSize(1);
+        transactions.record(
+            TransactionServiceIT.txn("5", src, dst).allowOverdraft().skipQueue(false).build());
+    assertThat(page(start, 100, APPLIED).events()).isEmpty();
+    assertThat(page(start, 100, "transaction.queued").events()).hasSize(1);
 
     TaskOutcome outcome = processor.process(taskFor(parent.transactionId()));
 
     assertThat(outcome.kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
-    List<LedgerEvent> applied = page(0, 100, APPLIED).events();
+    List<LedgerEvent> applied = page(start, 100, APPLIED).events();
     assertThat(applied).hasSize(1);
     assertThat(data(applied.getFirst()))
         .containsEntry("transaction_id", outcome.queueCopy().transactionId())
@@ -194,9 +188,8 @@ class LedgerEventFeedIT {
         done.add(
             pool.submit(() -> {
               for (int n = 0; n < perThread; n++) {
-                as(() ->
-                    transactions.record(
-                        TransactionServiceIT.txn("1", pair[0], pair[1]).allowOverdraft().build()));
+                transactions.record(
+                    TransactionServiceIT.txn("1", pair[0], pair[1]).allowOverdraft().build());
               }
             }));
       }
@@ -213,7 +206,7 @@ class LedgerEventFeedIT {
     assertThat(events).hasSize((int) before + threads * perThread);
     assertThat(
             events.stream()
-                .filter(e -> e.type().equals(APPLIED))
+                .filter(e -> e.seq() > before && e.type().equals(APPLIED))
                 .map(LedgerEvent::aggregateId)
                 .distinct())
         .hasSize(threads * perThread);
@@ -224,19 +217,17 @@ class LedgerEventFeedIT {
     long last = lastSeq();
 
     assertThatThrownBy(() ->
-            as(() ->
-                tx.execute(status -> {
-                  sink.emit("probe.event", "probe", "p1", "probe:p1", payload("probe.event"));
-                  throw new IllegalStateException("roll back");
-                })))
+            tx.execute(status -> {
+              sink.emit("probe.event", "probe", "p1", "probe:p1", payload("probe.event"));
+              throw new IllegalStateException("roll back");
+            }))
         .hasMessage("roll back");
     assertThat(lastSeq()).isEqualTo(last);
 
-    as(() ->
-        tx.execute(status -> {
-          sink.emit("probe.event", "probe", "p2", "probe:p2", payload("probe.event"));
-          return null;
-        }));
+    tx.execute(status -> {
+      sink.emit("probe.event", "probe", "p2", "probe:p2", payload("probe.event"));
+      return null;
+    });
     List<LedgerEvent> after = page(last, 100, null).events();
     assertThat(after).extracting(LedgerEvent::seq).containsExactly(last + 1);
     assertThat(after.getFirst().aggregateId()).isEqualTo("p2");
@@ -245,17 +236,15 @@ class LedgerEventFeedIT {
   @Test
   void aReplayedEventIsRecordedOnce() {
     long last = lastSeq();
-    as(() ->
-        tx.execute(status -> {
-          sink.emit("probe.event", "probe", "p1", "probe:same", payload("probe.event"));
-          sink.emit("probe.event", "probe", "p1", "probe:same", payload("probe.event"));
-          return null;
-        }));
-    as(() ->
-        tx.execute(status -> {
-          sink.emit("probe.event", "probe", "p1", "probe:same", payload("probe.event"));
-          return null;
-        }));
+    tx.execute(status -> {
+      sink.emit("probe.event", "probe", "p1", "probe:same", payload("probe.event"));
+      sink.emit("probe.event", "probe", "p1", "probe:same", payload("probe.event"));
+      return null;
+    });
+    tx.execute(status -> {
+      sink.emit("probe.event", "probe", "p1", "probe:same", payload("probe.event"));
+      return null;
+    });
 
     assertThat(page(last, 100, null).events())
         .extracting(LedgerEvent::seq)
@@ -263,15 +252,14 @@ class LedgerEventFeedIT {
   }
 
   @Test
-  void theCursorPagesThroughTheFeedAndTenantsAreIsolated() {
+  void theCursorPagesThroughTheFeed() {
     String src = balance();
     String dst = balance();
     for (int i = 0; i < 3; i++) {
-      as(() ->
-          transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build()));
+      transactions.record(TransactionServiceIT.txn("1", src, dst).allowOverdraft().build());
     }
 
-    EventPage first = page(0, 2, APPLIED);
+    EventPage first = page(start, 2, APPLIED);
     assertThat(first.events()).hasSize(2);
     assertThat(first.nextCursor()).isEqualTo(first.events().getLast().seq());
     EventPage second = page(first.nextCursor(), 2, APPLIED);
@@ -279,9 +267,6 @@ class LedgerEventFeedIT {
     EventPage empty = page(second.nextCursor(), 2, APPLIED);
     assertThat(empty.events()).isEmpty();
     assertThat(empty.nextCursor()).isEqualTo(second.nextCursor());
-
-    String other = tenants.create(NewTenant.named("other", null)).tenant().tenantId();
-    assertThat(TenantContext.callAs(other, () -> feed.feed(0, 100, null)).events()).isEmpty();
   }
 
   private List<LedgerEvent> all() {
@@ -303,7 +288,7 @@ class LedgerEventFeedIT {
   }
 
   private EventPage page(long after, int limit, String type) {
-    return as(() -> feed.feed(after, limit, type));
+    return feed.feed(after, limit, type);
   }
 
   @SuppressWarnings("unchecked")
@@ -332,11 +317,6 @@ class LedgerEventFeedIT {
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 }

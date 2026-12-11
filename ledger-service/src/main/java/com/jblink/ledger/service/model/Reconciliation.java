@@ -4,7 +4,7 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A reconciliation run (01 §3.10), {@code recon_<uuidv7>}, of the bound tenant.
+ * A reconciliation run (01 §3.10), {@code recon_<uuidv7>}.
  *
  * @param status started, in_progress, completed or failed
  * @param matchedTransactions recorded match rows; set when the run completes

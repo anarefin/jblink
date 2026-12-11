@@ -1,11 +1,9 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.queue.consumer.PartitionWorker;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.math.BigInteger;
@@ -39,8 +37,6 @@ import org.springframework.test.annotation.DirtiesContext;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + SyncVersusQueuedConcurrencyIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.transaction.lock-wait-timeout=500ms",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=d14-it",
@@ -52,19 +48,16 @@ import org.springframework.test.annotation.DirtiesContext;
 @DirtiesContext
 class SyncVersusQueuedConcurrencyIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-d14-0123456789ab";
   static final int QUEUED = 20;
   static final int SYNC = 40;
 
   @LocalServerPort int port;
   @Autowired PartitionWorker worker;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -178,6 +171,6 @@ class SyncVersusQueuedConcurrencyIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

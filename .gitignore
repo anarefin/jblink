@@ -10,3 +10,6 @@ build/
 out/
 .jqwik-database
 api-tests/node_modules/
+
+# Laptop-only mTLS certificates (scripts/dev-certs.sh)
+dev-certs/

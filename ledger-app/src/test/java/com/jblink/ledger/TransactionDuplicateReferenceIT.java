@@ -1,10 +1,8 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import java.util.HashMap;
 import java.util.Map;
@@ -24,24 +22,16 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + TransactionDuplicateReferenceIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.transaction.idempotent-replay=false"
-    })
+    properties = "ledger.transaction.idempotent-replay=false")
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class TransactionDuplicateReferenceIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-duplicate-ref-0123";
-
   @LocalServerPort int port;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledger() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -108,6 +98,6 @@ class TransactionDuplicateReferenceIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

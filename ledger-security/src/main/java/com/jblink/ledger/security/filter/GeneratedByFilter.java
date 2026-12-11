@@ -21,7 +21,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.cfg.JsonNodeFeature;
@@ -29,22 +28,26 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * API-11, port of Jblink {@code injectAPIKeyToMetadata}: a POST JSON object body sent with an API
- * key gets {@code meta_data.JBLINK_GENERATED_BY = <api_key_id>}, and one sent with a bearer JWT
- * {@code <sub>}, so the tenant can see which key or user wrote a record. A missing or non-object
- * {@code meta_data} is replaced; a body that is not a JSON object is passed on unchanged.
- * Master-key requests are never stamped. Runs after authorization.
+ * API-11, port of Jblink {@code injectAPIKeyToMetadata}: a POST JSON object body from an
+ * authenticated caller gets {@code meta_data.JBLINK_GENERATED_BY = <spiffe id>}, so one can see
+ * which service wrote a record (ADR 0005). A missing or non-object {@code meta_data} is replaced; a
+ * body that is not a JSON object is passed on unchanged. Anonymous requests (only with {@code
+ * ledger.security.secure=false}) are never stamped. Runs after authorization.
  */
 public final class GeneratedByFilter extends OncePerRequestFilter {
 
   public static final String GENERATED_BY = "JBLINK_GENERATED_BY";
 
-  /** Numbers keep their exact text: a decimal never passes through {@code double} (AM-6). */
+  /**
+   * Numbers keep their exact value: a decimal never passes through {@code double} (AM-6). A decimal
+   * is written as {@link java.math.BigDecimal#toString()}, so an exponent stays an exponent ({@code
+   * 1e1000} becomes {@code 1E+1000}, not a thousand digits the controllers would then refuse as
+   * malformed instead of validating it).
+   */
   private static final JsonMapper JSON =
       JsonMapper.builder()
           .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
           .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
-          .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
           .build();
 
   @Override
@@ -57,7 +60,8 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
       return;
     }
     byte[] body = request.getInputStream().readAllBytes();
-    chain.doFilter(new BodyRequest(request, stamp(body, by.get())), response);
+    boolean metadataUpdate = request.getRequestURI().endsWith("/metadata");
+    chain.doFilter(new BodyRequest(request, stamp(body, by.get(), metadataUpdate)), response);
   }
 
   /**
@@ -75,12 +79,24 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
   }
 
   static byte[] stamp(byte[] body, String generatedBy) {
+    return stamp(body, generatedBy, false);
+  }
+
+  /**
+   * Adds {@link #GENERATED_BY} to the body's {@code meta_data}. On a metadata update ({@code
+   * .../metadata}) a body without a {@code meta_data} object is left as sent, so the endpoint still
+   * refuses it as malformed instead of accepting an update the caller never asked for.
+   */
+  static byte[] stamp(byte[] body, String generatedBy, boolean metadataUpdate) {
     if (body.length == 0) {
       return body;
     }
     try {
       JsonNode tree = JSON.readTree(body);
       if (!(tree instanceof ObjectNode object)) {
+        return body;
+      }
+      if (metadataUpdate && !(object.get("meta_data") instanceof ObjectNode)) {
         return body;
       }
       ObjectNode meta =
@@ -95,13 +111,10 @@ public final class GeneratedByFilter extends OncePerRequestFilter {
     }
   }
 
-  /** The API key id or JWT subject of a tenant caller; master keys are never stamped. */
+  /** The SPIFFE ID of the authenticated caller. */
   private static Optional<String> generatedBy() {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-    if (auth instanceof LedgerAuthentication l && l.caller().isPresent()) {
-      return l.generatedBy();
-    }
-    return Optional.empty();
+    return auth instanceof LedgerAuthentication l ? Optional.of(l.spiffeId()) : Optional.empty();
   }
 
   /** The request with its body replaced, and its length headers to match. */

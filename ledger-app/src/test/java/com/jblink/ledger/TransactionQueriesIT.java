@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
@@ -17,7 +16,6 @@ import io.restassured.specification.RequestSpecification;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,34 +33,27 @@ import org.springframework.context.annotation.Import;
  * TestGetTransactionByID}, {@code TestGetTransactionByReference}, {@code TestFilterTransactions}),
  * the get/filter cases of {@code database/transactions_test.go} and {@code api/metadata_test.go}.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + TransactionQueriesIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class TransactionQueriesIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-txn-queries-0123";
-
   @LocalServerPort int port;
 
-  String master;
-  String tenantId;
+  /** This test's customer ids: meta_data filters must not match other tests' rows. */
+  String c1;
+
+  String c2;
   String ledger;
   String src;
   String dst;
   Map<String, Object> txn;
 
   @BeforeEach
-  void tenant() {
-    Map<String, String> created = TestTenants.create(port, PLATFORM_KEY);
-    master = created.get("master_key");
-    tenantId = created.get("tenant_id");
+  void ownLedger() {
+    c1 = "c1_" + UUID.randomUUID();
+    c2 = "c2_" + UUID.randomUUID();
     ledger =
-        as(master)
-            .body(Map.of("name", "ops"))
+        as().body(Map.of("name", "ops"))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -70,15 +61,14 @@ class TransactionQueriesIT {
             .path("ledger_id");
     src = balance();
     dst = balance();
-    txn = record(src, dst, Map.of("customer_id", "c1"), 12.5);
+    txn = record(src, dst, Map.of("customer_id", c1), 12.5);
   }
 
   // TestGetTransactionByID: existing (05 §6.2 shape) and nonexistent.
   @Test
   void aTransactionIsReadBackById() {
     String id = (String) txn.get("transaction_id");
-    as(master)
-        .get("/transactions/" + id)
+    as().get("/transactions/" + id)
         .then()
         .statusCode(200)
         .body("transaction_id", equalTo(id))
@@ -93,12 +83,21 @@ class TransactionQueriesIT {
         .body("inflight", equalTo(false))
         .body("skip_queue", equalTo(false))
         .body("overdraft_limit", equalTo(0))
-        .body("meta_data", equalTo(Map.of("customer_id", "c1", "allow_overdraft", true)))
+        .body(
+            "meta_data",
+            equalTo(
+                Map.of(
+                    "customer_id",
+                    c1,
+                    "allow_overdraft",
+                    true,
+                    "JBLINK_GENERATED_BY",
+                    TestCallers.ALL)))
         .body("$", not(hasKey("scheduled_for")))
         .body("$", not(hasKey("inflight_expiry_date")))
         .body("$", not(hasKey("chain_hash")))
         .body("$", not(hasKey("request_fingerprint")));
-    assertError(as(master).get("/transactions/txn_nonexistent").then(), 404, "TXN_NOT_FOUND")
+    assertError(as().get("/transactions/txn_nonexistent").then(), 404, "TXN_NOT_FOUND")
         .body("error", equalTo("Transaction with ID 'txn_nonexistent' not found"));
   }
 
@@ -109,8 +108,7 @@ class TransactionQueriesIT {
     superuser(
         "UPDATE ledger.transactions SET meta_data = '{\"inflight\": true}' WHERE transaction_id = ?",
         id);
-    as(master)
-        .get("/transactions/" + id)
+    as().get("/transactions/" + id)
         .then()
         .statusCode(200)
         .body("inflight", equalTo(true))
@@ -124,107 +122,80 @@ class TransactionQueriesIT {
     String copy = "txn_" + UUID.randomUUID();
     insertChild(copy, (String) txn.get("transaction_id"), reference + "_q");
 
-    as(master)
-        .get("/transactions/reference/" + reference)
+    as().get("/transactions/reference/" + reference)
         .then()
         .statusCode(200)
         .body("transaction_id", equalTo(txn.get("transaction_id")));
-    as(master)
-        .get("/transactions/reference/" + reference + "_q")
+    as().get("/transactions/reference/" + reference + "_q")
         .then()
         .statusCode(200)
         .body("transaction_id", equalTo(copy))
         .body("parent_transaction", equalTo(txn.get("transaction_id")));
-    assertError(
-            as(master).get("/transactions/reference/ref_does_not_exist").then(),
-            404,
-            "TXN_NOT_FOUND")
+    assertError(as().get("/transactions/reference/ref_does_not_exist").then(), 404, "TXN_NOT_FOUND")
         .body("error", equalTo("Transaction with reference 'ref_does_not_exist' not found"));
   }
 
-  // RLS: another tenant's transaction does not exist, by id, reference or list.
-  @Test
-  void anotherTenantSeesNoneOfIt() {
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-    assertError(
-        as(other).get("/transactions/" + txn.get("transaction_id")).then(), 404, "TXN_NOT_FOUND");
-    assertError(
-        as(other).get("/transactions/reference/" + txn.get("reference")).then(),
-        404,
-        "TXN_NOT_FOUND");
-    as(other).get("/transactions").then().statusCode(200).body("$", hasSize(0));
-    as(other)
-        .body(Map.of("include_count", true))
-        .post("/transactions/filter")
-        .then()
-        .statusCode(200)
-        .body("total_count", equalTo(0));
-    assertError(
-        as(other)
-            .body(Map.of("meta_data", Map.of("k", "v")))
-            .post("/" + txn.get("transaction_id") + "/metadata")
-            .then(),
-        404,
-        "META_ENTITY_NOT_FOUND");
-  }
-
   // TestGetAllTransactionsAPI: default pagination, bad limit coerced, query filter, malformed
-  // filter; database GetAllTransactions null parent and precision on every row (05 §13.1).
+  // filter; database GetAllTransactions null parent and precision on every row (05 §13.1). The
+  // database is shared, so the list is narrowed to this test's balance src (every row here has it).
   @Test
   void theListPagesByTwentyWithQueryFilters() throws SQLException {
     for (int i = 0; i < 21; i++) {
       record(src, dst, Map.of(), 1);
     }
-    insertChild("txn_" + UUID.randomUUID(), (String) txn.get("transaction_id"), "child_ref");
+    String childRef = "child_ref_" + UUID.randomUUID();
+    insertChild("txn_" + UUID.randomUUID(), (String) txn.get("transaction_id"), childRef);
 
-    as(master)
+    as().queryParam("balance_id_eq", src)
         .get("/transactions")
         .then()
         .statusCode(200)
         .body("$", hasSize(20))
         .body("precision", everyItem(notNullValue()))
         .body("parent_transaction", everyItem(notNullValue()));
-    as(master)
-        .urlEncodingEnabled(false)
-        .get("/transactions?limit=abc&offset=-5")
+    as().urlEncodingEnabled(false)
+        .get("/transactions?limit=abc&offset=-5&balance_id_eq=" + src)
         .then()
         .statusCode(200)
         .body("$", hasSize(20));
-    as(master).get("/transactions?limit=500").then().statusCode(200).body("$", hasSize(23));
-    as(master).get("/transactions?limit=5&offset=20").then().statusCode(200).body("$", hasSize(3));
-    as(master)
-        .queryParam("reference_eq", txn.get("reference"))
+    as().get("/transactions?limit=500&balance_id_eq=" + src)
+        .then()
+        .statusCode(200)
+        .body("$", hasSize(23));
+    as().get("/transactions?limit=5&offset=20&balance_id_eq=" + src)
+        .then()
+        .statusCode(200)
+        .body("$", hasSize(3));
+    as().queryParam("reference_eq", txn.get("reference"))
         .get("/transactions")
         .then()
         .statusCode(200)
         .body("transaction_id", contains(txn.get("transaction_id")))
         .body("[0].parent_transaction", equalTo(""))
         .body("[0].precision", equalTo(100));
-    as(master)
-        .queryParam("parent_transaction_eq", txn.get("transaction_id"))
+    as().queryParam("parent_transaction_eq", txn.get("transaction_id"))
         .get("/transactions")
         .then()
         .statusCode(200)
-        .body("reference", contains("child_ref"));
-    as(master)
-        .queryParam("amount_gt", 10)
+        .body("reference", contains(childRef));
+    as().queryParam("amount_gt", 10)
         .queryParam("balance_id_eq", dst)
         .get("/transactions")
         .then()
         .statusCode(200)
         .body("transaction_id", contains(txn.get("transaction_id")));
     assertError(
-            as(master).get("/transactions?status_eq=APPLIED&logical_operator=xor").then(),
+            as().get("/transactions?status_eq=APPLIED&logical_operator=xor").then(),
             400,
             "GEN_VALIDATION_ERROR")
         .body("errors", notNullValue());
-    assertError(as(master).get("/transactions?hash_eq=x").then(), 400, "GEN_VALIDATION_ERROR");
+    assertError(as().get("/transactions?hash_eq=x").then(), 400, "GEN_VALIDATION_ERROR");
   }
 
   // TestFilterTransactions (all cases); database include count / returns precision / parent.
   @Test
   void theFilterAppliesTheTransactionWhitelist() {
-    Map<String, Object> other = record(dst, src, Map.of("customer_id", "c2"), 3);
+    Map<String, Object> other = record(dst, src, Map.of("customer_id", c2), 3);
     String third = balance();
     record(src, third, Map.of(), 1);
 
@@ -243,7 +214,7 @@ class TransactionQueriesIT {
         .body("total_count", equalTo(1))
         .body("data", hasSize(1))
         .body("data[0].precision", equalTo(100));
-    filter(Map.of("filters", List.of(filt("meta_data.customer_id", "eq", "c2", null))))
+    filter(Map.of("filters", List.of(filt("meta_data.customer_id", "eq", c2, null))))
         .statusCode(200)
         .body("transaction_id", contains(other.get("transaction_id")));
     // balance_id: source = x OR destination = x.
@@ -266,8 +237,8 @@ class TransactionQueriesIT {
             Map.of(
                 "filters",
                 List.of(
-                    filt("meta_data.customer_id", "eq", "c1", null),
-                    filt("meta_data.customer_id", "eq", "c2", null)),
+                    filt("meta_data.customer_id", "eq", c1, null),
+                    filt("meta_data.customer_id", "eq", c2, null)),
                 "logical_operator",
                 "or",
                 "sort_by",
@@ -280,7 +251,7 @@ class TransactionQueriesIT {
         .statusCode(200)
         .body("$", hasSize(2));
     // Malformed JSON body; invalid operator; fields outside the whitelist.
-    as(master).body("{bad").post("/transactions/filter").then().statusCode(400);
+    as().body("{bad").post("/transactions/filter").then().statusCode(400);
     assertError(
         filter(Map.of("filters", List.of(filt("status", "badop", "x", null)))),
         400,
@@ -294,14 +265,23 @@ class TransactionQueriesIT {
     assertError(filter(Map.of("sort_by", "balance_id")), 400, "GEN_VALIDATION_ERROR");
   }
 
-  // Jblink buildIndicatorCondition: the indicator of either side's balance.
+  // Jblink buildIndicatorCondition: the indicator of either side's balance. @World is shared by
+  // every test, so each filter is narrowed to this test's balance src.
   @Test
   void theIndicatorFieldMatchesEitherSidesBalance() {
     Map<String, Object> funded = record("@World", src, Map.of(), 5);
-    filter(Map.of("filters", List.of(filt("indicator", "eq", "@World", null))))
+    filter(
+            Map.of(
+                "filters",
+                List.of(
+                    filt("indicator", "eq", "@World", null), filt("balance_id", "eq", src, null))))
         .statusCode(200)
         .body("transaction_id", contains(funded.get("transaction_id")));
-    filter(Map.of("filters", List.of(filt("indicator", "isnull", null, null))))
+    filter(
+            Map.of(
+                "filters",
+                List.of(
+                    filt("indicator", "isnull", null, null), filt("balance_id", "eq", src, null))))
         .statusCode(200)
         .body(
             "transaction_id",
@@ -312,8 +292,7 @@ class TransactionQueriesIT {
   @Test
   void metadataIsMergedOverTheStoredKeys() {
     String id = (String) txn.get("transaction_id");
-    as(master)
-        .body(
+    as().body(
             Map.of(
                 "meta_data",
                 Map.of(
@@ -330,74 +309,78 @@ class TransactionQueriesIT {
         .statusCode(200)
         .body(
             "meta_data",
-            equalTo(Map.of("customer_id", "c1", "allow_overdraft", true, "tag", "vip")));
-    as(master)
-        .get("/transactions/" + id)
+            equalTo(
+                Map.of(
+                    "customer_id",
+                    c1,
+                    "allow_overdraft",
+                    true,
+                    "tag",
+                    "vip",
+                    "JBLINK_GENERATED_BY",
+                    TestCallers.ALL)));
+    as().get("/transactions/" + id)
         .then()
         .body("inflight", equalTo(false))
         .body("allow_overdraft", equalTo(true))
         .body("overdraft_limit", equalTo(0))
         .body("meta_data.tag", equalTo("vip"));
 
-    as(master)
-        .body(Map.of("meta_data", Map.of("a", 1)))
+    // Every write carries the caller's API-11 stamp, so it is among the stored keys.
+    as().body(Map.of("meta_data", Map.of("a", 1)))
         .post("/" + ledger + "/metadata")
         .then()
         .statusCode(200)
-        .body("meta_data", equalTo(Map.of("a", 1)));
-    as(master)
-        .body(Map.of("meta_data", Map.of("b", "x")))
+        .body("meta_data", equalTo(Map.of("a", 1, "JBLINK_GENERATED_BY", TestCallers.ALL)));
+    as().body(Map.of("meta_data", Map.of("b", "x")))
         .post("/" + ledger + "/metadata")
         .then()
         .statusCode(200)
-        .body("meta_data", equalTo(Map.of("a", 1, "b", "x")));
-    as(master)
-        .get("/ledgers/" + ledger)
+        .body(
+            "meta_data", equalTo(Map.of("a", 1, "b", "x", "JBLINK_GENERATED_BY", TestCallers.ALL)));
+    as().get("/ledgers/" + ledger)
         .then()
-        .body("meta_data", equalTo(Map.of("a", 1, "b", "x")));
-    as(master)
-        .body(Map.of("meta_data", Map.of("tier", "gold")))
+        .body(
+            "meta_data", equalTo(Map.of("a", 1, "b", "x", "JBLINK_GENERATED_BY", TestCallers.ALL)));
+    as().body(Map.of("meta_data", Map.of("tier", "gold")))
         .post("/" + src + "/metadata")
         .then()
         .statusCode(200)
-        .body("meta_data", equalTo(Map.of("tier", "gold")));
-    as(master).get("/balances/" + src).then().body("meta_data.tier", equalTo("gold"));
+        .body("meta_data", equalTo(Map.of("tier", "gold", "JBLINK_GENERATED_BY", TestCallers.ALL)));
+    as().get("/balances/" + src).then().body("meta_data.tier", equalTo("gold"));
   }
 
   @Test
   void metadataErrorsUseTheMetaCodes() {
     Map<String, Object> body = Map.of("meta_data", Map.of("k", "v"));
-    assertError(
-        as(master).body(body).post("/bulk_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
-    assertError(
-        as(master).body(body).post("/abc_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
-    assertError(as(master).body(body).post("/txn_/metadata").then(), 400, "META_INVALID_ENTITY_ID");
-    assertError(
-        as(master).body(body).post("/ldg_missing/metadata").then(), 404, "META_ENTITY_NOT_FOUND");
+    assertError(as().body(body).post("/bulk_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
+    assertError(as().body(body).post("/abc_123/metadata").then(), 400, "META_UNSUPPORTED_ENTITY");
+    assertError(as().body(body).post("/txn_/metadata").then(), 400, "META_INVALID_ENTITY_ID");
+    assertError(as().body(body).post("/ldg_missing/metadata").then(), 404, "META_ENTITY_NOT_FOUND");
     // api TestUpdateMetadata: missing entity id, invalid JSON, missing meta_data field.
-    as(master).body(body).post("/metadata").then().statusCode(404);
+    as().body(body).post("/metadata").then().statusCode(404);
     assertError(
-        as(master).body("invalid json").post("/" + ledger + "/metadata").then(),
+        as().body("invalid json").post("/" + ledger + "/metadata").then(),
+        400,
+        "GEN_MALFORMED_REQUEST");
+    // A metadata update without a meta_data object stays malformed: the API-11 stamp is only
+    // added to a meta_data object the caller sent (GeneratedByFilter).
+    assertError(
+        as().body(Map.of("wrong_field", "value")).post("/" + ledger + "/metadata").then(),
         400,
         "GEN_MALFORMED_REQUEST");
     assertError(
-        as(master).body(Map.of("wrong_field", "value")).post("/" + ledger + "/metadata").then(),
-        400,
-        "GEN_MALFORMED_REQUEST");
-    assertError(
-        as(master)
-            .body("{\"meta_data\": {\"n\": 1e999999999}}")
-            .post("/" + ledger + "/metadata")
-            .then(),
+        as().body("{\"meta_data\": {\"n\": 1e999999999}}").post("/" + ledger + "/metadata").then(),
         400,
         "GEN_VALIDATION_ERROR");
   }
 
-  // 07 §5: reads are transactions:read (the filter POST too); metadata is metadata:write.
+  // 07 §5: reads are transactions:read (the filter POST too); metadata is metadata:write, which
+  // the poster role has and the reader and ops_recon roles have not.
   @Test
-  void scopesGateTheReadsAndTheMetadataPath() {
-    String reader = apiKey(List.of("transactions:read"));
-    String writer = apiKey(List.of("metadata:write"));
+  void rolesGateTheReadsAndTheMetadataPath() {
+    String reader = TestCallers.READER;
+    String writer = TestCallers.POSTER;
     String id = (String) txn.get("transaction_id");
 
     as(reader).get("/transactions/" + id).then().statusCode(200);
@@ -416,26 +399,14 @@ class TransactionQueriesIT {
         .statusCode(200)
         .body("meta_data.k", equalTo("v"))
         .body("meta_data.JBLINK_GENERATED_BY", notNullValue());
-    assertError(as(writer).get("/transactions/" + id).then(), 403, "AUTH_INSUFFICIENT_PERMISSIONS");
-  }
-
-  private String apiKey(List<String> scopes) {
-    return as(master)
-        .body(
-            Map.of(
-                "name",
-                "ci",
-                "owner",
-                "owner-" + UUID.randomUUID(),
-                "scopes",
-                scopes,
-                "expires_at",
-                Instant.now().plusSeconds(86400).toString()))
-        .post("/api-keys")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("key");
+    as(TestCallers.OPS_RECON).get("/transactions/" + id).then().statusCode(200);
+    assertError(
+        as(TestCallers.OPS_RECON)
+            .body(Map.of("meta_data", Map.of("k", "v")))
+            .post("/" + id + "/metadata")
+            .then(),
+        403,
+        "AUTH_INSUFFICIENT_PERMISSIONS");
   }
 
   private Map<String, Object> record(
@@ -451,8 +422,7 @@ class TransactionQueriesIT {
     body.put("allow_overdraft", true);
     body.put("amount", amount);
     body.put("meta_data", meta);
-    return as(master)
-        .body(body)
+    return as().body(body)
         .post("/transactions")
         .then()
         .statusCode(201)
@@ -462,8 +432,7 @@ class TransactionQueriesIT {
   }
 
   private String balance() {
-    return as(master)
-        .body(Map.of("ledger_id", ledger, "currency", "USD"))
+    return as().body(Map.of("ledger_id", ledger, "currency", "USD"))
         .post("/balances")
         .then()
         .statusCode(201)
@@ -473,10 +442,9 @@ class TransactionQueriesIT {
 
   private void insertChild(String id, String parent, String reference) throws SQLException {
     superuser(
-        "INSERT INTO ledger.transactions (tenant_id, transaction_id, parent_transaction, source,"
-            + " destination, reference, amount, precise_amount, currency, status, effective_date)"
-            + " VALUES (?, ?, ?, ?, ?, ?, 1, 100, 'USD', 'APPLIED', now())",
-        tenantId,
+        "INSERT INTO ledger.transactions (transaction_id, parent_transaction, source, destination,"
+            + " reference, amount, precise_amount, currency, status, effective_date)"
+            + " VALUES (?, ?, ?, ?, ?, 1, 100, 'USD', 'APPLIED', now())",
         id,
         parent,
         src,
@@ -485,7 +453,7 @@ class TransactionQueriesIT {
   }
 
   private ValidatableResponse filter(Map<String, Object> body) {
-    return as(master).body(body).post("/transactions/filter").then();
+    return as().body(body).post("/transactions/filter").then();
   }
 
   private static Map<String, Object> filt(
@@ -502,8 +470,12 @@ class TransactionQueriesIT {
     return f;
   }
 
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
+  private RequestSpecification as() {
+    return as(TestCallers.ALL);
+  }
+
+  private RequestSpecification as(String caller) {
+    return TestCallers.as(port, caller);
   }
 
   private static void superuser(String sql, String... args) throws SQLException {

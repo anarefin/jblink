@@ -1,7 +1,6 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.domain.BalanceAmounts;
 import com.jblink.ledger.service.domain.PreviewBalances;
 import com.jblink.ledger.service.model.BulkPreview;
@@ -47,7 +46,6 @@ class BulkPreviewer {
   }
 
   BulkPreview preview(NewBulkTransaction request) {
-    TenantContext.require();
     List<NewTransaction> items = request.transactions();
     boolean cumulative = items.stream().allMatch(t -> t.skipQueue() || request.skipQueue());
     List<String> notes = new ArrayList<>();

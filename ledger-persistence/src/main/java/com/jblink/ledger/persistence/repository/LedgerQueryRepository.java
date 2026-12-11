@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Filtered, paged ledger reads (05 §2, §13) as native SQL compiled from the ledgers whitelist
- * (ruling 1). Runs under RLS like every other ledger query, so only the bound tenant's rows exist.
+ * (ruling 1).
  */
 @Repository
 public class LedgerQueryRepository {

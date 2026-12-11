@@ -1,7 +1,16 @@
 # Test-only overrides, loaded on top of the main application.yml (classpath:/config/ wins).
-# Every IT shares one Redis and calls from the loopback address, so the pre-auth limit on refused
-# credentials would cross test classes; AuthFailureRateLimitIT sets its own low limit.
+# Callers for the HTTP integration tests (ADR 0005). TestCallers sends each SPIFFE ID in
+# X-Forwarded-Client-Cert from 127.0.0.1, inside the default trusted-proxy-cidrs.
 ledger:
-  rate-limit:
-    auth-failures:
-      limit: 1000000
+  security:
+    callers:
+      - spiffe-id: spiffe://jblink.local/test-all
+        roles: [admin, poster, reader, ops_recon]
+      - spiffe-id: spiffe://jblink.local/test-admin
+        roles: [admin]
+      - spiffe-id: spiffe://jblink.local/test-poster
+        roles: [poster]
+      - spiffe-id: spiffe://jblink.local/test-reader
+        roles: [reader]
+      - spiffe-id: spiffe://jblink.local/test-recon
+        roles: [ops_recon]

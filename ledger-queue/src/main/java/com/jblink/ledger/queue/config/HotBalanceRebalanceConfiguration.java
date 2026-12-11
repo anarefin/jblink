@@ -11,8 +11,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Jledger 15 (D-115.2): the shard rebalancer, a {@link LeaderElectedJob} ({@code
  * ledger:lock:job:shard-rebalancer}) on worker instances ({@code worker} profile) while {@code
- * ledger.hot-balances.rebalance.enabled}; every {@code interval}, one instance levels every
- * tenant's skewed hot balances.
+ * ledger.hot-balances.rebalance.enabled}; every {@code interval}, one instance levels the skewed
+ * hot balances.
  */
 @Configuration(proxyBeanMethods = false)
 public class HotBalanceRebalanceConfiguration {
@@ -28,7 +28,6 @@ public class HotBalanceRebalanceConfiguration {
       RedissonClient redisson,
       HotBalanceService hotBalances,
       HotBalanceRebalanceProperties properties) {
-    return new LeaderElectedJob(
-        redisson, JOB_NAME, properties.interval(), hotBalances::rebalanceAllTenants);
+    return new LeaderElectedJob(redisson, JOB_NAME, properties.interval(), hotBalances::rebalance);
   }
 }

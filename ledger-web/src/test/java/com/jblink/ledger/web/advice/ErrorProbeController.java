@@ -43,7 +43,7 @@ public class ErrorProbeController {
   record PlainProbe(@NotBlank String name) {}
 
   /** Throws the family whose status matches the code, as a service would. */
-  @GetMapping("/probe/codes/{code}")
+  @GetMapping("/events/probe/codes/{code}")
   String code(@PathVariable ErrorCode code) {
     String message = "probe " + code.name();
     LedgerException e =
@@ -62,69 +62,69 @@ public class ErrorProbeController {
     throw e;
   }
 
-  @GetMapping("/probe/idempotency")
+  @GetMapping("/events/probe/idempotency")
   String idempotency() {
     throw new IdempotencyMismatchException("txn_1", "ref_1");
   }
 
-  @GetMapping("/probe/details")
+  @GetMapping("/events/probe/details")
   String details() {
     throw new ValidationException(
         ErrorCode.TXN_INVALID_DISTRIBUTION, "invalid distribution", Map.of("index", 2));
   }
 
-  @GetMapping("/probe/locked")
+  @GetMapping("/events/probe/locked")
   String locked() {
     throw new ResourceLockedException("failed to acquire lock on balance bln_1");
   }
 
-  @GetMapping("/probe/optimistic")
+  @GetMapping("/events/probe/optimistic")
   String optimistic() {
     throw new OptimisticLockingFailureException("row was updated by another transaction");
   }
 
-  @GetMapping("/probe/boom")
+  @GetMapping("/events/probe/boom")
   String boom() {
     throw new IllegalStateException("FATAL: password authentication failed for ledger_app");
   }
 
-  @GetMapping("/probe/upload")
+  @GetMapping("/events/probe/upload")
   String upload() {
     throw new MaxUploadSizeExceededException(256L * 1024 * 1024);
   }
 
-  @GetMapping("/probe/param")
+  @GetMapping("/events/probe/param")
   String param(@RequestParam String timestamp) {
     return timestamp;
   }
 
-  @GetMapping("/probe/limit")
+  @GetMapping("/events/probe/limit")
   String limit(@RequestParam @Min(1) int limit) {
     return Integer.toString(limit);
   }
 
-  @PostMapping("/probe/transactions")
+  @PostMapping("/events/probe/transactions")
   String transaction(@Valid @RequestBody TransactionProbe body) {
     return body.currency();
   }
 
-  @PostMapping("/probe/entities")
+  @PostMapping("/events/probe/entities")
   String entity(@Valid @RequestBody EntityProbe body) {
     return body.label();
   }
 
-  @PostMapping("/probe/plain")
+  @PostMapping("/events/probe/plain")
   String plain(@Valid @RequestBody PlainProbe body) {
     return body.name();
   }
 
   /** Port of Jblink's {@code /echo} handler in {@code request_size_test.go}. */
-  @PostMapping("/probe/echo")
+  @PostMapping("/events/probe/echo")
   String echo(jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
     return "read " + request.getInputStream().readAllBytes().length + " bytes";
   }
 
-  @GetMapping("/probe/ok")
+  @GetMapping("/events/probe/ok")
   String ok() {
     return "ok";
   }

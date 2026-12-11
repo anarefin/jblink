@@ -1,118 +1,106 @@
-# 07: Security and Multi-Tenancy
+# 07: Security and caller identity
 
-## 1. Tenancy model (A-5, D-8)
-- A **tenant** is an isolated customer. Every business row carries `tenant_id`, and PostgreSQL RLS enforces isolation (02 §3).
-- **Tenant resolution, in order:**
-  1. JWT claim `ledger.tenant_id`, which can be configured as `ledger.security.jwt.tenant-claim`.
-  2. The API key record's `tenant_id`.
-  3. The tenant master key: `X-Jblink-Key` may carry `<tenant_id>.<secret>`, or a separate `X-Tenant-Id` header together with a master secret. **Decided (A-14): `mk_<tenant_id>_<secret>`**, routed without a lookup and verified against `tenants.master_key_hash`.
-- There is no default tenant. Requests that resolve no tenant → 401 `AUTH_MISSING_PRINCIPAL`.
-- A suspended tenant → 403 `TENANT_SUSPENDED`.
-- **Tenant timezone (jledger 09, D-109.1):** `tenants.timezone` is an IANA zone ID (default `Asia/Dhaka`). `POST` and `PATCH /admin/tenants` accept `timezone`, every tenant response returns it, and a non-IANA value is 400 `TENANT_INVALID_TIMEZONE`. Daily jobs use it for the tenant's day boundary. The bootstrapped default tenant takes `ledger.tenancy.bootstrap.name` / `.timezone` (`JBLINK_DEFAULT_TENANT_NAME` / `_TIMEZONE`).
-- **Tenant admin API (new, non-Jblink):** `POST /admin/tenants` `{name, master_key?, settings?}` → 201 `{tenant_id, name, status, master_key (plaintext, only here), created_at}`; `GET /admin/tenants`; `GET /admin/tenants/{id}`; `PATCH /admin/tenants/{id}` `{status?, settings?}`; `POST /admin/tenants/{id}/rotate-master-key` → 200 `{master_key}`. Unknown tenant → 404 `TENANT_NOT_FOUND`.
-- **Platform admin:** a JWT carrying role `platform_admin`, or the bootstrap platform key `ledger.security.platform-admin-key` sent as `X-Platform-Key` (local profile convenience). Only this role can use the tenant-management API (`/admin/tenants`, a **new** non-Jblink path). (The backup endpoints it also used are removed, D-102.1.) It runs with the `ledger_admin` DB role.
+> Decision record: ADR 0005 (`docs/adr/0005-single-tenant-mtls-caller-identity.md`). The ledger is **single-tenant** and callers are authenticated **only by mTLS**. There are no tenants, API keys, master keys, JWTs, platform key or gateway header mode. See [GLOSSARY.md](../../GLOSSARY.md) for the terms below.
 
-## 2. Propagating the tenant to the database (RLS)
-- `TenantContext` is a `ScopedValue<String>` (Java 25). The auth filter binds it once per request, and every queue consumer and outbox handler binds it once per task.
-- **DB binding:** a `DataSource` decorator or jOOQ `ExecuteListener` runs `SELECT set_config('app.tenant_id', ?, true)` at the start of **every** Spring-managed transaction. Implement it as a `TransactionSynchronization` registered by an aspect on `@Transactional`, or with `TransactionTemplate` callbacks.
-- Code paths that touch tenant tables without a transaction are **forbidden**. An ArchUnit rule enforces this, and RLS fails closed in any case.
-- **Tests:** an integration test proves that tenant A cannot read, update or count tenant B's rows through any repository method.
+## 1. Model in one paragraph
+Jblink is an internal system of record that sits behind the company gateway. Every caller (the gateway, an admin tool, the reconciliation job, the test console, the load-test runner) has its own **client certificate**. Its connection to the ledger uses **mTLS** (mutual TLS: the server proves who it is to the client *and* the client proves who it is to the server, both with certificates). Each certificate carries a **SPIFFE ID**, a URI name such as `spiffe://jblink.local/gateway` that names the workload, not a person. A proxy in front of the ledger checks the certificate; the ledger maps the SPIFFE ID to a set of **roles**, and the roles decide which routes the caller may use.
 
-## 3. Isolation beyond Postgres
-| Store | Isolation |
+Why: trusting a plain header on a "private network" lets any compromised pod, SSRF bug or internal tool post money as anyone. mTLS gives each caller a cryptographic, automatically rotated identity that cannot be forged by sending a header, and the identity recorded on every write gives non-repudiation (zero-trust as in NIST SP 800-207; PCI DSS v4).
+
+## 2. mTLS termination and the XFCC header
+The Spring Boot app does **not** terminate TLS itself. A proxy next to it does, and hands the verified identity to the app in the `X-Forwarded-Client-Cert` header (**XFCC**: a header in which Envoy writes facts about the client certificate it verified, such as `By=...;Hash=...;URI=spiffe://jblink.local/gateway`).
+
+| Environment | Who terminates mTLS | Notes |
+|---|---|---|
+| Production (reference design) | **Istio** Envoy sidecar | `PeerAuthentication` in `STRICT` mode (plain-text connections are refused); an `AuthorizationPolicy` that allows only the listed principals (SPIFFE IDs); the sidecar forwards XFCC with `SANITIZE_SET` (any XFCC header the client sent is removed and replaced with the proxy's own); a default-deny `NetworkPolicy`. Manifests: `deploy/istio/`. The production platform is not decided yet; Istio is the reference. |
+| Local development | **Envoy** container in docker compose, port **8443** | Local development uses only docker compose, never Kubernetes. Certificates come from `scripts/dev-certs.sh` (written to `dev-certs/`). Envoy also uses `SANITIZE_SET`. |
+
+Local example (the certificate file names are placeholders and may differ; check `dev-certs/` after running the script):
+```bash
+scripts/dev-certs.sh
+curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers
+```
+
+**Trust rules in the app:**
+- The app reads XFCC **only** when the request's remote address is inside `ledger.security.trusted-proxy-cidrs` (`JBLINK_TRUSTED_PROXY_CIDRS`), that is, when it came from the proxy. From any other address the header is ignored, so a caller that bypasses the proxy has no identity.
+- It takes the `URI=spiffe://...` value of the **closest hop** (the element the nearest proxy added). Earlier elements are never used.
+- No XFCC, no SPIFFE URI in it, or XFCC from an untrusted address → **401 `AUTH_MISSING_PRINCIPAL`**.
+
+## 3. Caller to role mapping (`ledger.security.callers`)
+`ledger.security.callers` is a list of `{spiffe-id, roles}` entries. A SPIFFE ID that is not in the list has no roles.
+
+Development identities:
+
+| SPIFFE ID | Roles | Used by |
+|---|---|---|
+| `spiffe://jblink.local/gateway` | `poster`, `reader` | The gateway that fronts product traffic |
+| `spiffe://jblink.local/admin` | `admin` | Operator tooling |
+| `spiffe://jblink.local/recon` | `ops_recon` | Reconciliation jobs |
+| `spiffe://jblink.local/console` | all roles | The test console |
+| `spiffe://jblink.local/k6` | `poster`, `reader` | The k6 load tests |
+
+Production identities are configured per deployment in the same property.
+
+## 4. Roles and what each may call
+| Role | May call |
 |---|---|
-| Redis keys | Every key is prefixed `ledger:{tenantId}:` or embeds `{tenantId}`. Locks, caches, queues (payload carries `tenant_id`), hot-pair state and atomic-batch markers are all covered |
-| Rate limits | Buckets are keyed per tenant and per API key |
-| Queue fairness | Partition queues are shared, but a per-tenant enqueue quota (`ledger.tenancy.max-pending-per-tenant`) stops a noisy tenant from starving the others |
+| `poster` | Create, commit and void transactions, including inflight and bulk (`POST /transactions`, `POST /transactions/bulk`, `PUT /transactions/inflight/{id}`, `POST /transactions/inflight/bulk/commit` and `/void`), refunds and reversals (`POST /refund-transaction/{id}`), `POST /transactions/recover`. The other writes (create or update ledgers, balances, balance monitors, `POST /balances-snapshots`, `POST /{id}/metadata`) are also `poster` (see `ledger.security` route table) |
+| `reader` | Every `GET` route and the read-query routes (`POST /*/filter`), including `GET /events` and metadata history |
+| `ops_recon` | `/reconciliation/**`: uploads, matching rules, runs and results |
+| `admin` | Everything, including `/admin/**` (`verify-chain`, exports, self-recon run) |
 
-## 4. Authentication
+- One central route table decides the role for each route; do not scatter `@PreAuthorize` annotations.
+- **Removed routes** (jledger tickets 02 to 05): `/backup`, `/backup-s3`, `/hooks/**`, `/search/**`, `/multi-search`, `/accounts/**`, `/mocked-account`, `/identities/**`, `/balances/{id}/lineage`, `/transactions/{id}/lineage` and `/balances/{id}/identity` answer 404 `GEN_NOT_FOUND` to every authenticated caller, before any role check.
 
-### 4.1 Spring Security filter chain
-```
-RequestIdFilter → RequestSizeLimitFilter → RateLimitFilter (Bucket4j) → SecurityHeadersFilter
- → BearerTokenAuthenticationFilter (oauth2ResourceServer.jwt)
- → ApiKeyAuthenticationFilter (X-Jblink-Key)
- → TenantBindingFilter → AuthorizationFilter (scope check)
-```
-- Public paths: `/`, `/health`, `/actuator/health/**`. `/metrics` needs a bearer token (§7).
-  - *As built (ticket 40, confirmed in the 26–40 final review):* `/v3/api-docs/**` is also public while `springdoc.api-docs.enabled` is true, and off under profile `prod` (404; `OpenApiPublishingIT$DisabledInProd`). Accepted: the document carries only route and schema shapes (the same as 05 and Jblink's public routes), never data, and no credential reaches it; production deployments run with `prod`.
-- `ledger.security.secure=false` disables auth **only** with profile `local`, and logs a warning at start-up (as Jblink does). **It MUST NOT be allowed with profile `prod`**; start-up fails if it is.
+## 5. 401 and 403
+| Situation | Answer |
+|---|---|
+| No usable identity (§2) | 401 `AUTH_MISSING_PRINCIPAL` |
+| SPIFFE ID not in `ledger.security.callers` | 403 `AUTH_INSUFFICIENT_PERMISSIONS` |
+| Known SPIFFE ID whose roles do not allow the route | 403 `AUTH_INSUFFICIENT_PERMISSIONS` |
 
-### 4.2 JWT
-- Spring Boot `spring.security.oauth2.resourceserver.jwt.issuer-uri` or `jwk-set-uri`.
-- Scopes are read from `scope`/`scp`, with values of the form `ledger:<resource>:<action>`, or from a configurable claim holding a list of Jblink-style `resource:action` scopes.
-- A JWT with role `tenant_admin` is equivalent to the tenant master key.
-- *As built (ticket 12):*
-  - JWT is on when `issuer-uri` or `jwk-set-uri` is set, and start-up then requires both `issuer-uri` (`iss` is validated) and `spring.security.oauth2.resourceserver.jwt.audiences` (`aud` must contain one). Tokens must carry `exp`. Bad, expired, foreign-issuer or foreign-audience tokens → 401 `AUTH_INVALID_BEARER_TOKEN`.
-  - Claims are looked up literally, then as a dotted path (`ledger.tenant_id` matches `{"ledger":{"tenant_id":…}}` too). Roles come from `ledger.security.jwt.roles-claim` (default `roles`); Jblink-style scopes from the optional `ledger.security.jwt.scopes-claim`.
-  - An unknown tenant → 401 `AUTH_MISSING_PRINCIPAL`; a suspended one → 403 `TENANT_SUSPENDED` (read on every request).
-  - A scoped JWT is judged as an API key owned by its `sub` with the token's scopes and `exp`, so the scope table, scope-escalation and parent-expiry rules of §4.3 apply unchanged. `platform_admin` without a tenant reaches only `/admin/**`.
-  - `JBLINK_GENERATED_BY` is the JWT `sub`; logs and audit lines carry `sub` as the principal.
+Both are written in the standard error envelope (06 §1) by Spring Security's `AuthenticationEntryPoint` and `AccessDeniedHandler`.
 
-### 4.3 API keys
-Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
-- **Generation:** 32 random bytes from `SecureRandom`, base64url-encoded. The stored record holds `key_prefix` (the first 16 characters) and `key_hash` (bcrypt cost 10–12). The plaintext is returned only at creation.
-- **Lookup:** find candidates by `key_prefix` using the SECURITY DEFINER function, then run `BCrypt.matches`. Check `is_revoked` and `expires_at`. Cache the verified key under `apikey:{prefix}` for 5 minutes (Redisson `RMapCache`). Evict the cache on revoke.
-  - *As built (ticket 04):* one Redisson string bucket per key, `ledger:apikey:{prefix}` (the global `ledger:` prefix of ruling 9), TTL 5 minutes. The entry holds the key's id, tenant, owner, scopes, expiry and a SHA-256 digest of the key (never the plaintext or the bcrypt hash), so a hit is checked without bcrypt. Revocation replaces the entry with a 5-minute tombstone after commit, so a verification racing the revoke cannot re-cache the key.
-- `last_used_at` is updated asynchronously, batched or debounced to at most once a minute per key.
-- **Master key** (per tenant): compared in constant time (`MessageDigest.isEqual`) against the bcrypt hash or an HMAC of the secret. It grants all scopes in its tenant.
-- **Key management rules:**
-  - A non-master caller can list, create and revoke only keys whose `owner_id` matches its own. Otherwise → `AUTH_CROSS_OWNER_ACCESS`.
-  - The master key must send `owner`. Otherwise → `APIKEY_OWNER_REQUIRED`.
-  - A key cannot create a key with broader scopes than its own. Otherwise → `AUTH_SCOPE_ESCALATION` (`CanGrantScopes`).
+- Public paths: `/`, `/health`, `/actuator/health/**`. `/metrics` needs the metrics token (§8).
+  - *As built (ticket 40):* `/v3/api-docs/**` is also public while `springdoc.api-docs.enabled` is true, and off under profile `prod` (404; `OpenApiPublishingIT$DisabledInProd`). Accepted: the document carries only route and schema shapes, never data.
+- `ledger.security.secure=false` disables auth **only** with profile `local`, and logs a warning at start-up. **It MUST NOT be allowed with profile `prod`**; start-up fails if it is.
 
-## 5. Authorization (scope model)
-Port of `api/middleware/scope.go`.
-- A scope is `resource:action`.
-  - **Resources:** `ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events, *` (`events` added by jledger ticket 10, D-110.1: `GET /events` needs `events:read`; JWT scopes use the same names, e.g. `ledger:events:read`; `accounts` and `search` removed by jledger ticket 04, `backup` by ticket 02, `hooks` by ticket 03, `identities` by ticket 05).
-  - **Actions:** `read, write, delete, *`.
-- **Mapping a request to a resource:** the first path segment, with these special cases: `refund-transaction` → transactions, `balances-snapshots` → balances, `/{id}/metadata` → metadata. An unknown segment → `AUTH_UNKNOWN_RESOURCE`.
-- **Mapping a request to an action:** GET and HEAD → read; POST, PUT and PATCH → write; DELETE → delete.
-  - **Exceptions:** `POST /*/filter` needs only read.
-- **Implementation:** a custom `AuthorizationManager<RequestAuthorizationContext>` that evaluates these rules. Scopes become `GrantedAuthority` values. Do not scatter `@PreAuthorize` annotations; one central table keeps parity with Jblink.
-- **Removed routes** (jledger tickets 02 to 05): `/backup`, `/backup-s3`, `/hooks/**`, `/search/**`, `/multi-search`, `/accounts/**`, `/mocked-account`, `/identities/**` (tokenize and detokenize included), `/balances/{id}/lineage`, `/transactions/{id}/lineage` and `/balances/{id}/identity` are listed in `ScopeMatrix` and answer 404 `GEN_NOT_FOUND` to every authenticated caller (master key, API key or JWT, whatever its scopes), before any scope check. `hooks` and `identities` are no longer scope resources, and the detokenize write rule is gone. Any other unknown segment still gets `AUTH_UNKNOWN_RESOURCE`.
-- **Deliberate deviations from Jblink (user ruling of 2026-11-28: security over parity).** Jblink checks only the route's own resource; an API key here also needs the scope of every other resource a request touches. These are checked by the controller (`web.controller.ResourceScopes`, `:write` also grants `:read`; the master key and JWT callers pass), refused with 403 `AUTH_INSUFFICIENT_PERMISSIONS` before anything is stored:
-  - (`PUT /balances/{id}/identity` needed `identities:read`, and both detokenize routes `identities:write`; both went with identities, D-105.1.)
+## 6. Actor in the audit trail and journal
+The caller's SPIFFE ID is the **actor**. It is written to the application audit log and to the transaction journal for every write, and it is the `principal` in logs (09 §4). This is what makes a posting traceable to the workload that made it.
 
-## 6. Transport and HTTP hardening
-- **TLS:** terminated at the ingress or load balancer in production. Jblink's built-in ACME (CertMagic) is replaced. Spring Boot SSL bundles MAY be used for direct TLS.
+## 7. Transport and HTTP hardening
+- **TLS:** terminated by the proxy (§2). Spring Boot terminating TLS itself was rejected for now (it may come later for VM deployments, ADR 0005).
 - **Security headers** on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store`, and HSTS (`max-age=31536000; includeSubDomains`) when the request is HTTPS or has `X-Forwarded-Proto=https`.
 - **Rate limiting:** Bucket4j with Redisson-backed distributed buckets.
-  - Key: `tenant:apiKey`, falling back to the client IP.
+  - Key: the authenticated caller (SPIFFE ID), falling back to the client address for unauthenticated requests. Keys start with `ledger:ratelimit:`.
   - Config: `ledger.rate-limit.rps` and `burst`. Jblink defaults to effectively unlimited (5M rps and 10M burst when unset). If only `burst` is set, rps = burst/2; if only `rps` is set, burst = 2×rps.
   - 429 `GEN_RATE_LIMITED`, with a `Retry-After` header.
-  - *As built (ticket 12):* the filter runs after authentication (the bucket needs the credential), not before it as §4.1 draws. Keys (ruling 9): `ledger:<tenant>:ratelimit:<api_key_id | master_key | jwt sub>`, `ledger:ratelimit:principal:platform_admin`, `ledger:ratelimit:ip:<remote addr>` for unauthenticated requests. Refused credentials are limited separately, before authentication: an `AuthFailureRateLimitFilter` ahead of the credential filters counts each 401 against `ledger:ratelimit:authfail:<remote addr>` (`ledger.rate-limit.auth-failures.limit`, default 20; `ledger.rate-limit.auth-failures.period`, default 1m; a limit of 0 turns it off). Once that bucket is empty the address gets 429 `GEN_RATE_LIMITED` (with `Retry-After`) before any credential is checked. The address is the request's remote address; `X-Forwarded-For` is not trusted. If Redis fails, the request is let through. Each request takes its token atomically before the credential is checked and gets it back (`addTokens(1)`, never above the burst) unless it is answered 401, so concurrent bad requests cannot all pass on the last remaining token. An IPv6 address is keyed by its /64 prefix in RFC 5952 form (`ledger:ratelimit:authfail:2001:db8:1:2::/64`), so rotating addresses within a /64 does not reset the count; IPv4 is keyed as is, and an IPv4-mapped IPv6 address (`::ffff:1.2.3.4`) as its IPv4 address. *Accepted tradeoff:* clients sharing an address (NAT, one /64) share the bucket, so one client's failures can lock the others out for up to one period. Behind a reverse proxy every request carries the proxy's address; keying on the real client needs a trusted-proxy setup (`server.forward-headers-strategy` with an internal-proxies allowlist), which is out of scope for the laptop deployment. A tenant's `settings.rate_limit` (`{"rps":…, "burst":…}`) overrides the global values, cached 30 s per instance (`ledger.rate-limit.tenant-settings-ttl`). Idle buckets expire after `ledger.rate-limit.bucket-expiry` (3h). Unset limits consult no bucket at all. Health probes are never limited. If Redis fails, the request is allowed and a warning logged.
+  - Refused requests (401) are also counted per remote address in `ledger:ratelimit:authfail:<address>` (`ledger.rate-limit.auth-failures.limit`, default 20; `.period`, default 1m; 0 turns it off). Once that bucket is empty the address gets 429 before identity is checked. An IPv6 address is keyed by its /64 prefix. If Redis fails, the request is let through and a warning logged. Idle buckets expire after `ledger.rate-limit.bucket-expiry` (3h). Health probes are never limited.
 - **Request size:** `server.tomcat.max-swallow-size` together with a filter that enforces `max-request-body-size`. Multipart is exempt and limited by `spring.servlet.multipart.max-file-size`.
 - **CORS:** disabled by default.
 
-## 7. Metrics endpoint
-`/metrics` (aliased to `/actuator/prometheus`) requires `Authorization: Bearer <ledger.security.metrics-bearer-token>`.
+## 8. Metrics endpoint
+`/metrics` (aliased to `/actuator/prometheus`) requires the scrape token `ledger.security.metrics-bearer-token` in the `Authorization` header.
 - Missing token → 401 `AUTH_METRICS_TOKEN_REQUIRED`.
-- Wrong token → 401 `AUTH_INVALID_BEARER_TOKEN`.
+- Wrong token → 401.
 - Secure mode with no token configured → 403 `AUTH_METRICS_DISABLED`.
 
-## 8. PII tokenization (removed)
-> **Removed by jledger ticket 05 (D-105.1, Q8).** Jblink stores no identities, so there is nothing to tokenize: the tokenize and detokenize routes answer 404 `GEN_NOT_FOUND`, the `local` and `aws-kms` key providers, `ledger.tokenization.*`, `JBLINK_TOKENIZATION_SECRET`, `AtRestCipher` and `ledger.tenancy.at-rest-encryption-key` are gone, and V105.1 drops `tenants.tokenization_key_ref`. Products own PII; no PII in `meta_data` (Q8): products own personal data; Jblink stores no identities. This section is kept as history.
+## 9. Redis
+Redis is shared by the ledger only, so keys carry no tenant part: they start with `ledger:` (for example `ledger:monitors:{balanceId}`, `ledger:ratelimit:...`). Locks, caches, queues, hot-pair state and atomic-batch markers all use this prefix. There is no per-caller isolation inside Redis; access to Redis itself is protected at the network level.
 
-Port of `internal/tokenization/tokenization.go`.
-- **Algorithm:** AES-256-GCM with a 12-byte random nonce, output as base64(`nonce || ciphertext || tag`). Uses the JCA `Cipher.getInstance("AES/GCM/NoPadding")`.
-- **Format-preserving mode:** `FPT:<visible>:<std-token>`, where `visible` keeps a partial value as Jblink does, for example the last 4 digits of a phone number. Port the exact masking rules from `tokenization.go`.
-- **Keys:** a per-tenant 32-byte data key, encrypted with a master KEK (envelope encryption) from a `KeyProvider` SPI. Implementations: a `local` provider that reads `ledger.tokenization.secret` (32 bytes, as `JBLINK_TOKENIZATION_SECRET` does) and an `aws-kms` provider. With no key → 403 `IDT_TOKENIZATION_DISABLED`.
-- **Tokenizable fields:** `first_name, last_name, other_names, email_address, phone_number, street, post_code`. Any other field → `IDT_FIELD_NOT_TOKENIZABLE`. Tokenizing an already-tokenized field → `IDT_FIELD_ALREADY_TOKENIZED`.
-- Detokenize calls are audit-logged with tenant, principal, identity and fields, but never the values.
-- *As built (ticket 29):* the property is `ledger.tokenization.local-secret` (ruling 7), mapped from `JBLINK_TOKENIZATION_SECRET`; `ledger.tokenization.provider` is `local` (default) or `aws-kms` (`ledger.tokenization.aws-kms.key-id`, optional `region`, `endpoint`). A tenant's data key is created on first tokenize and stored as `<provider>:<wrapped>` in `tenants.tokenization_key_ref`: `local` seals it with AES-256-GCM and the tenant id as associated data, `aws-kms` encrypts it with the encryption context `{tenant_id}`. No provider, or a reference the configured provider cannot unwrap, is 403 `IDT_TOKENIZATION_DISABLED`. Standard tokens carry no associated data, exactly as Jblink's; tenant separation comes from the per-tenant key. A stored token that fails authentication is 500 `GEN_INTERNAL`. Audit events: `identity_detokenized` (tenant, principal, identity, field names, outcome; also on failure), `identity_tokenized`, `tokenization_key_created`.
-- *As built (ticket 29, security review; kept as a deliberate deviation by the user ruling of 2026-11-28, security over parity):* both detokenize routes (`GET /identities/{id}/detokenize/{field}` and `POST /identities/{id}/detokenize`) need `identities:write` or the master key, because they return plaintext (§5 maps a GET to read; this is the one exception). The format-preserving mask departs from Jblink in two ways: every code point that is a letter or digit (`Character.isLetterOrDigit`, not only ASCII) is masked, upper-case letters to `A-Z`, other letters to `a-z`, digits to `0-9`; and the HMAC key is `HKDF-SHA256(data key, info "jblink-ledger/fpt-hmac/v1")` instead of the AES key. Visible parts therefore differ from Jblink's for the same key.
+## 10. PII tokenization (removed)
+> **Removed by jledger ticket 05 (D-105.1, Q8).** Jblink stores no identities, so there is nothing to tokenize: the tokenize and detokenize routes answer 404 `GEN_NOT_FOUND`, and the key providers and `ledger.tokenization.*` settings are gone. Products own PII; no PII in `meta_data` (Q8).
 
-## 9. Webhook signing
+## 11. Webhook signing
 Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink sends no webhooks, so it signs nothing.
 
-## 10. SSRF protection (reconciliation URL upload)
+## 12. SSRF protection (reconciliation URL upload)
 - The host must match `ledger.reconciliation.upload-domain-whitelist`. An empty list denies everything.
 - The check is repeated on every redirect.
 - Hosts that resolve to private, loopback or link-local addresses are rejected.
 - Timeout `upload-url-timeout` (30 s).
 - As built (ticket 35, `integration.net`): `OutboundUrlGuard` checks the URL and resolves the host once; `PinnedHttpClient` connects only to the approved addresses (Host header, SNI and certificate check keep the URL's host), so DNS rebinding cannot move the connection. `AddressPolicy.PUBLIC_ONLY` also refuses 192.0.0.0/24, 198.18.0.0/15 and 240.0.0.0/4; for IPv6 it is deny-by-default (global unicast 2000::/3 only, minus 2001::/23, 2001:db8::/32, 2002::/16 and 3fff::/20) and judges the IPv4 inside ::ffff:0:0/96 and 64:ff9b::/96 by the IPv4 rules. One deadline bounds connect, TLS, response head and body; the head is capped at 5 interim responses and 16 KiB.
 
-## 11. Secrets and audit
-- Secrets (DB, Redis, master keys) come from environment variables or the platform secret store (Spring Cloud Vault or Kubernetes secrets). They are never stored in `application.yml` in VCS.
-- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for auth failures, key create and revoke, tenant admin actions (detokenize calls went with identities, D-105.1).
+## 13. Secrets and audit
+- Secrets (DB, Redis, metrics token, private keys of certificates) come from environment variables, mounted files or the platform secret store. They are never stored in `application.yml` in VCS. In production, Istio issues and rotates workload certificates; the dev certificates in `dev-certs/` are for local use only.
+- **Audit:** the `transaction_journal` DB trigger, plus a structured application audit log for refused calls (401/403) and admin actions, each with the caller's SPIFFE ID (§6).

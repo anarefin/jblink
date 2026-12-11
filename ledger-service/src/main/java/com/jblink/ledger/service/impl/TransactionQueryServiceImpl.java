@@ -12,7 +12,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Transaction reads under RLS (05 §5, §13). Rows are read back with {@code skip_queue = false}. */
+/** Transaction reads (05 §5, §13). Rows are read back with {@code skip_queue = false}. */
 @Service
 @Transactional(readOnly = true)
 public class TransactionQueryServiceImpl implements TransactionQueryService {

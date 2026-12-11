@@ -4,7 +4,6 @@ import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.domain.PreviewBalances;
 import com.jblink.ledger.service.domain.SplitFingerprint;
 import com.jblink.ledger.service.model.NewSplitTransaction;
@@ -38,7 +37,6 @@ class SplitPreviewer {
   }
 
   TransactionPreview preview(NewSplitTransaction request) {
-    TenantContext.require();
     NewTransaction base = request.transaction();
     boolean sync = base.skipQueue();
     PreviewDraft d = PreviewDraft.of(base);

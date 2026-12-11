@@ -61,7 +61,7 @@ public class BalanceHistoryController {
             at.fromSource()));
   }
 
-  /** Starts snapshotting the tenant's balances in the background (05 §3). */
+  /** Starts snapshotting every balance in the background (05 §3). */
   @PostMapping("/balances-snapshots")
   public ResponseEntity<Map<String, String>> snapshot(
       @RequestParam(name = "batch_size", required = false) @Nullable String batchSize) {

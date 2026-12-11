@@ -3,5 +3,5 @@
 -- aggregate is undelivered, so ENQUEUE events of one source balance reach its partition stream in
 -- acceptance order. This index serves that lookup.
 CREATE INDEX outbox_events_aggregate_order_idx
-  ON ledger.outbox_events (tenant_id, aggregate_type, aggregate_id, id)
+  ON ledger.outbox_events (aggregate_type, aggregate_id, id)
   WHERE status IN ('pending', 'processing');

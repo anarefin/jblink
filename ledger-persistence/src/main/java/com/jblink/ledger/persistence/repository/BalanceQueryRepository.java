@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Filtered, paged balance reads (05 §3, §13) as native SQL compiled from the balances whitelist
- * (ruling 1), under RLS like every balance query.
+ * (ruling 1).
  */
 @Repository
 public class BalanceQueryRepository {

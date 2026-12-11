@@ -1,25 +1,22 @@
 package com.jblink.ledger.web.scope;
 
+import static com.jblink.ledger.web.TestCallers.ADMIN;
+import static com.jblink.ledger.web.TestCallers.OPS_RECON;
+import static com.jblink.ledger.web.TestCallers.POSTER;
+import static com.jblink.ledger.web.TestCallers.READER;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
 
 import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.UnauthorizedException;
 import com.jblink.ledger.security.config.SecurityConfiguration;
-import com.jblink.ledger.service.ApiKeyService;
-import com.jblink.ledger.service.TenantService;
-import com.jblink.ledger.service.model.VerifiedApiKey;
+import com.jblink.ledger.service.domain.Role;
+import com.jblink.ledger.service.domain.Scopes;
+import com.jblink.ledger.web.TestCallers;
 import java.net.URI;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.BeforeEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -30,27 +27,21 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * API slice over the real security chain (07 §4.3, §5, API-11): every resource × action of the
- * central scope table, the read-only POST exceptions, special-case segments, unknown resources,
- * hooks, wildcards and the {@code JBLINK_GENERATED_BY} stamp. Ports the HTTP scenarios of Jblink
- * {@code api/middleware/auth_test.go TestAuthMiddleware_Authenticate}.
+ * API slice over the real security chain (ADR 0005, 07 §5, API-11): mTLS caller identity from
+ * {@code X-Forwarded-Client-Cert}, every resource × action of the central scope table for every
+ * role, the read-only POST exceptions, special-case segments, unknown resources, unnormalized
+ * paths, {@code /admin/**} and the {@code JBLINK_GENERATED_BY} stamp.
  *
- * <p>A test key's plaintext is {@code key:<scope>,<scope>...[@<api_key_id>]}; the mocked {@link
- * ApiKeyService} verifies it into a key of tenant {@value #TENANT} with those scopes.
+ * <p>The callers and their roles are configured in {@code src/test/resources/application.yml}.
  */
 @WebMvcTest(ScopeProbeController.class)
 @Import(SecurityConfiguration.class)
 class ScopeMatrixApiTest {
-
-  static final String TENANT = "tnt_scope";
-  static final String MASTER = "mk_tnt_scope_secret";
-  static final String KEY_ID = "api_key_probe";
 
   /** Every resource reached through its own first path segment. */
   static final List<String> RESOURCES =
@@ -59,7 +50,6 @@ class ScopeMatrixApiTest {
           "balances",
           "transactions",
           "balance-monitors",
-          "api-keys",
           "reconciliation",
           "metadata",
           "events");
@@ -73,121 +63,110 @@ class ScopeMatrixApiTest {
           "PATCH", "write",
           "DELETE", "delete");
 
-  @MockitoBean TenantService tenantService;
-  @MockitoBean ApiKeyService apiKeys;
+  static final Map<Role, String> CALLERS =
+      Map.of(
+          Role.ADMIN, ADMIN, Role.POSTER, POSTER, Role.READER, READER, Role.OPS_RECON, OPS_RECON);
 
   @Autowired MockMvcTester mvc;
   @Autowired JsonMapper json;
 
-  @BeforeEach
-  void credentials() {
-    given(tenantService.authenticateMasterKey(MASTER)).willReturn(TENANT);
-    given(tenantService.get(TENANT))
-        .willReturn(
-            new com.jblink.ledger.service.model.Tenant(
-                TENANT,
-                "scope",
-                com.jblink.ledger.service.model.TenantStatus.ACTIVE,
-                Map.of(),
-                Instant.now(),
-                "Asia/Dhaka"));
-    given(apiKeys.verify(anyString()))
-        .willAnswer(inv -> {
-          String key = inv.getArgument(0);
-          if (key.equals("key:expired")) {
-            throw new UnauthorizedException(ErrorCode.AUTH_EXPIRED_API_KEY, "API key is expired");
-          }
-          if (!key.startsWith("key:")) {
-            throw new UnauthorizedException(ErrorCode.AUTH_INVALID_API_KEY, "invalid API key");
-          }
-          int at = key.indexOf('@');
-          List<String> scopes = List.of(key.substring(4, at < 0 ? key.length() : at).split(","));
-          return new VerifiedApiKey(
-              at < 0 ? KEY_ID : key.substring(at + 1),
-              TENANT,
-              "owner_probe",
-              scopes,
-              Instant.now().plus(1, ChronoUnit.DAYS),
-              key.length() > 16 ? key.substring(0, 16) : key);
-        });
-  }
-
-  static Stream<Arguments> everyResourceAndMethod() {
+  static Stream<Arguments> everyRoleResourceAndMethod() {
     List<Arguments> out = new ArrayList<>();
-    for (String resource : RESOURCES) {
-      for (String method : ACTIONS.keySet()) {
-        out.add(Arguments.of(resource, method));
+    for (Role role : Role.values()) {
+      for (String resource : RESOURCES) {
+        for (String method : ACTIONS.keySet()) {
+          out.add(Arguments.of(role, resource, method));
+        }
       }
     }
     return out.stream();
   }
 
-  @ParameterizedTest(name = "{1} /{0}")
-  @MethodSource("everyResourceAndMethod")
-  void eachResourceAndActionNeedsItsOwnScope(String resource, String method) {
+  @ParameterizedTest(name = "{0}: {2} /{1}")
+  @MethodSource("everyRoleResourceAndMethod")
+  void eachRoleGetsExactlyTheScopesItGrants(Role role, String resource, String method) {
     String action = ACTIONS.get(method);
     // Two segments below the resource: never one of the read-only POST query paths.
     String path = "/" + resource + "/x_1/sub";
 
-    assertThat(call(method, path, "key:" + resource + ":" + action)).hasStatusOk();
-    assertThat(call(method, path, "key:" + resource + ":*")).hasStatusOk();
-    assertThat(call(method, path, "key:*:" + action)).hasStatusOk();
+    MvcTestResult result = call(method, path, CALLERS.get(role));
 
-    String other = action.equals("read") ? "write" : "read";
-    assertDenied(
-        call(method, path, "key:" + resource + ":" + other + ",ledgerx:" + action),
-        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
-        "Insufficient permissions for " + resource + ":" + action);
+    if (Scopes.permits(role.scopes(), resource, action)) {
+      assertThat(result).hasStatusOk();
+    } else {
+      assertDenied(
+          result,
+          ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+          "Insufficient permissions for " + resource + ":" + action);
+    }
   }
 
-  @ParameterizedTest(name = "POST {0} with {1} -> {2}")
+  @ParameterizedTest(name = "{0} {1}: {2}")
   @CsvSource({
-    "/ledgers/filter, ledgers:read, 200",
-    "/balances/filter, balances:read, 200",
-    "/transactions/filter, transactions:read, 200",
-    "/transactions/filter, transactions:write, 200",
-    "/transactions, transactions:read, 403",
-    "/refund-transaction/filter, transactions:read, 403",
+    "GET, /ledgers, READER, 200",
+    "POST, /ledgers, READER, 403",
+    "POST, /transactions, POSTER, 200",
+    "DELETE, /transactions/txn_1, POSTER, 403",
+    "POST, /ledgers, POSTER, 403",
+    "POST, /reconciliation/start, POSTER, 403",
+    "POST, /reconciliation/start, OPS_RECON, 200",
+    "POST, /transactions, OPS_RECON, 403",
+    "DELETE, /ledgers/ldg_1, ADMIN, 200",
   })
-  void readOnlyPostQueriesNeedOnlyRead(String path, String scope, int status) {
-    assertThat(call("POST", path, "key:" + scope)).hasStatus(status);
+  void rolesGrantWhatAdr0005Says(String method, String path, Role role, int status) {
+    assertThat(call(method, path, CALLERS.get(role))).hasStatus(status);
   }
 
-  @ParameterizedTest(name = "{0} {1} needs {2}")
+  @ParameterizedTest(name = "POST {0} as {1} -> {2}")
   @CsvSource({
-    "POST, /refund-transaction/txn_1, transactions:write, transactions:read",
-    "GET, /balances-snapshots, balances:read, ledgers:read",
-    "POST, /ldg_123/metadata, metadata:write, ledgers:write",
-    "POST, /:id/metadata, metadata:write, ledgers:read",
+    "/ledgers/filter, READER, 200",
+    "/balances/filter, READER, 200",
+    "/transactions/filter, READER, 200",
+    "/transactions/filter, OPS_RECON, 200",
+    "/transactions, READER, 403",
+    "/refund-transaction/filter, READER, 403",
+  })
+  void readOnlyPostQueriesNeedOnlyRead(String path, Role role, int status) {
+    assertThat(call("POST", path, CALLERS.get(role))).hasStatus(status);
+  }
+
+  @ParameterizedTest(name = "{0} {1}: {2} yes, {3} no")
+  @CsvSource({
+    "POST, /refund-transaction/txn_1, POSTER, READER",
+    "GET, /balances-snapshots, READER, ",
+    "POST, /ldg_123/metadata, POSTER, OPS_RECON",
+    "POST, /:id/metadata, POSTER, READER",
   })
   void specialSegmentsMapToTheirResource(
-      String method, String path, String needed, String insufficient) {
-    assertThat(call(method, path, "key:" + needed)).hasStatusOk();
-    assertDenied(
-        call(method, path, "key:" + insufficient), ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, null);
+      String method, String path, Role allowed, @Nullable Role refused) {
+    assertThat(call(method, path, CALLERS.get(allowed))).hasStatusOk();
+    if (refused != null) {
+      assertDenied(
+          call(method, path, CALLERS.get(refused)), ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, null);
+    }
   }
 
   // The decision must be taken on the decoded path the dispatcher routes on, not the raw URI.
-  @ParameterizedTest(name = "{0} {1} with {2} -> {3}")
+  @ParameterizedTest(name = "{0} {1} as {2}")
   @CsvSource({
-    "POST, /refund-transaction/f%69lter, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
-    "POST, /transactions/%66ilter/x, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
-    "POST, /ledgers/metad%61ta, ledgers:write, AUTH_INSUFFICIENT_PERMISSIONS",
-    "POST, /l%65dgers, ledgers:read, AUTH_INSUFFICIENT_PERMISSIONS",
-    "DELETE, /tr%61nsactions/txn_1, transactions:read, AUTH_INSUFFICIENT_PERMISSIONS",
+    "POST, /refund-transaction/f%69lter, READER",
+    "POST, /transactions/%66ilter/x, READER",
+    "POST, /ledgers/metad%61ta, OPS_RECON",
+    "POST, /l%65dgers, POSTER",
+    "DELETE, /tr%61nsactions/txn_1, POSTER",
   })
-  void percentEncodedPathsAreJudgedAsTheDecodedRoute(
-      String method, String rawPath, String scope, ErrorCode code) {
-    assertDenied(callRaw(method, rawPath, "key:" + scope), code, null);
+  void percentEncodedPathsAreJudgedAsTheDecodedRoute(String method, String rawPath, Role role) {
+    assertDenied(
+        callRaw(method, rawPath, CALLERS.get(role)), ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, null);
   }
 
   @Test
   void aPercentEncodedPathGrantsWhatItsDecodedRouteGrants() {
-    assertThat(callRaw("POST", "/l%65dgers", "key:ledgers:write")).hasStatusOk();
-    assertThat(callRaw("POST", "/ledgers/f%69lter", "key:ledgers:read")).hasStatusOk();
+    assertThat(callRaw("POST", "/l%65dgers", ADMIN)).hasStatusOk();
+    assertThat(callRaw("POST", "/ledgers/f%69lter", READER)).hasStatusOk();
   }
 
-  // Path parameters, empty and dot segments never reach the handler, whatever the scope.
+  // Path parameters, empty and dot segments never reach the handler, whatever the role.
   @ParameterizedTest(name = "{0} {1} is refused")
   @CsvSource({
     "POST, /ledgers;x=1",
@@ -207,58 +186,65 @@ class ScopeMatrixApiTest {
     "GET, /ledgers/%00",
   })
   void unnormalizedPathsNeverReachTheHandler(String method, String rawPath) {
-    MvcTestResult result = callRaw(method, rawPath, "key:*:read,ledgers:*");
+    MvcTestResult result = callRaw(method, rawPath, ADMIN);
     assertThat(result.getResponse().getStatus()).isBetween(400, 499);
-    assertThat(result.getResponse().getHeader("X-Probe-Tenant")).isNull();
+    assertThat(result.getResponse().getHeader("X-Probe-Caller")).isNull();
   }
 
   @Test
   void anUnknownResourceIsRefused() {
+    assertDenied(call("GET", "/unknown", READER), ErrorCode.AUTH_UNKNOWN_RESOURCE, null);
+  }
+
+  @Test
+  void onlyTheAdminRoleReachesAdminPaths() {
+    assertThat(call("POST", "/admin/self-recon/run", ADMIN)).hasStatusOk();
+    for (String other : List.of(POSTER, READER, OPS_RECON)) {
+      assertDenied(
+          call("GET", "/admin/verify-chain", other), ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS, null);
+    }
+  }
+
+  @Test
+  void theCallerIsTheSpiffeIdOfItsCertificate() {
+    assertThat(call("GET", "/ledgers", READER)).hasStatusOk().hasHeader("X-Probe-Caller", READER);
+  }
+
+  @Test
+  void aMissingOrUntrustedCertificateIsUnauthorized() {
+    assertDenied(call("GET", "/ledgers", null), ErrorCode.AUTH_MISSING_PRINCIPAL, null);
     assertDenied(
-        call("GET", "/unknown", "key:*:*"),
-        ErrorCode.AUTH_UNKNOWN_RESOURCE,
-        "Unknown resource type");
+        mvc.get()
+            .uri("/ledgers")
+            .with(request -> {
+              request.setRemoteAddr("10.9.8.7");
+              request.addHeader("X-Forwarded-Client-Cert", TestCallers.xfcc(ADMIN));
+              return request;
+            })
+            .exchange(),
+        ErrorCode.AUTH_MISSING_PRINCIPAL,
+        null);
   }
 
   @Test
-  void theMasterKeyMayCallAnything() {
-    assertThat(call("DELETE", "/unknown", MASTER)).hasStatusOk();
-    assertThat(call("POST", "/transactions", MASTER)).hasStatusOk();
+  void anUnknownSpiffeIdIsForbidden() {
+    assertDenied(
+        call("GET", "/ledgers", "spiffe://jblink.local/stranger"),
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+        null);
   }
 
+  // API-11: the JBLINK_GENERATED_BY stamp is now the caller's SPIFFE ID.
   @Test
-  void aVerifiedKeyBindsItsTenant() {
-    assertThat(call("GET", "/ledgers", "key:ledgers:read"))
-        .hasStatusOk()
-        .hasHeader("X-Probe-Tenant", TENANT);
-  }
-
-  @Test
-  void invalidAndExpiredKeysAreUnauthorized() {
-    assertDenied(call("GET", "/ledgers", "garbage"), ErrorCode.AUTH_INVALID_API_KEY, null);
-    assertDenied(call("GET", "/ledgers", "key:expired"), ErrorCode.AUTH_EXPIRED_API_KEY, null);
-    assertDenied(call("GET", "/ledgers", null), ErrorCode.AUTH_MISSING_API_KEY, null);
-  }
-
-  @Test
-  void lastUsedIsRecordedAtMostOncePerMinute() {
-    String key = "key:ledgers:read@api_key_last_used";
-    assertThat(call("GET", "/ledgers", key)).hasStatusOk();
-    assertThat(call("GET", "/ledgers", key)).hasStatusOk();
-    verify(apiKeys, timeout(2000).times(1)).recordUse("api_key_last_used");
-  }
-
-  // API-11, TestInjectAPIKeyToMetadata
-  @Test
-  void postBodiesFromAnApiKeyAreStampedWithTheKeyId() throws Exception {
+  void postBodiesAreStampedWithTheCallerSpiffeId() throws Exception {
     String body = "{\"amount\":10.50,\"meta_data\":{\"order\":\"o-1\"},\"reference\":\"r\"}";
 
-    MvcTestResult result = post("/transactions", "key:transactions:write", body);
+    MvcTestResult result = post("/transactions", POSTER, body);
 
     assertThat(result).hasStatusOk();
     Map<?, ?> echoed = json.readValue(result.getResponse().getContentAsString(), Map.class);
     assertThat(echoed.get("meta_data"))
-        .isEqualTo(Map.of("order", "o-1", "JBLINK_GENERATED_BY", KEY_ID));
+        .isEqualTo(Map.of("order", "o-1", "JBLINK_GENERATED_BY", POSTER));
     assertThat(echoed.get("reference")).isEqualTo("r");
     assertThat(result.getResponse().getContentAsString()).contains("10.50");
     assertThat(result.getResponse().getHeader("X-Probe-Length"))
@@ -268,57 +254,46 @@ class ScopeMatrixApiTest {
   @Test
   void aMissingOrNonObjectMetaDataIsReplaced() throws Exception {
     for (String body : List.of("{\"name\":\"n\"}", "{\"name\":\"n\",\"meta_data\":\"x\"}")) {
-      MvcTestResult result = post("/ledgers", "key:ledgers:write", body);
+      MvcTestResult result = post("/ledgers", ADMIN, body);
       Map<?, ?> echoed = json.readValue(result.getResponse().getContentAsString(), Map.class);
-      assertThat(echoed.get("meta_data")).isEqualTo(Map.of("JBLINK_GENERATED_BY", KEY_ID));
+      assertThat(echoed.get("meta_data")).isEqualTo(Map.of("JBLINK_GENERATED_BY", ADMIN));
     }
   }
 
   @Test
-  void masterKeyBodiesAndNonJsonBodiesAreLeftAlone() throws Exception {
-    String body = "{\"meta_data\":{\"order\":\"o-1\"}}";
-    assertThat(post("/transactions", MASTER, body).getResponse().getContentAsString())
-        .isEqualTo(body);
-    assertThat(
-            post("/transactions", "key:transactions:write", "not json")
-                .getResponse()
-                .getContentAsString())
+  void nonObjectBodiesAreLeftAlone() throws Exception {
+    assertThat(post("/transactions", POSTER, "not json").getResponse().getContentAsString())
         .isEqualTo("not json");
-    assertThat(
-            post("/transactions", "key:transactions:write", "[1,2]")
-                .getResponse()
-                .getContentAsString())
+    assertThat(post("/transactions", POSTER, "[1,2]").getResponse().getContentAsString())
         .isEqualTo("[1,2]");
   }
 
-  private MvcTestResult call(
-      String method, String path, @org.jspecify.annotations.Nullable String key) {
+  private MvcTestResult call(String method, String path, @Nullable String spiffeId) {
     var request = mvc.method(HttpMethod.valueOf(method)).uri(path);
-    if (key != null) {
-      request = request.header("X-Jblink-Key", key);
+    if (spiffeId != null) {
+      request = request.with(TestCallers.caller(spiffeId));
     }
     return request.exchange();
   }
 
   /** Sends {@code rawPath} byte for byte: no template expansion or re-encoding. */
-  private MvcTestResult callRaw(String method, String rawPath, String key) {
+  private MvcTestResult callRaw(String method, String rawPath, String spiffeId) {
     return mvc.method(HttpMethod.valueOf(method))
         .uri(URI.create("http://localhost" + rawPath))
-        .header("X-Jblink-Key", key)
+        .with(TestCallers.caller(spiffeId))
         .exchange();
   }
 
-  private MvcTestResult post(String path, String key, String body) {
+  private MvcTestResult post(String path, String spiffeId, String body) {
     return mvc.post()
         .uri(path)
-        .header("X-Jblink-Key", key)
+        .with(TestCallers.caller(spiffeId))
         .contentType(MediaType.APPLICATION_JSON)
         .content(body)
         .exchange();
   }
 
-  private static void assertDenied(
-      MvcTestResult result, ErrorCode code, @org.jspecify.annotations.Nullable String message) {
+  private static void assertDenied(MvcTestResult result, ErrorCode code, @Nullable String message) {
     assertThat(result).hasStatus(code.status());
     assertThat(result).bodyJson().extractingPath("$.error_detail.code").isEqualTo(code.name());
     if (message != null) {

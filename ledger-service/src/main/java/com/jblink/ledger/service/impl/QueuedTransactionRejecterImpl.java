@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.QueuedTransactionRejecter;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.RejectionOutcome;
@@ -15,9 +14,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * Binds the task's tenant around {@link QueuedRejectionWriter} and counts committed rejections
- * ({@code ledger.transaction.rejected.total{reason}}, {@code ledger.transaction.total{status}}). A
- * copy reference already used means the task is already processed (CG-2).
+ * Runs {@link QueuedRejectionWriter} and counts committed rejections ({@code
+ * ledger.transaction.rejected.total{reason}}, {@code ledger.transaction.total{status}}). A copy
+ * reference already used means the task is already processed (CG-2).
  */
 @Service
 public class QueuedTransactionRejecterImpl implements QueuedTransactionRejecter {
@@ -35,7 +34,7 @@ public class QueuedTransactionRejecterImpl implements QueuedTransactionRejecter 
 
   @Override
   public RejectionOutcome reject(TransactionTask task, String reason, String reasonTag) {
-    return TenantContext.callAs(task.tenantId(), () -> rejectBound(task, reason, reasonTag));
+    return rejectBound(task, reason, reasonTag);
   }
 
   private RejectionOutcome rejectBound(TransactionTask task, String reason, String reasonTag) {
@@ -43,9 +42,9 @@ public class QueuedTransactionRejecterImpl implements QueuedTransactionRejecter 
     try {
       // 03 §11 BK-4 (ticket 23): an item of an atomic batch fails its batch before it is recorded,
       // and the batch is rolled back after; a failed rollback is retried with the rejection.
-      var batch = batches.beforeRejection(task.tenantId(), task.parentTransactionId());
+      var batch = batches.beforeRejection(task.parentTransactionId());
       RejectionOutcome outcome = write(task, reason);
-      batch.ifPresent(b -> batches.afterRejection(task.tenantId(), b));
+      batch.ifPresent(b -> batches.afterRejection(b));
       if (outcome.kind() == RejectionOutcome.Kind.REJECTED) {
         LedgerMetrics.counter(meters, TransactionServiceImpl.REJECTED_METRIC, "reason", reasonTag)
             .increment();

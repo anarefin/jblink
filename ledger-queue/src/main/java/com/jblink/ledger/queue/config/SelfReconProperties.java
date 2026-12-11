@@ -11,12 +11,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param enabled whether the scheduled job runs at all ({@code POST /admin/self-recon/run} works
  *     either way)
- * @param cron when it runs: a Spring six-field cron (seconds first) evaluated in each tenant's
- *     timezone; {@code 0 30 0 * * *} is 00:30 every day, {@code 0 * * * * *} every minute (demos)
+ * @param cron when it runs: a Spring six-field cron (seconds first) evaluated in the business
+ *     timezone ({@code ledger.business.timezone}); {@code 0 30 0 * * *} is 00:30 every day, {@code
+ *     0 * * * * *} every minute (demos)
  * @param tick how often each worker checks whether the cron fired; a fire runs at most this late
- * @param lockAtMostFor how long the per-tenant lock survives a worker that died mid-run
- * @param lockAtLeastFor how long the per-tenant lock outlives a quick run; keep it above {@code
- *     tick} plus the workers' clock skew, so no second worker runs the same fire
+ * @param lockAtMostFor how long the lock survives a worker that died mid-run
+ * @param lockAtLeastFor how long the lock outlives a quick run; keep it above {@code tick} plus the
+ *     workers' clock skew, so no second worker runs the same fire
  */
 @ConfigurationProperties("ledger.self-recon")
 public record SelfReconProperties(

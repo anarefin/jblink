@@ -21,7 +21,7 @@ class InflightTimerTest {
   void anExpiryDateGivesAnAutoVoidUnderTheExpiryTaskId() {
     Instant expiry = NOW.plus(Duration.ofHours(1));
 
-    var timers = InflightTimer.of("tnt_a", "txn_1", expiry, null);
+    var timers = InflightTimer.of("txn_1", expiry, null);
 
     assertThat(timers)
         .singleElement()
@@ -29,7 +29,6 @@ class InflightTimerTest {
           assertThat(t.action()).isEqualTo(InflightAction.VOID);
           assertThat(t.taskId()).isEqualTo("txn_1:expiry");
           assertThat(t.dueAt()).isEqualTo(expiry);
-          assertThat(t.tenantId()).isEqualTo("tnt_a");
         });
   }
 
@@ -37,7 +36,7 @@ class InflightTimerTest {
   void aCommitDateGivesAnAutoCommitUnderTheTransactionId() {
     Instant commit = NOW.plus(Duration.ofMinutes(5));
 
-    var timers = InflightTimer.of("tnt_a", "txn_1", null, commit);
+    var timers = InflightTimer.of("txn_1", null, commit);
 
     assertThat(timers)
         .singleElement()
@@ -49,30 +48,30 @@ class InflightTimerTest {
 
   @Test
   void bothDatesGiveBothTimersAndNoDateGivesNone() {
-    assertThat(InflightTimer.of("t", "txn_1", NOW, NOW.plusSeconds(1)))
+    assertThat(InflightTimer.of("txn_1", NOW, NOW.plusSeconds(1)))
         .extracting(InflightTimer::taskId)
         .containsExactly("txn_1:expiry", "txn_1");
-    assertThat(InflightTimer.of("t", "txn_1", null, null)).isEmpty();
+    assertThat(InflightTimer.of("txn_1", null, null)).isEmpty();
   }
 
   @Test
   void theDelayIsMeasuredOnTheInjectedClockAndNeverNegative() {
     InflightTimer future =
-        new InflightTimer("t", "txn_1", InflightAction.VOID, NOW.plus(Duration.ofSeconds(90)));
+        new InflightTimer("txn_1", InflightAction.VOID, NOW.plus(Duration.ofSeconds(90)));
     InflightTimer past =
-        new InflightTimer("t", "txn_1", InflightAction.VOID, NOW.minus(Duration.ofHours(2)));
+        new InflightTimer("txn_1", InflightAction.VOID, NOW.minus(Duration.ofHours(2)));
 
     assertThat(future.delay(CLOCK)).isEqualTo(Duration.ofSeconds(90));
     assertThat(future.isDue(CLOCK)).isFalse();
     assertThat(past.delay(CLOCK)).isEqualTo(Duration.ZERO);
     assertThat(past.isDue(CLOCK)).isTrue();
-    assertThat(new InflightTimer("t", "txn_1", InflightAction.VOID, NOW).isDue(CLOCK)).isTrue();
+    assertThat(new InflightTimer("txn_1", InflightAction.VOID, NOW).isDue(CLOCK)).isTrue();
   }
 
   @Test
   void theChildReferenceIsDeterministicPerLegAndAction() {
-    InflightTimer expiry = new InflightTimer("t", "txn_1", InflightAction.VOID, NOW);
-    InflightTimer commit = new InflightTimer("t", "txn_1", InflightAction.COMMIT, NOW);
+    InflightTimer expiry = new InflightTimer("txn_1", InflightAction.VOID, NOW);
+    InflightTimer commit = new InflightTimer("txn_1", InflightAction.COMMIT, NOW);
 
     assertThat(expiry.childReference("txn_1")).isEqualTo("txn_1_void_timer");
     assertThat(commit.childReference("txn_1")).isEqualTo("txn_1_commit_timer");
@@ -80,23 +79,23 @@ class InflightTimerTest {
 
   @Test
   void fieldsRoundTripAndAreStableForTheSameTimer() {
-    InflightTimer timer = new InflightTimer("tnt_a", "txn_1", InflightAction.VOID, NOW);
+    InflightTimer timer = new InflightTimer("txn_1", InflightAction.VOID, NOW);
 
     assertThat(InflightTimer.fromFields(timer.toFields())).isEqualTo(timer);
     assertThat(timer.toFields()).isEqualTo(InflightTimer.fromFields(timer.toFields()).toFields());
     assertThat(timer.toFields())
-        .containsEntry("tenant_id", "tnt_a")
-        .containsEntry("task_id", "txn_1:expiry");
+        .containsEntry("task_id", "txn_1:expiry")
+        .doesNotContainKey("tenant_id");
   }
 
   @Test
   void malformedFieldsAreRefused() {
     Map<String, String> fields =
-        new HashMap<>(new InflightTimer("t", "txn_1", InflightAction.VOID, NOW).toFields());
+        new HashMap<>(new InflightTimer("txn_1", InflightAction.VOID, NOW).toFields());
     fields.put("action", "refund");
     assertThatThrownBy(() -> InflightTimer.fromFields(fields))
         .isInstanceOf(IllegalArgumentException.class);
-    fields.remove("tenant_id");
+    fields.remove("transaction_id");
     assertThatThrownBy(() -> InflightTimer.fromFields(fields))
         .isInstanceOf(IllegalArgumentException.class);
   }

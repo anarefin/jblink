@@ -107,10 +107,9 @@ public class BalanceController {
   }
 
   /**
-   * Makes an existing balance hot (jledger 15, D-115.1): tenant admin only (the master key or a
-   * {@code tenant_admin} token; an API key gets 403 whatever its scopes). 409 {@code
-   * BAL_ALREADY_HOT} or {@code BAL_HAS_INFLIGHT}, 404 {@code BAL_NOT_FOUND}, 400 {@code
-   * BAL_VALIDATION_ERROR} for a bad {@code shard_count}.
+   * Makes an existing balance hot (jledger 15, D-115.1): admin role only (any other role gets 403
+   * whatever its scopes). 409 {@code BAL_ALREADY_HOT} or {@code BAL_HAS_INFLIGHT}, 404 {@code
+   * BAL_NOT_FOUND}, 400 {@code BAL_VALIDATION_ERROR} for a bad {@code shard_count}.
    */
   @PostMapping("/{id}/shard")
   public ResponseEntity<BalanceResponse> shard(

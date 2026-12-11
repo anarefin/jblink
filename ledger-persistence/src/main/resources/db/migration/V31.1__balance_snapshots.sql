@@ -3,7 +3,6 @@
 -- of the latest APPLIED row touching the balance when the snapshot was taken.
 CREATE TABLE ledger.balance_snapshots (
   id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tenant_id               TEXT NOT NULL REFERENCES ledger.tenants,
   balance_id              TEXT NOT NULL REFERENCES ledger.balances (balance_id),
   ledger_id               TEXT NOT NULL REFERENCES ledger.ledgers (ledger_id),
   balance                 NUMERIC(78,0) NOT NULL,
@@ -42,6 +41,5 @@ CREATE TRIGGER balance_snapshots_guard_immutable
   BEFORE UPDATE ON ledger.balance_snapshots
   FOR EACH ROW EXECUTE FUNCTION ledger.balance_snapshots_guard_immutable();
 
-SELECT ledger.apply_tenant_rls('ledger.balance_snapshots');
 GRANT SELECT, INSERT, UPDATE ON ledger.balance_snapshots TO ledger_app;
 GRANT USAGE, SELECT ON SEQUENCE ledger.balance_snapshots_id_seq TO ledger_app;

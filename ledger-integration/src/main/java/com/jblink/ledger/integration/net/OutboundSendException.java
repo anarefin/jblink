@@ -3,7 +3,7 @@ package com.jblink.ledger.integration.net;
 import java.net.URI;
 
 /**
- * A failed send to a tenant-set URL (item 8). Its message names only the URL's origin and the kind
+ * A failed send to a client-set URL (item 8). Its message names only the URL's origin and the kind
  * of failure, and it carries no cause, so a secret token in the path or query never reaches a log
  * line, a span or a stored failure reason.
  */

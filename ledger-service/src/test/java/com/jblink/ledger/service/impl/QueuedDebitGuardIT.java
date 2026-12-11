@@ -2,23 +2,22 @@ package com.jblink.ledger.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
 
 import com.jblink.ledger.ServiceTestApplication;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.LedgerException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.QueuedAmountsService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.SplitTransactionService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
+import com.jblink.ledger.service.config.QueuedChecksProperties;
 import com.jblink.ledger.service.model.Distribution;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
 import com.jblink.ledger.service.model.NewSplitTransaction;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.QueuedAmounts;
 import com.jblink.ledger.service.model.TaskOutcome;
@@ -31,16 +30,16 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * D-14 at the service seam (03 §6, §9; TE-4, TE-5; CG-4): the sync funds check subtracts the
- * source's queued debits, the worker does so only under {@code enable-queued-checks} (here per
- * tenant), and a balance read can carry its queued sums. Ports Jblink {@code
+ * source's queued debits, the worker does so only under {@code enable-queued-checks} (spied per
+ * test), and a balance read can carry its queued sums. Ports Jblink {@code
  * database/transactions_test.go} {@code TestGetQueuedAmounts_Success}, {@code _NoTransactions} and
  * {@code TestQueuedTransactionHasChild} against PostgreSQL.
  *
@@ -49,11 +48,7 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.transaction.enable-coalescing=false"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.transaction.enable-coalescing=false"})
 @Import(LedgerContainersConfiguration.class)
 class QueuedDebitGuardIT {
 
@@ -62,75 +57,74 @@ class QueuedDebitGuardIT {
   @Autowired QueuedTransactionProcessor processor;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired QueuedTaskReader reader;
   @Autowired QueuedAmountsService queuedAmounts;
+  @MockitoSpyBean QueuedChecksProperties queuedChecks;
 
-  String tenant;
   String ledger;
 
-  private void tenant(Map<String, Object> settings) {
-    tenant = tenants.create(new NewTenant("guard", null, settings)).tenant().tenantId();
-    ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
+  /** A fresh ledger, with {@code ledger.transaction.enable-queued-checks} on or off. */
+  private void fixtures(boolean queuedChecks) {
+    doReturn(queuedChecks).when(this.queuedChecks).enableQueuedChecks();
+    ledger = ledgers.create(new NewLedger("ops", Map.of())).ledgerId();
   }
 
   // TE-4: queued debits of 60 claim the funds, so a sync debit of 50 out of 100 is refused.
   @Test
   void aSyncDebitCannotSpendWhatQueuedDebitsClaim() {
-    tenant(Map.of());
+    fixtures(false);
     String src = funded("100");
     String dst = balance();
     queue(txn("40", src, dst).build());
     queue(txn("20", src, dst).build());
 
-    assertThatThrownBy(() -> as(() -> transactions.record(txn("50", src, dst).sync().build())))
+    assertThatThrownBy(() -> transactions.record(txn("50", src, dst).sync().build()))
         .isInstanceOfSatisfying(
             LedgerException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_INSUFFICIENT_FUNDS))
         .hasMessage("insufficient funds in source balance");
-    Transaction applied = as(() -> transactions.record(txn("40", src, dst).sync().build()));
+    Transaction applied = transactions.record(txn("40", src, dst).sync().build());
     assertThat(applied.preciseAmount()).isEqualTo(BigInteger.valueOf(4000));
   }
 
   // TE-5: the queued debits accepted first are applied after the sync debit took what was left.
   @Test
   void queuedDebitsAcceptedFirstAreNotStarvedByALaterSyncDebit() {
-    tenant(Map.of());
+    fixtures(false);
     String src = funded("100");
     String dst = balance();
     Transaction first = queue(txn("70", src, dst).build());
     Transaction second = queue(txn("30", src, dst).build());
 
-    assertThatThrownBy(() -> as(() -> transactions.record(txn("1", src, dst).sync().build())))
+    assertThatThrownBy(() -> transactions.record(txn("1", src, dst).sync().build()))
         .isInstanceOf(LedgerException.class);
 
     assertThat(process(first).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
     assertThat(process(second).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
-    assertThat(as(() -> balances.get(src, false)).balance()).isZero();
+    assertThat(balances.get(src, false).balance()).isZero();
   }
 
   // An overdraft limit is measured after the queued debits; unlimited overdraft ignores them.
   @Test
   void overdraftRulesApplyAfterTheQueuedDebits() {
-    tenant(Map.of());
+    fixtures(false);
     String src = funded("100");
     String dst = balance();
     queue(txn("100", src, dst).build());
 
-    assertThatThrownBy(
-            () -> as(() -> transactions.record(txn("11", src, dst).sync().limit("10").build())))
+    assertThatThrownBy(() -> transactions.record(txn("11", src, dst).sync().limit("10").build()))
         .isInstanceOfSatisfying(
             LedgerException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.TXN_INSUFFICIENT_FUNDS))
         .hasMessage("transaction exceeds overdraft limit");
-    as(() -> transactions.record(txn("10", src, dst).sync().limit("10").build()));
-    as(() -> transactions.record(txn("1000", src, dst).sync().allowOverdraft().build()));
+    transactions.record(txn("10", src, dst).sync().limit("10").build());
+    transactions.record(txn("1000", src, dst).sync().allowOverdraft().build());
   }
 
   // Off by default, the worker keeps Jblink's check: other queued debits are not subtracted.
   @Test
   void withoutQueuedChecksTheWorkerIgnoresOtherQueuedDebits() {
-    tenant(Map.of());
+    fixtures(false);
     String src = funded("100");
     String dst = balance();
     queue(txn("100", src, dst).build());
@@ -139,11 +133,11 @@ class QueuedDebitGuardIT {
     assertThat(process(later).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
   }
 
-  // enable_queued_checks in tenants.settings: the worker subtracts the other pending queued debits
+  // enable-queued-checks: the worker subtracts the other pending queued debits
   // (Jblink's semantics, later ones included), never the parent it is applying.
   @Test
   void withQueuedChecksTheWorkerSubtractsOtherQueuedDebitsButNotItsOwnParent() {
-    tenant(Map.of("enable_queued_checks", true));
+    fixtures(true);
     String src = funded("100");
     String dst = balance();
     queue(txn("60", src, dst).build());
@@ -165,26 +159,24 @@ class QueuedDebitGuardIT {
   // queued splits counted by their legs, and applied rows never counted.
   @Test
   void queuedAmountsSumThePendingQueuedRows() {
-    tenant(Map.of());
+    fixtures(false);
     String b = funded("100");
     String other = funded("100");
     String third = balance();
     Transaction done = queue(txn("5", b, third).build());
     queue(txn("10", b, third).build());
     queue(txn("7", other, b).build());
-    as(() -> transactions.record(txn("3", other, b).sync().build()));
+    transactions.record(txn("3", other, b).sync().build());
     String reference = "split_" + UUID.randomUUID();
-    as(() ->
-        splits.record(
-            new NewSplitTransaction(
-                txn("20", b, "").reference(reference).build(),
-                List.of(),
-                List.of(
-                    new Distribution(third, "50%", "", ""),
-                    new Distribution(other, "left", "", "")))));
+    splits.record(
+        new NewSplitTransaction(
+            txn("20", b, "").reference(reference).build(),
+            List.of(),
+            List.of(
+                new Distribution(third, "50%", "", ""), new Distribution(other, "left", "", ""))));
     assertThat(process(done).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
 
-    QueuedAmounts amounts = as(() -> queuedAmounts.queuedAmounts(b));
+    QueuedAmounts amounts = queuedAmounts.queuedAmounts(b);
 
     assertThat(amounts.queuedDebitBalance()).isEqualTo(BigInteger.valueOf(1000 + 2000));
     assertThat(amounts.queuedCreditBalance()).isEqualTo(BigInteger.valueOf(700));
@@ -193,10 +185,10 @@ class QueuedDebitGuardIT {
   // TestGetQueuedAmounts_NoTransactions.
   @Test
   void queuedAmountsAreZeroWithoutQueuedRows() {
-    tenant(Map.of());
+    fixtures(false);
     String b = balance();
 
-    QueuedAmounts amounts = as(() -> queuedAmounts.queuedAmounts(b));
+    QueuedAmounts amounts = queuedAmounts.queuedAmounts(b);
 
     assertThat(amounts.queuedDebitBalance()).isZero();
     assertThat(amounts.queuedCreditBalance()).isZero();
@@ -205,38 +197,33 @@ class QueuedDebitGuardIT {
   // TestQueuedTransactionHasChild (exists=false, exists=true).
   @Test
   void aQueuedParentHasAChildOnceItsCopyIsWritten() {
-    tenant(Map.of());
+    fixtures(false);
     String src = funded("10");
     Transaction parent = queue(txn("5", src, balance()).build());
 
-    assertThat(as(() -> reader.load(parent.transactionId())).orElseThrow().processed()).isFalse();
+    assertThat(reader.load(parent.transactionId()).orElseThrow().processed()).isFalse();
     process(parent);
-    assertThat(as(() -> reader.load(parent.transactionId())).orElseThrow().processed()).isTrue();
+    assertThat(reader.load(parent.transactionId()).orElseThrow().processed()).isTrue();
   }
 
   private TaskOutcome process(Transaction parent) {
     return processor.process(
         new TransactionTask(
-            tenant, "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null));
+            "txn_" + UUID.randomUUID(), parent.transactionId(), Instant.now(), 0, null));
   }
 
   private Transaction queue(NewTransaction t) {
-    return as(() -> transactions.record(t));
+    return transactions.record(t);
   }
 
   private String funded(String amount) {
     String id = balance();
-    as(() -> transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build()));
+    transactions.record(txn(amount, "@World", id).sync().allowOverdraft().build());
     return id;
   }
 
   private String balance() {
-    return as(() -> balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())))
-        .balanceId();
-  }
-
-  private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return balances.create(new NewBalance(ledger, "USD", 100L, null, Map.of())).balanceId();
   }
 
   private static Builder txn(String amount, String source, String destination) {

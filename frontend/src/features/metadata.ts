@@ -70,10 +70,10 @@ function history(
     path: `/${collection}/{id}/metadata/history`,
     summary: `Lists every change to the ${noun}’s meta_data, oldest first: who, when, the value before and after.`,
     details:
-      'The database writes one entry for each metadata change, and entries can never be edited or deleted. `changed_by` is the API key id, the JWT subject or `master_key` (the database role for background work). Paged with `limit` (1–100, default 20) and `offset`.',
+      'The database writes one entry for each metadata change, and entries can never be edited or deleted. `changed_by` names who made the change (the calling identity), or the database role for background work. Paged with `limit` (1–100, default 20) and `offset`.',
     successStatus: 200,
     tips: [
-      `Needs ${collection}:read. An unknown ${noun}, or one of another tenant, is 404.`,
+      `Needs the reader role. An unknown ${noun} is 404.`,
       'Merge some metadata above first, then come back here to see the change.',
     ],
     fields: [

@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,9 +20,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 class RecordingLedgerEventSink implements LedgerEventSink {
 
-  /** One emitted event, with the tenant bound when it was emitted. */
+  /** One emitted event. */
   record Event(
-      String tenantId,
       String event,
       String aggregateType,
       String aggregateId,
@@ -46,14 +44,7 @@ class RecordingLedgerEventSink implements LedgerEventSink {
       String dedupKey,
       Map<String, Object> payload) {
     log.emit(event, aggregateType, aggregateId, dedupKey, payload);
-    Event e =
-        new Event(
-            TenantContext.current().orElse(""),
-            event,
-            aggregateType,
-            aggregateId,
-            dedupKey,
-            new LinkedHashMap<>(payload));
+    Event e = new Event(event, aggregateType, aggregateId, dedupKey, new LinkedHashMap<>(payload));
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(
           new TransactionSynchronization() {
@@ -67,11 +58,9 @@ class RecordingLedgerEventSink implements LedgerEventSink {
     }
   }
 
-  /** As the outbox did: one event per tenant and dedup key. */
+  /** As the outbox did: one event per dedup key. */
   private static synchronized void keep(Event e) {
-    boolean seen =
-        EVENTS.stream()
-            .anyMatch(k -> k.tenantId().equals(e.tenantId()) && k.dedupKey().equals(e.dedupKey()));
+    boolean seen = EVENTS.stream().anyMatch(k -> k.dedupKey().equals(e.dedupKey()));
     if (!seen) {
       EVENTS.add(e);
     }

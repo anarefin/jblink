@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param interval how often the rebalancer runs
  * @param skewThreshold a hot balance is levelled when its shard skew ({@code (max - min) / mean} of
  *     the shards' available amounts) is at least this
- * @param batchSize hot balances read per page while scanning a tenant
+ * @param batchSize hot balances read per page while scanning
  */
 @ConfigurationProperties("ledger.hot-balances.rebalance")
 public record HotBalanceRebalanceProperties(

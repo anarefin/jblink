@@ -1,14 +1,5 @@
 {
   "operations": {
-    "DELETE /api-keys/{id}": {
-      "success": [
-        "204"
-      ],
-      "auth": true,
-      "responses": {
-        "204": "none"
-      }
-    },
     "DELETE /balance-monitors/{id}": {
       "success": [
         "200"
@@ -45,26 +36,6 @@
         "200": "#ExportResponse"
       }
     },
-    "GET /admin/tenants": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "extension": true,
-      "responses": {
-        "200": "array<#TenantResponse>"
-      }
-    },
-    "GET /admin/tenants/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "extension": true,
-      "responses": {
-        "200": "#TenantResponse"
-      }
-    },
     "GET /admin/verify-chain": {
       "success": [
         "200"
@@ -73,15 +44,6 @@
       "extension": true,
       "responses": {
         "200": "#ChainVerificationResponse"
-      }
-    },
-    "GET /api-keys": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "array<#ApiKeyResponse>"
       }
     },
     "GET /balance-monitors": {
@@ -245,17 +207,6 @@
         "200": "array<#MetadataChangeResponse>"
       }
     },
-    "PATCH /admin/tenants/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "extension": true,
-      "request": "#UpdateTenantRequest",
-      "responses": {
-        "200": "#TenantResponse"
-      }
-    },
     "POST /admin/exports": {
       "success": [
         "202"
@@ -275,37 +226,6 @@
       "extension": true,
       "responses": {
         "200": "#SelfReconResponse"
-      }
-    },
-    "POST /admin/tenants": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "extension": true,
-      "request": "#CreateTenantRequest",
-      "responses": {
-        "201": "#CreatedTenantResponse"
-      }
-    },
-    "POST /admin/tenants/{id}/rotate-master-key": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "extension": true,
-      "responses": {
-        "200": "#MasterKeyResponse"
-      }
-    },
-    "POST /api-keys": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "#CreateApiKeyRequest",
-      "responses": {
-        "201": "#ApiKeyResponse"
       }
     },
     "POST /balance-monitors": {
@@ -571,29 +491,6 @@
         "debit_balance"
       ]
     },
-    "ApiKeyResponse": {
-      "properties": {
-        "api_key_id": "string",
-        "created_at": "string:date-time",
-        "expires_at": "string:date-time",
-        "is_revoked": "boolean",
-        "key": "string",
-        "last_used_at": "string:date-time",
-        "name": "string",
-        "owner_id": "string",
-        "revoked_at": "string:date-time",
-        "scopes": "array<string>"
-      },
-      "required": [
-        "api_key_id",
-        "created_at",
-        "expires_at",
-        "is_revoked",
-        "name",
-        "owner_id",
-        "scopes"
-      ]
-    },
     "Balance": {
       "properties": {
         "balance_id": "string",
@@ -784,11 +681,19 @@
     },
     "ChainVerificationResponse": {
       "properties": {
-        "tenants": "array<#TenantChain>",
+        "broken_seq": "integer:int64",
+        "broken_transaction_id": "string",
+        "head_hash": "string",
+        "last_seq": "integer:int64",
+        "reason": "string",
         "verified": "boolean"
       },
       "required": [
-        "tenants",
+        "broken_seq",
+        "broken_transaction_id",
+        "head_hash",
+        "last_seq",
+        "reason",
         "verified"
       ]
     },
@@ -800,19 +705,6 @@
         "value": "number"
       },
       "required": []
-    },
-    "CreateApiKeyRequest": {
-      "properties": {
-        "expires_at": "string:date-time",
-        "name": "string",
-        "owner": "string",
-        "scopes": "array<string>"
-      },
-      "required": [
-        "expires_at",
-        "name",
-        "scopes"
-      ]
     },
     "CreateBalanceMonitorRequest": {
       "properties": {
@@ -842,7 +734,6 @@
       "properties": {
         "from": "string",
         "kinds": "array<string>",
-        "tenant": "string",
         "to": "string"
       },
       "required": []
@@ -854,35 +745,6 @@
       },
       "required": [
         "name"
-      ]
-    },
-    "CreateTenantRequest": {
-      "properties": {
-        "master_key": "string",
-        "name": "string",
-        "settings": "map<any>",
-        "timezone": "string"
-      },
-      "required": [
-        "name"
-      ]
-    },
-    "CreatedTenantResponse": {
-      "properties": {
-        "created_at": "string:date-time",
-        "master_key": "string",
-        "name": "string",
-        "status": "string",
-        "tenant_id": "string",
-        "timezone": "string"
-      },
-      "required": [
-        "created_at",
-        "master_key",
-        "name",
-        "status",
-        "tenant_id",
-        "timezone"
       ]
     },
     "Criterion": {
@@ -961,7 +823,6 @@
         "row_counts": "map<any>",
         "started_at": "string:date-time",
         "status": "string",
-        "tenant_id": "string",
         "to": "string",
         "trigger": "string"
       },
@@ -977,7 +838,6 @@
         "row_counts",
         "started_at",
         "status",
-        "tenant_id",
         "to",
         "trigger"
       ]
@@ -1107,14 +967,6 @@
         "precise_amount",
         "reference",
         "role"
-      ]
-    },
-    "MasterKeyResponse": {
-      "properties": {
-        "master_key": "string"
-      },
-      "required": [
-        "master_key"
       ]
     },
     "MatchingRuleRequest": {
@@ -1316,7 +1168,6 @@
         "run_id": "string",
         "scheduled_for": "string:date-time",
         "started_at": "string:date-time",
-        "tenant_id": "string",
         "trigger": "string"
       },
       "required": [
@@ -1328,7 +1179,6 @@
         "run_id",
         "scheduled_for",
         "started_at",
-        "tenant_id",
         "trigger"
       ]
     },
@@ -1347,44 +1197,6 @@
         "upload_id": "string"
       },
       "required": []
-    },
-    "TenantChain": {
-      "properties": {
-        "broken_seq": "integer:int64",
-        "broken_transaction_id": "string",
-        "head_hash": "string",
-        "last_seq": "integer:int64",
-        "reason": "string",
-        "tenant_id": "string",
-        "verified": "boolean"
-      },
-      "required": [
-        "broken_seq",
-        "broken_transaction_id",
-        "head_hash",
-        "last_seq",
-        "reason",
-        "tenant_id",
-        "verified"
-      ]
-    },
-    "TenantResponse": {
-      "properties": {
-        "created_at": "string:date-time",
-        "name": "string",
-        "settings": "map<any>",
-        "status": "string",
-        "tenant_id": "string",
-        "timezone": "string"
-      },
-      "required": [
-        "created_at",
-        "name",
-        "settings",
-        "status",
-        "tenant_id",
-        "timezone"
-      ]
     },
     "TransactionPreviewResponse": {
       "properties": {
@@ -1479,14 +1291,6 @@
       "required": [
         "meta_data"
       ]
-    },
-    "UpdateTenantRequest": {
-      "properties": {
-        "settings": "map<any>",
-        "status": "string",
-        "timezone": "string"
-      },
-      "required": []
     },
     "UploadResponse": {
       "properties": {

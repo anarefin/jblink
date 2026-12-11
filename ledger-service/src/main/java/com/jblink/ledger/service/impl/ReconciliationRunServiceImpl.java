@@ -1,6 +1,5 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.persistence.config.AdminDatabase;
 import com.jblink.ledger.persistence.entity.ReconGroupRow;
 import com.jblink.ledger.persistence.entity.ReconMatchRow;
 import com.jblink.ledger.persistence.entity.ReconTransactionRow;
@@ -34,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * One step of a reconciliation run at a time (08 §5.3-5.4), a port of Jblink {@code
  * reconciliation.go} {@code processReconciliation}, {@code oneToOneReconciliation}, {@code
  * oneToManyReconciliation}, {@code manyToOneReconciliation} and {@code
- * updateMatchedTransactionsMetadata}, as {@code ledger_app} under RLS.
+ * updateMatchedTransactionsMetadata}, as {@code ledger_app}.
  *
  * <p>A step locks the run row ({@code UPDATE … status = 'in_progress'}), processes up to {@code
  * progress-interval} external units after the checkpoint, writes each unit's matches or misses
@@ -86,11 +85,9 @@ public class ReconciliationRunServiceImpl implements ReconciliationRunService {
   }
 
   @Override
-  @Transactional(value = AdminDatabase.TRANSACTION_MANAGER, readOnly = true)
-  public List<OpenRun> openRuns(int limit) {
-    return admin.open(limit).stream()
-        .map(r -> new OpenRun(r.tenantId(), r.reconciliationId()))
-        .toList();
+  @Transactional(readOnly = true)
+  public List<String> openRuns(int limit) {
+    return admin.open(limit);
   }
 
   @Override

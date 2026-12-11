@@ -47,7 +47,7 @@ end of run: @clearing-<run> = 0, employer debited twice, every employee credited
 
    `@clearing-2026-12` does not need to exist: an indicator used as a source or destination is
    created in the general ledger (`general_ledger_id`) with the transaction's currency and precision
-   the first time it is used. Indicators are unique per tenant and currency, so a multi-currency
+   the first time it is used. Indicators are unique per currency (one `@clearing-2026-12` per currency in the ledger), so a multi-currency
    run gets one clearing balance per currency.
 
    The employer's funds check runs once, on the chunk total. If the employer cannot cover the chunk

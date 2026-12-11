@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -17,12 +18,14 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The ledger's core invariants for one tenant (jledger 08, spec Phase 2 items 4 and 5), read from
- * the shared {@link LedgerContainers} database as the superuser, or through {@link #connection}:
+ * The ledger's core invariants (jledger 08, spec Phase 2 items 4 and 5), read from the shared
+ * {@link LedgerContainers} database as the superuser, or through {@link #connection}. By default
+ * the whole ledger is checked; {@link #onlyBalances} narrows it to a closed set of balances (the
+ * balances one test created, among which all of its money moves):
  *
  * <ol>
  *   <li>Σ {@code balance} and Σ {@code inflight_balance} per currency are 0 (money is only moved,
- *       never created). Valid for same-currency postings, which is all a tenant under test makes.
+ *       never created). Valid for same-currency postings, which is all a test makes.
  *   <li>No balance's available amount ({@code balance - inflight_debit_balance}) is below its
  *       floor: 0 unless declared with {@link #floor} or {@link #unlimited}.
  *   <li>Each stored balance equals a recomputation from its transactions: credit and debit from the
@@ -36,18 +39,26 @@ import org.jspecify.annotations.Nullable;
  */
 public final class InvariantChecker {
 
-  private final String tenantId;
   private final Map<String, BigInteger> floors = new HashMap<>();
   private final Set<String> unlimited = new HashSet<>();
   private @Nullable Supplier<Optional<String>> chain;
   private ConnectionSource connections = LedgerContainers::superuserConnection;
+  private @Nullable Set<String> scope;
 
-  private InvariantChecker(String tenantId) {
-    this.tenantId = tenantId;
+  private InvariantChecker() {}
+
+  /** Checks every balance and transaction of the ledger. */
+  public static InvariantChecker forLedger() {
+    return new InvariantChecker();
   }
 
-  public static InvariantChecker forTenant(String tenantId) {
-    return new InvariantChecker(tenantId);
+  /**
+   * Checks only {@code balanceIds} and the transactions that touch them. The sum invariant holds
+   * only if the set is closed: every posting to one of them has its other side in the set too.
+   */
+  public InvariantChecker onlyBalances(Collection<String> balanceIds) {
+    this.scope = Set.copyOf(balanceIds);
+    return this;
   }
 
   /** The lowest available amount {@code balanceId} may reach, in minor units (e.g. -500). */
@@ -72,7 +83,7 @@ public final class InvariantChecker {
 
   /**
    * Reads the ledger through {@code source} instead of the shared test container, e.g. the compose
-   * database for the load suite (jledger 19). The connection must bypass RLS (a superuser).
+   * database for the load suite (jledger 19).
    */
   public InvariantChecker connection(ConnectionSource source) {
     this.connections = source;
@@ -89,11 +100,7 @@ public final class InvariantChecker {
   public void assertHolds() {
     List<String> violations = violations();
     if (!violations.isEmpty()) {
-      throw new AssertionError(
-          "ledger invariants violated for tenant "
-              + tenantId
-              + ":\n  "
-              + String.join("\n  ", violations));
+      throw new AssertionError("ledger invariants violated:\n  " + String.join("\n  ", violations));
     }
   }
 
@@ -108,7 +115,7 @@ public final class InvariantChecker {
       txns = transactions(c);
       c.commit();
     } catch (SQLException e) {
-      throw new IllegalStateException("could not read the ledger of tenant " + tenantId, e);
+      throw new IllegalStateException("could not read the ledger", e);
     }
     List<String> violations = new ArrayList<>();
     sums(balances, violations);
@@ -233,13 +240,13 @@ public final class InvariantChecker {
                 + "     sum(credit_balance) AS credit_balance, sum(debit_balance) AS debit_balance,"
                 + "     sum(inflight_credit_balance) AS inflight_credit_balance,"
                 + "     sum(inflight_debit_balance) AS inflight_debit_balance"
-                + "   FROM ledger.balance_shards WHERE tenant_id = ? GROUP BY balance_id"
-                + " ) s ON s.balance_id = b.balance_id"
-                + " WHERE b.tenant_id = ?")) {
-      ps.setString(1, tenantId);
-      ps.setString(2, tenantId);
+                + "   FROM ledger.balance_shards GROUP BY balance_id"
+                + " ) s ON s.balance_id = b.balance_id")) {
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
+          if (!inScope(rs.getString(1))) {
+            continue;
+          }
           rows.add(
               new Row(
                   rs.getString(1),
@@ -260,11 +267,13 @@ public final class InvariantChecker {
     try (PreparedStatement ps =
         c.prepareStatement(
             "SELECT transaction_id, parent_transaction, source, destination, precise_amount, status"
-                + " FROM ledger.transactions WHERE tenant_id = ? AND source IS NOT NULL"
+                + " FROM ledger.transactions WHERE source IS NOT NULL"
                 + " AND destination IS NOT NULL ORDER BY id")) {
-      ps.setString(1, tenantId);
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
+          if (!inScope(rs.getString(3)) && !inScope(rs.getString(4))) {
+            continue;
+          }
           rows.add(
               new Txn(
                   rs.getString(1),
@@ -277,6 +286,10 @@ public final class InvariantChecker {
       }
     }
     return rows;
+  }
+
+  private boolean inScope(@Nullable String balanceId) {
+    return scope == null || (balanceId != null && scope.contains(balanceId));
   }
 
   private static BigInteger integer(ResultSet rs, int column) throws SQLException {

@@ -40,13 +40,12 @@ class EodRecorder {
   }
 
   /**
-   * Records the bound tenant's run.
+   * Records the run.
    *
    * @return {@code false} when the business date was already recorded
    */
   @Transactional
   public boolean record(
-      String tenantId,
       LocalDate businessDate,
       String timezone,
       Instant snapshotTime,
@@ -58,7 +57,6 @@ class EodRecorder {
     }
     String event = passed ? LedgerEventNames.EOD_COMPLETED : LedgerEventNames.EOD_INTEGRITY_FAILED;
     Map<String, Object> payload = OutboxWrites.payload(event);
-    payload.put("tenant_id", tenantId);
     payload.put("business_date", businessDate.toString());
     payload.put("timezone", timezone);
     payload.put("snapshot_time", snapshotTime.toString());
@@ -71,7 +69,6 @@ class EodRecorder {
 
   private static EodRun toModel(EodRunRepository.Row r) {
     return new EodRun(
-        r.tenantId(),
         r.businessDate(),
         r.timezone(),
         r.snapshotTime(),

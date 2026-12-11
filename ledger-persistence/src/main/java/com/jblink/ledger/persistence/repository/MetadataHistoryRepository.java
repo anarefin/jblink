@@ -11,9 +11,8 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads of {@code ledger.metadata_history} (jledger 06, V106.2), as native SQL under RLS: rows of
- * other tenants, and their entities, are invisible. The rows are written only by the database
- * trigger on {@code meta_data} changes.
+ * Reads of {@code ledger.metadata_history} (jledger 06, V106.2), as native SQL. The rows are
+ * written only by the database trigger on {@code meta_data} changes.
  */
 @Repository
 public class MetadataHistoryRepository {
@@ -74,7 +73,7 @@ public class MetadataHistoryRepository {
     this.entityManager = entityManager;
   }
 
-  /** Whether the bound tenant has {@code entity} {@code id}. */
+  /** Whether {@code entity} {@code id} exists. */
   public boolean exists(Entity entity, String id) {
     Object found =
         entityManager

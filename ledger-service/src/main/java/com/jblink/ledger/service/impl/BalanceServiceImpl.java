@@ -1,12 +1,12 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.actor.ActorContext;
 import com.jblink.ledger.common.audit.AuditLog;
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.common.filter.FilterQuery;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.persistence.repository.BalanceQueryRepository;
@@ -14,7 +14,6 @@ import com.jblink.ledger.persistence.repository.BalanceRepository;
 import com.jblink.ledger.persistence.repository.LedgerRepository;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.domain.GeneralLedgerIds;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.FilteredPage;
@@ -29,9 +28,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Balances (05 §3) under RLS in the bound tenant. Creation only inserts an empty row; amounts,
- * version and a not-yet-fixed precision are changed later by version-checked native updates (ticket
- * 08, A-8). The database enforces BAL-1..3 and D-10 itself.
+ * Balances (05 §3). Creation only inserts an empty row; amounts, version and a not-yet-fixed
+ * precision are changed later by version-checked native updates (ticket 08, A-8). The database
+ * enforces BAL-1..3 and D-10 itself.
  */
 @Service
 @Transactional
@@ -69,15 +68,12 @@ public class BalanceServiceImpl implements BalanceService {
 
   @Override
   public Balance create(NewBalance balance) {
-    String tenant = TenantContext.require();
-    String storedLedger = GeneralLedgerIds.toStored(balance.ledgerId(), tenant);
-    if (balance.indicator() != null && !GeneralLedgerIds.PUBLIC_ID.equals(balance.ledgerId())) {
+    String storedLedger = balance.ledgerId();
+    if (balance.indicator() != null && !LedgerRepository.GENERAL_LEDGER_ID.equals(storedLedger)) {
       throw new ValidationException(
           ErrorCode.BAL_VALIDATION_ERROR,
           "indicator is only allowed for General Ledger balances (ledger_id = general_ledger_id)");
     }
-    // RLS hides other tenants' ledgers here; the foreign key alone would not, since referential
-    // checks bypass row security.
     if (ledgerRows.findByLedgerId(storedLedger).isEmpty()) {
       throw new ValidationException(ErrorCode.GEN_BAD_REQUEST, "Invalid ledger ID");
     }
@@ -106,9 +102,9 @@ public class BalanceServiceImpl implements BalanceService {
     Balance created = toModel(saved);
     ledgerEvents.balanceCreated(created);
     AuditLog.event("balance_created")
-        .with("tenant_id", tenant)
+        .with("actor", ActorContext.current().orElse(null))
         .with("balance_id", saved.getBalanceId())
-        .with(LEDGER_ID, GeneralLedgerIds.toPublic(saved.getLedgerId()))
+        .with(LEDGER_ID, saved.getLedgerId())
         .info();
     return created;
   }
@@ -127,10 +123,9 @@ public class BalanceServiceImpl implements BalanceService {
   @Override
   @Transactional(readOnly = true)
   public Balance getByIndicator(String indicator, String currency) {
-    String generalLedger =
-        GeneralLedgerIds.toStored(GeneralLedgerIds.PUBLIC_ID, TenantContext.require());
     return balances
-        .findByLedgerIdAndIndicatorAndCurrency(generalLedger, indicator, currency)
+        .findByLedgerIdAndIndicatorAndCurrency(
+            LedgerRepository.GENERAL_LEDGER_ID, indicator, currency)
         .map(BalanceServiceImpl::toModel)
         .orElseThrow(() -> new NotFoundException(ErrorCode.BAL_NOT_FOUND, NOT_FOUND));
   }
@@ -138,10 +133,8 @@ public class BalanceServiceImpl implements BalanceService {
   @Override
   @Transactional(readOnly = true)
   public FilteredPage<Balance> list(FilterQuery query) {
-    String tenant = TenantContext.require();
-    FilterQuery stored = query.mapFilters(f -> GeneralLedgerIds.toStored(f, LEDGER_ID, tenant));
-    List<Balance> page = queries.find(stored).stream().map(BalanceServiceImpl::toModel).toList();
-    return new FilteredPage<>(page, query.includeCount() ? queries.count(stored) : null);
+    List<Balance> page = queries.find(query).stream().map(BalanceServiceImpl::toModel).toList();
+    return new FilteredPage<>(page, query.includeCount() ? queries.count(query) : null);
   }
 
   private static boolean violates(Throwable e, String constraint) {
@@ -157,7 +150,7 @@ public class BalanceServiceImpl implements BalanceService {
   private static Balance toModel(BalanceEntity e) {
     return new Balance(
         e.getBalanceId(),
-        GeneralLedgerIds.toPublic(e.getLedgerId()),
+        e.getLedgerId(),
         e.getIndicator(),
         e.getCurrency(),
         e.getPrecision(),

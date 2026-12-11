@@ -14,10 +14,9 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.balance_id IS DISTINCT FROM OLD.balance_id
-     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
      OR NEW.ledger_id IS DISTINCT FROM OLD.ledger_id
      OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-    RAISE EXCEPTION 'balance % identity (balance_id, tenant_id, ledger_id, created_at) cannot change',
+    RAISE EXCEPTION 'balance % identity (balance_id, ledger_id, created_at) cannot change',
       OLD.balance_id
       USING ERRCODE = 'check_violation';
   END IF;
@@ -66,15 +65,15 @@ BEGIN
     RETURN NULL;
   END IF;
   IF TG_OP = 'INSERT' THEN
-    INSERT INTO ledger.balance_shards (tenant_id, balance_id, shard_no)
-    SELECT NEW.tenant_id, NEW.balance_id, s FROM generate_series(0, NEW.shard_count - 1) s;
+    INSERT INTO ledger.balance_shards (balance_id, shard_no)
+    SELECT NEW.balance_id, s FROM generate_series(0, NEW.shard_count - 1) s;
   ELSIF OLD.shard_count IS NULL THEN
     IF OLD.balance > 0 THEN
       share := div(OLD.balance, NEW.shard_count);
       rest := mod(OLD.balance, NEW.shard_count);
       INSERT INTO ledger.balance_shards
-        (tenant_id, balance_id, shard_no, credit_balance, debit_balance, balance)
-      SELECT NEW.tenant_id, NEW.balance_id, s,
+        (balance_id, shard_no, credit_balance, debit_balance, balance)
+      SELECT NEW.balance_id, s,
              CASE WHEN s = 0 THEN OLD.debit_balance ELSE 0 END
                + share + CASE WHEN s < rest THEN 1 ELSE 0 END,
              CASE WHEN s = 0 THEN OLD.debit_balance ELSE 0 END,
@@ -82,8 +81,8 @@ BEGIN
       FROM generate_series(0, NEW.shard_count - 1) s;
     ELSE
       INSERT INTO ledger.balance_shards
-        (tenant_id, balance_id, shard_no, credit_balance, debit_balance, balance)
-      SELECT NEW.tenant_id, NEW.balance_id, s,
+        (balance_id, shard_no, credit_balance, debit_balance, balance)
+      SELECT NEW.balance_id, s,
              CASE WHEN s = 0 THEN OLD.credit_balance ELSE 0 END,
              CASE WHEN s = 0 THEN OLD.debit_balance ELSE 0 END,
              CASE WHEN s = 0 THEN OLD.balance ELSE 0 END
@@ -103,6 +102,6 @@ ALTER TABLE ledger.transactions DROP CONSTRAINT src_ne_dst;
 ALTER TABLE ledger.transactions ADD CONSTRAINT src_ne_dst
   CHECK (source IS DISTINCT FROM destination OR reference LIKE 'internal.rebalance.%');
 
--- The rebalancer's scan: the hot balances of the bound tenant.
-CREATE INDEX balances_hot_idx ON ledger.balances (tenant_id, balance_id)
+-- The rebalancer's scan: the hot balances.
+CREATE INDEX balances_hot_idx ON ledger.balances (balance_id)
   WHERE shard_count IS NOT NULL;

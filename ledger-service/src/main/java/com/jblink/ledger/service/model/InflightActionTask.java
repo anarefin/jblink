@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
  *     the deterministic child references, so a redelivered task settles each leg once
  */
 public record InflightActionTask(
-    String tenantId,
     String transactionId,
     InflightAction action,
     @Nullable BigInteger preciseAmount,
@@ -34,7 +33,6 @@ public record InflightActionTask(
 
   public static final String TASK_ID_PREFIX = "inflight-action:";
 
-  static final String TENANT_ID = "tenant_id";
   static final String TRANSACTION_ID = "transaction_id";
   static final String ACTION = "action";
   static final String PRECISE_AMOUNT = "precise_amount";
@@ -54,7 +52,6 @@ public record InflightActionTask(
    */
   public Map<String, String> toFields() {
     Map<String, String> fields = new LinkedHashMap<>();
-    fields.put(TENANT_ID, tenantId);
     fields.put(TASK_ID, taskId());
     fields.put(TRANSACTION_ID, transactionId);
     fields.put(ACTION, action.wire());
@@ -97,7 +94,6 @@ public record InflightActionTask(
         }
       }
       return new InflightActionTask(
-          required(fields, TENANT_ID),
           required(fields, TRANSACTION_ID),
           InflightAction.fromWire(required(fields, ACTION))
               .orElseThrow(() -> new IllegalArgumentException("unknown action")),

@@ -51,7 +51,7 @@ public class LedgerErrorController implements ErrorController {
   private static ErrorCode codeFor(Object status) {
     int value = status instanceof Integer i ? i : 500;
     return switch (value) {
-      case 401 -> ErrorCode.AUTH_MISSING_API_KEY;
+      case 401 -> ErrorCode.AUTH_MISSING_PRINCIPAL;
       case 403 -> ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS;
       // Gin, and so Jblink, answers an unknown method on a known path with 404.
       case 404, 405 -> ErrorCode.GEN_NOT_FOUND;

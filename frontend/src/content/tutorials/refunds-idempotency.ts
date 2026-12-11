@@ -30,7 +30,7 @@ export const refundsIdempotency: Tutorial = {
       title: 'Create a ledger',
       explain: `As always, we start from a clean ledger of our own.`,
       concepts: ['ledger'],
-      request: { method: 'POST', path: '/ledgers', credential: 'master', body: json({ name: 'Refunds tutorial {{run}}' }) },
+      request: { method: 'POST', path: '/ledgers', credential: 'console', body: json({ name: 'Refunds tutorial {{run}}' }) },
       expectStatus: [201],
       capture: { tut_ledger: 'ledger_id' },
       takeaway: (b) => `Ledger "${b.name}" created (${short(b.ledger_id)}).`,
@@ -42,7 +42,7 @@ export const refundsIdempotency: Tutorial = {
       request: {
         method: 'POST',
         path: '/balances',
-        credential: 'master',
+        credential: 'console',
         body: json({ ledger_id: '{{tut_ledger}}', currency: 'USD', precision: 100, meta_data: { owner: 'coffee-shop' } }),
       },
       expectStatus: [201],
@@ -55,7 +55,7 @@ export const refundsIdempotency: Tutorial = {
 
 Jblink remembers every reference. If the same request arrives twice, it knows it is a retry.`,
       concepts: ['reference', 'idempotency'],
-      request: { method: 'POST', path: '/transactions', credential: 'master', body: json(PAYMENT) },
+      request: { method: 'POST', path: '/transactions', credential: 'console', body: json(PAYMENT) },
       expectStatus: [201],
       capture: { tut_payment: 'transaction_id' },
       takeaway: (b) =>
@@ -67,7 +67,7 @@ Jblink remembers every reference. If the same request arrives twice, it knows it
 
 We send **byte-for-byte the same body**. A safe ledger answers with the original transaction and moves no money. This is called **idempotency**.`,
       concepts: ['idempotency'],
-      request: { method: 'POST', path: '/transactions', credential: 'master', body: json(PAYMENT) },
+      request: { method: 'POST', path: '/transactions', credential: 'console', body: json(PAYMENT) },
       expectStatus: [200],
       hint: 'We expected 200 with an Idempotent-Replayed header. A 201 would mean the first payment step did not use this reference. Use "Start over" and run the steps in order.',
       takeaway: (b, _s, h) =>
@@ -80,7 +80,7 @@ We send **byte-for-byte the same body**. A safe ledger answers with the original
       request: {
         method: 'POST',
         path: '/transactions',
-        credential: 'master',
+        credential: 'console',
         body: json({ ...PAYMENT, amount: 99 }),
       },
       expectStatus: [409],
@@ -97,7 +97,7 @@ The original is never edited or deleted. A ledger only ever adds new entries, so
       request: {
         method: 'POST',
         path: '/refund-transaction/{{tut_payment}}',
-        credential: 'master',
+        credential: 'console',
         body: json({ skip_queue: true, description: 'Customer changed their mind' }),
       },
       expectStatus: [201],
@@ -112,7 +112,7 @@ The original is never edited or deleted. A ledger only ever adds new entries, so
       request: {
         method: 'POST',
         path: '/refund-transaction/{{tut_payment}}',
-        credential: 'master',
+        credential: 'console',
         body: json({ skip_queue: true, description: 'Oops, clicked twice' }),
       },
       expectStatus: [409],
@@ -123,7 +123,7 @@ The original is never edited or deleted. A ledger only ever adds new entries, so
       title: "Check the shop's wallet",
       explain: `Two payments were attempted, one went through, it was refunded once, and two mistakes were refused. What is left?`,
       concepts: ['balance'],
-      request: { method: 'GET', path: '/balances/{{tut_shop}}', credential: 'master' },
+      request: { method: 'GET', path: '/balances/{{tut_shop}}', credential: 'console' },
       expectStatus: [200],
       takeaway: (b) =>
         `The shop has ${money(b.balance, b.precision, b.currency)}: credit_balance ${b.credit_balance} (the one real payment) − debit_balance ${b.debit_balance} (the one refund). The retry, the mismatch and the double refund didn't change a single cent.`,

@@ -7,8 +7,6 @@
       "run": "",
       "poll_count": "",
       "now": "",
-      "tenant_id": "",
-      "master_key": "",
       "ledger_id": "",
       "bal_alice": "",
       "bal_bob": "",
@@ -21,13 +19,10 @@
       "batch_id": "",
       "txn_refundable": "",
       "monitor_id": "",
-      "api_key": "",
-      "api_key_id": "",
       "rule_id": "",
       "upload_id": "",
       "recon_id": "",
       "recon_instant_id": "",
-      "new_tenant_id": "",
       "pat_ledger": "",
       "pat_employer": "",
       "pat_emp_1": "",
@@ -74,7 +69,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/",
-          "credential": "none",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -97,7 +92,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/health",
-          "credential": "none",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -119,7 +114,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/actuator/health/readiness",
-          "credential": "none",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -141,7 +136,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/v3/api-docs",
-          "credential": "none",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -182,31 +177,12 @@
         {
           "id": "00.06",
           "folder": "00",
-          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
-          "title": "no credential",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/ledgers",
-          "credential": "none",
-          "headers": {},
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_MISSING_API_KEY"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "00.07",
-          "folder": "00",
           "name": "NEG 401 AUTH_METRICS_TOKEN_REQUIRED metrics without bearer token",
           "title": "metrics without bearer token",
           "kind": "unhappy",
           "method": "GET",
           "path": "/metrics",
-          "credential": "none",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -221,44 +197,19 @@
     },
     {
       "id": "01",
-      "name": "Bootstrap: default tenant & master key",
-      "fullName": "01 Bootstrap: default tenant & master key",
+      "name": "Bootstrap: console identity",
+      "fullName": "01 Bootstrap: console identity",
       "deps": [],
       "requests": [
         {
           "id": "01.01",
           "folder": "01",
-          "name": "Find default tenant",
-          "title": "Find default tenant",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/admin/tenants?limit=100",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [
-            "tenant_id",
-            "master_key"
-          ],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst t = pm.response.json().find(x => x.name === 'default');\npm.test('default tenant exists (set JBLINK_SERVER_SECRET_KEY)', () => pm.expect(t).to.be.an('object'));\npm.collectionVariables.set('tenant_id', t.tenant_id);\npm.collectionVariables.set('master_key', 'mk_' + t.tenant_id + '_' + pm.variables.get('default_secret'));",
-          "checks": [
-            "status is 200",
-            "default tenant exists (set JBLINK_SERVER_SECRET_KEY)"
-          ]
-        },
-        {
-          "id": "01.02",
-          "folder": "01",
-          "name": "Master key works",
-          "title": "Master key works",
+          "name": "Console identity works",
+          "title": "Console identity works",
           "kind": "happy",
           "method": "GET",
           "path": "/ledgers?limit=1",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -273,14 +224,33 @@
           ]
         },
         {
-          "id": "01.03",
+          "id": "01.02",
           "folder": "01",
           "name": "NEG 404 GEN_NOT_FOUND unknown route",
           "title": "unknown route",
           "kind": "unhappy",
           "method": "GET",
           "path": "/no-such-route",
-          "credential": "master",
+          "credential": "console",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "GEN_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "01.03",
+          "folder": "01",
+          "name": "NEG 404 GEN_NOT_FOUND removed accounts route",
+          "title": "removed accounts route",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/accounts",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -294,12 +264,12 @@
         {
           "id": "01.04",
           "folder": "01",
-          "name": "NEG 404 GEN_NOT_FOUND removed accounts route",
-          "title": "removed accounts route",
+          "name": "NEG 404 GEN_NOT_FOUND removed mocked-account route",
+          "title": "removed mocked-account route",
           "kind": "unhappy",
           "method": "GET",
-          "path": "/accounts",
-          "credential": "master",
+          "path": "/mocked-account",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -313,12 +283,12 @@
         {
           "id": "01.05",
           "folder": "01",
-          "name": "NEG 404 GEN_NOT_FOUND removed mocked-account route",
-          "title": "removed mocked-account route",
+          "name": "NEG 404 GEN_NOT_FOUND removed search route",
+          "title": "removed search route",
           "kind": "unhappy",
-          "method": "GET",
-          "path": "/mocked-account",
-          "credential": "master",
+          "method": "POST",
+          "path": "/search/transactions",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -332,12 +302,12 @@
         {
           "id": "01.06",
           "folder": "01",
-          "name": "NEG 404 GEN_NOT_FOUND removed search route",
-          "title": "removed search route",
+          "name": "NEG 404 GEN_NOT_FOUND removed identities route",
+          "title": "removed identities route",
           "kind": "unhappy",
-          "method": "POST",
-          "path": "/search/transactions",
-          "credential": "master",
+          "method": "GET",
+          "path": "/identities",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -351,12 +321,12 @@
         {
           "id": "01.07",
           "folder": "01",
-          "name": "NEG 404 GEN_NOT_FOUND removed identities route",
-          "title": "removed identities route",
+          "name": "NEG 404 GEN_NOT_FOUND removed detokenize route",
+          "title": "removed detokenize route",
           "kind": "unhappy",
-          "method": "GET",
-          "path": "/identities",
-          "credential": "master",
+          "method": "POST",
+          "path": "/identities/idt_{{unknown}}/detokenize",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -370,31 +340,12 @@
         {
           "id": "01.08",
           "folder": "01",
-          "name": "NEG 404 GEN_NOT_FOUND removed detokenize route",
-          "title": "removed detokenize route",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/identities/idt_{{unknown}}/detokenize",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "GEN_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "01.09",
-          "folder": "01",
           "name": "NEG 404 GEN_NOT_FOUND removed balance identity route",
           "title": "removed balance identity route",
           "kind": "unhappy",
           "method": "PUT",
           "path": "/balances/bln_{{unknown}}/identity",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"identity_id\": \"idt_{{unknown}}\"\n}",
@@ -408,14 +359,14 @@
           "checks": []
         },
         {
-          "id": "01.10",
+          "id": "01.09",
           "folder": "01",
           "name": "NEG 400 GEN_VALIDATION_ERROR non-numeric limit",
           "title": "non-numeric limit",
           "kind": "unhappy",
           "method": "GET",
           "path": "/ledgers?limit=abc",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -444,7 +395,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/ledgers",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Seed Ledger {{run}}\",\n  \"meta_data\": {\n    \"env\": \"local\",\n    \"seed\": true\n  }\n}",
@@ -473,7 +424,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/ledgers/{{ledger_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -496,7 +447,7 @@
           "kind": "happy",
           "method": "PUT",
           "path": "/ledgers/{{ledger_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Seed Ledger {{run}} (renamed)\"\n}",
@@ -521,7 +472,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/ledgers?limit=10&offset=0",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -545,7 +496,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/ledgers/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"name\",\n      \"operator\": \"ilike\",\n      \"value\": \"%{{run}}%\"\n    }\n  ],\n  \"limit\": 20,\n  \"include_count\": true\n}",
@@ -570,7 +521,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/ledgers",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"meta_data\": {\n    \"seed\": true\n  }\n}",
@@ -591,7 +542,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/ledgers",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\"name\": ",
@@ -612,7 +563,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/ledgers/ldg_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -631,7 +582,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/ledgers/ldg_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"ghost\"\n}",
@@ -652,7 +603,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/ledgers/{{ledger_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"\"\n}",
@@ -673,7 +624,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/ledgers/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
@@ -694,7 +645,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/ledgers/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"name\",\n      \"operator\": \"bogus\",\n      \"value\": \"x\"\n    }\n  ]\n}",
@@ -726,7 +677,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"alice\"\n  }\n}",
@@ -754,7 +705,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"bob\"\n  }\n}",
@@ -780,7 +731,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"general_ledger_id\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"indicator\": \"@cash_{{run}}\"\n}",
@@ -806,7 +757,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{bal_alice}}?include=ledger&with_queued=true",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -830,7 +781,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@cash_{{run}}/currency/USD",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -852,7 +803,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances?ledger_id_eq={{ledger_id}}&limit=10",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -874,7 +825,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
@@ -899,7 +850,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
@@ -920,7 +871,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"ldg_{{unknown}}\",\n  \"currency\": \"USD\"\n}",
@@ -941,7 +892,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balances/bln_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -960,7 +911,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balances/indicator/@no_such_{{run}}/currency/USD",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -979,7 +930,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
@@ -1000,7 +951,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"limit\": 1000\n}",
@@ -1031,7 +982,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"seed-fund-{{run}}\",\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"channel\": \"seed\"\n  }\n}",
@@ -1061,7 +1012,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"seed-fund-{{run}}\",\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"channel\": \"seed\"\n  }\n}",
@@ -1086,7 +1037,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"seed-transfer-{{run}}\",\n  \"description\": \"Alice pays Bob\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\"\n}",
@@ -1113,7 +1064,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/transactions/reference/seed-transfer-{{run}}_q",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1138,7 +1089,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 50.0,\n  \"reference\": \"seed-dryrun-{{run}}\",\n  \"description\": \"Preview\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"dry_run\": true\n}",
@@ -1164,7 +1115,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"seed-split-{{run}}\",\n  \"description\": \"Split payout\",\n  \"source\": \"{{bal_alice}}\",\n  \"skip_queue\": true,\n  \"destinations\": [\n    {\n      \"identifier\": \"{{bal_bob}}\",\n      \"distribution\": \"60%\"\n    },\n    {\n      \"identifier\": \"@cash_{{run}}\",\n      \"distribution\": \"left\"\n    }\n  ]\n}",
@@ -1189,7 +1140,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 999999.0,\n  \"reference\": \"seed-overdraft-{{run}}\",\n  \"description\": \"Too much\",\n  \"source\": \"{{bal_bob}}\",\n  \"destination\": \"{{bal_alice}}\",\n  \"skip_queue\": true\n}",
@@ -1210,7 +1161,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 5.0,\n  \"reference\": \"seed-scheduled-{{run}}\",\n  \"description\": \"Pay later\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"scheduled_for\": \"2030-01-01T00:00:00Z\"\n}",
@@ -1235,7 +1186,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{}",
@@ -1256,7 +1207,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": -5.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-negative-{{run}}\"\n}",
@@ -1277,7 +1228,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -1298,7 +1249,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"EUR\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-eur-{{run}}\"\n}",
@@ -1319,7 +1270,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 2000.0,\n  \"description\": \"Initial funding\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"seed-fund-{{run}}\"\n}",
@@ -1340,7 +1291,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\"amount\": 1,",
@@ -1371,7 +1322,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/transactions/{{txn_fund}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1393,7 +1344,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/transactions/reference/seed-fund-{{run}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1415,7 +1366,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/transactions?status_eq=APPLIED&currency_eq=USD&limit=10",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1437,7 +1388,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"balance_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{bal_alice}}\"\n    },\n    {\n      \"field\": \"status\",\n      \"operator\": \"in\",\n      \"values\": [\n        \"APPLIED\",\n        \"INFLIGHT\"\n      ]\n    }\n  ],\n  \"logical_operator\": \"and\",\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"desc\",\n  \"include_count\": true\n}",
@@ -1462,7 +1413,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"meta_data.channel\",\n      \"operator\": \"eq\",\n      \"value\": \"seed\"\n    }\n  ],\n  \"limit\": 5\n}",
@@ -1486,7 +1437,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/recover?threshold=5m",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1509,7 +1460,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/transactions/txn_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1528,7 +1479,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/transactions/reference/no-such-ref-{{run}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1547,7 +1498,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
@@ -1568,7 +1519,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/recover?threshold=banana",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -1597,7 +1548,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 200.0,\n  \"reference\": \"seed-hold1-{{run}}\",\n  \"description\": \"Hold 1\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"inflight\": true,\n  \"skip_queue\": true,\n  \"inflight_expiry_date\": \"2030-01-01T00:00:00Z\"\n}",
@@ -1623,7 +1574,7 @@
           "kind": "happy",
           "method": "PUT",
           "path": "/transactions/inflight/{{hold_1}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"status\": \"commit\",\n  \"amount\": 50.0,\n  \"skip_queue\": true,\n  \"reference\": \"seed-hold1-commit-{{run}}\"\n}",
@@ -1647,7 +1598,7 @@
           "kind": "happy",
           "method": "PUT",
           "path": "/transactions/inflight/{{hold_1}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"status\": \"void\",\n  \"skip_queue\": true,\n  \"reference\": \"seed-hold1-void-{{run}}\"\n}",
@@ -1672,7 +1623,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 30.0,\n  \"reference\": \"seed-hold2-{{run}}\",\n  \"description\": \"Hold 2\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"inflight\": true,\n  \"skip_queue\": true,\n  \"inflight_expiry_date\": \"2030-01-01T00:00:00Z\"\n}",
@@ -1698,7 +1649,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 20.0,\n  \"reference\": \"seed-hold3-{{run}}\",\n  \"description\": \"Hold 3\",\n  \"source\": \"{{bal_alice}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"inflight\": true,\n  \"skip_queue\": true,\n  \"inflight_expiry_date\": \"2030-01-01T00:00:00Z\"\n}",
@@ -1724,7 +1675,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/inflight/bulk/commit",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"transactions\": [\n    {\n      \"transaction_id\": \"{{hold_2}}\"\n    }\n  ],\n  \"skip_queue\": true\n}",
@@ -1749,7 +1700,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/inflight/bulk/void",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"transaction_ids\": [\n    \"{{hold_3}}\"\n  ],\n  \"skip_queue\": true\n}",
@@ -1774,7 +1725,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/transactions/inflight/{{hold_1}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"status\": \"refund\"\n}",
@@ -1795,7 +1746,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/transactions/inflight/txn_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"status\": \"commit\",\n  \"skip_queue\": true\n}",
@@ -1816,7 +1767,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/transactions/inflight/{{hold_1}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"status\": \"commit\",\n  \"skip_queue\": true\n}",
@@ -1837,7 +1788,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/inflight/bulk/commit",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"transactions\": []\n}",
@@ -1858,7 +1809,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/inflight/bulk/void",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"transaction_ids\": []\n}",
@@ -1879,7 +1830,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/inflight/bulk/commit",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"transactions\": [\n    {\n      \"transaction_id\": \"txn_{{unknown}}\"\n    }\n  ],\n  \"skip_queue\": true\n}",
@@ -1913,7 +1864,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 40.0,\n      \"reference\": \"seed-bulk1-{{run}}\",\n      \"description\": \"Bulk 1\",\n      \"source\": \"@World\",\n      \"destination\": \"{{bal_bob}}\",\n      \"allow_overdraft\": true\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 15.0,\n      \"reference\": \"seed-bulk2-{{run}}\",\n      \"description\": \"Bulk 2\",\n      \"source\": \"{{bal_bob}}\",\n      \"destination\": \"{{bal_alice}}\"\n    }\n  ]\n}",
@@ -1940,7 +1891,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"run_async\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 1.0,\n      \"reference\": \"seed-bulk-async-{{run}}\",\n      \"description\": \"Async bulk\",\n      \"source\": \"@World\",\n      \"destination\": \"{{bal_bob}}\",\n      \"allow_overdraft\": true\n    }\n  ]\n}",
@@ -1964,7 +1915,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 25.0,\n  \"reference\": \"seed-refundable-{{run}}\",\n  \"description\": \"Card payment\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -1990,7 +1941,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/refund-transaction/{{txn_refundable}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true,\n  \"description\": \"Customer refund\",\n  \"meta_data\": {\n    \"reason\": \"dispute\"\n  }\n}",
@@ -2015,7 +1966,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/refund-transaction/{{txn_refundable}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true\n}",
@@ -2036,7 +1987,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"transactions\": []\n}",
@@ -2057,7 +2008,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/refund-transaction/txn_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true\n}",
@@ -2078,7 +2029,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"seed-reversible-{{run}}\",\n  \"description\": \"Posted by mistake\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -2103,7 +2054,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/{{txn_reversible}}/reverse",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "expect": {
@@ -2129,7 +2080,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/{{txn_reversible}}/reverse",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "expect": {
@@ -2149,7 +2100,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/{{txn_reversal}}/reverse",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "expect": {
@@ -2169,7 +2120,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/txn_{{unknown}}/reverse",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "expect": {
@@ -2199,7 +2150,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{bal_alice}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2222,7 +2173,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{bal_alice}}/at?timestamp={{now}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2245,7 +2196,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{bal_alice}}/at?timestamp={{now}}&from_source=true",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2267,7 +2218,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances-snapshots?batch_size=500",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2289,7 +2240,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balances/{{bal_alice}}/at?timestamp=yesterday",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2308,7 +2259,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balances/bln_{{unknown}}/at?timestamp={{now}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2327,7 +2278,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances-snapshots?batch_size=-1",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2356,7 +2307,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balance-monitors",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"balance_id\": \"{{bal_alice}}\",\n  \"description\": \"Alice above 5000\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \">\",\n    \"value\": 5000,\n    \"precision\": 100\n  },\n  \"call_back_url\": \"https://example.com/monitor\",\n  \"trigger\": \"edge\"\n}",
@@ -2382,7 +2333,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balance-monitors/{{monitor_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2404,7 +2355,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balance-monitors",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2426,7 +2377,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balance-monitors/balances/{{bal_alice}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2448,7 +2399,7 @@
           "kind": "happy",
           "method": "PUT",
           "path": "/balance-monitors/{{monitor_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"description\": \"Alice above 2500\",\n  \"condition\": {\n    \"value\": 2500,\n    \"precision\": 100\n  }\n}",
@@ -2472,7 +2423,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balance-monitors",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{}",
@@ -2493,7 +2444,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balance-monitors",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"balance_id\": \"{{bal_alice}}\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \"~\",\n    \"value\": 1,\n    \"precision\": 100\n  }\n}",
@@ -2514,7 +2465,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balance-monitors/mon_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2533,7 +2484,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/balance-monitors/mon_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"description\": \"ghost\"\n}",
@@ -2554,7 +2505,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balance-monitors/balances/bln_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2586,7 +2537,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/{{bal_alice}}/metadata",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"meta_data\": {\n    \"tier\": \"gold\",\n    \"kyc\": \"passed\"\n  }\n}",
@@ -2611,7 +2562,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/{{txn_fund}}/metadata",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"meta_data\": {\n    \"note\": \"seeded\"\n  }\n}",
@@ -2635,7 +2586,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/{{ledger_id}}/metadata",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"meta_data\": {\n    \"region\": \"us\"\n  }\n}",
@@ -2659,7 +2610,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/bln_{{unknown}}/metadata",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"meta_data\": {\n    \"a\": 1\n  }\n}",
@@ -2680,7 +2631,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/zzz_{{unknown}}/metadata",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"meta_data\": {\n    \"a\": 1\n  }\n}",
@@ -2701,7 +2652,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/{{bal_alice}}/metadata",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{}",
@@ -2722,7 +2673,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{bal_alice}}/metadata/history?limit=20&offset=0",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2744,7 +2695,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/transactions/{{txn_fund}}/metadata/history",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2766,7 +2717,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/ledgers/{{ledger_id}}/metadata/history",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2788,7 +2739,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/balances/bln_{{unknown}}/metadata/history",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -2807,239 +2758,13 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/ledgers/{{ledger_id}}/metadata/history?limit=101",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
               400
             ],
             "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        }
-      ]
-    },
-    {
-      "id": "14",
-      "name": "API keys & scopes",
-      "fullName": "14 API keys & scopes",
-      "deps": [
-        "01"
-      ],
-      "requests": [
-        {
-          "id": "14.01",
-          "folder": "14",
-          "name": "NEG 401 AUTH_INVALID_API_KEY wrong master key",
-          "title": "wrong master key",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/ledgers?limit=1",
-          "credential": "invalid",
-          "headers": {},
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_INVALID_API_KEY"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "14.02",
-          "folder": "14",
-          "name": "NEG 401 AUTH_MISSING_API_KEY list balances without credential",
-          "title": "list balances without credential",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/balances",
-          "credential": "none",
-          "headers": {},
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_MISSING_API_KEY"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "14.03",
-          "folder": "14",
-          "name": "NEG 401 AUTH_MISSING_API_KEY record without credential",
-          "title": "record without credential",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/transactions",
-          "credential": "none",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1.0,\n  \"description\": \"neg\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_alice}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"reference\": \"neg-noauth-{{run}}\"\n}",
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_MISSING_API_KEY"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "14.04",
-          "folder": "14",
-          "name": "Create read-only key",
-          "title": "Create read-only key",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/api-keys",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"seed-reader-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"ledgers:read\",\n    \"balances:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "api_key",
-            "api_key_id"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst k = pm.response.json();\npm.test('plaintext key returned once', () => pm.expect(k.key).to.be.a('string'));\npm.collectionVariables.set('api_key', k.key);\npm.collectionVariables.set('api_key_id', k.api_key_id);\n{\n  pm.test('scopes echoed, not revoked', () => pm.expect(pm.response.json().scopes).to.eql(['ledgers:read', 'balances:read']));\n  pm.test('api_key_ id', () => pm.expect(pm.response.json().api_key_id).to.match(/^api_key_/));\n}",
-          "checks": [
-            "status is 201",
-            "plaintext key returned once",
-            "scopes echoed, not revoked",
-            "api_key_ id"
-          ]
-        },
-        {
-          "id": "14.05",
-          "folder": "14",
-          "name": "Read with key: allowed",
-          "title": "Read with key: allowed",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/ledgers?limit=1",
-          "credential": "apikey",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));",
-          "checks": [
-            "status is 200"
-          ]
-        },
-        {
-          "id": "14.06",
-          "folder": "14",
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS read-only key cannot write",
-          "title": "read-only key cannot write",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/ledgers",
-          "credential": "apikey",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"should fail\"\n}",
-          "expect": {
-            "status": [
-              403
-            ],
-            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "14.07",
-          "folder": "14",
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS key without api-keys scope cannot mint keys",
-          "title": "key without api-keys scope cannot mint keys",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/api-keys",
-          "credential": "apikey",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"escalate\",\n  \"scopes\": [\n    \"*:*\"\n  ],\n  \"expires_at\": \"2029-01-01T00:00:00Z\"\n}",
-          "expect": {
-            "status": [
-              403
-            ],
-            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "14.08",
-          "folder": "14",
-          "name": "List keys for owner",
-          "title": "List keys for owner",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/api-keys?owner=seed-user",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('no plaintext keys in listing', () => pm.response.json().forEach(k => pm.expect(k).to.not.have.property('key')));\n  pm.test('includes seed key', () => pm.expect(pm.response.json().map(k => k.api_key_id)).to.include(pm.collectionVariables.get('api_key_id')));\n}",
-          "checks": [
-            "status is 200",
-            "no plaintext keys in listing",
-            "includes seed key"
-          ]
-        },
-        {
-          "id": "14.09",
-          "folder": "14",
-          "name": "NEG 400 GEN_VALIDATION_ERROR create key with empty body",
-          "title": "create key with empty body",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/api-keys",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "14.10",
-          "folder": "14",
-          "name": "NEG 400 APIKEY_INVALID create key with unknown scope",
-          "title": "create key with unknown scope",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/api-keys",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"neg-{{run}}\",\n  \"owner\": \"seed-user\",\n  \"scopes\": [\n    \"nope:read\"\n  ],\n  \"expires_at\": \"2030-01-01T00:00:00Z\"\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "APIKEY_INVALID"
           },
           "captures": [],
           "checks": []
@@ -3062,7 +2787,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/reconciliation/matching-rules",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Amount + reference {{run}}\",\n  \"description\": \"1% amount drift, exact reference\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\",\n      \"allowable_drift\": 0.01\n    },\n    {\n      \"field\": \"reference\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
@@ -3088,7 +2813,7 @@
           "kind": "happy",
           "method": "PUT",
           "path": "/reconciliation/matching-rules/{{rule_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Amount + reference {{run}}\",\n  \"description\": \"exact amount, exact reference\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\",\n      \"allowable_drift\": 0\n    },\n    {\n      \"field\": \"reference\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
@@ -3112,7 +2837,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/reconciliation/upload",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "multipart/form-data",
           "form": [
@@ -3150,7 +2875,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/reconciliation/start",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"upload_id\": \"{{upload_id}}\",\n  \"strategy\": \"one_to_one\",\n  \"matching_rule_ids\": [\n    \"{{rule_id}}\"\n  ],\n  \"dry_run\": false\n}",
@@ -3176,7 +2901,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/reconciliation/start-instant",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"strategy\": \"one_to_one\",\n  \"matching_rule_ids\": [\n    \"{{rule_id}}\"\n  ],\n  \"external_transactions\": [\n    {\n      \"id\": \"ext-fund-{{run}}\",\n      \"amount\": 1000.0,\n      \"currency\": \"USD\",\n      \"reference\": \"seed-fund-{{run}}\",\n      \"description\": \"Initial funding\",\n      \"date\": \"{{now}}\",\n      \"source\": \"bank\"\n    }\n  ]\n}",
@@ -3202,7 +2927,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/reconciliation/{{recon_instant_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3225,7 +2950,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/reconciliation/{{recon_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3247,7 +2972,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/reconciliation/matching-rules",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"criteria\": []\n}",
@@ -3268,7 +2993,7 @@
           "kind": "unhappy",
           "method": "PUT",
           "path": "/reconciliation/matching-rules/rule_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"ghost\",\n  \"criteria\": [\n    {\n      \"field\": \"amount\",\n      \"operator\": \"equals\"\n    }\n  ]\n}",
@@ -3289,7 +3014,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/reconciliation/upload",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"source\": \"bank\"\n}",
@@ -3310,7 +3035,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/reconciliation/upload",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/x-www-form-urlencoded",
           "form": [
@@ -3342,7 +3067,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/reconciliation/upload",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3361,7 +3086,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/reconciliation/start",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"strategy\": \"one_to_one\"\n}",
@@ -3382,7 +3107,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/reconciliation/start-instant",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"strategy\": \"one_to_one\"\n}",
@@ -3403,7 +3128,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/reconciliation/recon_{{unknown}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3418,8 +3143,8 @@
     },
     {
       "id": "18",
-      "name": "Platform admin",
-      "fullName": "18 Platform admin",
+      "name": "Admin",
+      "fullName": "18 Admin",
       "deps": [
         "01"
       ],
@@ -3427,130 +3152,12 @@
         {
           "id": "18.01",
           "folder": "18",
-          "name": "Create tenant",
-          "title": "Create tenant",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/admin/tenants",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"Acme {{run}}\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"settings\": {\n    \"rate_limit\": {\n      \"rps\": 50,\n      \"burst\": 100\n    }\n  }\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [
-            "new_tenant_id"
-          ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('master key shown once', () => pm.expect(pm.response.json().master_key).to.match(/^mk_tnt_/));\npm.collectionVariables.set('new_tenant_id', pm.response.json().tenant_id);\npm.test('timezone stored (jledger 09)', () => pm.expect(pm.response.json().timezone).to.eql('Asia/Kolkata'));\n{\n  pm.test('ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));\n}",
-          "checks": [
-            "status is 201",
-            "master key shown once",
-            "timezone stored (jledger 09)",
-            "ACTIVE"
-          ]
-        },
-        {
-          "id": "18.02",
-          "folder": "18",
-          "name": "List tenants",
-          "title": "List tenants",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/admin/tenants?limit=20&offset=0",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('includes new tenant', () => pm.expect(pm.response.json().map(t => t.tenant_id)).to.include(pm.collectionVariables.get('new_tenant_id')));\n}",
-          "checks": [
-            "status is 200",
-            "includes new tenant"
-          ]
-        },
-        {
-          "id": "18.03",
-          "folder": "18",
-          "name": "Get tenant",
-          "title": "Get tenant",
-          "kind": "happy",
-          "method": "GET",
-          "path": "/admin/tenants/{{new_tenant_id}}",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('no webhook settings (jledger ticket 03)', () => pm.expect(pm.response.json()).to.not.have.any.keys('webhook_url', 'webhook_secret_set', 'webhook_headers'));",
-          "checks": [
-            "status is 200",
-            "no webhook settings (jledger ticket 03)"
-          ]
-        },
-        {
-          "id": "18.04",
-          "folder": "18",
-          "name": "Suspend tenant",
-          "title": "Suspend tenant",
-          "kind": "happy",
-          "method": "PATCH",
-          "path": "/admin/tenants/{{new_tenant_id}}",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('SUSPENDED', () => pm.expect(pm.response.json().status).to.eql('SUSPENDED'));",
-          "checks": [
-            "status is 200",
-            "SUSPENDED"
-          ]
-        },
-        {
-          "id": "18.05",
-          "folder": "18",
-          "name": "Rotate master key",
-          "title": "Rotate master key",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/admin/tenants/{{new_tenant_id}}/rotate-master-key",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\n{\n  pm.test('new master key for tenant', () => pm.expect(pm.response.json().master_key).to.match(new RegExp('^mk_' + pm.collectionVariables.get('new_tenant_id') + '_')));\n}",
-          "checks": [
-            "status is 200",
-            "new master key for tenant"
-          ]
-        },
-        {
-          "id": "18.06",
-          "folder": "18",
           "name": "Verify hash chain",
           "title": "Verify hash chain",
           "kind": "happy",
           "method": "GET",
           "path": "/admin/verify-chain",
-          "credential": "platform",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3558,212 +3165,12 @@
             ]
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('verified flag', () => pm.expect(pm.response.json()).to.have.property('verified'));\n{\n  pm.test('every tenant verified', () => { const b = pm.response.json(); pm.expect(b.verified).to.eql(true); b.tenants.forEach(t => pm.expect(t.verified, t.tenant_id).to.eql(true)); });\n}",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('verified flag', () => pm.expect(pm.response.json()).to.have.property('verified'));\npm.test('chain verified', () => pm.expect(pm.response.json().verified).to.eql(true));",
           "checks": [
             "status is 200",
             "verified flag",
-            "every tenant verified"
+            "chain verified"
           ]
-        },
-        {
-          "id": "18.07",
-          "folder": "18",
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused",
-          "title": "tenant key on /admin is refused",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/admin/tenants",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              403
-            ],
-            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.08",
-          "folder": "18",
-          "name": "NEG 401 AUTH_MISSING_API_KEY admin without credential",
-          "title": "admin without credential",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/admin/tenants",
-          "credential": "none",
-          "headers": {},
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_MISSING_API_KEY"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.09",
-          "folder": "18",
-          "name": "NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key",
-          "title": "admin with wrong platform key",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/admin/tenants",
-          "credential": "none",
-          "headers": {
-            "X-Platform-Key": "wrong-platform-key"
-          },
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_INVALID_API_KEY"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.10",
-          "folder": "18",
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS verify-chain with tenant key",
-          "title": "verify-chain with tenant key",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/admin/verify-chain",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              403
-            ],
-            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.11",
-          "folder": "18",
-          "name": "NEG 400 GEN_VALIDATION_ERROR create tenant without name",
-          "title": "create tenant without name",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/tenants",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.12",
-          "folder": "18",
-          "name": "NEG 400 TENANT_INVALID_TIMEZONE create tenant with an offset timezone",
-          "title": "create tenant with an offset timezone",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/tenants",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"name\": \"Bad zone {{run}}\",\n  \"timezone\": \"+06:00\"\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "TENANT_INVALID_TIMEZONE"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.13",
-          "folder": "18",
-          "name": "NEG 400 GEN_VALIDATION_ERROR set unknown tenant status",
-          "title": "set unknown tenant status",
-          "kind": "unhappy",
-          "method": "PATCH",
-          "path": "/admin/tenants/{{new_tenant_id}}",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"status\": \"DELETED\"\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.14",
-          "folder": "18",
-          "name": "NEG 404 TENANT_NOT_FOUND get unknown tenant",
-          "title": "get unknown tenant",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/admin/tenants/tnt_{{unknown}}",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "TENANT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.15",
-          "folder": "18",
-          "name": "NEG 404 TENANT_NOT_FOUND patch unknown tenant",
-          "title": "patch unknown tenant",
-          "kind": "unhappy",
-          "method": "PATCH",
-          "path": "/admin/tenants/tnt_{{unknown}}",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"status\": \"ACTIVE\"\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "TENANT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "18.16",
-          "folder": "18",
-          "name": "NEG 404 TENANT_NOT_FOUND rotate key of unknown tenant",
-          "title": "rotate key of unknown tenant",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/tenants/tnt_{{unknown}}/rotate-master-key",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "TENANT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
         }
       ]
     },
@@ -3774,7 +3181,6 @@
       "deps": [
         "04",
         "11",
-        "14",
         "16"
       ],
       "requests": [
@@ -3786,7 +3192,7 @@
           "kind": "happy",
           "method": "DELETE",
           "path": "/balance-monitors/{{monitor_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3808,7 +3214,7 @@
           "kind": "unhappy",
           "method": "DELETE",
           "path": "/balance-monitors/{{monitor_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3827,7 +3233,7 @@
           "kind": "happy",
           "method": "DELETE",
           "path": "/reconciliation/matching-rules/{{rule_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -3849,93 +3255,13 @@
           "kind": "unhappy",
           "method": "DELETE",
           "path": "/reconciliation/matching-rules/{{rule_id}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
               404
             ],
             "code": "RECON_RULE_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "19.05",
-          "folder": "19",
-          "name": "Revoke API key",
-          "title": "Revoke API key",
-          "kind": "happy",
-          "method": "DELETE",
-          "path": "/api-keys/{{api_key_id}}?owner=seed-user",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              204
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 204', () => pm.response.to.have.status(204));",
-          "checks": [
-            "status is 204"
-          ]
-        },
-        {
-          "id": "19.06",
-          "folder": "19",
-          "name": "Revoke again is idempotent",
-          "title": "Revoke again is idempotent",
-          "kind": "happy",
-          "method": "DELETE",
-          "path": "/api-keys/{{api_key_id}}?owner=seed-user",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              204
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 204', () => pm.response.to.have.status(204));",
-          "checks": [
-            "status is 204"
-          ]
-        },
-        {
-          "id": "19.07",
-          "folder": "19",
-          "name": "NEG 404 APIKEY_NOT_FOUND revoke with another owner",
-          "title": "revoke with another owner",
-          "kind": "unhappy",
-          "method": "DELETE",
-          "path": "/api-keys/{{api_key_id}}?owner=someone-else",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "APIKEY_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "19.08",
-          "folder": "19",
-          "name": "NEG 401 AUTH_INVALID_API_KEY revoked key is rejected",
-          "title": "revoked key is rejected",
-          "kind": "unhappy",
-          "method": "GET",
-          "path": "/ledgers?limit=1",
-          "credential": "apikey",
-          "headers": {},
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_INVALID_API_KEY"
           },
           "captures": [],
           "checks": []
@@ -3958,7 +3284,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/ledgers",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Patterns {{run}}\",\n  \"meta_data\": {\n    \"purpose\": \"clearing-batch and FX patterns\"\n  }\n}",
@@ -3983,7 +3309,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employer\"\n  }\n}",
@@ -4009,7 +3335,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-1\"\n  }\n}",
@@ -4035,7 +3361,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-2\"\n  }\n}",
@@ -4061,7 +3387,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-3\"\n  }\n}",
@@ -4087,7 +3413,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"employee-4\"\n  }\n}",
@@ -4113,7 +3439,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000.0,\n  \"reference\": \"payroll-{{run}}-funding\",\n  \"description\": \"Salary run: fund employer 1000.00 from @World\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_employer}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -4137,7 +3463,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"payroll-{{run}}-chunk-1\",\n  \"description\": \"Chunk 1: debit the employer once into @clearing-{{run}}\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 1,\n    \"recipients\": 2\n  }\n}",
@@ -4164,7 +3490,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-1\",\n      \"description\": \"Salary employee 1\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_1}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 200.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-2\",\n      \"description\": \"Salary employee 2\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_2}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    }\n  ]\n}",
@@ -4188,7 +3514,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"payroll-{{run}}-chunk-1\",\n  \"description\": \"Chunk 1 retry: the same debit replays, nothing is debited twice\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 1,\n    \"recipients\": 2\n  }\n}",
@@ -4213,7 +3539,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-1\",\n      \"description\": \"Salary employee 1\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_1}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 200.0,\n      \"reference\": \"payroll-{{run}}-chunk-1-emp-2\",\n      \"description\": \"Salary employee 2\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_2}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 1\n      }\n    }\n  ]\n}",
@@ -4234,7 +3560,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 500.0,\n  \"reference\": \"payroll-{{run}}-chunk-2\",\n  \"description\": \"Chunk 2: debit the employer once into @clearing-{{run}}\",\n  \"source\": \"{{pat_employer}}\",\n  \"destination\": \"@clearing-{{run}}\",\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"payroll_run\": \"payroll-{{run}}\",\n    \"chunk\": 2,\n    \"recipients\": 2\n  }\n}",
@@ -4261,7 +3587,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 250.0,\n      \"reference\": \"payroll-{{run}}-chunk-2-emp-3\",\n      \"description\": \"Salary employee 3\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_3}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 2\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 250.0,\n      \"reference\": \"payroll-{{run}}-chunk-2-emp-4\",\n      \"description\": \"Salary employee 4\",\n      \"source\": \"@clearing-{{run}}\",\n      \"destination\": \"{{pat_emp_4}}\",\n      \"meta_data\": {\n        \"payroll_run\": \"payroll-{{run}}\",\n        \"chunk\": 2\n      }\n    }\n  ]\n}",
@@ -4285,7 +3611,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"source\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_employer}}\"\n    },\n    {\n      \"field\": \"status\",\n      \"operator\": \"eq\",\n      \"value\": \"APPLIED\"\n    }\n  ],\n  \"logical_operator\": \"and\",\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
@@ -4310,7 +3636,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{pat_employer}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4332,7 +3658,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"balance_id\",\n      \"operator\": \"in\",\n      \"values\": [\n        \"{{pat_emp_1}}\",\n        \"{{pat_emp_2}}\",\n        \"{{pat_emp_3}}\",\n        \"{{pat_emp_4}}\"\n      ]\n    }\n  ],\n  \"include_count\": true\n}",
@@ -4356,7 +3682,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@clearing-{{run}}/currency/USD",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4379,7 +3705,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"customer\"\n  }\n}",
@@ -4405,7 +3731,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{pat_ledger}}\",\n  \"currency\": \"BDT\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"customer\"\n  }\n}",
@@ -4431,7 +3757,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 100.0,\n  \"reference\": \"fx-{{run}}-funding\",\n  \"description\": \"FX: fund the USD wallet 100.00 from @World\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_cust_usd}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -4454,7 +3780,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@fx-USD/currency/USD",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4478,7 +3804,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@fx-BDT/currency/BDT",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4502,7 +3828,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 100.0,\n      \"reference\": \"fx-{{run}}-usd\",\n      \"description\": \"FX leg 1: USD into the USD position\",\n      \"source\": \"{{pat_cust_usd}}\",\n      \"destination\": \"@fx-USD\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-bdt\"\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"BDT\",\n      \"amount\": 11050.0,\n      \"reference\": \"fx-{{run}}-bdt\",\n      \"description\": \"FX leg 2: BDT out of the BDT position\",\n      \"source\": \"@fx-BDT\",\n      \"destination\": \"{{pat_cust_bdt}}\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-usd\"\n      },\n      \"allow_overdraft\": true\n    }\n  ]\n}",
@@ -4528,7 +3854,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions/filter",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
@@ -4554,7 +3880,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@fx-USD/currency/USD",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4576,7 +3902,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@fx-BDT/currency/BDT",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4598,7 +3924,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{pat_cust_bdt}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4620,7 +3946,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 50.0,\n  \"reference\": \"fx-{{run}}-funding-2\",\n  \"description\": \"FX: fund the USD wallet 50.00 for a second conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{pat_cust_usd}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -4643,7 +3969,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions/bulk",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"atomic\": true,\n  \"skip_queue\": true,\n  \"transactions\": [\n    {\n      \"precision\": 100,\n      \"currency\": \"USD\",\n      \"amount\": 50.0,\n      \"reference\": \"fx-{{run}}-fail-usd\",\n      \"description\": \"FX leg 1: USD into the USD position\",\n      \"source\": \"{{pat_cust_usd}}\",\n      \"destination\": \"@fx-USD\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}-fail\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-fail-bdt\"\n      }\n    },\n    {\n      \"precision\": 100,\n      \"currency\": \"BDT\",\n      \"amount\": 5525.0,\n      \"reference\": \"fx-{{run}}-fail-bdt\",\n      \"description\": \"FX leg 2: BDT out of the BDT position\",\n      \"source\": \"@fx-BDT\",\n      \"destination\": \"{{pat_cust_bdt}}\",\n      \"meta_data\": {\n        \"fx_deal\": \"fx-{{run}}-fail\",\n        \"fx_pair\": \"USD/BDT\",\n        \"fx_rate\": \"110.50\",\n        \"counter_leg_reference\": \"fx-{{run}}-fail-usd\"\n      }\n    }\n  ]\n}",
@@ -4669,7 +3995,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{pat_cust_usd}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4691,7 +4017,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{pat_cust_bdt}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4713,7 +4039,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/indicator/@fx-USD/currency/USD",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4745,7 +4071,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/ledgers",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Hot balances {{run}}\"\n}",
@@ -4770,7 +4096,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"hot\": {\n    \"shard_count\": 8\n  },\n  \"meta_data\": {\n    \"purpose\": \"fee pool\"\n  }\n}",
@@ -4798,7 +4124,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {}\n}",
@@ -4822,7 +4148,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {\n    \"shard_count\": 7\n  }\n}",
@@ -4846,7 +4172,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"amount\": 5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -4856,7 +4182,7 @@
             ]
           },
           "captures": [],
-          "prerequest": "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.\n// Kept under the per-address auth-failure guard (20 in-flight tokens, less the 401s a full run spends).\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 9; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
+          "prerequest": "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.\n// The proxy presents the console certificate for these calls too.\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 9; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json' },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
           "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('all 9 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(9));",
           "checks": [
             "status is 201",
@@ -4871,7 +4197,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{hot_fees}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4895,7 +4221,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"amount\": 40,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_payout_{{run}}\",\n  \"description\": \"payout larger than any one shard\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
@@ -4919,7 +4245,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"amount\": 10.01,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_over_{{run}}\",\n  \"description\": \"one cent more than the aggregate holds\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
@@ -4940,7 +4266,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/balances/{{hot_fees}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -4962,7 +4288,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
@@ -4988,7 +4314,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"amount\": 25,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_convert_fund_{{run}}\",\n  \"description\": \"funding before conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_convert}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -5011,7 +4337,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances/{{hot_convert}}/shard",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"shard_count\": 16\n}",
@@ -5037,7 +4363,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances/{{hot_convert}}/shard",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"shard_count\": 32\n}",
@@ -5061,7 +4387,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances/bln_missing_{{run}}/shard",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"shard_count\": 8\n}",
@@ -5085,7 +4411,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
@@ -5111,7 +4437,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"amount\": 25,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_convert_held_fund_{{run}}\",\n  \"description\": \"funding before conversion\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_convert_held}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -5134,7 +4460,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"amount\": 5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_convert_hold_{{run}}\",\n  \"description\": \"hold blocks conversion\",\n  \"source\": \"{{hot_convert_held}}\",\n  \"destination\": \"@hot-hold-{{run}}\",\n  \"inflight\": true,\n  \"skip_queue\": true\n}",
@@ -5158,7 +4484,7 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/balances/{{hot_convert_held}}/shard",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"shard_count\": 8\n}",
@@ -5182,7 +4508,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/transactions?reference_like=internal.rebalance.%25&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5214,7 +4540,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/ledgers",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"name\": \"Events {{run}}\"\n}",
@@ -5239,7 +4565,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"ledger_id\": \"{{evt_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
@@ -5264,7 +4590,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{evt_cursor}}&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5289,7 +4615,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"events-{{run}}\",\n  \"description\": \"Feed demo\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"order\": \"o-1\"\n  }\n}",
@@ -5315,7 +4641,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{evt_cursor}}&type=transaction.applied",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5341,7 +4667,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{evt_cursor}}&type=transaction.applied",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5364,7 +4690,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 5,\n  \"reference\": \"events-hold-{{run}}\",\n  \"description\": \"Feed demo hold\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"inflight\": true,\n  \"skip_queue\": true\n}",
@@ -5390,7 +4716,7 @@
           "kind": "happy",
           "method": "PUT",
           "path": "/transactions/inflight/{{evt_hold}}",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"status\": \"void\",\n  \"skip_queue\": true,\n  \"reference\": \"events-void-{{run}}\"\n}",
@@ -5414,7 +4740,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{evt_cursor}}&type=transaction.void&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5438,7 +4764,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000000,\n  \"reference\": \"events-reject-{{run}}\",\n  \"description\": \"Feed demo rejection\",\n  \"source\": \"{{evt_balance}}\",\n  \"destination\": \"@World\",\n  \"skip_queue\": false\n}",
@@ -5464,7 +4790,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/events?after={{evt_cursor}}&type=transaction.rejected&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5488,7 +4814,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/balance-monitors",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"balance_id\": \"{{evt_balance}}\",\n  \"description\": \"Events demo\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \">\",\n    \"value\": 1,\n    \"precision\": 100\n  },\n  \"trigger\": \"edge\"\n}",
@@ -5513,7 +4839,7 @@
           "kind": "happy",
           "method": "POST",
           "path": "/transactions",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
           "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1,\n  \"reference\": \"events-monitor-{{run}}\",\n  \"description\": \"Feed demo monitor\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
@@ -5536,7 +4862,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{evt_cursor}}&type=balance.monitor&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5560,7 +4886,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/events?limit=101",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5579,7 +4905,7 @@
           "kind": "unhappy",
           "method": "GET",
           "path": "/events?after=-1",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5608,7 +4934,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{sr_cursor}}&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5626,12 +4952,12 @@
         {
           "id": "25.02",
           "folder": "25",
-          "name": "Self-recon: run now with the master key",
-          "title": "Self-recon: run now with the master key",
+          "name": "Self-recon: run now",
+          "title": "Self-recon: run now",
           "kind": "happy",
           "method": "POST",
           "path": "/admin/self-recon/run",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5641,10 +4967,10 @@
           "captures": [
             "sr_run_id"
           ],
-          "test": "// Recomputes every balance of the default tenant from its transactions and compares.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('own tenant, manual run', () => {\n  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));\n  pm.expect(b.trigger).to.eql('manual');\n  pm.expect(b.run_id).to.match(/^sr_/);\n  pm.expect(b, 'nulls are omitted').to.not.have.property('scheduled_for');\n});\npm.test('counts and drift list', () => {\n  pm.expect(b.balances_checked).to.be.a('number');\n  pm.expect(b.drifts).to.be.an('array');\n  pm.expect(b.drifting_balances).to.eql(b.drifts.length);\n});\npm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));\npm.collectionVariables.set('sr_run_id', b.run_id);",
+          "test": "// Recomputes every balance of the ledger from its transactions and compares.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('manual run', () => {\n  pm.expect(b.trigger).to.eql('manual');\n  pm.expect(b.run_id).to.match(/^sr_/);\n  pm.expect(b, 'nulls are omitted').to.not.have.property('scheduled_for');\n});\npm.test('counts and drift list', () => {\n  pm.expect(b.balances_checked).to.be.a('number');\n  pm.expect(b.drifts).to.be.an('array');\n  pm.expect(b.drifting_balances).to.eql(b.drifts.length);\n});\npm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));\npm.collectionVariables.set('sr_run_id', b.run_id);",
           "checks": [
             "status is 200",
-            "own tenant, manual run",
+            "manual run",
             "counts and drift list",
             "every balance matches its transactions"
           ]
@@ -5657,7 +4983,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/events?after={{sr_cursor}}&type=ledger.self_recon.completed&limit=100",
-          "credential": "master",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5671,105 +4997,6 @@
             "ledger.self_recon.completed for the run",
             "payload has the counts"
           ]
-        },
-        {
-          "id": "25.04",
-          "folder": "25",
-          "name": "Self-recon: run now as the platform admin",
-          "title": "Self-recon: run now as the platform admin",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/admin/self-recon/run?tenant={{tenant_id}}",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              200
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('the named tenant', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));\npm.test('clean is a boolean', () => pm.expect(b.clean).to.be.a('boolean'));",
-          "checks": [
-            "status is 200",
-            "the named tenant",
-            "clean is a boolean"
-          ]
-        },
-        {
-          "id": "25.05",
-          "folder": "25",
-          "name": "NEG 400 GEN_VALIDATION_ERROR platform admin without tenant",
-          "title": "platform admin without tenant",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/self-recon/run",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_VALIDATION_ERROR"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "25.06",
-          "folder": "25",
-          "name": "NEG 404 TENANT_NOT_FOUND platform admin with unknown tenant",
-          "title": "platform admin with unknown tenant",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/self-recon/run?tenant=tnt_{{unknown}}",
-          "credential": "platform",
-          "headers": {},
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "TENANT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "25.07",
-          "folder": "25",
-          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS master key naming another tenant",
-          "title": "master key naming another tenant",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/self-recon/run?tenant=tnt_{{unknown}}",
-          "credential": "master",
-          "headers": {},
-          "expect": {
-            "status": [
-              403
-            ],
-            "code": "AUTH_INSUFFICIENT_PERMISSIONS"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "25.08",
-          "folder": "25",
-          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
-          "title": "no credential",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/self-recon/run",
-          "credential": "none",
-          "headers": {},
-          "expect": {
-            "status": [
-              401
-            ],
-            "code": "AUTH_MISSING_API_KEY"
-          },
-          "captures": [],
-          "checks": []
         }
       ]
     },
@@ -5789,10 +5016,10 @@
           "kind": "happy",
           "method": "POST",
           "path": "/admin/exports",
-          "credential": "platform",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"{{export_from}}\",\n  \"to\": \"{{export_to}}\",\n  \"kinds\": [\"transactions\", \"balance_snapshots\"]\n}",
+          "raw": "{\n  \"from\": \"{{export_from}}\",\n  \"to\": \"{{export_to}}\",\n  \"kinds\": [\"transactions\", \"balance_snapshots\"]\n}",
           "expect": {
             "status": [
               202
@@ -5801,12 +5028,11 @@
           "captures": [
             "export_id"
           ],
-          "prerequest": "// The export range is in the tenant's business dates (its timezone, default Asia/Dhaka).\n// Yesterday..tomorrow in UTC covers 'today' wherever the tenant is.\nconst day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);\npm.collectionVariables.set('export_from', day(-1));\npm.collectionVariables.set('export_to', day(1));",
-          "test": "// 202 Accepted: the export runs in the background. Keep export_id to poll it.\npm.test('status is 202', () => pm.response.to.have.status(202));\nconst b = pm.response.json();\npm.test('export id and pending/running state', () => { pm.expect(b.export_id).to.match(/^exp_/); pm.expect(['pending', 'running', 'done']).to.include(b.status); });\npm.test('tenant-scoped', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));\npm.test('started by the API', () => pm.expect(b.trigger).to.eql('API'));\npm.collectionVariables.set('export_id', b.export_id);\npm.collectionVariables.set('poll_count', '0');",
+          "prerequest": "// The export range is in the ledger's business dates (JBLINK_TIMEZONE, default UTC).\n// Yesterday..tomorrow in UTC covers 'today' whatever that timezone is.\nconst day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);\npm.collectionVariables.set('export_from', day(-1));\npm.collectionVariables.set('export_to', day(1));",
+          "test": "// 202 Accepted: the export runs in the background. Keep export_id to poll it.\npm.test('status is 202', () => pm.response.to.have.status(202));\nconst b = pm.response.json();\npm.test('export id and pending/running state', () => { pm.expect(b.export_id).to.match(/^exp_/); pm.expect(['pending', 'running', 'done']).to.include(b.status); });\npm.test('started by the API', () => pm.expect(b.trigger).to.eql('API'));\npm.collectionVariables.set('export_id', b.export_id);\npm.collectionVariables.set('poll_count', '0');",
           "checks": [
             "status is 202",
             "export id and pending/running state",
-            "tenant-scoped",
             "started by the API"
           ]
         },
@@ -5818,7 +5044,7 @@
           "kind": "happy",
           "method": "GET",
           "path": "/admin/exports/{{export_id}}",
-          "credential": "platform",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [
@@ -5843,10 +5069,10 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/admin/exports",
-          "credential": "platform",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-02-01\",\n  \"to\": \"2026-01-01\"\n}",
+          "raw": "{\n  \"from\": \"2026-02-01\",\n  \"to\": \"2026-01-01\"\n}",
           "expect": {
             "status": [
               400
@@ -5864,10 +5090,10 @@
           "kind": "unhappy",
           "method": "POST",
           "path": "/admin/exports",
-          "credential": "platform",
+          "credential": "console",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"kinds\": [\"ledgers\"]\n}",
+          "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"kinds\": [\"ledgers\"]\n}",
           "expect": {
             "status": [
               400
@@ -5880,54 +5106,12 @@
         {
           "id": "26.05",
           "folder": "26",
-          "name": "NEG 400 GEN_MISSING_PARAMETER no tenant",
-          "title": "no tenant",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/exports",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
-          "expect": {
-            "status": [
-              400
-            ],
-            "code": "GEN_MISSING_PARAMETER"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "26.06",
-          "folder": "26",
-          "name": "NEG 404 TENANT_NOT_FOUND unknown tenant",
-          "title": "unknown tenant",
-          "kind": "unhappy",
-          "method": "POST",
-          "path": "/admin/exports",
-          "credential": "platform",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"tenant\": \"tnt_{{unknown}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
-          "expect": {
-            "status": [
-              404
-            ],
-            "code": "TENANT_NOT_FOUND"
-          },
-          "captures": [],
-          "checks": []
-        },
-        {
-          "id": "26.07",
-          "folder": "26",
           "name": "NEG 404 GEN_NOT_FOUND unknown export",
           "title": "unknown export",
           "kind": "unhappy",
           "method": "GET",
           "path": "/admin/exports/exp_{{unknown}}",
-          "credential": "platform",
+          "credential": "console",
           "headers": {},
           "expect": {
             "status": [

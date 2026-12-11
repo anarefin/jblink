@@ -27,11 +27,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   GEN_MISSING_PARAMETER: {
     status: 400,
     why: 'A required query parameter, header or path value was not sent at all.',
-    fix: 'The message names the parameter. Add it to the path or query string (for example ?timestamp=… or ?owner=…) and retry.',
+    fix: 'The message names the parameter. Add it to the path or query string (for example ?timestamp=…) and retry.',
   },
   GEN_BAD_REQUEST: {
     status: 400,
-    why: 'The request is well-formed but points at something that cannot be used. For example, a balance was created in a ledger_id your tenant does not have.',
+    why: 'The request is well-formed but points at something that cannot be used. For example, a balance was created in a ledger_id that does not exist.',
     fix: 'Use an id you created yourself. Copy a real ldg_ id from the Ledgers page (or "My test data"), or use general_ledger_id.',
   },
   GEN_NOT_FOUND: {
@@ -56,8 +56,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   GEN_RATE_LIMITED: {
     status: 429,
-    why: 'This caller has used up its request budget. Each tenant can set settings.rate_limit {rps, burst}, and repeated 401s from one address are throttled too. Async bulk batches beyond the per-node limit also answer 429.',
-    fix: 'Wait the number of seconds in the Retry-After header, then retry. To test freely, raise the tenant\'s rate_limit on the Platform admin page (PATCH /admin/tenants/{id}).',
+    why: 'This caller has used up its request budget (a token bucket of rps requests per second plus a burst). Async bulk batches beyond the per-node limit also answer 429.',
+    fix: 'Wait the number of seconds in the Retry-After header, then retry.',
   },
   GEN_INTERNAL: {
     status: 500,
@@ -66,85 +66,44 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
 
   // ── Authentication (401) ─────────────────────────────────────────────────────────────────
-  AUTH_MISSING_API_KEY: {
-    status: 401,
-    why: 'No credential was sent. Every route except /, /health, readiness and /v3/api-docs needs an X-Jblink-Key (tenant routes) or X-Platform-Key (/admin).',
-    fix: 'Pick a credential in the request editor: "Tenant master key" for tenant routes, "Platform admin key" for /admin/**.',
-  },
-  AUTH_INVALID_API_KEY: {
-    status: 401,
-    why: 'A key was sent but it is not recognised: wrong, malformed, revoked or from a rotated master key. On /admin it means the X-Platform-Key is wrong.',
-    fix: 'Switch to "Tenant master key" or "Platform admin key". If you used "API key (scoped)", that key may have been revoked; create a new one on the API keys page.',
-  },
-  AUTH_EXPIRED_API_KEY: {
-    status: 401,
-    why: 'The API key is real, but its expires_at is in the past.',
-    fix: 'Create a new key on the API keys page with expires_at in the future (for example 2030-01-01T00:00:00Z) and use it.',
-  },
   AUTH_MISSING_PRINCIPAL: {
     status: 401,
-    why: 'The caller authenticated but no tenant could be found for it. The usual cause is using the platform admin key on a tenant route such as /ledgers.',
-    fix: 'Tenant routes need a tenant credential. Switch to "Tenant master key" or a scoped API key. Keep the platform key for /admin/**.',
+    why: 'No verified caller identity reached the ledger. Envoy normally adds it (the caller\'s SPIFFE ID, in X-Forwarded-Client-Cert) after checking the client certificate, so the usual cause is calling the ledger directly instead of through Envoy, or a certificate whose SPIFFE ID the ledger does not know.',
+    fix: 'Call through Envoy (https://localhost:8443) with a certificate from dev-certs/. In this console, use the "Console identity (mTLS)" credential.',
   },
   AUTH_INVALID_BEARER_TOKEN: {
     status: 401,
-    why: 'A Bearer token was sent but is wrong: it is not the exact metrics token on /metrics, or it is a JWT that fails validation.',
-    fix: 'For /metrics pick the "Metrics bearer token" credential. Do not add your own Authorization header.',
+    why: 'A Bearer token was sent on /metrics but it is not the exact metrics token (JBLINK_METRICS_TOKEN).',
+    fix: 'For /metrics pick the "Console identity + metrics token" credential. Do not add your own Authorization header.',
   },
   AUTH_METRICS_TOKEN_REQUIRED: {
     status: 401,
-    why: '/metrics is protected by its own token. The request had no Authorization header, or used a scheme other than Bearer. A tenant master key is not accepted here.',
-    fix: 'Pick the "Metrics bearer token" credential for GET /metrics.',
+    why: '/metrics is protected by its own token on top of the client certificate. The request had no Authorization header, or used a scheme other than Bearer.',
+    fix: 'Pick the "Console identity + metrics token" credential for GET /metrics.',
   },
 
   // ── Authorization (403) ──────────────────────────────────────────────────────────────────
   AUTH_INSUFFICIENT_PERMISSIONS: {
     status: 403,
-    why: 'You are authenticated but not allowed to do this. Either an API key lacks the resource:action scope (for example POST /ledgers needs ledgers:write), or a tenant key called a platform-only route (/admin/**).',
-    fix: 'For tenant routes use the "Tenant master key" or create an API key with the needed scope on the API keys page. For /admin pick "Platform admin key".',
+    why: 'The ledger knows who you are (the SPIFFE ID from your client certificate) but none of that identity\'s roles allows this. Moving money needs poster, reading needs reader, /admin/** needs admin and reconciliation needs ops_recon.',
+    fix: 'Use an identity that has the role. In this console pick "Console identity (mTLS)": spiffe://jblink.local/console has admin, poster, reader and ops_recon.',
   },
   AUTH_UNKNOWN_RESOURCE: {
     status: 403,
-    why: 'The scope table could not map the path to a known resource, so an API key cannot be judged and is refused. Odd paths (with ;, %, .., or a double slash) are refused for every caller.',
-    fix: 'Check the path. Use a plain, canonical route from the feature page, or use the "Tenant master key", which is not limited by scopes.',
-  },
-  AUTH_CROSS_OWNER_ACCESS: {
-    status: 403,
-    why: 'An API key tried to list, create or revoke API keys for a different owner. A key may manage only its own owner\'s keys.',
-    fix: 'Drop the owner parameter (it defaults to the key\'s own owner) or use the "Tenant master key", which can manage any owner.',
-  },
-  AUTH_SCOPE_ESCALATION: {
-    status: 403,
-    why: 'An API key tried to create a key with scopes broader than its own, for example a ledgers:read key asking for *:*.',
-    fix: 'Request only scopes the calling key already holds, or create the key with the "Tenant master key".',
+    why: 'The ledger could not map the path to a known resource, so it cannot decide which role is needed and refuses. Odd paths (with ;, %, .., or a double slash) are refused for every caller.',
+    fix: 'Check the path. Use a plain, canonical route from the feature page.',
   },
   AUTH_METRICS_DISABLED: {
     status: 403,
     why: 'The server runs metrics in secure mode but no metrics token is configured, so /metrics is closed whatever you send.',
-    fix: 'Set the metrics token in the backend environment (see docker-compose.yaml) and restart. Then use the "Metrics bearer token" credential.',
+    fix: 'Set the metrics token in the backend environment (see docker-compose.yaml) and restart. Then use the "Console identity + metrics token" credential.',
   },
 
-  // ── API keys ─────────────────────────────────────────────────────────────────────────────
-  APIKEY_NOT_FOUND: {
-    status: 404,
-    why: 'No API key with this id exists for the given owner. With the master key, a key that belongs to another owner also answers 404, so ids cannot be probed.',
-    fix: 'Copy the api_key_ id from GET /api-keys?owner=… and send the same owner value the key was created with.',
-  },
-  APIKEY_OWNER_REQUIRED: {
-    status: 400,
-    why: 'The master key has no owner of its own, so it must say whose keys it is creating, listing or revoking.',
-    fix: 'Add "owner": "<any name>" to the create body, or ?owner=<name> to the list or revoke URL.',
-  },
-  APIKEY_INVALID: {
-    status: 400,
-    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events or *) and action (read, write, delete or *), or expires_at is in the past.',
-    fix: 'Fix the scope list, for example ["ledgers:read", "balances:write"], and set expires_at to a future RFC 3339 time.',
-  },
 
   // ── Transactions ─────────────────────────────────────────────────────────────────────────
   TXN_NOT_FOUND: {
     status: 404,
-    why: 'No transaction with this txn_ id or reference exists in your tenant. A queued transfer\'s applied copy (<reference>_q) also answers 404 until the worker has processed it.',
+    why: 'No transaction with this txn_ id or reference exists. A queued transfer\'s applied copy (<reference>_q) also answers 404 until the worker has processed it.',
     fix: 'Copy a real id from the Transactions page or "My test data". If you are polling a _q copy, wait a second and try again.',
   },
   TXN_INSUFFICIENT_FUNDS: {
@@ -231,7 +190,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Balances ─────────────────────────────────────────────────────────────────────────────
   BAL_NOT_FOUND: {
     status: 404,
-    why: 'No balance with this bln_ id (or this indicator and currency) exists in your tenant.',
+    why: 'No balance with this bln_ id (or this indicator and currency) exists.',
     fix: 'Copy an id from the Balances page or "My test data". For indicator lookups, both the @name and the currency must match.',
   },
   BAL_HISTORY_NOT_FOUND: {
@@ -268,7 +227,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Ledgers ───────────────────────────────────────────────────────────────────────────
   LGR_NOT_FOUND: {
     status: 404,
-    why: 'No ledger with this ldg_ id exists in your tenant.',
+    why: 'No ledger with this ldg_ id exists.',
     fix: 'Copy an id from the Ledgers page, or use general_ledger_id for the built-in general ledger.',
   },
   LGR_DUPLICATE: {
@@ -332,7 +291,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Metadata ─────────────────────────────────────────────────────────────────────────────
   META_ENTITY_NOT_FOUND: {
     status: 404,
-    why: 'The id has a supported prefix (txn_, ldg_, bln_) but no such record exists in your tenant.',
+    why: 'The id has a supported prefix (txn_, ldg_, bln_) but no such record exists.',
     fix: 'Copy a real id from "My test data" and call POST /{id}/metadata again.',
   },
   META_UNSUPPORTED_ENTITY: {
@@ -349,23 +308,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Queue, admin ─────────────────────────────────────────────────────────────────────────
   QUEUE_BACKPRESSURE: {
     status: 503,
-    why: 'The transaction queue is overloaded (Redis near its memory limit, too many pending tasks, or the tenant\'s pending-queue quota reached), so new queued transactions are refused before anything is written.',
+    why: 'The transaction queue is overloaded (Redis near its memory limit, too many pending tasks, or the pending-queue quota reached), so new queued transactions are refused before anything is written.',
     fix: 'Retry later, or send with "skip_queue": true to apply synchronously. Locally, check the worker is running so the queue drains.',
-  },
-  TENANT_NOT_FOUND: {
-    status: 404,
-    why: 'No tenant with this tnt_ id exists (platform admin API).',
-    fix: 'List tenants with GET /admin/tenants (Platform admin key) and copy a real tnt_ id.',
-  },
-  TENANT_SUSPENDED: {
-    status: 403,
-    why: 'The tenant behind this key has been suspended, so every call with its master key or API keys is refused.',
-    fix: 'Reactivate it on the Platform admin page: PATCH /admin/tenants/{id} with {"status": "ACTIVE"}.',
-  },
-  TENANT_INVALID_TIMEZONE: {
-    status: 400,
-    why: 'The tenant timezone is not an IANA zone ID. Offsets such as "+06:00" or "UTC+6" and lower-case spellings are refused, because a zone ID also knows daylight-saving rules.',
-    fix: 'Send a region name exactly as spelled in the IANA database, e.g. "Asia/Dhaka", "Asia/Kolkata" or "Europe/London". Leave it out to keep the current one (Asia/Dhaka for a new tenant).',
   },
 };
 
@@ -373,12 +317,12 @@ export const UI_HINTS: Record<string, ErrorHint> = {
   UI_PROXY_FORBIDDEN: {
     status: 403,
     why: 'The console proxy refused the request before it reached Jblink: it had no valid x-ui-cred header, came from another site, or used a Host not in JBLINK_UI_ALLOWED_HOSTS.',
-    fix: 'Send requests from the console UI itself (or add -H "x-ui-cred: master" when using curl against the proxy). Open the console on an allowed host, or set JBLINK_UI_ALLOWED_HOSTS.',
+    fix: 'Send requests from the console UI itself (or add -H "x-ui-cred: console" when using curl against the proxy). Open the console on an allowed host, or set JBLINK_UI_ALLOWED_HOSTS.',
   },
   UI_PROXY_ERROR: {
     status: 502,
-    why: 'The test console could not reach the Jblink backend.',
-    fix: 'Start the backend: `docker compose up -d` and wait until /health shows UP.',
+    why: 'The test console could not reach the Jblink backend through Envoy over mTLS: the stack is down, the console\'s certificate files are missing, or (with the "No certificate" credential) Envoy refused a caller without a certificate, which is expected.',
+    fix: 'Start the stack with `docker compose up -d` and wait until /health shows UP. If the message says certificate files are missing, run `scripts/dev-certs.sh` from the repo root.',
   },
 };
 

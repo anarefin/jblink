@@ -1,9 +1,23 @@
 # Laptop deployment of the ledger (09 §5, A-13). `docker compose up` starts PostgreSQL 18,
-# Redis 8 (AOF everysec), MinIO and the ledger app (api + worker profiles), which applies the Flyway
-# migrations itself at start-up (LEDGER_MIGRATE_ON_STARTUP).
+# Redis 8 (AOF everysec), MinIO, the ledger app (api + worker profiles), which applies the Flyway
+# migrations itself at start-up (LEDGER_MIGRATE_ON_STARTUP), and Envoy in front of it.
+#
+# Callers authenticate ONLY with mTLS. Run `scripts/dev-certs.sh` once
+# first: it makes the dev CA and the client certificates in dev-certs/ (git-ignored).
+#
+#   caller ──mTLS──► envoy (https://localhost:8443) ──HTTP + X-Forwarded-Client-Cert──► ledger:5001
+#
+# Envoy (ops/envoy/envoy.yaml) is the only service that publishes the API to the laptop. It checks
+# the client certificate and forwards its SPIFFE ID to the ledger in X-Forwarded-Client-Cert. The
+# ledger trusts that header only from Envoy's fixed address (JBLINK_TRUSTED_PROXY_CIDRS below) and
+# maps the SPIFFE ID to roles with ops/ledger/callers.yml. Try it:
+#
+#   curl --cacert dev-certs/ca.pem --cert dev-certs/admin.pem --key dev-certs/admin-key.pem \
+#        https://localhost:8443/health
 #
 # Test console UI (frontend/, Next.js): `docker compose --profile ui up -d --build`, then open
-# http://localhost:3001. Plain `docker compose up` stays backend-only.
+# http://localhost:3001. The console's server presents the `console` client certificate to Envoy,
+# so the browser needs no certificate. Plain `docker compose up` stays backend-only.
 #
 # Observability (09 §2, §5):
 #   --profile tracing     Jaeger (OTLP on :4318, UI on http://localhost:16686). Set
@@ -17,19 +31,28 @@
 #
 # Change data capture (jledger 13, D-113.1):
 #   --profile cdc         Kafka (KRaft, one node; localhost:29092) and Debezium Server, which streams
-#                         every ledger_events row to topic `jblink.events` (key = tenant_id) with
+#                         every ledger_events row to topic `jblink.events` (key = event_id) with
 #                         the Outbox Event Router. See docs/cdc.md.
 #
 # The passwords below are laptop-only defaults; override them via environment variables or a
 # git-ignored `.env` file. Infrastructure ports are bound to loopback (127.0.0.1) only.
 name: jblink-ledger
 
+# The compose network has a fixed subnet so Envoy can have a fixed address: the ledger trusts
+# X-Forwarded-Client-Cert only from that one address (JBLINK_TRUSTED_PROXY_CIDRS). Other containers
+# get addresses from ip_range, which never includes Envoy's.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
+          ip_range: 172.29.0.128/25
+
 x-ledger-env: &ledger-env
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledger
   SPRING_DATASOURCE_USERNAME: ledger_app
   SPRING_DATASOURCE_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
   SPRING_DATA_REDIS_URL: redis://redis:6379
-  LEDGER_DB_ADMIN_PASSWORD: ${LEDGER_DB_ADMIN_PASSWORD:-ledger_admin_dev}
 
 services:
   postgres:
@@ -91,14 +114,16 @@ services:
       <<: *ledger-env
       SPRING_PROFILES_ACTIVE: api,worker
       # Apply the Flyway migrations at start-up as ledger_owner, then serve as ledger_app. The V1
-      # baseline sets the ledger_app / ledger_admin passwords from LEDGER_DB_*_PASSWORD.
+      # baseline sets the ledger_app password from LEDGER_DB_APP_PASSWORD.
       LEDGER_MIGRATE_ON_STARTUP: "true"
       SPRING_FLYWAY_USER: ledger_owner
       SPRING_FLYWAY_PASSWORD: ${LEDGER_OWNER_PASSWORD:-ledger_owner_dev}
       LEDGER_DB_APP_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-ledger_app_dev}
-      # X-Platform-Key for /admin/tenants, and the default tenant's master-key secret.
-      LEDGER_SECURITY_PLATFORM_ADMIN_KEY: ${LEDGER_SECURITY_PLATFORM_ADMIN_KEY:-ledger_platform_dev_key}
-      JBLINK_SERVER_SECRET_KEY: ${JBLINK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
+      # mTLS caller identity: X-Forwarded-Client-Cert is trusted only from Envoy's fixed address
+      # (a request from anywhere else, or without the header, is refused), and the SPIFFE ID it
+      # carries is mapped to roles by ops/ledger/callers.yml (mounted below).
+      JBLINK_TRUSTED_PROXY_CIDRS: ${JBLINK_TRUSTED_PROXY_CIDRS:-172.29.0.10/32}
+      SPRING_CONFIG_IMPORT: file:/etc/jblink/callers.yml
       # Bearer token for GET /metrics (07 §7); Prometheus below presents the same value.
       JBLINK_METRICS_BEARER_TOKEN: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
       # OTLP trace and metric export (off unless enabled) to the `tracing` profile's Jaeger.
@@ -106,11 +131,9 @@ services:
       JBLINK_MONITORING_DSN: ${JBLINK_MONITORING_DSN:-http://jaeger:4318}
       # Jaeger takes traces only; metrics reach Prometheus by scraping /metrics.
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
-      # Jledger 09: the bootstrapped default tenant. The test console and the Postman suite look
-      # for the tenant named "default", so keep that name here. Timezone: an IANA zone ID.
-      JBLINK_DEFAULT_TENANT_NAME: ${JBLINK_DEFAULT_TENANT_NAME:-default}
-      JBLINK_DEFAULT_TENANT_TIMEZONE: ${JBLINK_DEFAULT_TENANT_TIMEZONE:-Asia/Dhaka}
-      # Pool and queue sizing (README "Pool, queue and default-tenant variables"); empty keeps the
+      # The business timezone (EOD close, daily snapshots): an IANA zone ID, e.g. Asia/Dhaka.
+      JBLINK_TIMEZONE: ${JBLINK_TIMEZONE:-UTC}
+      # Pool and queue sizing (README "Pool and queue variables"); empty keeps the
       # application.yml default.
       JBLINK_DATABASE_MAX_OPEN_CONNS: ${JBLINK_DATABASE_MAX_OPEN_CONNS:-}
       JBLINK_DATABASE_MAX_IDLE_CONNS: ${JBLINK_DATABASE_MAX_IDLE_CONNS:-}
@@ -133,13 +156,37 @@ services:
       JBLINK_TRANSACTION_HASHCHAIN_ENABLED: ${JBLINK_TRANSACTION_HASHCHAIN_ENABLED:-}
       # Slack, cloud DSN, built-in SSL and telemetry variables are dropped (D-109.2): set, they are
       # ignored with a start-up WARN.
-    ports:
-      - "5001:5001"
+    volumes:
+      - ./ops/ledger/callers.yml:/etc/jblink/callers.yml:ro
+    # No published port: the API is reached only through Envoy (https://localhost:8443).
+    expose:
+      - "5001"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # The mTLS front door (ops/envoy/envoy.yaml). Needs dev-certs/ from scripts/dev-certs.sh; only
+  # the server certificate, its key and the CA certificate are mounted (never the CA key).
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./ops/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./dev-certs/ca.pem:/etc/envoy/certs/ca.pem:ro
+      - ./dev-certs/ledger.pem:/etc/envoy/certs/ledger.pem:ro
+      - ./dev-certs/ledger-key.pem:/etc/envoy/certs/ledger-key.pem:ro
+    networks:
+      default:
+        # Must match JBLINK_TRUSTED_PROXY_CIDRS on the ledger.
+        ipv4_address: 172.29.0.10
+    ports:
+      # Loopback only, like the infrastructure ports. The one way in to the API.
+      - "127.0.0.1:8443:8443"
+    depends_on:
+      ledger:
+        condition: service_started
 
   # --- test console UI (opt-in): docker compose --profile ui up -d --build ---
   frontend:
@@ -147,16 +194,24 @@ services:
     image: jblink/console:local
     profiles: ["ui"]
     environment:
-      JBLINK_API_URL: http://ledger:5001
-      JBLINK_PUBLIC_API_URL: ${JBLINK_PUBLIC_API_URL:-http://localhost:5001}
-      # Must match the ledger service values above (same laptop-only defaults).
-      JBLINK_PLATFORM_KEY: ${LEDGER_SECURITY_PLATFORM_ADMIN_KEY:-ledger_platform_dev_key}
-      JBLINK_DEFAULT_SECRET: ${JBLINK_SERVER_SECRET_KEY:-ledger_default_tenant_dev_key}
+      # The console's server calls the ledger through Envoy as spiffe://jblink.local/console
+      # (roles admin, poster, reader, ops_recon), presenting the certificate mounted below.
+      JBLINK_API_URL: https://envoy:8443
+      JBLINK_CLIENT_CERT: /certs/console.pem
+      JBLINK_CLIENT_KEY: /certs/console-key.pem
+      JBLINK_CA_CERT: /certs/ca.pem
+      # What the console shows in copy-as-curl (the laptop's view of Envoy).
+      JBLINK_PUBLIC_API_URL: ${JBLINK_PUBLIC_API_URL:-https://localhost:8443}
+      # Must match the ledger service value above (same laptop-only default).
       JBLINK_METRICS_TOKEN: ${JBLINK_METRICS_BEARER_TOKEN:-ledger_metrics_dev_token}
+    volumes:
+      - ./dev-certs/ca.pem:/certs/ca.pem:ro
+      - ./dev-certs/console.pem:/certs/console.pem:ro
+      - ./dev-certs/console-key.pem:/certs/console-key.pem:ro
     ports:
-      - "127.0.0.1:3001:3001"   # loopback only: the console holds admin keys
+      - "127.0.0.1:3001:3001"   # loopback only: the console acts with admin rights
     depends_on:
-      ledger:
+      envoy:
         condition: service_started
 
   # --- observability (09 §5) ---

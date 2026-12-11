@@ -16,16 +16,15 @@ public final class InflightKeys {
   private InflightKeys() {}
 
   /**
-   * The lock {@code inflight-action:{tenant}:{txnId}} (04 §2) that serializes actions on one
-   * inflight row, under the tenant's key prefix.
+   * The lock {@code inflight-action:{txnId}} (04 §2) that serializes actions on one inflight row.
    */
-  public static String lock(String tenantId, String transactionId) {
-    return RedisKeys.inflightActionLock(tenantId, transactionId);
+  public static String lock(String transactionId) {
+    return RedisKeys.inflightActionLock(transactionId);
   }
 
   /** The marker of the pending queued action on {@code transactionId} (IF-7: one at a time). */
-  public static String pending(String tenantId, String transactionId) {
-    return RedisKeys.inflightActionPending(tenantId, transactionId);
+  public static String pending(String transactionId) {
+    return RedisKeys.inflightActionPending(transactionId);
   }
 
   /**

@@ -7,7 +7,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link QueuedPairService} under RLS, in a read-only transaction of the bound tenant. */
+/** {@link QueuedPairService}, in a read-only transaction. */
 @Service
 @Transactional(readOnly = true)
 public class QueuedPairServiceImpl implements QueuedPairService {

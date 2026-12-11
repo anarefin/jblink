@@ -12,8 +12,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Jledger ticket 05 (Q8, Q14/15; D-105.1): the forward-only migration that removes identities and
- * the tenant tokenization key from the database.
+ * Jledger ticket 05 (Q8, Q14/15; D-105.1): the forward-only migration that removes identities from
+ * the database.
  */
 class IdentityDropIT {
 
@@ -32,11 +32,6 @@ class IdentityDropIT {
   @Test
   void balancesHaveNoIdentityColumn() throws SQLException {
     assertThat(columns("balances")).isNotEmpty().doesNotContain("identity_id");
-  }
-
-  @Test
-  void tenantsHaveNoTokenizationKey() throws SQLException {
-    assertThat(columns("tenants")).isNotEmpty().doesNotContain("tokenization_key_ref");
   }
 
   private static List<String> columns(String table) throws SQLException {

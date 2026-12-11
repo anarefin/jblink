@@ -2,7 +2,6 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.util.RedisKeys;
 import com.jblink.ledger.service.domain.ShardAllocation;
-import com.jblink.ledger.service.domain.TenantBalanceKey;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -18,8 +17,8 @@ import org.springframework.stereotype.Component;
  * serialized by Postgres row locks, taken in shard order (Redis is the performance layer; Postgres
  * is the final guard, D-107).
  *
- * <p>Shard counts are cached per tenant and balance: a count never changes once set (V114.1
- * trigger). Ticket 15, which converts balances to hot, must {@link #forget} the converted balance.
+ * <p>Shard counts are cached per balance: a count never changes once set (V114.1 trigger). Ticket
+ * 15, which converts balances to hot, must {@link #forget} the converted balance.
  */
 @Component
 public class HotBalanceLocks {
@@ -27,44 +26,42 @@ public class HotBalanceLocks {
   static final int MAX_CACHED = 100_000;
 
   private final HotBalanceShardCounts counts;
-  private final Map<TenantBalanceKey, Optional<Integer>> shardCounts = new ConcurrentHashMap<>();
+  private final Map<String, Optional<Integer>> shardCounts = new ConcurrentHashMap<>();
 
   HotBalanceLocks(HotBalanceShardCounts counts) {
     this.counts = counts;
   }
 
   /** The sorted lock keys for a transaction {@code transactionId} between {@code balanceIds}. */
-  public java.util.List<String> keys(
-      String tenantId, String transactionId, Collection<String> balanceIds) {
+  public java.util.List<String> keys(String transactionId, Collection<String> balanceIds) {
     return balanceIds.stream()
         .distinct()
-        .map(id -> key(tenantId, transactionId, id))
+        .map(id -> key(transactionId, id))
         .distinct()
         .sorted()
         .toList();
   }
 
-  /** Whether the tenant's balance is hot (cached; see the class comment). */
-  public boolean isHot(String tenantId, String balanceId) {
-    return shardCount(tenantId, balanceId).isPresent();
+  /** Whether the balance is hot (cached; see the class comment). */
+  public boolean isHot(String balanceId) {
+    return shardCount(balanceId).isPresent();
   }
 
   /** Drops the cached shard count of one balance. */
-  public void forget(String tenantId, String balanceId) {
-    shardCounts.remove(new TenantBalanceKey(tenantId, balanceId));
+  public void forget(String balanceId) {
+    shardCounts.remove(balanceId);
   }
 
-  private String key(String tenantId, String transactionId, String balanceId) {
-    Optional<Integer> count = shardCount(tenantId, balanceId);
+  private String key(String transactionId, String balanceId) {
+    Optional<Integer> count = shardCount(balanceId);
     return count.isEmpty()
-        ? RedisKeys.balanceLock(tenantId, balanceId)
+        ? RedisKeys.balanceLock(balanceId)
         : RedisKeys.balanceShardLock(
-            tenantId, balanceId, ShardAllocation.startShard(transactionId, count.get()));
+            balanceId, ShardAllocation.startShard(transactionId, count.get()));
   }
 
-  private Optional<Integer> shardCount(String tenantId, String balanceId) {
-    TenantBalanceKey cacheKey = new TenantBalanceKey(tenantId, balanceId);
-    Optional<Integer> cached = shardCounts.get(cacheKey);
+  private Optional<Integer> shardCount(String balanceId) {
+    Optional<Integer> cached = shardCounts.get(balanceId);
     if (cached != null) {
       return cached;
     }
@@ -72,7 +69,7 @@ public class HotBalanceLocks {
     if (shardCounts.size() >= MAX_CACHED) {
       shardCounts.clear();
     }
-    shardCounts.put(cacheKey, loaded);
+    shardCounts.put(balanceId, loaded);
     return loaded;
   }
 }

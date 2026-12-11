@@ -11,13 +11,13 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Queued work Redis may have lost (04 §5, §6, §7; 07 §3), read under RLS for the bound tenant:
+ * Queued work Redis may have lost (04 §5, §6, §7; 07 §3):
  *
  * <ul>
  *   <li>stuck QUEUED parents with no child, oldest first (port of Jblink {@code
  *       database/transaction_recovery.go GetStuckQueuedTransactions});
  *   <li>overdue SCHEDULED parents with no child, for the sweeper;
- *   <li>the tenant's QUEUED rows with no child, counted up to a cap (the enqueue quota);
+ *   <li>the QUEUED rows with no child, counted up to a cap (the enqueue quota);
  *   <li>a metadata-only merge on one row, which the immutability trigger allows (TXN-1).
  * </ul>
  *
@@ -92,7 +92,7 @@ public class QueueRecoveryRepository {
         .getResultList();
   }
 
-  /** The tenant's QUEUED rows with no child, counting no further than {@code cap}. */
+  /** The QUEUED rows with no child, counting no further than {@code cap}. */
   public long countPendingQueued(int cap) {
     return ((Number)
             entityManager

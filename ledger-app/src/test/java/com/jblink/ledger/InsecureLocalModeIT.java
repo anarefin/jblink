@@ -1,7 +1,10 @@
 package com.jblink.ledger;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -10,7 +13,10 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
-/** 07 §4.1: {@code secure=false} under {@code local} opens the tenant API, never /admin. */
+/**
+ * 07 §4.1, ADR 0005: {@code secure=false} under {@code local} opens the ledger API to requests
+ * without a client certificate identity, never /admin.
+ */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "ledger.security.secure=false")
@@ -21,24 +27,30 @@ class InsecureLocalModeIT {
   @LocalServerPort int port;
 
   @Test
-  void tenantPathsNeedNoCredentialButSeeNoTenantRows() {
+  void ledgerPathsNeedNoCallerAndRunWithoutAnActor() {
     given()
         .port(port)
-        .get("/test-probe/tenant")
+        .get("/test-probe/caller")
         .then()
         .statusCode(200)
-        .body("db_setting", equalTo(""))
-        .body("general_ledgers.size()", equalTo(0));
+        .body("actor", nullValue())
+        .body("db_actor", anyOf(nullValue(), emptyString()));
+    given().port(port).get("/ledgers?limit=1").then().statusCode(200);
   }
 
   @Test
-  void theAdminApiStillNeedsThePlatformAdmin() {
+  void theAdminApiStillNeedsAnAdminCaller() {
     given()
         .port(port)
-        .get("/admin/tenants")
+        .get("/admin/verify-chain")
         .then()
         .statusCode(401)
-        .body("error_detail.code", equalTo("AUTH_MISSING_API_KEY"));
+        .body("error_detail.code", equalTo("AUTH_MISSING_PRINCIPAL"));
+    TestCallers.as(port, TestCallers.READER)
+        .get("/admin/verify-chain")
+        .then()
+        .statusCode(403)
+        .body("error_detail.code", equalTo("AUTH_INSUFFICIENT_PERMISSIONS"));
   }
 
   // Jledger ticket 02 (D-102.1): the backup API is removed, so its routes are plain 404s.

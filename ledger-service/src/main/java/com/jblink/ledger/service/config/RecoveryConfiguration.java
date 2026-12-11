@@ -4,13 +4,13 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Registers {@link RecoveryProperties} and {@link TenantQuotaProperties} (ticket 17), and {@link
+ * Registers {@link RecoveryProperties} and {@link AdmissionProperties} (ticket 17), and {@link
  * HotBalanceRebalanceProperties} (jledger 15).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({
   RecoveryProperties.class,
-  TenantQuotaProperties.class,
+  AdmissionProperties.class,
   HotBalanceRebalanceProperties.class
 })
 public class RecoveryConfiguration {}

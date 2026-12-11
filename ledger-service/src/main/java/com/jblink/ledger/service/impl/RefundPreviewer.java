@@ -3,7 +3,6 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.LedgerException;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.service.domain.PreviewBalances;
 import com.jblink.ledger.service.domain.Refunds;
@@ -35,7 +34,6 @@ class RefundPreviewer {
   }
 
   TransactionPreview preview(RefundRequest request) {
-    TenantContext.require();
     PreviewDraft d = new PreviewDraft();
     RefundTargets.Targets found = refundTargets.resolve(request.transactionId());
     PreviewBalances set = new PreviewBalances();

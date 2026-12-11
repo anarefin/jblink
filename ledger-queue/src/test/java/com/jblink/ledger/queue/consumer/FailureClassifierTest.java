@@ -55,7 +55,7 @@ class FailureClassifierTest {
   }
 
   @Test
-  void insufficientFundsAreRejectedAtOnceUnlessTheTenantRetriesThem() {
+  void insufficientFundsAreRejectedAtOnceUnlessRetriesAreOn() {
     assertThat(classifier(false).decide(INSUFFICIENT, 0, false))
         .isEqualTo(new Decision(Action.REJECT, "insufficient_funds"));
     assertThat(classifier(false).decide(INSUFFICIENT, 0, true))

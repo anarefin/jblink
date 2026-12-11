@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Jledger 15 (Q12, D-115.1, D-115.2): converting a balance to hot and the rebalancer's reads,
- * native SQL under RLS. Shard writes go through {@link BalanceShardRepository}.
+ * native SQL. Shard writes go through {@link BalanceShardRepository}.
  */
 @Repository
 public class HotBalanceMaintenanceRepository {
@@ -91,7 +91,7 @@ public class HotBalanceMaintenanceRepository {
         .executeUpdate();
   }
 
-  /** Up to {@code limit} hot balances of the bound tenant with an id after {@code after}. */
+  /** Up to {@code limit} hot balances with an id after {@code after}. */
   public List<HotBalance> hotBalances(String after, int limit) {
     @SuppressWarnings("unchecked")
     List<Object[]> rows =

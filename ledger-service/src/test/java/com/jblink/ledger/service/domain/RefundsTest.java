@@ -67,8 +67,8 @@ class RefundsTest {
   }
 
   @Test
-  void theLockIsUnderTheTenantsPrefix() {
-    assertThat(Refunds.lock("tnt_1", "txn_abc")).isEqualTo("ledger:tnt_1:lock:refund:txn_abc");
+  void theLockIsUnderTheLedgerPrefix() {
+    assertThat(Refunds.lock("txn_abc")).isEqualTo("ledger:lock:refund:txn_abc");
   }
 
   @Test

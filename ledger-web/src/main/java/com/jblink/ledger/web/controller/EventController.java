@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The event feed (jledger 10, Q13, D-110.1), the replacement for webhooks: {@code GET
- * /events?after=<seq>&limit=&type=} returns the tenant's events with {@code seq > after}, in seq
+ * /events?after=<seq>&limit=&type=} returns the ledger's events with {@code seq > after}, in seq
  * order, and {@code next_cursor}. {@code after} defaults to 0, {@code limit} to 20 (1 to 100, as
  * every list), and {@code type} filters by event type. Needs {@code events:read}.
  */

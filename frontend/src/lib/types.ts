@@ -2,18 +2,16 @@
  * Shared types for the Jblink Test Console.
  *
  * Every call the UI makes goes through the same-origin proxy at /api/jblink/** (the backend
- * has CORS disabled). The browser never sees real secrets: it names a *credential profile*
- * and the server attaches the matching header.
+ * has CORS disabled and only accepts mTLS callers). The browser never holds a certificate or a
+ * secret: it names a *credential profile* and the server presents the console's client
+ * certificate (spiffe://jblink.local/console) to Envoy.
  */
 
 /** Which credential the proxy attaches to a request. */
 export type Credential =
-  | 'master' // X-Jblink-Key: tenant master key (full access)
-  | 'apikey' // X-Jblink-Key: an API key you created (limited by its scopes)
-  | 'invalid' // X-Jblink-Key: a deliberately wrong master key → 401
-  | 'platform' // X-Platform-Key: platform admin key (/admin/**)
-  | 'metrics' // Authorization: Bearer <metrics token> (/metrics)
-  | 'none'; // no credential at all → 401 on protected routes
+  | 'console' // the console's client certificate: spiffe://jblink.local/console (admin, poster, reader, ops_recon)
+  | 'metrics' // console certificate + Authorization: Bearer <metrics token> (/metrics)
+  | 'none'; // no client certificate at all → Envoy refuses the connection
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

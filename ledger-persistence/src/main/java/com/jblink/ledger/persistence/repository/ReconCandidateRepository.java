@@ -25,7 +25,7 @@ import org.springframework.stereotype.Repository;
  * What a reconciliation run reads (08 §5.3), a port of Jblink {@code
  * database/transaction_criteria.go} ({@code GetTransactionsByCriteria}), {@code
  * database/transaction_grouping.go} ({@code GroupTransactions}) and {@code
- * FetchAndGroupExternalTransactions}, under RLS on the caller's transaction connection.
+ * FetchAndGroupExternalTransactions}, on the caller's transaction connection.
  *
  * <p>Internal candidates are {@code APPLIED} transactions not yet matched in the same run. External
  * transactions are read in {@code COLLATE "C"} order of their id (or group key) after a cursor, so

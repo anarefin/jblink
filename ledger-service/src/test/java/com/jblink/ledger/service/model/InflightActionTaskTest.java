@@ -16,7 +16,6 @@ class InflightActionTaskTest {
   void theAmountSurvivesTheStreamEntry() {
     InflightActionTask task =
         new InflightActionTask(
-            "ten_1",
             "txn_1",
             InflightAction.COMMIT,
             null,
@@ -35,7 +34,6 @@ class InflightActionTaskTest {
   void anOlderEntryWithoutAnAmountStillReadsAndAnUnboundedOneIsRefused() {
     InflightActionTask task =
         new InflightActionTask(
-            "ten_1",
             "txn_1",
             InflightAction.COMMIT,
             null,

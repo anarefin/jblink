@@ -4,11 +4,11 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Replays one tenant's hash chain from genesis (03 §13; Jblink {@code VerifyChain}, {@code
+ * Replays the hash chain from genesis (03 §13; Jblink {@code VerifyChain}, {@code
  * chain_worker.go:171}). Feed it the sealed rows in {@code chain_seq} order; the first link whose
  * sequence is not contiguous, whose {@code chain_prev_hash} is not the running head, or whose
  * recomputed hash differs from the stored {@code chain_hash} is the divergence. {@link #finish}
- * then checks the replayed end against the tenant's {@code chain_state}.
+ * then checks the replayed end against {@code chain_state}.
  */
 public final class ChainReplay {
 

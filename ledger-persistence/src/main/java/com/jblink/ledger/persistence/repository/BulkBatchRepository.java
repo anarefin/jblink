@@ -8,9 +8,9 @@ import org.springframework.stereotype.Repository;
 
 /**
  * The reads behind bulk rollback (03 §11 BK-4; Jblink {@code GetRefundableTransactionsByParentID},
- * {@code GetInflightTransactionsByParentID}), as native SQL under RLS, matched on the server-set
- * {@code parent_transaction} column only: every item of a batch, in request order, with the status
- * of its queue copy when the item was queued.
+ * {@code GetInflightTransactionsByParentID}), as native SQL, matched on the server-set {@code
+ * parent_transaction} column only: every item of a batch, in request order, with the status of its
+ * queue copy when the item was queued.
  */
 @Repository
 public class BulkBatchRepository {
@@ -40,7 +40,7 @@ public class BulkBatchRepository {
     this.entityManager = entityManager;
   }
 
-  /** The items of {@code batchId}, oldest first; empty when it has none in the bound tenant. */
+  /** The items of {@code batchId}, oldest first; empty when it has none. */
   public List<Item> items(String batchId) {
     List<Object[]> rows =
         entityManager

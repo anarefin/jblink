@@ -1,6 +1,5 @@
 package com.jblink.ledger.queue.hotlane;
 
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.queue.consumer.LockContentionListener;
 import com.jblink.ledger.service.QueuedPairService;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
@@ -35,7 +34,7 @@ public class HotPairContention implements LockContentionListener {
   @Override
   public void onLockContention(TransactionTask task) {
     try {
-      TenantContext.callAs(task.tenantId(), () -> record(task));
+      record(task);
     } catch (RuntimeException e) {
       log.warn("hot-pair contention not recorded: {}", e.getClass().getSimpleName());
     }
@@ -48,8 +47,7 @@ public class HotPairContention implements LockContentionListener {
     }
     QueuedPairService.Pair p = pair.get();
     HotPairs.Contention contention =
-        pairs.recordContention(
-            task.tenantId(), HotPairs.pairKey(p.source(), p.destination(), p.currency()));
+        pairs.recordContention(HotPairs.pairKey(p.source(), p.destination(), p.currency()));
     LedgerMetrics.counter(meters, CONTENTION_METRIC).increment();
     if (contention.promoting()) {
       log.info(

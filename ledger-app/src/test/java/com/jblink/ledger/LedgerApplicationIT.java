@@ -18,7 +18,11 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// A context of its own (the property only makes it unique), so its start-up is in the captured
+// output instead of in an earlier class's cached context.
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "ledger.outbox.lag-threshold=301s")
 @Import(LedgerContainersConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class LedgerApplicationIT {
@@ -54,8 +58,14 @@ class LedgerApplicationIT {
   }
 
   @Test
-  void otherEndpointsNeedCredentials() {
-    given().port(port).when().get("/balances").then().statusCode(401);
+  void otherEndpointsNeedACallerIdentity() {
+    given()
+        .port(port)
+        .when()
+        .get("/balances")
+        .then()
+        .statusCode(401)
+        .body("error_detail.code", equalTo("AUTH_MISSING_PRINCIPAL"));
   }
 
   @Test
@@ -73,7 +83,6 @@ class LedgerApplicationIT {
         .contains("Started LedgerApplicationIT")
         .doesNotContain(LedgerContainers.APP_PASSWORD)
         .doesNotContain(LedgerContainers.OWNER_PASSWORD)
-        .doesNotContain(LedgerContainers.ADMIN_PASSWORD)
         .doesNotContainIgnoringCase("generated security password");
   }
 }

@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * {@code GET /{ledgers|balances|transactions}/{id}/metadata/history} (jledger 06, Q4, D-106b):
- * every {@code meta_data} change of an entity of the bound tenant, oldest first.
+ * every {@code meta_data} change of an entity, oldest first.
  */
 public interface MetadataHistoryService {
 
@@ -25,7 +25,7 @@ public interface MetadataHistoryService {
    * @param limit 1 to {@link #MAX_LIMIT}
    * @param offset 0 or more
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code LGR_NOT_FOUND}, {@code
-   *     BAL_NOT_FOUND} or {@code TXN_NOT_FOUND} when the tenant has no such entity
+   *     BAL_NOT_FOUND} or {@code TXN_NOT_FOUND} when there is no such entity
    */
   List<MetadataChange> history(Kind kind, String id, int limit, long offset);
 }

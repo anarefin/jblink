@@ -13,7 +13,7 @@ export function setup() {
 }
 
 export default function (w) {
-  post(w.key, txn(w.hot.float, pick(w.users), amount(), reference('cashin')), { name: 'cash-in' });
+  post(w.headers, txn(w.hot.float, pick(w.users), amount(), reference('cashin')), { name: 'cash-in' });
 }
 
 export function handleSummary(data) {

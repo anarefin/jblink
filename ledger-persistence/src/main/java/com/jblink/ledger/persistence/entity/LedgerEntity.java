@@ -15,11 +15,7 @@ import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
-/**
- * A row of {@code ledger.ledgers} (02 §2.2). {@code tenant_id} is never written by the application:
- * the column defaults to {@code current_setting('app.tenant_id')}, so a saved ledger always belongs
- * to the tenant bound to the transaction, and RLS rejects anything else.
- */
+/** A row of {@code ledger.ledgers} (02 §2.2). */
 @Entity
 @Table(name = "ledgers")
 public class LedgerEntity {
@@ -27,10 +23,6 @@ public class LedgerEntity {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private @Nullable Long id;
-
-  @Generated(event = EventType.INSERT)
-  @Column(name = "tenant_id", insertable = false, updatable = false)
-  private @Nullable String tenantId;
 
   @Column(name = "ledger_id", nullable = false, updatable = false)
   private String ledgerId;
@@ -58,13 +50,6 @@ public class LedgerEntity {
 
   public @Nullable Long getId() {
     return id;
-  }
-
-  public String getTenantId() {
-    if (tenantId == null) {
-      throw new IllegalStateException("tenant_id is assigned by the database on insert");
-    }
-    return tenantId;
   }
 
   public String getLedgerId() {

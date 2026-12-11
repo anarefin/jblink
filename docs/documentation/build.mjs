@@ -11,6 +11,7 @@ const eps = files.flatMap(f => JSON.parse(fs.readFileSync(f, 'utf8')));
 
 // ---- validation
 const req = ['group', 'slug', 'title', 'method', 'path', 'summary', 'auth', 'response', 'examples'];
+const ROLES = ['poster', 'reader', 'ops_recon', 'admin'];
 const slugs = new Set();
 const problems = [];
 for (const e of eps) {
@@ -18,6 +19,8 @@ for (const e of eps) {
   if (slugs.has(e.slug)) problems.push(`duplicate slug ${e.slug}`);
   slugs.add(e.slug);
   if (!e.examples?.responses?.length) problems.push(`${e.slug}: no example responses`);
+  if (!['mtls', 'public'].includes(e.auth)) problems.push(`${e.slug}: auth must be mtls or public`);
+  if (e.auth === 'mtls' && !ROLES.includes(e.role)) problems.push(`${e.slug}: unknown role ${e.role}`);
   if (/blnk/i.test(JSON.stringify(e))) problems.push(`${e.slug}: contains forbidden word`);
 }
 const guides = ['introduction', 'authentication', 'core-concepts', 'errors', 'pagination', 'idempotency', 'rate-limits', 'recipes'];
@@ -47,20 +50,12 @@ const ERRORS = [
   ['GEN_RESOURCE_LOCKED', 423, 'A balance is locked by another transaction. Nothing was written; retry after `Retry-After`.'],
   ['GEN_RATE_LIMITED', 429, 'Too many requests; retry after `Retry-After`.'],
   ['GEN_INTERNAL', 500, 'Unexpected server error. Retry with the same reference; report the `X-Request-Id` if it persists.'],
-  ['AUTH_MISSING_API_KEY', 401, 'No credential was sent.'],
-  ['AUTH_INVALID_API_KEY', 401, 'The key is unknown, wrong or revoked.'],
-  ['AUTH_EXPIRED_API_KEY', 401, 'The API key has expired.'],
-  ['AUTH_MISSING_PRINCIPAL', 401, 'The credential does not resolve to a tenant for this route.'],
-  ['AUTH_INVALID_BEARER_TOKEN', 401, 'The bearer token failed verification.'],
-  ['AUTH_METRICS_TOKEN_REQUIRED', 401, 'The metrics endpoint needs its bearer token (operators only).'],
-  ['AUTH_INSUFFICIENT_PERMISSIONS', 403, 'The key lacks the scope named in the message.'],
+  ['AUTH_MISSING_PRINCIPAL', 401, 'No verified client certificate reached the ledger: the call did not come through the mTLS proxy.'],
+  ['AUTH_INVALID_BEARER_TOKEN', 401, 'The metrics endpoint\'s bearer token is wrong (operators only).'],
+  ['AUTH_METRICS_TOKEN_REQUIRED', 401, 'The metrics endpoint needs its access token (operators only).'],
+  ['AUTH_INSUFFICIENT_PERMISSIONS', 403, 'The caller\'s SPIFFE ID is unknown to the ledger or lacks the role this endpoint needs.'],
   ['AUTH_UNKNOWN_RESOURCE', 403, 'The path maps to no known resource or is not canonical.'],
-  ['AUTH_CROSS_OWNER_ACCESS', 403, 'An API key tried to manage keys of another owner.'],
-  ['AUTH_SCOPE_ESCALATION', 403, 'An API key tried to create a key with scopes it does not hold.'],
   ['AUTH_METRICS_DISABLED', 403, 'Metrics are disabled on this server (operators only).'],
-  ['APIKEY_NOT_FOUND', 404, 'No such API key for this owner.'],
-  ['APIKEY_OWNER_REQUIRED', 400, '`owner` is required when the master key manages keys.'],
-  ['APIKEY_INVALID', 400, 'The API key request is invalid, for example an unknown scope.'],
   ['TXN_NOT_FOUND', 404, 'No such transaction.'],
   ['TXN_INSUFFICIENT_FUNDS', 400, 'The source balance cannot cover the amount within its overdraft rules.'],
   ['TXN_INVALID_AMOUNT', 400, 'Amount missing, negative, too precise, or both `amount` and `precise_amount` sent.'],
@@ -101,9 +96,6 @@ const ERRORS = [
   ['META_UNSUPPORTED_ENTITY', 400, 'Metadata cannot be updated for this ID prefix.'],
   ['META_INVALID_ENTITY_ID', 400, 'The ID is malformed.'],
   ['QUEUE_BACKPRESSURE', 503, 'The transaction queue is under pressure; back off and retry with the same reference.'],
-  ['TENANT_NOT_FOUND', 404, 'No such tenant (operators only).'],
-  ['TENANT_SUSPENDED', 403, 'The tenant is suspended.'],
-  ['TENANT_INVALID_TIMEZONE', 400, 'The tenant `timezone` is not an IANA zone ID such as `Asia/Dhaka` (operators only).'],
 ];
 // check against ErrorCode.java
 if (repo) {

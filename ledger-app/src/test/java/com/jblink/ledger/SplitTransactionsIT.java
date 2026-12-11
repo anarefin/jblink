@@ -1,13 +1,11 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.util.HashMap;
@@ -29,28 +27,20 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + SplitTransactionsIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.transaction.lock-wait-timeout=300ms"
-    })
+    properties = {"ledger.transaction.lock-wait-timeout=300ms"})
 @Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
 class SplitTransactionsIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-split-txns-012345";
   static final String TXN_ID = "txn_[0-9a-f-]{36}";
 
   @LocalServerPort int port;
 
-  String master;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ownLedger() {
     ledger =
-        as(master)
-            .body(Map.of("name", "ops"))
+        as().body(Map.of("name", "ops"))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -78,8 +68,7 @@ class SplitTransactionsIT {
             Map.of("identifier", c, "distribution", "left")));
 
     ValidatableResponse r =
-        as(master)
-            .body(body)
+        as().body(body)
             .post("/transactions")
             .then()
             .statusCode(201)
@@ -106,8 +95,7 @@ class SplitTransactionsIT {
 
     // Ticket 11 reads the legs back: each a child of the (unstored) original.
     String original = r.extract().path("transaction_id");
-    as(master)
-        .get("/transactions/reference/" + reference + "_1")
+    as().get("/transactions/reference/" + reference + "_1")
         .then()
         .statusCode(200)
         .body("transaction_id", equalTo(legIds.get(0)))
@@ -117,10 +105,9 @@ class SplitTransactionsIT {
         .body("precise_amount", equalTo(20000))
         .body("status", equalTo("APPLIED"))
         .body("$", not(hasKey("destinations")));
-    as(master).get("/transactions/" + original).then().statusCode(404);
+    as().get("/transactions/" + original).then().statusCode(404);
     List<String> children =
-        as(master)
-            .queryParam("parent_transaction_eq", original)
+        as().queryParam("parent_transaction_eq", original)
             .get("/transactions")
             .then()
             .statusCode(200)
@@ -131,9 +118,9 @@ class SplitTransactionsIT {
     // Only the legs are stored: <ref>_1.._3 are taken, the bare reference is not.
     for (int n = 1; n <= 3; n++) {
       Map<String, Object> probe = single(src, a, reference + "_" + n);
-      as(master).body(probe).post("/transactions").then().statusCode(409);
+      as().body(probe).post("/transactions").then().statusCode(409);
     }
-    as(master).body(single(src, a, reference)).post("/transactions").then().statusCode(201);
+    as().body(single(src, a, reference)).post("/transactions").then().statusCode(201);
   }
 
   // Fixed (precise_distribution), percentage and left on the source side, with an indicator.
@@ -142,6 +129,8 @@ class SplitTransactionsIT {
     String dst = balance();
     String a = balance();
     String indicator = "@split_" + UUID.randomUUID().toString().substring(0, 8);
+    // Not @World: that indicator is shared by every test in the database, so its total is not ours.
+    String rest = "@rest_" + UUID.randomUUID();
     Map<String, Object> body = base("ref_" + UUID.randomUUID());
     body.put("precise_amount", 10000);
     body.put("allow_overdraft", true);
@@ -151,10 +140,9 @@ class SplitTransactionsIT {
         List.of(
             Map.of("identifier", a, "precise_distribution", "1006"),
             Map.of("identifier", indicator, "distribution", "60%"),
-            Map.of("identifier", "@World", "distribution", "left")));
+            Map.of("identifier", rest, "distribution", "left")));
 
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(201)
@@ -165,14 +153,12 @@ class SplitTransactionsIT {
         .body("sources[1].transaction_id", matchesPattern(TXN_ID));
 
     balanceOf(a).body("debit_balance", equalTo(1006));
-    as(master)
-        .get("/balances/indicator/" + indicator + "/currency/USD")
+    as().get("/balances/indicator/" + indicator + "/currency/USD")
         .then()
         .statusCode(200)
         .body("debit_balance", equalTo(6000))
         .body("balance", equalTo(-6000));
-    as(master)
-        .get("/balances/indicator/@World/currency/USD")
+    as().get("/balances/indicator/" + rest + "/currency/USD")
         .then()
         .statusCode(200)
         .body("debit_balance", equalTo(2994));
@@ -196,8 +182,7 @@ class SplitTransactionsIT {
         List.of(
             Map.of("identifier", a, "distribution", "99%"),
             Map.of("identifier", b, "distribution", "1%")));
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(201)
@@ -206,7 +191,7 @@ class SplitTransactionsIT {
     balanceOf(b).body("credit_balance", equalTo(0)).body("version", equalTo(1));
     Map<String, Object> probe = single(src, a, reference + "_2");
     probe.put("precision", 1);
-    as(master).body(probe).post("/transactions").then().statusCode(201);
+    as().body(probe).post("/transactions").then().statusCode(201);
   }
 
   // 03 §3.1: replay does not cover sync splits; the retry fails on the first leg's reference.
@@ -223,9 +208,8 @@ class SplitTransactionsIT {
         List.of(
             Map.of("identifier", balance(), "distribution", "50%"),
             Map.of("identifier", balance(), "distribution", "left")));
-    as(master).body(body).post("/transactions").then().statusCode(201);
-    as(master)
-        .body(body)
+    as().body(body).post("/transactions").then().statusCode(201);
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(409)
@@ -244,8 +228,7 @@ class SplitTransactionsIT {
     Map<String, Object> first = single(src, a, reference);
     first.put("amount", 10);
     String stored =
-        as(master)
-            .body(first)
+        as().body(first)
             .post("/transactions")
             .then()
             .statusCode(201)
@@ -257,15 +240,14 @@ class SplitTransactionsIT {
     split.put("allow_overdraft", true);
     split.put("source", src);
     split.put("destinations", List.of(Map.of("identifier", a, "distribution", "left")));
-    as(master)
-        .body(split)
+    as().body(split)
         .post("/transactions")
         .then()
         .statusCode(409)
         .body("error_detail.code", equalTo("TXN_IDEMPOTENCY_MISMATCH"))
         .body("error_detail.details.transaction_id", equalTo(stored));
     balanceOf(a).body("credit_balance", equalTo(1000)).body("version", equalTo(2));
-    as(master).body(single(src, a, reference + "_1")).post("/transactions").then().statusCode(201);
+    as().body(single(src, a, reference + "_1")).post("/transactions").then().statusCode(201);
   }
 
   // A failing leg returns its own error (Jblink); earlier legs stay applied until ticket 23.
@@ -282,8 +264,7 @@ class SplitTransactionsIT {
         List.of(
             Map.of("identifier", rich, "distribution", "50%"),
             Map.of("identifier", balance(), "distribution", "left")));
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -319,8 +300,7 @@ class SplitTransactionsIT {
     body.put("source", "bln_a");
     body.put("destination", "bln_b");
     body.putAll(io.restassured.path.json.JsonPath.from(overrides).getMap("$"));
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -349,8 +329,7 @@ class SplitTransactionsIT {
         List.of(
             Map.of("identifier", balance(), "distribution", first),
             Map.of("identifier", balance(), "distribution", second)));
-    as(master)
-        .body(body)
+    as().body(body)
         .post("/transactions")
         .then()
         .statusCode(400)
@@ -363,7 +342,7 @@ class SplitTransactionsIT {
     Map<String, Object> body = single("@World", balance, "ref_" + UUID.randomUUID());
     body.remove("amount");
     body.put("precise_amount", minor);
-    as(master).body(body).post("/transactions").then().statusCode(201);
+    as().body(body).post("/transactions").then().statusCode(201);
   }
 
   private Map<String, Object> base(String reference) {
@@ -386,8 +365,7 @@ class SplitTransactionsIT {
   }
 
   private String balance() {
-    return as(master)
-        .body(Map.of("ledger_id", ledger, "currency", "USD"))
+    return as().body(Map.of("ledger_id", ledger, "currency", "USD"))
         .post("/balances")
         .then()
         .statusCode(201)
@@ -396,10 +374,10 @@ class SplitTransactionsIT {
   }
 
   private ValidatableResponse balanceOf(String id) {
-    return as(master).get("/balances/" + id).then().statusCode(200);
+    return as().get("/balances/" + id).then().statusCode(200);
   }
 
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
+  private RequestSpecification as() {
+    return TestCallers.as(port);
   }
 }

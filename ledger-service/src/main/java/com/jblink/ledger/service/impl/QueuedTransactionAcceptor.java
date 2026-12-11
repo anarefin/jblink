@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  *   <li>{@code @indicator} parties are resolved, and created if absent (03 §3 step 3);
  *   <li>the queue copy's identity is fixed up front: a new {@code txn_} id, which the ENQUEUE event
  *       carries as its dedup key and the task as its {@code transaction_id};
- *   <li>admission (04 §7, 07 §3): backpressure or the tenant quota refuse with 503 {@code
+ *   <li>admission (04 §7, 07 §3): backpressure or the pending quota refuse with 503 {@code
  *       QUEUE_BACKPRESSURE} before anything is written;
  *   <li>{@link QueuedTransactionWriter} commits the QUEUED parent and the event together, and the
  *       event is delivered after the commit.
@@ -70,13 +70,12 @@ public class QueuedTransactionAcceptor {
   }
 
   /**
-   * Accepts {@code request} for {@code tenantId}, or answers a repeated reference.
+   * Accepts {@code request}, or answers a repeated reference.
    *
    * @param idempotentReplay {@code ledger.transaction.idempotent-replay}; when off, a repeated
    *     reference is {@code TXN_DUPLICATE_REFERENCE} as in Jblink
    */
-  public RecordedTransaction accept(
-      String tenantId, NewTransaction request, boolean idempotentReplay) {
+  public RecordedTransaction accept(NewTransaction request, boolean idempotentReplay) {
     PreparedTransaction prepared = preparer.prepare(request, queuedStatus(request));
     byte[] fingerprint =
         RequestFingerprint.of(request, prepared.preciseAmount(), prepared.precision());
@@ -99,12 +98,7 @@ public class QueuedTransactionAcceptor {
     PreparedTransaction queueCopy = QueueCopies.of(parent, ids.next("txn"));
     TransactionTask task =
         new TransactionTask(
-            tenantId,
-            queueCopy.transactionId(),
-            parent.transactionId(),
-            clock.instant(),
-            0,
-            traceparent());
+            queueCopy.transactionId(), parent.transactionId(), clock.instant(), 0, traceparent());
     try {
       return RecordedTransaction.created(writer.persist(parent, fingerprint, task));
     } catch (ConflictException e) {
@@ -121,18 +115,13 @@ public class QueuedTransactionAcceptor {
    * balances already resolved, becomes its own QUEUED row with its own task, so the worker writes
    * {@code <ref>_<n>_q} on the partition of that leg's source. All legs commit together.
    */
-  public List<Transaction> acceptLegs(String tenantId, List<PreparedTransaction> legs) {
+  public List<Transaction> acceptLegs(List<PreparedTransaction> legs) {
     admission.check();
     List<TransactionTask> tasks =
         legs.stream()
             .map(leg ->
                 new TransactionTask(
-                    tenantId,
-                    ids.next("txn"),
-                    leg.transactionId(),
-                    clock.instant(),
-                    0,
-                    traceparent()))
+                    ids.next("txn"), leg.transactionId(), clock.instant(), 0, traceparent()))
             .toList();
     return writer.persistLegs(legs, tasks);
   }

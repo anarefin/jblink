@@ -4,9 +4,9 @@ import java.util.Collection;
 import java.util.Set;
 
 /**
- * API-key scopes {@code resource:action} (07 §5), a port of Jblink {@code api/middleware/scope.go}:
- * {@code HasPermission}, {@code ScopeCovers} and {@code CanGrantScopes}. {@code *} is a wildcard
- * for either part.
+ * Caller scopes {@code resource:action} (07 §5), granted by a caller's {@link Role}s; a port of
+ * Jblink {@code api/middleware/scope.go}: {@code HasPermission} and {@code ScopeCovers}. {@code *}
+ * is a wildcard for either part.
  */
 public final class Scopes {
 
@@ -23,7 +23,6 @@ public final class Scopes {
           "balances",
           "transactions",
           "balance-monitors",
-          "api-keys",
           "reconciliation",
           "metadata",
           "events");
@@ -50,12 +49,6 @@ public final class Scopes {
     boolean resource = g[0].equals(WILDCARD) || g[0].equals(r[0]);
     boolean action = g[1].equals(WILDCARD) || g[1].equals(r[1]);
     return resource && action;
-  }
-
-  /** {@code CanGrantScopes}: whether every requested scope is covered by one of the caller's. */
-  public static boolean canGrant(Collection<String> callerScopes, Collection<String> requested) {
-    return requested.stream()
-        .allMatch(r -> isValid(r) && callerScopes.stream().anyMatch(c -> covers(c, r)));
   }
 
   /** A known resource (or {@code *}) and a known action (or {@code *}). */

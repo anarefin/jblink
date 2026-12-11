@@ -3,8 +3,6 @@ package com.jblink.ledger.queue.config;
 import com.jblink.ledger.queue.scheduler.HashChainJob;
 import com.jblink.ledger.service.ChainVerificationService;
 import com.jblink.ledger.service.HashChainService;
-import com.jblink.ledger.service.TenantService;
-import com.jblink.ledger.service.config.MetricsConfiguration.MetricsProperties;
 import com.jblink.ledger.service.metrics.ChainMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
@@ -55,16 +53,13 @@ public class QueueHashChainConfiguration {
   }
 
   @Bean
-  ChainMetrics chainMetrics(
-      ObjectProvider<MeterRegistry> meters, MetricsProperties metrics, Clock clock) {
-    return new ChainMetrics(
-        meters.getIfAvailable(() -> Metrics.globalRegistry), metrics.tenantTagEnabled(), clock);
+  ChainMetrics chainMetrics(ObjectProvider<MeterRegistry> meters, Clock clock) {
+    return new ChainMetrics(meters.getIfAvailable(() -> Metrics.globalRegistry), clock);
   }
 
   @Bean
   HashChainJob hashChainJob(
       LockingTaskExecutor locks,
-      TenantService tenants,
       HashChainService chain,
       ChainMetrics metrics,
       HashChainProperties properties,
@@ -72,7 +67,6 @@ public class QueueHashChainConfiguration {
       Clock clock) {
     return new HashChainJob(
         locks,
-        tenants,
         chain,
         metrics,
         properties.batchSize(),

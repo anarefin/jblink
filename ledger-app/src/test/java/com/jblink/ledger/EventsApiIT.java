@@ -1,13 +1,15 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,36 +17,45 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
- * Jledger ticket 10 over HTTP: {@code GET /events?after=<seq>&limit=&type=} (D-110.1), the tenant's
+ * Jledger ticket 10 over HTTP: {@code GET /events?after=<seq>&limit=&type=} (D-110.1), the ledger's
  * event feed read by cursor, under scope {@code events:read}.
+ *
+ * <p>The feed has one gap-free seq for the whole ledger, so this class has a database of its own
+ * (nothing else writes events into it) and each test reads only after the seq it started at.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + EventsApiIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EventsApiIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-events-feed-0123456";
+  static final String DATABASE = "app_eventsapiit";
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Database {
+    @Bean
+    static DynamicPropertyRegistrar db() {
+      return OwnDatabase.registrar(DATABASE);
+    }
+  }
 
   @LocalServerPort int port;
 
-  String master;
+  /** The last seq taken before this test wrote anything. */
+  long start;
+
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
+  void ledgerWithTwoBalances() throws SQLException {
+    start = lastSeq();
     ledger =
-        as().body(Map.of("name", "ops"))
+        as().body(Map.of("name", "ops-" + UUID.randomUUID()))
             .post("/ledgers")
             .then()
             .statusCode(201)
@@ -60,7 +71,7 @@ class EventsApiIT {
     String second = pay();
 
     int cursor =
-        as().get("/events?type=transaction.applied&limit=1")
+        as().get("/events?type=transaction.applied&limit=1&after=" + start)
             .then()
             .statusCode(200)
             .body("events", hasSize(1))
@@ -81,22 +92,26 @@ class EventsApiIT {
         .statusCode(200)
         .body("events", hasSize(1))
         .body("events[0].aggregate_id", equalTo(second));
-    // Without a type filter the log also holds ledger.created and balance.created.
-    as().get("/events")
+    // Without a type filter the log also holds ledger.created and balance.created, and the seq
+    // has no gap: this test's first write took the next one.
+    as().get("/events?after=" + start)
         .then()
         .statusCode(200)
         .body("events.type", everyItem(notNullValue()))
-        .body("events[0].seq", equalTo(1))
-        .body("events[0].type", equalTo("ledger.created"));
+        .body("events[0].seq", equalTo((int) start + 1))
+        .body("events[0].type", equalTo("ledger.created"))
+        .body("events[0].aggregate_id", equalTo(ledger))
+        .body("events[1].seq", equalTo((int) start + 2))
+        .body("events[1].type", equalTo("balance.created"));
   }
 
   @Test
   void anEmptyPageKeepsTheCursor() {
-    as().get("/events?after=1000")
+    as().get("/events?after=1000000")
         .then()
         .statusCode(200)
         .body("events", hasSize(0))
-        .body("next_cursor", equalTo(1000));
+        .body("next_cursor", equalTo(1_000_000));
   }
 
   @Test
@@ -111,23 +126,18 @@ class EventsApiIT {
   }
 
   @Test
-  void theFeedIsTenantScopedAndNeedsEventsRead() {
-    pay();
-    String other = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-    withKey(other)
-        .get("/events?type=transaction.applied")
-        .then()
-        .statusCode(200)
-        .body("events", hasSize(0));
+  void theFeedNeedsEventsRead() {
+    String paid = pay();
 
-    String reader = apiKey(List.of("events:read"));
-    withKey(reader)
-        .get("/events?type=transaction.applied")
+    // The reader role grants events:read.
+    TestCallers.as(port, TestCallers.READER)
+        .get("/events?type=transaction.applied&after=" + start)
         .then()
         .statusCode(200)
-        .body("events", hasSize(1));
-    String txReader = apiKey(List.of("transactions:read"));
-    withKey(txReader)
+        .body("events", hasSize(1))
+        .body("events[0].aggregate_id", equalTo(paid));
+    // The poster role reads transactions, balances and ledgers, but not the event feed.
+    TestCallers.as(port, TestCallers.POSTER)
         .get("/events")
         .then()
         .statusCode(403)
@@ -153,13 +163,13 @@ class EventsApiIT {
         .path("transaction_id");
   }
 
-  private String apiKey(List<String> scopes) {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "events");
-    body.put("scopes", scopes);
-    body.put("owner", "owner_" + UUID.randomUUID());
-    body.put("expires_at", "2099-01-01T00:00:00Z");
-    return as().body(body).post("/api-keys").then().statusCode(201).extract().path("key");
+  private static long lastSeq() throws SQLException {
+    try (Connection c = OwnDatabase.superuser(DATABASE);
+        Statement s = c.createStatement();
+        ResultSet r = s.executeQuery("SELECT last_seq FROM ledger.ledger_event_counters")) {
+      r.next();
+      return r.getLong(1);
+    }
   }
 
   private String balance() {
@@ -171,11 +181,7 @@ class EventsApiIT {
         .path("balance_id");
   }
 
-  private RequestSpecification withKey(String key) {
-    return given().port(port).header("X-Jblink-Key", key).contentType(ContentType.JSON);
-  }
-
   private RequestSpecification as() {
-    return withKey(master);
+    return TestCallers.as(port);
   }
 }

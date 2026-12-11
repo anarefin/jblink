@@ -1,13 +1,13 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
 import java.util.HashMap;
@@ -30,8 +30,6 @@ import org.springframework.test.annotation.DirtiesContext;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + BalanceMonitorApiIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=monitor-it",
       "ledger.queue.delayed.move-interval=100ms"
@@ -40,29 +38,14 @@ import org.springframework.test.annotation.DirtiesContext;
 @DirtiesContext
 class BalanceMonitorApiIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-monitors-0123456789";
   @LocalServerPort int port;
 
-  String master;
   String ledger;
   String watched;
   String other;
 
   @BeforeEach
-  void tenant() {
-    Map<String, Object> body = new HashMap<>();
-    body.put("name", "monitors-" + UUID.randomUUID());
-    master =
-        given()
-            .port(port)
-            .header("X-Platform-Key", PLATFORM_KEY)
-            .contentType(ContentType.JSON)
-            .body(body)
-            .post("/admin/tenants")
-            .then()
-            .statusCode(201)
-            .extract()
-            .path("master_key");
+  void ownBalances() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -100,11 +83,12 @@ class BalanceMonitorApiIT {
         .statusCode(200)
         .body("monitor_id", equalTo(id))
         .body("$", not(hasKey("call_back_url")));
+    // The list holds the monitors of every test (shared database): find this one in it.
     as().get("/balance-monitors")
         .then()
         .statusCode(200)
-        .body("monitor_id", equalTo(List.of(id)))
-        .body("[0]", not(hasKey("call_back_url")));
+        .body("monitor_id", hasItem(id))
+        .body("$", everyItem(not(hasKey("call_back_url"))));
     as().get("/balance-monitors/balances/" + watched)
         .then()
         .statusCode(200)
@@ -284,6 +268,6 @@ class BalanceMonitorApiIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

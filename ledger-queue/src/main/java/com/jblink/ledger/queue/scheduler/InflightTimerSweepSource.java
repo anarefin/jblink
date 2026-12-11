@@ -38,7 +38,7 @@ public class InflightTimerSweepSource implements SweepSource {
   }
 
   @Override
-  public List<Item> overdue(String tenantId, Instant now) {
+  public List<Item> overdue(Instant now) {
     InflightTimerScheduler target = scheduler.getIfAvailable();
     if (target == null) {
       return List.of();

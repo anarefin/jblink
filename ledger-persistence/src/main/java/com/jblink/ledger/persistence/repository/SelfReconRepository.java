@@ -11,12 +11,12 @@ import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 /**
- * Jledger 12 (D-112.1): every balance of the bound tenant (RLS) as stored, read from {@code
- * balances_aggregate} (a hot balance is its row plus its shards), next to the same amounts
- * recomputed from its transactions. Same rules as the test-support {@code InvariantChecker}: credit
- * and debit from APPLIED rows; inflight credit and debit from INFLIGHT rows minus their APPLIED
- * (commit) and VOID children; QUEUED, SCHEDULED and REJECTED rows move no money. Run it in one
- * REPEATABLE READ transaction so both sides come from the same snapshot.
+ * Jledger 12 (D-112.1): every balance as stored, read from {@code balances_aggregate} (a hot
+ * balance is its row plus its shards), next to the same amounts recomputed from its transactions.
+ * Same rules as the test-support {@code InvariantChecker}: credit and debit from APPLIED rows;
+ * inflight credit and debit from INFLIGHT rows minus their APPLIED (commit) and VOID children;
+ * QUEUED, SCHEDULED and REJECTED rows move no money. Run it in one REPEATABLE READ transaction so
+ * both sides come from the same snapshot.
  */
 @Repository
 public class SelfReconRepository {
@@ -84,7 +84,7 @@ public class SelfReconRepository {
     this.entityManager = entityManager;
   }
 
-  /** Every balance of the bound tenant, by {@code balance_id}. */
+  /** Every balance, by {@code balance_id}. */
   public List<Row> recompute() {
     List<?> rows = entityManager.createNativeQuery(RECOMPUTE).getResultList();
     List<Row> out = new ArrayList<>(rows.size());
@@ -107,26 +107,23 @@ public class SelfReconRepository {
     return out;
   }
 
-  /** The bound tenant's last scheduled fire that ran (V121.1), if any. */
+  /** The last scheduled fire that ran (V121.1), if any. */
   public Optional<Instant> lastFire() {
     List<?> rows =
         entityManager
-            .createNativeQuery(
-                "SELECT last_fire FROM ledger.self_recon_last_fire"
-                    + " WHERE tenant_id = current_setting('app.tenant_id', true)")
+            .createNativeQuery("SELECT last_fire FROM ledger.self_recon_last_fire WHERE id")
             .getResultList();
     return rows.stream().findFirst().map(SelfReconRepository::instant);
   }
 
-  /** Records {@code fire} as the bound tenant's last scheduled fire, unless a later one is. */
-  public void recordFire(String tenantId, Instant fire) {
+  /** Records {@code fire} as the last scheduled fire, unless a later one is. */
+  public void recordFire(Instant fire) {
     entityManager
         .createNativeQuery(
-            "INSERT INTO ledger.self_recon_last_fire (tenant_id, last_fire) VALUES (:tenant, :fire)"
-                + " ON CONFLICT (tenant_id) DO UPDATE SET"
+            "INSERT INTO ledger.self_recon_last_fire (id, last_fire) VALUES (TRUE, :fire)"
+                + " ON CONFLICT (id) DO UPDATE SET"
                 + " last_fire = GREATEST(ledger.self_recon_last_fire.last_fire, EXCLUDED.last_fire),"
                 + " updated_at = now()")
-        .setParameter("tenant", tenantId)
         .setParameter("fire", Timestamp.from(fire))
         .executeUpdate();
   }

@@ -5,15 +5,12 @@ import static org.awaitility.Awaitility.await;
 
 import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.Partitions;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
-import com.jblink.ledger.service.model.NewTenant;
 import com.jblink.ledger.service.model.NewTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
@@ -47,11 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     classes = QueueTestApplication.class,
-    properties = {
-      "spring.flyway.enabled=false",
-      "ledger.tenancy.master-key-bcrypt-cost=4",
-      "ledger.queue.number-of-queues=1"
-    })
+    properties = {"spring.flyway.enabled=false", "ledger.queue.number-of-queues=1"})
 @Import(LedgerContainersConfiguration.class)
 class ScheduledEnqueueIT {
 
@@ -60,15 +53,12 @@ class ScheduledEnqueueIT {
   @Autowired TransactionService transactions;
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
-  @Autowired TenantService tenants;
   @Autowired RedissonClient redisson;
 
-  String tenant;
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    tenant = tenants.create(NewTenant.named("scheduled", null)).tenant().tenantId();
+  void freshLedger() {
     ledger = as(() -> ledgers.create(new NewLedger("ops", Map.of()))).ledgerId();
   }
 
@@ -85,7 +75,6 @@ class ScheduledEnqueueIT {
         .containsEntry("QUEUED_PARENT_TRANSACTION", parent.transactionId());
     ScoredEntry<String> entry = awaitDelayed(parent.transactionId());
     JsonNode member = JSON.readTree(entry.getValue());
-    assertThat(member.get("f").get("tenant_id").asString()).isEqualTo(tenant);
     assertThat(member.get("f").get("transaction_id").asString())
         .startsWith("txn_")
         .isNotEqualTo(parent.transactionId());
@@ -159,6 +148,6 @@ class ScheduledEnqueueIT {
   }
 
   private <T> T as(Supplier<T> work) {
-    return TenantContext.callAs(tenant, work::get);
+    return work.get();
   }
 }

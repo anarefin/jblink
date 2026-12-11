@@ -39,7 +39,7 @@ test('getting started → seed → run every scenario with zero failures', async
 
 test('every feature page renders its intro and forms', async ({ page }) => {
   await page.goto('/');
-  for (const slug of ['ledgers', 'transactions', 'balances', 'holds', 'api-keys', 'admin']) {
+  for (const slug of ['ledgers', 'transactions', 'balances', 'holds', 'system', 'admin']) {
     await page.goto(`/${slug}`);
     await expect(page.getByText('What is this?')).toBeVisible();
   }

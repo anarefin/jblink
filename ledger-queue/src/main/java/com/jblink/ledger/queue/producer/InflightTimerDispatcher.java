@@ -9,7 +9,7 @@ import com.jblink.ledger.service.outbox.OutboxEventType;
 /**
  * Delivers {@code INFLIGHT_TIMER} outbox events (ticket 21; 04 §5): the timer a hold recorded in
  * its own transaction goes to the {@link InflightTimerScheduler}. A repeated delivery keeps one
- * pending timer (the scheduler's dedup). An event whose payload names another tenant is refused.
+ * pending timer (the scheduler's dedup).
  */
 public class InflightTimerDispatcher implements OutboxDispatcher {
 
@@ -26,11 +26,6 @@ public class InflightTimerDispatcher implements OutboxDispatcher {
 
   @Override
   public void dispatch(OutboxEvent event) {
-    InflightTimer timer = InflightTimer.fromFields(event.payload());
-    if (!timer.tenantId().equals(event.tenantId())) {
-      throw new IllegalArgumentException(
-          "INFLIGHT_TIMER event " + event.id() + " names another tenant");
-    }
-    scheduler.schedule(timer);
+    scheduler.schedule(InflightTimer.fromFields(event.payload()));
   }
 }

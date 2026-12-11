@@ -1,4 +1,4 @@
-/** Authentication and authorization services: API-key verification and the scope table. */
+/** Authorization services: the scope table and the per-caller rate limit. */
 @NullMarked
 package com.jblink.ledger.security.service;
 

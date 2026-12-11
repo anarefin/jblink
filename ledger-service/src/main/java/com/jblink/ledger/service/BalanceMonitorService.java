@@ -7,8 +7,7 @@ import com.jblink.ledger.service.model.NewBalanceMonitor;
 import java.util.List;
 
 /**
- * Balance monitors of the bound tenant (05 §4, 08 §3; ticket 28), a port of Jblink {@code
- * balance.go:79-172, 396-577}.
+ * Balance monitors (05 §4, 08 §3; ticket 28), a port of Jblink {@code balance.go:79-172, 396-577}.
  */
 public interface BalanceMonitorService {
 
@@ -17,7 +16,7 @@ public interface BalanceMonitorService {
    * precision)}; the trigger defaults to {@code edge}.
    *
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code BAL_NOT_FOUND} when the
-   *     balance is not the tenant's
+   *     balance does not exist
    * @throws com.jblink.ledger.common.exception.ValidationException {@code GEN_VALIDATION_ERROR} for
    *     an unknown field, operator or trigger
    */
@@ -30,7 +29,7 @@ public interface BalanceMonitorService {
    */
   BalanceMonitor get(String monitorId);
 
-  /** Every monitor of the tenant, oldest first. */
+  /** Every monitor, oldest first. */
   List<BalanceMonitor> list();
 
   /** The monitors of one balance, oldest first (none for an unknown balance). */
@@ -42,7 +41,7 @@ public interface BalanceMonitorService {
    * @return {@code true} when a sent precision was left unchanged because no value came with it
    *     (Jblink {@code precision_unchanged})
    * @throws com.jblink.ledger.common.exception.NotFoundException {@code BAL_MONITOR_NOT_FOUND}, or
-   *     {@code BAL_NOT_FOUND} for a new balance id the tenant does not have
+   *     {@code BAL_NOT_FOUND} for a new balance id that does not exist
    * @throws com.jblink.ledger.common.exception.ValidationException {@code GEN_VALIDATION_ERROR}
    */
   boolean update(String monitorId, BalanceMonitorPatch patch);

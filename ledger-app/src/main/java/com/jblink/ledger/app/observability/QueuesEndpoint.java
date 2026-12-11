@@ -60,7 +60,6 @@ public class QueuesEndpoint {
   private static Map<String, @Nullable Object> recovery(RecoveryRun run) {
     Map<String, @Nullable Object> row = new LinkedHashMap<>();
     row.put("trigger", run.trigger());
-    row.put("tenant_id", run.tenantId());
     row.put("threshold", GoDurations.format(run.threshold()));
     row.put("started_at", run.startedAt().toString());
     row.put("finished_at", run.finishedAt().toString());

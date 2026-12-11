@@ -15,15 +15,14 @@ import org.redisson.client.codec.StringCodec;
  * own delay ZSET {@value #ZSET} (ticket 18's {@link DelayedQueue}, moved by the {@value #MOVER}
  * {@link DelayedMover}), scored by its due time and targeting {@link InflightTimer#STREAM}.
  *
- * <p>Dedup: the {@code RSetCache} {@value #SCHEDULED} holds {@code <tenant>:<taskId>} until the
+ * <p>Dedup: the {@code RSetCache} {@value #SCHEDULED} holds each timer's {@code taskId} until the
  * timer is due, so a repeated schedule (an outbox redelivery) keeps the one pending timer. The ZSET
  * member is the timer's fields, which never change for one timer, so even past the cache a repeat
  * only rewrites the same member.
  *
  * <p>Recovery: Postgres is the record ({@code inflight_*_date}); {@link #reschedule} skips the
  * dedup so the sweeper (ticket 17) can put back a timer Redis lost, found with {@link
- * com.jblink.ledger.service.InflightTimerRecovery}. Both keys are global (ruling 9): every member
- * carries its {@code tenant_id}.
+ * com.jblink.ledger.service.InflightTimerRecovery}. Both keys are global (ruling 9).
  */
 public class RedisInflightTimerScheduler implements InflightTimerScheduler {
 
@@ -89,6 +88,6 @@ public class RedisInflightTimerScheduler implements InflightTimerScheduler {
   }
 
   static String dedupKey(InflightTimer timer) {
-    return timer.tenantId() + ":" + timer.taskId();
+    return timer.taskId();
   }
 }

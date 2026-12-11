@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -41,16 +40,10 @@ import org.springframework.context.annotation.Import;
  * Ports Jblink {@code api/balance_api_test.go}, {@code balance_test.go} and {@code
  * database/balance_test.go} (10 §4).
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + BalancesIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(LedgerContainersConfiguration.class)
 class BalancesIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-balances-0123";
   static final String UUID_V7 =
       "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
   static final String GL = "general_ledger_id";
@@ -58,13 +51,12 @@ class BalancesIT {
   @LocalServerPort int port;
   @Autowired MeterRegistry meters;
 
-  String master;
+  /** The test's own ledger: list and filter assertions are scoped to it (the DB is shared). */
   String ledger;
 
   @BeforeEach
-  void tenant() {
-    master = newTenant();
-    ledger = newLedger(master);
+  void ownLedger() {
+    ledger = newLedger();
   }
 
   // api TestCreateBalance: Valid Balance; balance_test TestCreateBalance; database
@@ -103,7 +95,8 @@ class BalancesIT {
         .body("$", not(hasKey("precision")))
         .body("$", not(hasKey("identity_id")))
         .body("$", not(hasKey("inflight_expires_at")))
-        .body("meta_data", equalTo(Map.of()));
+        // API-11: only the caller's JBLINK_GENERATED_BY stamp.
+        .body("meta_data", equalTo(Map.of("JBLINK_GENERATED_BY", TestCallers.ALL)));
   }
 
   // API-4: integer amounts are JSON numbers, exact beyond 64 bits.
@@ -118,7 +111,7 @@ class BalancesIT {
         huge.toString(),
         id);
 
-    String body = as(master).get("/balances/" + id).then().statusCode(200).extract().asString();
+    String body = as().get("/balances/" + id).then().statusCode(200).extract().asString();
     assertThat(body).contains("\"balance\":" + huge).contains("\"credit_balance\":" + huge);
   }
 
@@ -143,11 +136,6 @@ class BalancesIT {
         .statusCode(400)
         .body("error_detail.code", equalTo("GEN_BAD_REQUEST"))
         .body("error", equalTo("Invalid ledger ID"));
-    // Another tenant's ledger is just as unknown.
-    String other = newLedger(newTenant());
-    create(Map.of("ledger_id", other, "currency", "USD"))
-        .statusCode(400)
-        .body("error_detail.code", equalTo("GEN_BAD_REQUEST"));
   }
 
   // D-15, ADR 0003, AM-2
@@ -159,7 +147,7 @@ class BalancesIT {
             .body("precision", equalTo(100))
             .extract()
             .path("balance_id");
-    as(master).get("/balances/" + fixed).then().body("precision", equalTo(100));
+    as().get("/balances/" + fixed).then().body("precision", equalTo(100));
 
     create(Map.of("ledger_id", ledger, "currency", "USD", "precision", 0))
         .statusCode(201)
@@ -179,7 +167,7 @@ class BalancesIT {
   // api TestCreateBalance_WithIndicator (all cases); database
   // TestCreateBalance_DuplicateIndicatorCurrency
   @Test
-  void indicatorsLiveOnlyInTheGeneralLedgerUniquePerTenantAndCurrency() {
+  void indicatorsLiveOnlyInTheGeneralLedgerUniquePerIndicatorAndCurrency() {
     String indicator = "@" + UUID.randomUUID();
     create(Map.of("ledger_id", GL, "currency", "USD", "indicator", indicator))
         .statusCode(201)
@@ -202,20 +190,14 @@ class BalancesIT {
         .statusCode(409)
         .body("error_detail.code", equalTo("GEN_CONFLICT"));
     create(Map.of("ledger_id", GL, "currency", "EUR", "indicator", indicator)).statusCode(201);
-    // D-10: another tenant may use the same indicator and currency.
-    as(newTenant())
-        .contentType(ContentType.JSON)
-        .body(Map.of("ledger_id", GL, "currency", "USD", "indicator", indicator))
-        .post("/balances")
-        .then()
-        .statusCode(201);
   }
 
   @Test
   void surroundingWhitespaceIsTrimmedFromTheIndicator() {
-    create(Map.of("ledger_id", GL, "currency", "USD", "indicator", "  @trimmed  "))
+    String indicator = "@trimmed-" + UUID.randomUUID();
+    create(Map.of("ledger_id", GL, "currency", "USD", "indicator", "  " + indicator + "  "))
         .statusCode(201)
-        .body("indicator", equalTo("@trimmed"));
+        .body("indicator", equalTo(indicator));
   }
 
   // D-105.1: identities are removed, so identity_id is an unknown parameter (D-16).
@@ -231,29 +213,24 @@ class BalancesIT {
   void getReturnsTheBalanceEmbeddingTheLedgerOnRequestOr404() {
     String id = createdId(Map.of("ledger_id", ledger, "currency", "NGN"));
 
-    as(master)
-        .get("/balances/" + id)
+    as().get("/balances/" + id)
         .then()
         .statusCode(200)
         .body("balance_id", equalTo(id))
         .body("currency", equalTo("NGN"))
         .body("$", not(hasKey("ledger")));
-    as(master)
-        .queryParam("include[]", "ledger")
+    as().queryParam("include[]", "ledger")
         .get("/balances/" + id)
         .then()
         .statusCode(200)
         .body("ledger.ledger_id", equalTo(ledger))
         .body("ledger.name", equalTo("balances-ledger"));
-    as(master)
-        .queryParam("include", "ledger")
+    as().queryParam("include", "ledger")
         .get("/balances/" + id)
         .then()
         .body("ledger.ledger_id", equalTo(ledger));
 
-    assertError(as(master).get("/balances/bln_missing").then(), 404, "BAL_NOT_FOUND");
-    // RLS: another tenant's balance does not exist for this one.
-    assertError(as(newTenant()).get("/balances/" + id).then(), 404, "BAL_NOT_FOUND");
+    assertError(as().get("/balances/bln_missing").then(), 404, "BAL_NOT_FOUND");
   }
 
   // Ticket 16 (05 §3, 03 §9): api TestGetBalanceByID_WithQueuedTransactions*, _Without...: only
@@ -267,41 +244,36 @@ class BalancesIT {
     queue(id, other, 0.5);
     queue(other, id, 3);
 
-    as(master)
-        .queryParam("with_queued", "true")
+    as().queryParam("with_queued", "true")
         .get("/balances/" + id)
         .then()
         .statusCode(200)
         .body("queued_debit_balance", equalTo(1300))
         .body("queued_credit_balance", equalTo(300))
         .body("balance", equalTo(0));
-    as(master)
-        .get("/balances/" + id)
+    as().get("/balances/" + id)
         .then()
         .statusCode(200)
         .body("$", not(hasKey("queued_debit_balance")))
         .body("$", not(hasKey("queued_credit_balance")));
-    as(master)
-        .queryParam("with_queued", "false")
+    as().queryParam("with_queued", "false")
         .get("/balances/" + id)
         .then()
         .body("$", not(hasKey("queued_debit_balance")));
     String empty = createdId(Map.of("ledger_id", ledger, "currency", "USD"));
-    as(master)
-        .queryParam("with_queued", "true")
+    as().queryParam("with_queued", "true")
         .get("/balances/" + empty)
         .then()
         .body("queued_debit_balance", equalTo(0))
         .body("queued_credit_balance", equalTo(0));
     assertError(
-        as(master).queryParam("with_queued", "true").get("/balances/bln_missing").then(),
+        as().queryParam("with_queued", "true").get("/balances/bln_missing").then(),
         404,
         "BAL_NOT_FOUND");
   }
 
   private void queue(String source, String destination, double amount) {
-    as(master)
-        .contentType(ContentType.JSON)
+    as().contentType(ContentType.JSON)
         .body(
             Map.of(
                 "amount",
@@ -328,28 +300,25 @@ class BalancesIT {
   // TestGetBalanceByIndicator_Success/_NotFound
   @Test
   void getByIndicatorAndCurrencyFindsTheGeneralLedgerBalance() {
-    String id = createdId(Map.of("ledger_id", GL, "currency", "USD", "indicator", "@World"));
+    String name = "World-" + UUID.randomUUID();
+    String id = createdId(Map.of("ledger_id", GL, "currency", "USD", "indicator", "@" + name));
 
-    as(master)
-        .get("/balances/indicator/@World/currency/USD")
+    as().get("/balances/indicator/@" + name + "/currency/USD")
         .then()
         .statusCode(200)
         .body("balance_id", equalTo(id))
-        .body("indicator", equalTo("@World"))
+        .body("indicator", equalTo("@" + name))
         .body("ledger_id", equalTo(GL));
-    as(master)
-        .urlEncodingEnabled(false)
-        .get("/balances/indicator/%40World/currency/USD")
+    as().urlEncodingEnabled(false)
+        .get("/balances/indicator/%40" + name + "/currency/USD")
         .then()
         .statusCode(200)
         .body("balance_id", equalTo(id));
 
     assertError(
-        as(master).get("/balances/indicator/@World/currency/EUR").then(), 404, "BAL_NOT_FOUND");
+        as().get("/balances/indicator/@" + name + "/currency/EUR").then(), 404, "BAL_NOT_FOUND");
     assertError(
-        as(master).get("/balances/indicator/@Nobody/currency/USD").then(), 404, "BAL_NOT_FOUND");
-    assertError(
-        as(newTenant()).get("/balances/indicator/@World/currency/USD").then(),
+        as().get("/balances/indicator/@Nobody-" + UUID.randomUUID() + "/currency/USD").then(),
         404,
         "BAL_NOT_FOUND");
   }
@@ -361,9 +330,17 @@ class BalancesIT {
       create(Map.of("ledger_id", ledger, "currency", i % 2 == 0 ? "USD" : "EUR")).statusCode(201);
     }
 
-    as(master).get("/balances").then().statusCode(200).body("$", hasSize(10));
-    as(master).queryParam("limit", 50).get("/balances").then().body("$", hasSize(12));
-    as(master)
+    as().queryParam("ledger_id_eq", ledger)
+        .get("/balances")
+        .then()
+        .statusCode(200)
+        .body("$", hasSize(10));
+    as().queryParam("ledger_id_eq", ledger)
+        .queryParam("limit", 50)
+        .get("/balances")
+        .then()
+        .body("$", hasSize(12));
+    as().queryParam("ledger_id_eq", ledger)
         .queryParam("currency_eq", "EUR")
         .queryParam("limit", 50)
         .get("/balances")
@@ -371,18 +348,22 @@ class BalancesIT {
         .statusCode(200)
         .body("$", hasSize(6))
         .body("currency", everyItem(equalTo("EUR")));
-    as(master)
-        .queryParam("ledger_id_eq", GL)
+    as().queryParam("ledger_id_eq", GL)
+        .queryParam("limit", 50)
         .get("/balances")
         .then()
         .statusCode(200)
-        .body("$", hasSize(0));
+        .body("ledger_id", everyItem(equalTo(GL)));
   }
 
   // database TestGetAllBalances_Empty
   @Test
-  void aFreshTenantListsNoBalances() {
-    as(master).get("/balances").then().statusCode(200).body("$", hasSize(0));
+  void aFreshLedgerListsNoBalances() {
+    as().queryParam("ledger_id_eq", ledger)
+        .get("/balances")
+        .then()
+        .statusCode(200)
+        .body("$", hasSize(0));
   }
 
   // api TestFilterBalances (all cases); 05 §13 numeric comparisons on amount columns
@@ -397,39 +378,39 @@ class BalancesIT {
     superuser(
         "UPDATE ledger.balances SET credit_balance = 90, balance = 90 WHERE balance_id = ?", poor);
 
-    filter(Map.of("filters", List.of(filt("currency", "eq", "USD", null))))
+    filter(Map.of("filters", mine(filt("currency", "eq", "USD", null))))
         .statusCode(200)
         .body("$", hasSize(2));
-    filter(Map.of("filters", List.of(filt("currency", "in", null, List.of("GBP", "ZZZ")))))
+    filter(Map.of("filters", mine(filt("currency", "in", null, List.of("GBP", "ZZZ")))))
         .statusCode(200)
         .body("currency", contains("GBP"));
-    filter(Map.of("filters", List.of(filt("currency", "eq", "USD", null)), "include_count", true))
+    filter(Map.of("filters", mine(filt("currency", "eq", "USD", null)), "include_count", true))
         .statusCode(200)
         .body("total_count", equalTo(2))
         .body("data", hasSize(2));
-    filter(Map.of("filters", List.of(filt("balance", "gt", 100, null))))
+    filter(Map.of("filters", mine(filt("balance", "gt", 100, null))))
         .statusCode(200)
         .body("balance_id", contains(rich));
-    filter(Map.of("filters", List.of(filt("credit_balance", "between", null, List.of(50, 500)))))
+    filter(Map.of("filters", mine(filt("credit_balance", "between", null, List.of(50, 500)))))
         .statusCode(200)
         .body("balance_id", contains(poor));
     filter(
             Map.of(
                 "filters",
-                List.of(filt("inflight_balance", "eq", 0, null)),
+                mine(filt("inflight_balance", "eq", 0, null)),
                 "sort_by",
                 "balance",
                 "sort_order",
                 "asc"))
         .statusCode(200)
         .body("balance", contains(0, 90, 1000));
-    filter(Map.of("filters", List.of(filt("meta_data.tier", "eq", "gold", null))))
+    filter(Map.of("filters", mine(filt("meta_data.tier", "eq", "gold", null))))
         .statusCode(200)
         .body("currency", contains("GBP"));
     filter(Map.of("filters", List.of(filt("ledger_id", "eq", ledger, null))))
         .statusCode(200)
         .body("balance_id", containsInAnyOrder(notNullValue(), notNullValue(), notNullValue()));
-    as(master)
+    as().queryParam("ledger_id_eq", ledger)
         .queryParam("balance_gte", 90)
         .queryParam("currency_eq", "USD")
         .get("/balances")
@@ -438,8 +419,7 @@ class BalancesIT {
         .body("balance_id", containsInAnyOrder(rich, poor));
 
     // Malformed JSON body; Invalid filter operator; a field outside the whitelist.
-    as(master)
-        .contentType(ContentType.JSON)
+    as().contentType(ContentType.JSON)
         .body("{not json")
         .post("/balances/filter")
         .then()
@@ -458,13 +438,21 @@ class BalancesIT {
 
   @Test
   void generalLedgerFiltersUseThePublicId() {
-    createdId(Map.of("ledger_id", GL, "currency", "USD", "indicator", "@World"));
+    String indicator = "@World-" + UUID.randomUUID();
+    createdId(Map.of("ledger_id", GL, "currency", "USD", "indicator", indicator));
     createdId(Map.of("ledger_id", ledger, "currency", "USD"));
 
-    filter(Map.of("filters", List.of(filt("ledger_id", "eq", GL, null))))
+    filter(
+            Map.of(
+                "filters",
+                List.of(
+                    filt("ledger_id", "eq", GL, null), filt("indicator", "eq", indicator, null))))
         .statusCode(200)
-        .body("indicator", contains("@World"))
+        .body("indicator", contains(indicator))
         .body("ledger_id", contains(GL));
+    filter(Map.of("filters", List.of(filt("ledger_id", "eq", GL, null)), "limit", 100))
+        .statusCode(200)
+        .body("ledger_id", everyItem(equalTo(GL)));
   }
 
   // 09 §2
@@ -484,11 +472,7 @@ class BalancesIT {
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> superuser("UPDATE ledger.balances SET currency = 'EUR' WHERE balance_id = ?", id))
         .hasMessageContaining("currency");
-    as(master).get("/balances/" + id).then().body("currency", equalTo("USD"));
-  }
-
-  private RequestSpecification json(String key) {
-    return as(key).contentType(ContentType.JSON);
+    as().get("/balances/" + id).then().body("currency", equalTo("USD"));
   }
 
   private double createdTotal() {
@@ -497,22 +481,8 @@ class BalancesIT {
         .sum();
   }
 
-  private String newTenant() {
-    return given()
-        .port(port)
-        .header("X-Platform-Key", PLATFORM_KEY)
-        .contentType(ContentType.JSON)
-        .body(Map.of("name", "balances-" + UUID.randomUUID()))
-        .post("/admin/tenants")
-        .then()
-        .statusCode(201)
-        .extract()
-        .path("master_key");
-  }
-
-  private String newLedger(String key) {
-    return as(key)
-        .contentType(ContentType.JSON)
+  private String newLedger() {
+    return as().contentType(ContentType.JSON)
         .body(Map.of("name", "balances-ledger"))
         .post("/ledgers")
         .then()
@@ -522,7 +492,7 @@ class BalancesIT {
   }
 
   private ValidatableResponse create(Map<String, Object> body) {
-    return as(master).contentType(ContentType.JSON).body(body).post("/balances").then();
+    return as().contentType(ContentType.JSON).body(body).post("/balances").then();
   }
 
   private String createdId(Map<String, Object> body) {
@@ -530,7 +500,12 @@ class BalancesIT {
   }
 
   private ValidatableResponse filter(Map<String, Object> body) {
-    return as(master).contentType(ContentType.JSON).body(body).post("/balances/filter").then();
+    return as().contentType(ContentType.JSON).body(body).post("/balances/filter").then();
+  }
+
+  /** {@code filter} narrowed to the test's own ledger. */
+  private List<Map<String, Object>> mine(Map<String, Object> filter) {
+    return List.of(filt("ledger_id", "eq", ledger, null), filter);
   }
 
   private static Map<String, Object> filt(
@@ -547,8 +522,8 @@ class BalancesIT {
     return f;
   }
 
-  private RequestSpecification as(String key) {
-    return given().port(port).header("X-Jblink-Key", key);
+  private RequestSpecification as() {
+    return TestCallers.as(port);
   }
 
   private static void superuser(String sql, String... args) throws SQLException {

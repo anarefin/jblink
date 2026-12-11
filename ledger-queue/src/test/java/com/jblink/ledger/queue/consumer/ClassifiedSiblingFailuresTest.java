@@ -1,19 +1,12 @@
 package com.jblink.ledger.queue.consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
-import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
 import com.jblink.ledger.service.SiblingFailurePolicy;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.domain.FundsCheck;
-import java.time.Clock;
-import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -23,13 +16,7 @@ import org.junit.jupiter.api.Test;
 class ClassifiedSiblingFailuresTest {
 
   private static ClassifiedSiblingFailures policy(boolean insufficientFundRetries) {
-    TenantService tenants = mock(TenantService.class);
-    when(tenants.get(anyString()))
-        .thenThrow(new NotFoundException(ErrorCode.TENANT_NOT_FOUND, "x"));
-    return new ClassifiedSiblingFailures(
-        new FailureClassifier(5, false),
-        new TenantQueueSettings(
-            tenants, insufficientFundRetries, Duration.ofSeconds(30), Clock.systemUTC()));
+    return new ClassifiedSiblingFailures(new FailureClassifier(5, false), insufficientFundRetries);
   }
 
   @Test
@@ -37,7 +24,6 @@ class ClassifiedSiblingFailuresTest {
     SiblingFailurePolicy.Rejection rejection =
         policy(false)
             .onSiblingFailure(
-                "t",
                 new ValidationException(
                     ErrorCode.TXN_INSUFFICIENT_FUNDS, FundsCheck.INSUFFICIENT_FUNDS));
 
@@ -51,7 +37,6 @@ class ClassifiedSiblingFailuresTest {
     assertThat(
             policy(true)
                 .onSiblingFailure(
-                    "t",
                     new ValidationException(
                         ErrorCode.TXN_INSUFFICIENT_FUNDS, FundsCheck.INSUFFICIENT_FUNDS)))
         .isNull();
@@ -62,16 +47,14 @@ class ClassifiedSiblingFailuresTest {
     assertThat(
             policy(false)
                 .onSiblingFailure(
-                    "t",
                     new ValidationException(ErrorCode.TXN_VALIDATION_ERROR, "currency mismatch")))
         .isNotNull()
         .extracting(SiblingFailurePolicy.Rejection::reasonTag)
         .isEqualTo(FailureClassifier.VALIDATION);
     assertThat(
             policy(false)
-                .onSiblingFailure(
-                    "t", new ConflictException(ErrorCode.GEN_CONFLICT, "stale", null)))
+                .onSiblingFailure(new ConflictException(ErrorCode.GEN_CONFLICT, "stale", null)))
         .isNull();
-    assertThat(policy(false).onSiblingFailure("t", new IllegalStateException("boom"))).isNull();
+    assertThat(policy(false).onSiblingFailure(new IllegalStateException("boom"))).isNull();
   }
 }

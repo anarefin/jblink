@@ -1,0 +1,30 @@
+# Who may call the ledger, and with which roles (docker compose only).
+#
+# Callers prove who they are with a client certificate (mTLS). Envoy (ops/envoy/envoy.yaml) checks
+# the certificate and passes its SPIFFE ID to the ledger; the ledger looks the ID up here. An ID
+# that is not listed gets no roles, so every call it makes is refused.
+#
+# Roles: poster (post transactions), reader (read), admin (administration), ops_recon
+# (reconciliation operations). The certificates come from scripts/dev-certs.sh.
+#
+# docker-compose.yaml mounts this file at /etc/jblink/callers.yml and loads it with
+# SPRING_CONFIG_IMPORT. Edit it and restart the ledger (`docker compose restart ledger`).
+ledger:
+  security:
+    callers:
+      # The API gateway in front of the ledger: posts and reads on behalf of end users.
+      - spiffe-id: spiffe://jblink.local/gateway
+        roles: [poster, reader]
+      # A human operator or admin tool.
+      - spiffe-id: spiffe://jblink.local/admin
+        roles: [admin]
+      # The reconciliation job.
+      - spiffe-id: spiffe://jblink.local/recon
+        roles: [ops_recon]
+      # The test console (frontend/): can do everything, so it can demo every endpoint.
+      - spiffe-id: spiffe://jblink.local/console
+        roles: [admin, poster, reader, ops_recon]
+      # The k6 load tests (load-tests/). admin is needed only because k6 setup creates the test
+      # ledgers; a real gateway never gets it.
+      - spiffe-id: spiffe://jblink.local/k6
+        roles: [poster, reader, admin]

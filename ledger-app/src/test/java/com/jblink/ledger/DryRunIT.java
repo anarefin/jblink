@@ -1,6 +1,5 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
@@ -9,8 +8,6 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
 
-import com.jblink.ledger.testsupport.LedgerContainers;
-import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.sql.Connection;
@@ -32,40 +29,60 @@ import org.redisson.api.RedissonClient;
 import org.redisson.api.options.KeysScanOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
  * Dry runs over HTTP against PostgreSQL and Redis, no worker running (03 §10). The core invariant
  * is asserted with a {@link Footprint} taken before and after: no transaction, journal, outbox or
- * balance row, no balance {@code version} change, and no Redis key of the tenant (locks, pending
- * markers, reservations) or queue entry.
+ * balance row, no balance {@code version} change, and no entity Redis key (locks, pending markers,
+ * reservations) or queue entry. The row counts cover the whole ledger, so the class has a database
+ * of its own.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "ledger.security.platform-admin-key=" + DryRunIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4"
-    })
-@Import(com.jblink.ledger.testsupport.LedgerContainersConfiguration.class)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(DryRunIT.Db.class)
 class DryRunIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-dry-run-0123456789ab";
+  static final String DATABASE = "app_dryrunit";
+
+  /**
+   * The Redis keys a request leaves behind for an entity (balance, transaction, batch): {@code
+   * RedisKeys} below {@code ledger:}. Queues are counted separately; global keys (rate limits, job
+   * and ShedLock locks, worker leases, the recovery log) are not a request's footprint.
+   */
+  static final List<String> ENTITY_KEY_PREFIXES =
+      List.of(
+          "ledger:lock:balance:",
+          "ledger:lock:refund:",
+          "ledger:lock:inflight-action:",
+          "ledger:lock:atomic-batch:",
+          "ledger:lock:reconciliation:",
+          "ledger:inflight-action:",
+          "ledger:atomic-batch",
+          "ledger:hot:",
+          "ledger:sweeper:",
+          "ledger:monitors:");
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Db {
+    @Bean
+    static DynamicPropertyRegistrar db() {
+      return OwnDatabase.registrar(DATABASE);
+    }
+  }
 
   @LocalServerPort int port;
   @Autowired RedissonClient redis;
 
-  String tenant;
-  String master;
   String ledger;
   String src;
   String dst;
 
   @BeforeEach
-  void tenant() {
-    Map<String, String> created = TestTenants.create(port, PLATFORM_KEY);
-    tenant = created.get("tenant_id");
-    master = created.get("master_key");
+  void ownBalances() {
     ledger =
         as().body(Map.of("name", "ops"))
             .post("/ledgers")
@@ -715,8 +732,8 @@ class DryRunIT {
   // ---------------------------------------------------------------------------------------------
 
   /**
-   * What a request can leave behind: rows of the tenant, the sum of its balance versions, its Redis
-   * keys, and the size of every queue structure.
+   * What a request can leave behind: the ledger's rows, the sum of its balance versions, its entity
+   * Redis keys, and the size of every queue structure.
    */
   record Footprint(
       Map<String, Long> rows,
@@ -728,15 +745,15 @@ class DryRunIT {
     awaitOutboxDrained();
     Map<String, Long> rows = new TreeMap<>();
     for (String table : new String[] {"transactions", "transaction_journal", "outbox_events"}) {
-      rows.put(table, scalar("SELECT count(*) FROM ledger." + table + " WHERE tenant_id = ?"));
+      rows.put(table, scalar("SELECT count(*) FROM ledger." + table));
     }
-    rows.put("balances", scalar("SELECT count(*) FROM ledger.balances WHERE tenant_id = ?"));
-    long versions =
-        scalar("SELECT coalesce(sum(version), 0) FROM ledger.balances WHERE tenant_id = ?");
+    rows.put("balances", scalar("SELECT count(*) FROM ledger.balances"));
+    long versions = scalar("SELECT coalesce(sum(version), 0) FROM ledger.balances");
     TreeSet<String> keys = new TreeSet<>();
-    for (String key :
-        redis.getKeys().getKeys(KeysScanOptions.defaults().pattern("*" + tenant + "*"))) {
-      keys.add(key);
+    for (String key : redis.getKeys().getKeys(KeysScanOptions.defaults().pattern("ledger:*"))) {
+      if (ENTITY_KEY_PREFIXES.stream().anyMatch(key::startsWith)) {
+        keys.add(key);
+      }
     }
     Map<String, Long> queues = new TreeMap<>();
     for (String key : redis.getKeys().getKeys(KeysScanOptions.defaults().pattern("ledger:q:*"))) {
@@ -762,15 +779,14 @@ class DryRunIT {
         .atMost(Duration.ofSeconds(20))
         .until(() ->
             scalar(
-                    "SELECT count(*) FROM ledger.outbox_events WHERE tenant_id = ?"
-                        + " AND status IN ('pending', 'processing')")
+                    "SELECT count(*) FROM ledger.outbox_events"
+                        + " WHERE status IN ('pending', 'processing')")
                 == 0);
   }
 
   private long scalar(String sql) {
-    try (Connection c = LedgerContainers.superuserConnection();
+    try (Connection c = OwnDatabase.superuser(DATABASE);
         PreparedStatement ps = c.prepareStatement(sql)) {
-      ps.setString(1, tenant);
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
         return rs.getLong(1);
@@ -820,6 +836,6 @@ class DryRunIT {
   }
 
   private RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

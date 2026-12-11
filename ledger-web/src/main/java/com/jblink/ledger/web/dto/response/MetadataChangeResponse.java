@@ -9,8 +9,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param id the history entry's id; entries are listed in this order, oldest first
  * @param entityType {@code ledger}, {@code balance} or {@code transaction}
- * @param changedBy the API key id, JWT subject or {@code master_key}; the database role for
- *     background work
+ * @param changedBy the caller's SPIFFE ID; the database role for background work
  * @param oldValue the {@code meta_data} before the change
  * @param newValue the {@code meta_data} after the change
  */

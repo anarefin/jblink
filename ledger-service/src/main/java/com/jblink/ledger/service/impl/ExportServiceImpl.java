@@ -3,22 +3,19 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.common.time.BusinessTimezone;
 import com.jblink.ledger.common.util.IdGenerator;
 import com.jblink.ledger.service.ExportService;
 import com.jblink.ledger.service.ExportStorage;
-import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.config.ExportProperties;
 import com.jblink.ledger.service.domain.CsvWriter;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.Export;
-import com.jblink.ledger.service.schedule.EodSchedule;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -38,12 +35,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * CSV exports (jledger 17, D-117.2). {@link #start} records a {@code pending} row and hands the
  * work to a virtual thread, which marks it {@code running}, streams each kind through a {@link
- * CsvWriter} into a streamed {@link ExportStorage} upload ({@code <prefix>/<tenant>/<export
- * id>/<kind>.csv}) and marks it {@code done} with the keys and row counts, or {@code failed} with
- * the reason. Every read runs under the tenant's binding, so RLS scopes the export to that tenant.
- * The date range is the tenant's business dates: transactions created from {@code from} 00:00 to
- * {@code to + 1} 00:00 in the tenant's timezone, EOD snapshots of those business dates and ad hoc
- * snapshots taken in that window.
+ * CsvWriter} into a streamed {@link ExportStorage} upload ({@code <prefix>/<export id>/<kind>.csv})
+ * and marks it {@code done} with the keys and row counts, or {@code failed} with the reason. The
+ * date range is business dates: transactions created from {@code from} 00:00 to {@code to + 1}
+ * 00:00 in the {@link BusinessTimezone}, EOD snapshots of those business dates and ad hoc snapshots
+ * taken in that window.
  */
 @Service
 public class ExportServiceImpl implements ExportService, DisposableBean {
@@ -57,7 +53,7 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
   static final String STALE_ERROR = "export did not finish in time (its node stopped?)";
 
   private final ExportJobs jobs;
-  private final TenantService tenants;
+  private final BusinessTimezone timezone;
   private final ObjectProvider<ExportStorage> storage;
   private final ExportProperties properties;
   private final Clock clock;
@@ -67,14 +63,14 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
 
   ExportServiceImpl(
       ExportJobs jobs,
-      TenantService tenants,
+      BusinessTimezone timezone,
       ObjectProvider<ExportStorage> storage,
       ExportProperties properties,
       Clock clock,
       IdGenerator ids,
       ObjectProvider<MeterRegistry> meters) {
     this.jobs = jobs;
-    this.tenants = tenants;
+    this.timezone = timezone;
     this.storage = storage;
     this.properties = properties;
     this.clock = clock;
@@ -84,24 +80,22 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
 
   @Override
   public int failStale() {
-    String tenantId = TenantContext.require();
     Instant now = clock.instant();
     List<String> stale = jobs.failStale(now.minus(properties.staleAfter()), STALE_ERROR, now);
     for (String id : stale) {
-      log.warn("tenant {}: export {} marked failed: stale", tenantId, id);
+      log.warn("export {} marked failed: stale", id);
       failed("stale");
     }
     return stale.size();
   }
 
-  /** Counts one failed export of the bound tenant. */
+  /** Counts one failed export. */
   private void failed(String reason) {
     LedgerMetrics.counter(meters, FAILED_METRIC, "reason", reason).increment();
   }
 
   @Override
   public Export start(LocalDate from, LocalDate to, List<String> kinds, String trigger) {
-    String tenantId = TenantContext.require();
     if (from.isAfter(to)) {
       throw new ValidationException("from must not be after to");
     }
@@ -120,7 +114,7 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
     List<String> distinct = List.copyOf(new LinkedHashSet<>(kinds));
     String id = ids.next("exp");
     jobs.insert(id, from, to, distinct, trigger);
-    Runnable work = () -> async.execute(() -> run(tenantId, id));
+    Runnable work = () -> async.execute(() -> run(id));
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(
           new TransactionSynchronization() {
@@ -137,54 +131,42 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
 
   @Override
   public Export get(String exportId) {
-    return jobs.findAny(exportId)
+    return jobs.find(exportId)
         .orElseThrow(() ->
             new NotFoundException(ErrorCode.GEN_NOT_FOUND, "export " + exportId + " not found"));
   }
 
-  private void run(String tenantId, String id) {
+  private void run(String id) {
     try {
-      TenantContext.callAs(
-          tenantId,
-          () -> {
-            export(tenantId, id);
-            return null;
-          });
+      export(id);
     } catch (RuntimeException e) {
-      log.warn("tenant {}: export {} failed: {}", tenantId, id, e.toString());
+      log.warn("export {} failed: {}", id, e.toString());
       try {
-        TenantContext.callAs(
-            tenantId,
-            () -> {
-              failed("error");
-              jobs.failed(id, reason(e), clock.instant());
-              return null;
-            });
+        failed("error");
+        jobs.failed(id, reason(e), clock.instant());
       } catch (RuntimeException again) {
-        log.warn(
-            "tenant {}: export {} could not be marked failed: {}", tenantId, id, again.toString());
+        log.warn("export {} could not be marked failed: {}", id, again.toString());
       }
     }
   }
 
-  private void export(String tenantId, String id) {
+  private void export(String id) {
     Export row = jobs.find(id).orElseThrow();
     if (!jobs.running(id, clock.instant())) {
-      log.warn("tenant {}: export {} is no longer pending, not run", tenantId, id);
+      log.warn("export {} is no longer pending, not run", id);
       return;
     }
     ExportStorage store = storage.getIfAvailable();
     if (store == null) {
       throw new IllegalStateException("export storage is not configured");
     }
-    ZoneId zone = ZoneId.of(tenants.get(tenantId).timezone());
-    // The same cut as the EOD snapshots: business date D ends at EodSchedule.endOf(D).
-    Instant fromAt = EodSchedule.endOf(row.from().minusDays(1), zone);
-    Instant toAt = EodSchedule.endOf(row.to(), zone);
+    // The same cut as the EOD snapshots: business date D ends at BusinessTimezone.endOf(D).
+    Instant fromAt = timezone.startOf(row.from());
+    Instant toAt = timezone.endOf(row.to());
     Map<String, String> keys = new LinkedHashMap<>();
     Map<String, Long> counts = new LinkedHashMap<>();
     for (String kind : row.kinds()) {
-      String key = key(tenantId, id, kind);
+      String key = key(id, kind);
       ExportStorage.Upload upload = store.open(key);
       try {
         long rows =
@@ -198,15 +180,15 @@ public class ExportServiceImpl implements ExportService, DisposableBean {
       }
     }
     if (!jobs.done(id, keys, counts, clock.instant())) {
-      log.warn("tenant {}: export {} finished after it was marked failed as stale", tenantId, id);
+      log.warn("export {} finished after it was marked failed as stale", id);
       return;
     }
-    log.info("tenant {}: export {} done, rows {}", tenantId, id, counts);
+    log.info("export {} done, rows {}", id, counts);
   }
 
-  private String key(String tenantId, String id, String kind) {
+  private String key(String id, String kind) {
     String prefix = properties.prefix().replaceAll("^/+|/+$", "");
-    return (prefix.isEmpty() ? "" : prefix + "/") + tenantId + "/" + id + "/" + kind + ".csv";
+    return (prefix.isEmpty() ? "" : prefix + "/") + id + "/" + kind + ".csv";
   }
 
   private static String reason(Throwable e) {

@@ -2,14 +2,12 @@ package com.jblink.ledger.service.model;
 
 import java.time.Duration;
 import java.time.Instant;
-import org.jspecify.annotations.Nullable;
 
 /**
  * One recovery run (04 §6).
  *
  * @param trigger {@link #SCHEDULED} (the leader-elected job) or {@link #MANUAL} ({@code POST
  *     /transactions/recover})
- * @param tenantId the one tenant of a manual run; {@code null} for every tenant
  * @param examined stuck rows looked at
  * @param recovered rows settled: applied, found already processed, or rejected (Jblink counts every
  *     row that no longer needs recovery)
@@ -18,7 +16,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record RecoveryRun(
     String trigger,
-    @Nullable String tenantId,
     Duration threshold,
     Instant startedAt,
     Instant finishedAt,

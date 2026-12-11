@@ -34,10 +34,8 @@ tests:
 
   - interval: 1m
     input_series:
-      # Two tenants (tenant tag on); the second chain breaks at minute 2.
-      - series: 'ledger_chain_verify_status{tenant="tnt_a"}'
-        values: "1 1 1 1"
-      - series: 'ledger_chain_verify_status{tenant="tnt_b"}'
+      # The chain breaks at minute 2.
+      - series: 'ledger_chain_verify_status'
         values: "1 1 0 0"
     alert_rule_test:
       - eval_time: 1m
@@ -52,7 +50,7 @@ tests:
               summary: "The scheduled hash-chain verification found a broken chain"
               runbook: >-
                 A committed transaction no longer matches its chain hash: a money row was changed
-                behind the append-only triggers. Run POST /admin/verify-chain for the tenant to get the
+                behind the append-only triggers. Run POST /admin/verify-chain to get the
                 first broken seq and transaction ID, then compare that row with backups and the
                 ledger_events feed. Treat it as a security incident until explained.
 

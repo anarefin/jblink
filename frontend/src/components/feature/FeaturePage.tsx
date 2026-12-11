@@ -130,7 +130,7 @@ function DataBrowser({ feature }: { feature: FeatureSpec }) {
   const [selected, setSelected] = React.useState<unknown>();
   const fetchRows = React.useCallback(
     () =>
-      send({ method: 'GET', path: b.path, credential: b.credential ?? 'master' }).then((r) => {
+      send({ method: 'GET', path: b.path, credential: b.credential ?? 'console' }).then((r) => {
         setRes(r);
         setBusy(false);
       }),

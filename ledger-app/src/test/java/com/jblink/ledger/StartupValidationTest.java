@@ -50,6 +50,21 @@ class StartupValidationTest {
     assertThat(rootMessage(failure)).contains("ledger.command").contains("reindex was removed");
   }
 
+  // ADR 0005: no default callers. A deployment that configures none fails closed, naming the
+  // setting (only the main application.yml here: the test config lists callers).
+  @Test
+  void failsClosedWithAClearMessageWhenNoCallerIsConfigured() {
+    Throwable failure =
+        start(
+            "--spring.config.location=classpath:/application.yml",
+            "--spring.datasource.url=jdbc:postgresql://localhost:1/ledger",
+            "--spring.data.redis.url=redis://localhost:1");
+
+    assertThat(rootMessage(failure))
+        .contains("ledger.security.callers is empty")
+        .contains("spiffe-id");
+  }
+
   private static Throwable start(String... args) {
     SpringApplication app = new SpringApplication(LedgerApplication.class);
     app.setDefaultProperties(java.util.Map.of("server.port", "0"));

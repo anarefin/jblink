@@ -77,14 +77,13 @@ public class BatchRollback {
   }
 
   /**
-   * Fails batch {@code batchId} of the bound tenant and reverses every item it applied. The mark is
-   * saved first, so no queued item is applied after it; the reversal then runs under the batch
-   * lock, which a worker holds while it applies an item, so it sees every item applied before the
-   * mark.
+   * Fails batch {@code batchId} and reverses every item it applied. The mark is saved first, so no
+   * queued item is applied after it; the reversal then runs under the batch lock, which a worker
+   * holds while it applies an item, so it sees every item applied before the mark.
    */
-  public Result rollBack(String tenantId, String batchId) {
-    boolean marked = mark(tenantId, batchId);
-    try (BalanceLocker.Held held = acquire(tenantId, batchId)) {
+  public Result rollBack(String batchId) {
+    boolean marked = mark(batchId);
+    try (BalanceLocker.Held held = acquire(batchId)) {
       // Fail closed: what this request applied is reversed even when the mark was not saved, and
       // the result then says the rollback is incomplete, since queued items may still land.
       Result result = reverseBatch(batchId);
@@ -96,7 +95,7 @@ public class BatchRollback {
             result.error() == null ? unmarked : result.error() + "; " + unmarked);
       }
       if (result.error() == null) {
-        marks.markRolledBack(tenantId, batchId);
+        marks.markRolledBack(batchId);
       }
       return result;
     } catch (LedgerException e) {
@@ -109,10 +108,10 @@ public class BatchRollback {
   private static final int MARK_ATTEMPTS = 3;
 
   /** Saves the failed mark, retrying a few times; {@code false} when it could not be saved. */
-  private boolean mark(String tenantId, String batchId) {
+  private boolean mark(String batchId) {
     for (int attempt = 1; attempt <= MARK_ATTEMPTS; attempt++) {
       try {
-        marks.markFailed(tenantId, batchId);
+        marks.markFailed(batchId);
         return true;
       } catch (RuntimeException e) {
         log.error(
@@ -134,12 +133,12 @@ public class BatchRollback {
    * @throws LedgerException when part of the reversal failed; the caller retries the rejection,
    *     whose next pass finishes it
    */
-  public void afterRejection(String tenantId, String batchId, String reason, boolean inflight) {
-    if (marks.isRolledBack(tenantId, batchId)) {
+  public void afterRejection(String batchId, String reason, boolean inflight) {
+    if (marks.isRolledBack(batchId)) {
       return;
     }
-    try (BalanceLocker.Held held = acquire(tenantId, batchId)) {
-      if (marks.isRolledBack(tenantId, batchId)) {
+    try (BalanceLocker.Held held = acquire(batchId)) {
+      if (marks.isRolledBack(batchId)) {
         return;
       }
       Result result = reverseBatch(batchId);
@@ -148,7 +147,7 @@ public class BatchRollback {
             ErrorCode.GEN_CONFLICT,
             "failed to roll back atomic batch %s: %s".formatted(batchId, result.error()));
       }
-      if (marks.markRolledBack(tenantId, batchId)) {
+      if (marks.markRolledBack(batchId)) {
         log.info(
             "rolled back queued atomic batch {}: {} refunded, {} voided",
             batchId,
@@ -260,12 +259,12 @@ public class BatchRollback {
     LedgerMetrics.counter(meters, ROLLBACK_METRIC, "action", action).increment();
   }
 
-  private BalanceLocker.Held acquire(String tenantId, String batchId) {
+  private BalanceLocker.Held acquire(String batchId) {
     BalanceLocker.Held held;
     try {
       held =
           locker.tryAcquire(
-              List.of(BulkBatches.lock(tenantId, batchId)),
+              List.of(BulkBatches.lock(batchId)),
               properties.lockWaitTimeout(),
               properties.lockDuration());
     } catch (InterruptedException e) {

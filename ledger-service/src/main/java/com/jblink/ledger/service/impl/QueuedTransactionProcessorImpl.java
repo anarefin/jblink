@@ -5,7 +5,6 @@ import com.jblink.ledger.common.exception.ConflictException;
 import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
 import com.jblink.ledger.common.exception.ValidationException;
-import com.jblink.ledger.common.tenant.TenantContext;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.metrics.LedgerMetrics;
 import com.jblink.ledger.service.model.TaskOutcome;
@@ -22,7 +21,6 @@ import org.springframework.stereotype.Service;
  * Applies one queued task (04 §3.3; 03 §2, §4; CG-2; Jblink {@code ProcessQueuedTransaction}):
  *
  * <ol>
- *   <li>binds the task's tenant (07 §2);
  *   <li>re-reads the parent from Postgres; a terminal child means the task is already processed;
  *   <li>builds the queue copy from the stored parent: the task's copy id, reference {@code
  *       <ref>_q}, status mapped by {@link QueueCopies#workerStatus};
@@ -63,7 +61,7 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
 
   @Override
   public TaskOutcome process(TransactionTask task) {
-    return TenantContext.callAs(task.tenantId(), () -> processBound(task));
+    return processBound(task);
   }
 
   private TaskOutcome processBound(TransactionTask task) {
@@ -115,10 +113,7 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
       // 03 §11 BK-4 (ticket 23): an item of an atomic batch lands under the batch lock, and is
       // refused once its batch has failed.
       Transaction applied =
-          atomicBatches.apply(
-              task.tenantId(),
-              parent,
-              () -> applier.apply(task.tenantId(), copy, TransactionApplier.Path.WORKER));
+          atomicBatches.apply(parent, () -> applier.apply(copy, TransactionApplier.Path.WORKER));
       LedgerMetrics.counter(
               meters, TransactionServiceImpl.TOTAL_METRIC, "status", applied.status().name())
           .increment();

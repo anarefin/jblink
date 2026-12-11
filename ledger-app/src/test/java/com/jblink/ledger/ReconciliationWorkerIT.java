@@ -1,11 +1,9 @@
 package com.jblink.ledger;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 
-import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import java.nio.charset.StandardCharsets;
@@ -16,41 +14,43 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Bean;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
  * Ticket 36 end to end with the worker role on (08 §5.4, 10 §4 "reconciliation run"): upload a
  * statement, create a rule, {@code POST /reconciliation/start}, and poll {@code GET
  * /reconciliation/{id}} until the bounded executor has completed the run; the same for an instant
- * run. Ports Jblink {@code api/reconciliation_api_test.go} start/get scenarios over HTTP.
+ * run. Ports Jblink {@code api/reconciliation_api_test.go} start/get scenarios over HTTP. A run
+ * matches against every {@code APPLIED} transaction of the ledger, so the class has a database of
+ * its own (the amounts of its two tests do not overlap).
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "ledger.security.platform-admin-key=" + ReconciliationWorkerIT.PLATFORM_KEY,
-      "ledger.tenancy.master-key-bcrypt-cost=4",
       "ledger.queue.worker.enabled=true",
       "ledger.queue.worker.instance-id=reconciliation-worker-it",
       "ledger.reconciliation.poll-interval=200ms"
     })
-@Import(LedgerContainersConfiguration.class)
 @DirtiesContext
 class ReconciliationWorkerIT {
 
-  static final String PLATFORM_KEY = "platform-it-key-reconciliation-wrk1";
+  static final String DATABASE = "app_reconciliation_worker_it";
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Database {
+    @Bean
+    static DynamicPropertyRegistrar db() {
+      return OwnDatabase.registrar(DATABASE);
+    }
+  }
 
   @LocalServerPort int port;
-  String master;
-
-  @BeforeEach
-  void tenant() {
-    master = TestTenants.create(port, PLATFORM_KEY).get("master_key");
-  }
 
   @Test
   void anUploadedStatementIsReconciledAsynchronously() {
@@ -165,6 +165,6 @@ class ReconciliationWorkerIT {
   }
 
   RequestSpecification as() {
-    return given().port(port).header("X-Jblink-Key", master).contentType(ContentType.JSON);
+    return TestCallers.as(port);
   }
 }

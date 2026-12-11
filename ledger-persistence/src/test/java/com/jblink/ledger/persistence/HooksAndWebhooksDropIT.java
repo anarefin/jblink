@@ -20,17 +20,16 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * jledger ticket 03 (Q13): V103.1 drops the {@code hooks} table and the tenant webhook columns, and
- * deletes the outbox rows of the removed WEBHOOK and HOOK types, so no relay meets a type it can no
- * longer deliver. Internal work (ENQUEUE) is kept.
+ * jledger ticket 03 (Q13): V103.1 drops the {@code hooks} table, and deletes the outbox rows of the
+ * removed WEBHOOK and HOOK types, so no relay meets a type it can no longer deliver. Internal work
+ * (ENQUEUE) is kept.
  */
 class HooksAndWebhooksDropIT {
 
   @TempDir Path before;
 
   @Test
-  void theMigrationDropsHooksAndWebhookSettingsAndTheirPendingEvents()
-      throws SQLException, IOException {
+  void theMigrationDropsHooksAndTheirPendingEvents() throws SQLException, IOException {
     String url = LedgerContainers.createEmptyDatabase("drop_hooks_webhooks");
     try (Stream<Path> files = Files.list(MigrationOrderIT.MIGRATIONS)) {
       for (Path f : files.toList()) {
@@ -43,18 +42,15 @@ class HooksAndWebhooksDropIT {
     try (Connection c = superuser(url);
         Statement s = c.createStatement()) {
       s.execute(
-          "INSERT INTO ledger.tenants (tenant_id, name, webhook_url, webhook_secret)"
-              + " VALUES ('tnt_a', 'A', 'https://example.test/hook', 'sealed')");
-      s.execute(
-          "INSERT INTO ledger.hooks (tenant_id, hook_id, name, url, type)"
-              + " VALUES ('tnt_a', 'hook_1', 'h', 'https://example.test/h', 'PRE_TRANSACTION')");
+          "INSERT INTO ledger.hooks (hook_id, name, url, type)"
+              + " VALUES ('hook_1', 'h', 'https://example.test/h', 'PRE_TRANSACTION')");
       s.execute(
           "INSERT INTO ledger.outbox_events"
-              + " (tenant_id, event_type, aggregate_type, aggregate_id, payload, status) VALUES"
-              + " ('tnt_a', 'WEBHOOK', 'transaction', 'txn_1', '{}', 'pending'),"
-              + " ('tnt_a', 'WEBHOOK', 'transaction', 'txn_2', '{}', 'completed'),"
-              + " ('tnt_a', 'HOOK', 'hook', 'txn_1', '{}', 'failed'),"
-              + " ('tnt_a', 'ENQUEUE', 'balance', 'bln_1', '{}', 'pending')");
+              + " (event_type, aggregate_type, aggregate_id, payload, status) VALUES"
+              + " ('WEBHOOK', 'transaction', 'txn_1', '{}', 'pending'),"
+              + " ('WEBHOOK', 'transaction', 'txn_2', '{}', 'completed'),"
+              + " ('HOOK', 'hook', 'txn_1', '{}', 'failed'),"
+              + " ('ENQUEUE', 'balance', 'bln_1', '{}', 'pending')");
     }
 
     flyway(url).load().migrate();
@@ -62,12 +58,6 @@ class HooksAndWebhooksDropIT {
     try (Connection c = superuser(url)) {
       assertThat(strings(c, "SELECT to_regclass('ledger.hooks')::text"))
           .containsExactly((String) null);
-      assertThat(
-              strings(
-                  c,
-                  "SELECT column_name FROM information_schema.columns WHERE table_schema = 'ledger'"
-                      + " AND table_name = 'tenants' AND column_name LIKE 'webhook%'"))
-          .isEmpty();
       assertThat(strings(c, "SELECT event_type FROM ledger.outbox_events ORDER BY id"))
           .containsExactly("ENQUEUE");
     }

@@ -1,0 +1,104 @@
+# The mTLS front door of the ledger for docker compose (local development and load tests only;
+# production follows deploy/istio/). Image: envoyproxy/envoy:v1.40.2.
+#
+#   caller ──mTLS──► envoy:8443 ──plain HTTP (compose network)──► ledger:5001
+#
+# 1. Every caller must present a client certificate signed by the dev CA (dev-certs/ca.pem, made by
+#    scripts/dev-certs.sh). No certificate, or a certificate from another CA: the TLS handshake fails
+#    and the request never reaches the ledger.
+# 2. Envoy drops any X-Forwarded-Client-Cert (XFCC) header the caller sent and sets its own, holding
+#    the verified certificate's SPIFFE ID: `URI=spiffe://jblink.local/<name>` (SANITIZE_SET).
+# 3. The ledger reads that URI, maps it to roles (ops/ledger/callers.yml) and trusts the header only
+#    because it comes from Envoy's fixed address (JBLINK_TRUSTED_PROXY_CIDRS in docker-compose.yaml).
+#
+# Admin interface: 127.0.0.1:9901 inside the container only (not published).
+admin:
+  address:
+    socket_address: { address: 127.0.0.1, port_value: 9901 }
+
+static_resources:
+  listeners:
+    - name: ledger_mtls
+      address:
+        socket_address: { address: 0.0.0.0, port_value: 8443 }
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              # No client certificate, no connection.
+              require_client_certificate: true
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_2
+                tls_certificates:
+                  - certificate_chain: { filename: /etc/envoy/certs/ledger.pem }
+                    private_key: { filename: /etc/envoy/certs/ledger-key.pem }
+                validation_context:
+                  # Client certificates must chain to the dev CA ...
+                  trusted_ca: { filename: /etc/envoy/certs/ca.pem }
+                  # ... and carry a SPIFFE ID in our trust domain. Which IDs get which roles is the
+                  # ledger's decision (ops/ledger/callers.yml), not Envoy's.
+                  match_typed_subject_alt_names:
+                    - san_type: URI
+                      matcher: { prefix: "spiffe://jblink.local/" }
+                alpn_protocols: ["h2", "http/1.1"]
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ledger_mtls
+                codec_type: AUTO
+                # Replace any caller-supplied XFCC with the verified certificate's URI SAN.
+                forward_client_cert_details: SANITIZE_SET
+                set_current_client_cert_details:
+                  uri: true
+                # Envoy is the edge: do not trust or extend the caller's X-Forwarded-For.
+                use_remote_address: true
+                xff_num_trusted_hops: 0
+                # Long enough for bulk posts and CSV exports; the ledger has its own timeouts.
+                stream_idle_timeout: 300s
+                request_timeout: 120s
+                access_log:
+                  - name: envoy.access_loggers.stdout
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+                      log_format:
+                        text_format_source:
+                          inline_string: "[%START_TIME%] %DOWNSTREAM_PEER_URI_SAN% \"%REQ(:METHOD)% %REQ(X-ENVOY-ORIGINAL-PATH?:PATH)% %PROTOCOL%\" %RESPONSE_CODE% %RESPONSE_FLAGS% %DURATION%ms\n"
+                route_config:
+                  name: ledger
+                  virtual_hosts:
+                    - name: ledger
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route:
+                            cluster: ledger
+                            timeout: 120s
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+    - name: ledger
+      type: STRICT_DNS
+      dns_lookup_family: V4_ONLY
+      connect_timeout: 2s
+      # Plain HTTP/1.1 on the internal compose network.
+      load_assignment:
+        cluster_name: ledger
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: ledger, port_value: 5001 }
+      # Load tests push thousands of concurrent requests; Envoy's defaults (1024) would shed them.
+      circuit_breakers:
+        thresholds:
+          - priority: DEFAULT
+            max_connections: 4096
+            max_pending_requests: 8192
+            max_requests: 8192
+            max_retries: 3
