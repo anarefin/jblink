@@ -29,8 +29,9 @@ import org.jspecify.annotations.Nullable;
  *       allow_overdraft (no floor).
  *   <li>{@code JDBC_URL}, {@code JDBC_USER}, {@code JDBC_PASSWORD}: a superuser connection (RLS is
  *       bypassed); default the compose postgres on localhost:5432.
- *   <li>{@code CHAIN_VERIFY_URL} and {@code PLATFORM_KEY}: when set, the hash chain is verified
- *       through {@code GET /admin/verify-chain?tenant=}; unset, the chain invariant is skipped.
+ *   <li>{@code CHAIN_VERIFY_URL}: when set, the hash chain is verified through {@code GET
+ *       /admin/verify-chain?tenant=} as the platform admin ({@code PLATFORM_KEY} in credentials
+ *       mode, {@code GATEWAY_SECRET} in gateway mode); unset, the chain invariant is skipped.
  *   <li>{@code DRAIN_TIMEOUT_SECONDS}: how long to wait for queued transactions to be processed
  *       before checking (default 300).
  * </ul>
@@ -68,7 +69,12 @@ public final class LoadTestInvariantMain {
     String chainUrl = envOrNull("CHAIN_VERIFY_URL");
     if (chainUrl != null) {
       String key = env("PLATFORM_KEY", "ledger_platform_dev_key");
-      checker.chain(() -> verifyChain(chainUrl, key, tenant));
+      long unsealed = awaitSealed(source, tenant, Duration.ofSeconds(drainTimeout));
+      System.out.println("rows not yet sealed into the hash chain: " + unsealed);
+      checker.chain(() ->
+          unsealed > 0
+              ? Optional.of(unsealed + " rows were not sealed within " + drainTimeout + "s")
+              : verifyChain(chainUrl, key, tenant));
       System.out.println("hash chain: verifying through " + chainUrl);
     } else {
       System.out.println("hash chain: not checked (chain off for this run)");
@@ -107,6 +113,36 @@ public final class LoadTestInvariantMain {
     }
   }
 
+  /** Waits until the hash-chain sealer has sealed every row; returns how many are not. */
+  static long awaitSealed(InvariantChecker.ConnectionSource source, String tenant, Duration timeout)
+      throws SQLException, InterruptedException {
+    Instant deadline = Instant.now().plus(timeout);
+    while (true) {
+      long unsealed =
+          count(
+              source,
+              tenant,
+              "SELECT count(*) FROM ledger.transactions WHERE tenant_id = ? AND chain_seq IS NULL");
+      if (unsealed == 0 || Instant.now().isAfter(deadline)) {
+        return unsealed;
+      }
+      System.out.println("waiting for " + unsealed + " rows to be sealed into the hash chain...");
+      Thread.sleep(5000);
+    }
+  }
+
+  private static long count(InvariantChecker.ConnectionSource source, String tenant, String sql)
+      throws SQLException {
+    try (Connection c = source.open();
+        PreparedStatement ps = c.prepareStatement(sql)) {
+      ps.setString(1, tenant);
+      try (ResultSet rs = ps.executeQuery()) {
+        rs.next();
+        return rs.getLong(1);
+      }
+    }
+  }
+
   private static long pending(InvariantChecker.ConnectionSource source, String tenant)
       throws SQLException {
     try (Connection c = source.open();
@@ -130,7 +166,12 @@ public final class LoadTestInvariantMain {
           HttpRequest.newBuilder(
                   URI.create(
                       baseUrl + "?tenant=" + URLEncoder.encode(tenant, StandardCharsets.UTF_8)))
+              // Credentials mode reads the platform key; gateway mode (jledger 19) the role and
+              // the gateway secret. Each mode ignores the other's headers.
               .header("X-Platform-Key", key)
+              .header("X-Jblink-Roles", "platform_admin")
+              .header("X-Jblink-Subject", "load-test-invariants")
+              .header("X-Jblink-Gateway-Secret", env("GATEWAY_SECRET", "ledger_gateway_dev_secret"))
               .timeout(Duration.ofMinutes(5))
               .GET()
               .build();

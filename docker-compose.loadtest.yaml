@@ -1,0 +1,95 @@
+# Jledger 19: the load-test overlay. Use it with the main file:
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.loadtest.yaml \
+#     --profile monitoring --profile loadtest up -d --build
+#
+# or simply run load-tests/run-suite.sh, which does that for you.
+#
+# It caps every container so that the whole test, k6 included, fits in 8 CPUs and 16 GB (the laptop
+# budget the baseline in docs/perf-baseline.md was measured under). Sum of the limits below:
+# 8.0 CPUs, 13.5 GB (2.5 GB left for the Docker VM itself). Change a limit and the baseline no
+# longer compares; record it there.
+#
+#   ledger 3.0 / 4g | postgres 2.5 / 4g | redis 0.5 / 1g | k6 1.5 / 2g
+#   prometheus 0.2 / 1g | grafana 0.1 / 512m | minio 0.1 / 512m | alertmanager, alert-log 0.05 / 256m each
+#
+# It also adds the `k6` service (profile `loadtest`) and lets Prometheus accept k6's remote-write.
+
+services:
+  ledger:
+    cpus: 3.0
+    mem_limit: 4g
+    environment:
+      # The JVM sizes its heap from the container limit: 75 % of 4 GB = 3 GB.
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      # Each run makes a fresh tenant; the chain-on run sets this to true (run-suite.sh).
+      JBLINK_TRANSACTION_HASHCHAIN_ENABLED: ${JBLINK_TRANSACTION_HASHCHAIN_ENABLED:-false}
+      # Gateway auth (D-119.1): authentication is done by the gateway in front of the ledger, so
+      # the ledger verifies no credential; k6 plays the gateway and sends X-Jblink-Tenant,
+      # X-Jblink-Roles and this shared secret. (In credentials mode every request re-verifies a
+      # bcrypt hash; see docs/perf-baseline.md "Findings".)
+      JBLINK_AUTH_MODE: ${JBLINK_AUTH_MODE:-gateway}
+      JBLINK_GATEWAY_SHARED_SECRET: ${JBLINK_GATEWAY_SHARED_SECRET:-ledger_gateway_dev_secret}
+
+  postgres:
+    cpus: 2.5
+    mem_limit: 4g
+    shm_size: 1g
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=8MB
+
+  redis:
+    cpus: 0.5
+    mem_limit: 1g
+
+  minio:
+    cpus: 0.1
+    mem_limit: 512m
+
+  prometheus:
+    cpus: 0.2
+    mem_limit: 1g
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      # k6 pushes its metrics here (K6_PROMETHEUS_RW_SERVER_URL in the k6 service).
+      - --web.enable-remote-write-receiver
+
+  grafana:
+    cpus: 0.1
+    mem_limit: 512m
+
+  alertmanager:
+    cpus: 0.05
+    mem_limit: 256m
+
+  alert-log:
+    cpus: 0.05
+    mem_limit: 256m
+
+  # k6 itself. run-suite.sh runs it with `docker compose run --rm k6 run /scripts/<scenario>.js`.
+  k6:
+    image: grafana/k6:1.4.2
+    profiles: ["loadtest"]
+    cpus: 1.5
+    mem_limit: 2g
+    working_dir: /scripts
+    volumes:
+      - ./load-tests:/scripts
+    environment:
+      BASE_URL: http://ledger:5001
+      GATEWAY_SECRET: ${JBLINK_GATEWAY_SHARED_SECRET:-ledger_gateway_dev_secret}
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99),max
+    depends_on:
+      ledger:
+        condition: service_started

@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Jledger 19: turns one suite's raw output (load-tests/out/<SUITE>-<run>/) into the committed
+results (load-tests/results/<SUITE>/): per-run files plus summary.md, the tables that
+docs/perf-baseline.md quotes.
+
+    python3 load-tests/report.py <SUITE>
+"""
+import json
+import re
+import shutil
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ORDER = [
+    "p2p",
+    "fee-unsharded", "fee-sharded",
+    "cashin-unsharded", "cashin-sharded",
+    "salary-unsharded", "salary-sharded",
+    "mixed", "mixed-chain",
+]
+PAIRS = [("fee", "fee-hot (all credits)"), ("cashin", "cash-in (hot debit source)"),
+         ("salary", "salary batch (hot clearing balance)")]
+CONTAINERS = ["ledger", "postgres", "redis", "k6"]
+
+
+def load(path, default=None):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def num(v, digits=1):
+    if v is None or v == "null":
+        return "–"
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if f != f:  # NaN: no samples
+        return "–"
+    return f"{f:,.{digits}f}"
+
+
+def db_waits(path):
+    """Share of active backends per wait (event + statement), over all 2 s samples."""
+    per = defaultdict(int)
+    total = 0
+    counter_lock = 0
+    try:
+        lines = Path(path).read_text().splitlines()
+    except OSError:
+        return [], 0.0, 0
+    samples = set()
+    for line in lines:
+        parts = line.split("\t")
+        if len(parts) != 5:
+            continue
+        t, kind, event, query, count = parts
+        samples.add(t)
+        n = int(count)
+        total += n
+        per[(f"{kind}/{event}", query)] += n
+        if kind == "Lock" and "ledger_event_counters" in query:
+            counter_lock += n
+    top = sorted(per.items(), key=lambda kv: -kv[1])[:8]
+    share = counter_lock / total if total else 0.0
+    avg_active = total / len(samples) if samples else 0
+    return [(k, v / total if total else 0) for k, v in top], share, avg_active
+
+
+def cpu(path):
+    """Average and peak CPU (in cores) and peak memory per container."""
+    cpus = defaultdict(list)
+    mem = defaultdict(float)
+    try:
+        lines = Path(path).read_text().splitlines()
+    except OSError:
+        return {}
+    for line in lines:
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        name, c, m = parts
+        short = next((k for k in CONTAINERS if re.search(rf"-{k}(-run-[0-9a-f]+)?(-\d+)?$", name)), None)
+        if short is None:
+            continue
+        try:
+            cpus[short].append(float(c.rstrip("%")) / 100)
+        except ValueError:
+            continue
+        used = m.split("/")[0].strip()
+        mm = re.match(r"([\d.]+)\s*([KMG]i?B)", used)
+        if mm:
+            factor = {"KiB": 1 / 1024 / 1024, "MiB": 1 / 1024, "GiB": 1, "KB": 1e-6, "MB": 1e-3, "GB": 1}.get(mm.group(2), 0)
+            mem[short] = max(mem[short], float(mm.group(1)) * factor)
+    out = {}
+    for k, v in cpus.items():
+        busy = [x for x in v if x > 0.05] or v
+        out[k] = {"avg": sum(busy) / len(busy), "max": max(v), "mem_gb": mem[k]}
+    return out
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    suite = sys.argv[1]
+    dest = HERE / "results" / suite
+    dest.mkdir(parents=True, exist_ok=True)
+    rows = {}
+    for name in ORDER:
+        src = HERE / "out" / f"{suite}-{name}"
+        result = load(src / "result.json")
+        if result is None:
+            continue
+        prom = load(src / "prom.json", {})
+        exit_code = (src / "invariants.exit").read_text().strip() if (src / "invariants.exit").exists() else "?"
+        waits, counter_share, avg_active = db_waits(src / "db-waits.tsv")
+        usage = cpu(src / "docker-stats.tsv")
+        rows[name] = dict(result=result, prom=prom, invariants=exit_code, waits=waits,
+                          counter_share=counter_share, avg_active=avg_active, cpu=usage)
+        run_dir = dest / name
+        run_dir.mkdir(exist_ok=True)
+        for f in ["result.json", "summary.txt", "summary.json", "invariants.txt", "prom.json"]:
+            if (src / f).exists():
+                shutil.copy(src / f, run_dir / f)
+        (run_dir / "db-waits-top.txt").write_text(
+            f"average active backends: {avg_active:.1f}\n"
+            f"share waiting on the ledger_event_counters row lock (D-110.2): {counter_share:.1%}\n\n"
+            + "\n".join(f"{share:6.1%}  {k[0]:<28} {k[1]}" for k, share in waits) + "\n")
+        (run_dir / "cpu.txt").write_text(
+            "\n".join(f"{k:<9} avg {v['avg']:.2f} cores, peak {v['max']:.2f} cores, peak mem {v['mem_gb']:.2f} GB"
+                      for k, v in sorted(usage.items())) + "\n")
+
+    md = [f"# Load-test results: suite {suite}", "",
+          "Generated by `load-tests/report.py` from `load-tests/out/`. Numbers: k6 (client side) and",
+          "Prometheus (queued end-to-end, server side). TPS = applied postings per second over the",
+          "load window; peak = the highest 15 s rate.", "",
+          "| run | shards | offered/s | TPS avg | TPS peak | sync p50 ms | p95 | p99 | queued e2e p50/p95/p99 s | errors % | 423s | invariants | counter-lock waits |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for name, r in rows.items():
+        res, prom = r["result"], r["prom"]
+        q = prom.get("queued_e2e_s", {}) if isinstance(prom, dict) else {}
+        queued = "–" if all(q.get(k) in (None, "null") for k in ("p50", "p95", "p99")) or not res.get("queued_accept_ms") else \
+            f"{num(q.get('p50'), 2)} / {num(q.get('p95'), 2)} / {num(q.get('p99'), 2)}"
+        inv = "PASS" if r["invariants"] == "0" else f"FAIL ({r['invariants']})"
+        md.append(
+            f"| {name} | {res['shards'] if 'sharded' in name or name.startswith('mixed') else '–'} | {res['offered_rate']} (burst {res['burst_rate']}) "
+            f"| {num(res['tps'])} | {num(prom.get('peak_tps_15s') if isinstance(prom, dict) else None)} "
+            f"| {num(res['sync_ms']['p50'])} | {num(res['sync_ms']['p95'])} | {num(res['sync_ms']['p99'])} "
+            f"| {queued} | {num(res['error_rate'], 2)} | {res['lock_timeouts_423']} | {inv} | {r['counter_share']:.0%} |")
+    md += ["", "## Sharded vs unsharded (Phase 4 gate: ≥ 5×)", "",
+           "| scenario | unsharded TPS | sharded TPS | ratio (avg) | ratio (peak) | gate |",
+           "|---|---|---|---|---|---|"]
+    for key, label in PAIRS:
+        u, s = rows.get(f"{key}-unsharded"), rows.get(f"{key}-sharded")
+        if not u or not s:
+            continue
+        ut, st = u["result"]["tps"] or 0, s["result"]["tps"] or 0
+        up = float(u["prom"].get("peak_tps_15s") or 0) if isinstance(u["prom"], dict) else 0
+        sp = float(s["prom"].get("peak_tps_15s") or 0) if isinstance(s["prom"], dict) else 0
+        ratio = st / ut if ut else float("inf")
+        pratio = sp / up if up else float("inf")
+        md.append(f"| {label} | {num(ut)} | {num(st)} | {ratio:.2f}× | {pratio:.2f}× | {'MET' if ratio >= 5 else 'not met'} |")
+    md += ["", "## Container CPU (cores; the caps are ledger 3.0, postgres 2.5, redis 0.5, k6 1.5)", "",
+           "| run | ledger avg / peak | postgres avg / peak | redis avg / peak | k6 avg / peak |",
+           "|---|---|---|---|---|"]
+    for name, r in rows.items():
+        cells = []
+        for c in CONTAINERS:
+            v = r["cpu"].get(c)
+            cells.append(f"{v['avg']:.2f} / {v['max']:.2f}" if v else "–")
+        md.append(f"| {name} | " + " | ".join(cells) + " |")
+    md += ["", "## Where Postgres backends wait (top 3 per run, share of active backend samples)", ""]
+    for name, r in rows.items():
+        md.append(f"- **{name}** (avg {r['avg_active']:.1f} active): " + "; ".join(
+            f"{share:.0%} {k[0]} `{k[1][:60]}`" for k, share in r["waits"][:3]))
+    (dest / "summary.md").write_text("\n".join(md) + "\n")
+    print((dest / "summary.md").read_text())
+
+
+if __name__ == "__main__":
+    main()

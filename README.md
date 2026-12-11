@@ -275,6 +275,35 @@ uses those two to set the passwords of the roles it creates.
 Compose sets laptop-only defaults for the platform key, the default tenant's secret and the
 encryption key.
 
+### Gateway authentication (jledger 19, D-119.1)
+
+By default (`JBLINK_AUTH_MODE=credentials`) the ledger checks every request's credential itself.
+Master keys and API keys are bcrypt hashes, so each request costs a bcrypt verification (cost 10,
+tens of milliseconds of CPU). Under load that alone caps a 3-CPU ledger at a few dozen requests per
+second; see [docs/perf-baseline.md](docs/perf-baseline.md).
+
+With **`JBLINK_AUTH_MODE=gateway`** (`ledger.security.auth-mode`), authentication is done by the
+gateway in front of the ledger, and the ledger verifies no credential. It trusts these headers
+from the gateway, mapped as a JWT's claims are:
+
+| header | meaning |
+|---|---|
+| `X-Jblink-Tenant` | the tenant the caller acts for (unknown: 401 `AUTH_MISSING_PRINCIPAL`; suspended: 403 `TENANT_SUSPENDED`) |
+| `X-Jblink-Subject` | the caller's id, for logs, audit and `JBLINK_GENERATED_BY` (default `gateway`) |
+| `X-Jblink-Roles` | `tenant_admin` (the master key's rights) and/or `platform_admin` (`/admin/**`), space or comma separated |
+| `X-Jblink-Scopes` | without `tenant_admin`: the caller's scopes (`transactions:write` ...), judged like an API key's |
+| `X-Jblink-Gateway-Secret` | must equal `JBLINK_GATEWAY_SHARED_SECRET` (at least 16 characters; required in gateway mode, start-up fails without it except under profile `local`) |
+
+- `X-Jblink-Key` and `X-Platform-Key` are ignored in this mode: the gateway authenticates tenants
+  and platform admins.
+- The brute-force guard charges only refusals of the gateway secret, so callers behind the gateway
+  cannot lock it out.
+- **The ledger must be reachable only through the gateway** (network policy), and the shared
+  secret refuses a request that bypasses it. mTLS or a signed header between gateway and ledger
+  would be stronger; that is a possible follow-up.
+- The test console and the Postman suite use credentials mode; the load suite
+  ([load-tests/](load-tests/README.md)) uses gateway mode.
+
 ## Database roles (02 §3)
 
 | Role | Created by | Used for |
@@ -299,6 +328,20 @@ replicas are serialised by Flyway's Postgres advisory lock. Migrations roll forw
 NullAway on `@NullMarked` packages, the unit and Testcontainers integration tests (Docker
 required), the ArchUnit rules, and the JaCoCo report and coverage gate (85 % line coverage on
 `service.domain` and `service.impl`). There is no CI pipeline yet (A-13).
+
+### Load tests (jledger 19)
+
+```sh
+load-tests/run-suite.sh
+```
+
+It runs the k6 suite against the compose stack, capped at 8 CPUs and 16 GB with k6 included
+(`docker-compose.loadtest.yaml`, profile `loadtest`), in gateway auth mode. The runs cover P2P,
+cash-in, a fee pool, a salary batch and a mixed profile, and each hot-account scenario runs
+unsharded and sharded. After every run, `:ledger-test-support:loadTestInvariants` checks the
+ledger invariants on the database. It takes about 40 minutes; see
+[load-tests/README.md](load-tests/README.md). The laptop baseline is in
+[docs/perf-baseline.md](docs/perf-baseline.md).
 
 Modules and packages follow 10 §2, with base package `com.jblink.ledger.<module>`. The ArchUnit
 rules live in `ledger-app/src/test/java/com/jblink/ledger/architecture`.

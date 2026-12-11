@@ -369,6 +369,15 @@ answers 429 everywhere, fix the key and wait a minute.</p></div>
 </ul>
 <p>When a property fails, jqwik prints the generated operations and the seed. Every invariant that does not hold is listed, one per line.</p>
 
+<h3 id="load-tests">Load tests (k6, jledger 19)</h3>
+<p>A k6 suite puts load on the compose stack and records how fast the ledger is on your machine. It also compares each hot-account scenario unsharded and sharded, and runs the same <code>InvariantChecker</code> against the database after every run. Docker needs at least 8 CPUs and 16 GB: every container, k6 included, is capped to fit that budget (<code>docker-compose.loadtest.yaml</code>). The full suite takes about 40 minutes.</p>
+<pre><code>load-tests/run-suite.sh                                   # all 9 runs
+ONLY=fee-unsharded,fee-sharded load-tests/run-suite.sh    # a subset
+SUITE=smoke DURATION=20 RATE=100 BURST_RATE=200 USERS=200 load-tests/run-suite.sh   # a quick smoke</code></pre>
+<p>The ledger runs in gateway auth mode for the test (<code>JBLINK_AUTH_MODE=gateway</code>: k6 sends <code>X-Jblink-Tenant</code> and <code>X-Jblink-Roles</code> instead of a key; see the README, "Gateway authentication"). Each run uses a fresh tenant. Afterwards the suite waits for the queue to drain, then runs:</p>
+<pre><code>TENANT_ID=tnt_... UNLIMITED_BALANCES=bln_... ./gradlew -q :ledger-test-support:loadTestInvariants</code></pre>
+<p>Results: <code>load-tests/out/&lt;suite&gt;-&lt;run&gt;/</code> (raw, git-ignored) and <code>load-tests/results/&lt;suite&gt;/summary.md</code> (tables). The recorded laptop baseline and its findings are in <a href="perf-baseline.md">docs/perf-baseline.md</a>. Every knob is explained in <a href="../load-tests/README.md">load-tests/README.md</a>.</p>
+
 <h2 id="postman"><span class="step">7</span>Seed and test with Postman</h2>
 <p>The collection runs top to bottom. It looks up the default tenant, builds the master key, creates a full
 data set, chains every id into collection variables, and asserts each response. Each run stamps a <code>{{run}}</code> suffix on
