@@ -58,6 +58,14 @@ Because `seq` has no gaps, a consumer that always resumes from its stored cursor
 
 ## Event types
 
+| Type | Aggregate | When |
+|---|---|---|
+| `transaction.applied`, `transaction.inflight`, `transaction.queued`, `transaction.scheduled`, `transaction.void`, `transaction.rejected` | `transaction` | A transaction row is written with that status (sync or by the queue worker) |
+| `ledger.created` | `ledger` | A ledger is created |
+| `balance.created` | `balance_event` | A balance is created, including an indicator balance created on the fly |
+| `<entity>.metadata.updated` | the entity's | `POST /{id}/metadata` changed it |
+| `bulk_transaction.<status>`, `balance.monitor` | `bulk`, `balance_monitor` | A bulk batch finishes; a balance monitor fires |
+| `ledger.eod.completed`, `ledger.eod.integrity_failed` | `eod_run` (id = business date) | The tenant's end-of-day run for a business date passed or failed its integrity check (jledger 17). Payload: `tenant_id`, `business_date`, `timezone`, `snapshot_time`, `snapshots`, `passed`, `details` (`currencies` with each `sum`, `unbalanced_currencies`, `chain` verification report) |
 Every event a Blnk webhook used to carry is in the log, under Blnk's name (jledger ticket 11, D-111.1). The full list:
 
 | Type | `aggregate_type` / `aggregate_id` | Written when (in that change's database transaction) | `payload.data` |

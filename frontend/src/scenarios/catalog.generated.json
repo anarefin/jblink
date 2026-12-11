@@ -53,7 +53,10 @@
       "evt_rejected_parent": "",
       "evt_monitor": "",
       "sr_cursor": "0",
-      "sr_run_id": ""
+      "sr_run_id": "",
+      "export_id": "",
+      "export_from": "",
+      "export_to": ""
     }
   },
   "folders": [
@@ -5593,9 +5596,7 @@
       "id": "25",
       "name": "Self-reconciliation",
       "fullName": "25 Self-reconciliation",
-      "deps": [
-        "01"
-      ],
+      "deps": [],
       "requests": [
         {
           "id": "25.01",
@@ -5764,6 +5765,173 @@
               401
             ],
             "code": "AUTH_MISSING_API_KEY"
+          },
+          "captures": [],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "26",
+      "name": "EOD exports",
+      "fullName": "26 EOD exports",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "26.01",
+          "folder": "26",
+          "name": "Start export: transactions and balance snapshots",
+          "title": "Start export: transactions and balance snapshots",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/admin/exports",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"{{export_from}}\",\n  \"to\": \"{{export_to}}\",\n  \"kinds\": [\"transactions\", \"balance_snapshots\"]\n}",
+          "expect": {
+            "status": [
+              202
+            ]
+          },
+          "captures": [
+            "export_id"
+          ],
+          "prerequest": "// The export range is in the tenant's business dates (its timezone, default Asia/Dhaka).\n// Yesterday..tomorrow in UTC covers 'today' wherever the tenant is.\nconst day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);\npm.collectionVariables.set('export_from', day(-1));\npm.collectionVariables.set('export_to', day(1));",
+          "test": "// 202 Accepted: the export runs in the background. Keep export_id to poll it.\npm.test('status is 202', () => pm.response.to.have.status(202));\nconst b = pm.response.json();\npm.test('export id and pending/running state', () => { pm.expect(b.export_id).to.match(/^exp_/); pm.expect(['pending', 'running', 'done']).to.include(b.status); });\npm.test('tenant-scoped', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));\npm.test('started by the API', () => pm.expect(b.trigger).to.eql('API'));\npm.collectionVariables.set('export_id', b.export_id);\npm.collectionVariables.set('poll_count', '0');",
+          "checks": [
+            "status is 202",
+            "export id and pending/running state",
+            "tenant-scoped",
+            "started by the API"
+          ]
+        },
+        {
+          "id": "26.02",
+          "folder": "26",
+          "name": "Poll export until done",
+          "title": "Poll export until done",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/admin/exports/{{export_id}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "prerequest": "setTimeout(() => {}, 500);",
+          "test": "// pending -> running -> done (or failed). Re-run this request until it settles.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst n = Number(pm.collectionVariables.get('poll_count') || 0);\nif (['pending', 'running'].includes(b.status) && n < 30) {\n  pm.collectionVariables.set('poll_count', String(n + 1));\n  postman.setNextRequest(pm.info.requestName);\n} else {\n  pm.collectionVariables.set('poll_count', '0');\n  pm.test('export done', () => pm.expect(b.status, b.error).to.eql('done'));\n  pm.test('one CSV object per kind', () => { pm.expect(b.object_keys.transactions).to.match(/transactions\\.csv$/); pm.expect(b.object_keys.balance_snapshots).to.match(/balance_snapshots\\.csv$/); });\n  pm.test('row counts', () => { pm.expect(b.row_counts.transactions).to.be.a('number'); pm.expect(b.row_counts.balance_snapshots).to.be.a('number'); });\n}",
+          "checks": [
+            "status is 200",
+            "export done",
+            "one CSV object per kind",
+            "row counts"
+          ]
+        },
+        {
+          "id": "26.03",
+          "folder": "26",
+          "name": "NEG 400 GEN_VALIDATION_ERROR from after to",
+          "title": "from after to",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/exports",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-02-01\",\n  \"to\": \"2026-01-01\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "26.04",
+          "folder": "26",
+          "name": "NEG 400 GEN_VALIDATION_ERROR unknown kind",
+          "title": "unknown kind",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/exports",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"kinds\": [\"ledgers\"]\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "26.05",
+          "folder": "26",
+          "name": "NEG 400 GEN_MISSING_PARAMETER no tenant",
+          "title": "no tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/exports",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_MISSING_PARAMETER"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "26.06",
+          "folder": "26",
+          "name": "NEG 404 TENANT_NOT_FOUND unknown tenant",
+          "title": "unknown tenant",
+          "kind": "unhappy",
+          "method": "POST",
+          "path": "/admin/exports",
+          "credential": "platform",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"tenant\": \"tnt_{{unknown}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "TENANT_NOT_FOUND"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "26.07",
+          "folder": "26",
+          "name": "NEG 404 GEN_NOT_FOUND unknown export",
+          "title": "unknown export",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/admin/exports/exp_{{unknown}}",
+          "credential": "platform",
+          "headers": {},
+          "expect": {
+            "status": [
+              404
+            ],
+            "code": "GEN_NOT_FOUND"
           },
           "captures": [],
           "checks": []

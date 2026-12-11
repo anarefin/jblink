@@ -196,18 +196,37 @@ ledger:
       interval: 30s
       skew-threshold: 0.5
       batch-size: 100
-  # 03 §12, 02 §2.9 (ticket 31): daily balance snapshots on worker instances, @Scheduled by cron
-  # (UTC) and ShedLock-guarded in Redis (ledger:lock:shedlock:balance-snapshots), so one node runs
-  # it. Each tenant's balances are snapshotted batch-size at a time, at most one per balance per UTC
-  # day; POST /balances-snapshots?batch_size= starts the same run for one tenant on demand.
-  # lock-at-least-for keeps nodes with a skewed clock from running it twice; lock-at-most-for frees
-  # the lock of a node that died mid-run.
+  # 03 §12, 02 §2.9 (ticket 31), jledger 17 (D-117.1): per-tenant end of day on worker instances.
+  # Every tick a worker holding the ShedLock lock (ledger:lock:shedlock:balance-snapshots) reads
+  # cron in each tenant's timezone; once its latest fire has made a business date due (the
+  # tenant-local day before the fire), the EOD snapshots of that date are taken (batch-size balances
+  # per statement, one consistent read) and the integrity check runs: balances sum to zero per
+  # currency and the hash chain verifies. The result goes to eod_runs and ledger_events
+  # (ledger.eod.completed / ledger.eod.integrity_failed). A closed date never runs again.
+  # POST /balances-snapshots?batch_size= still takes an ad hoc snapshot (one per balance per UTC
+  # day). lock-at-most-for frees the lock of a node that died mid-run.
   snapshots:
     enabled: true
     cron: "0 0 0 * * *"
+    tick: 1m
     batch-size: 1000
     lock-at-most-for: 1h
-    lock-at-least-for: 5m
+    lock-at-least-for: 30s
+  # Jledger 17 (D-117.2): CSV exports (POST /admin/exports) streamed to MinIO/S3 as multipart
+  # uploads of part-size parts, under <prefix>/<tenant>/<export id>/<kind>.csv in bucket (created
+  # when missing). after-eod exports each passed EOD run's business date. Without access-key the
+  # AWS default credential chain is used.
+  export:
+    endpoint: ${JBLINK_EXPORT_ENDPOINT:http://localhost:9000}
+    region: ${JBLINK_EXPORT_REGION:us-east-1}
+    bucket: ${JBLINK_EXPORT_BUCKET:jblink-exports}
+    access-key: ${JBLINK_EXPORT_ACCESS_KEY:}
+    secret-key: ${JBLINK_EXPORT_SECRET_KEY:}
+    path-style: ${JBLINK_EXPORT_PATH_STYLE:true}
+    prefix: ${JBLINK_EXPORT_PREFIX:exports}
+    after-eod: ${JBLINK_EXPORT_AFTER_EOD:false}
+    part-size: 8MB
+    max-range-days: 366
   # Jledger 12 (D-112.1): the daily self-reconciliation on worker instances. Every `tick` each
   # worker checks whether `cron` (six-field Spring cron, seconds first) fired in each tenant's own
   # timezone since its last tick; one worker per tenant and fire wins a ShedLock lock and runs it.

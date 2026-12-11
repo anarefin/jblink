@@ -234,6 +234,13 @@ uses those two to set the passwords of the roles it creates.
   [--tenant=<id>]` replays each chain from genesis and exits 0, or 2 naming the tenant,
   `chain_seq` and `transaction_id` of the first divergence; `GET /admin/verify-chain` returns the
   same report to the platform admin.
+- **End of day and exports (jledger 17):** at each tenant's local midnight (`ledger.snapshots.cron`
+  in the tenant's timezone) the worker takes immutable EOD balance snapshots and checks that
+  balances sum to zero per currency and the hash chain verifies; the result is in `eod_runs` and
+  `ledger_events` (`ledger.eod.completed` / `ledger.eod.integrity_failed`). `POST /admin/exports`
+  streams a tenant's transactions and balance snapshots as CSV to MinIO (`JBLINK_EXPORT_*`;
+  compose bucket `jblink-exports`, console http://localhost:9001); `GET /admin/exports/{id}` polls
+  it. Retention: [docs/retention-policy.md](docs/retention-policy.md).
 - **Daily self-reconciliation** (D-112.1): worker instances recompute every balance (a hot balance
   is its row plus its shards) from its transactions at `ledger.self-recon.cron` (default
   `0 30 0 * * *`, 00:30) in each tenant's own timezone, once per tenant across workers. A clean run

@@ -1,12 +1,18 @@
 package com.jblink.ledger.queue.scheduler;
 
 import com.jblink.ledger.common.tenant.TenantContext;
-import com.jblink.ledger.service.BalanceSnapshotService;
+import com.jblink.ledger.service.EodService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.model.Tenant;
+import com.jblink.ledger.service.schedule.EodSchedule;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
+import net.javacrumbs.shedlock.core.ClockProvider;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor.TaskResult;
@@ -15,10 +21,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * The daily balance snapshots (03 §12, 02 §2.9; Jblink's daily {@code TakeBalanceSnapshots}):
- * {@code @Scheduled} on every worker and guarded by a ShedLock lock ({@value #LOCK_NAME}), so one
- * node snapshots every tenant, tenant by tenant. A second run on the same UTC day writes nothing,
- * since the snapshot writer skips balances that already have one that day.
+ * The per-tenant end of day (03 §12, 02 §2.9; jledger 17, D-117.1): every worker ticks every {@code
+ * ledger.snapshots.tick} under a ShedLock lock ({@value #LOCK_NAME}), so one node at a time walks
+ * the tenants. For each tenant the cron {@code ledger.snapshots.cron} is read in the tenant's
+ * timezone; when its latest fire has made a business date due that is not closed yet, {@link
+ * EodService#close} takes the EOD snapshots and runs the integrity check. A closed business date is
+ * never run again, so a second tick writes nothing.
  */
 public class BalanceSnapshotJob {
 
@@ -29,7 +37,8 @@ public class BalanceSnapshotJob {
 
   private final LockingTaskExecutor locks;
   private final TenantService tenants;
-  private final BalanceSnapshotService snapshots;
+  private final EodService eod;
+  private final EodSchedule schedule;
   private final int batchSize;
   private final Duration lockAtMostFor;
   private final Duration lockAtLeastFor;
@@ -38,14 +47,16 @@ public class BalanceSnapshotJob {
   public BalanceSnapshotJob(
       LockingTaskExecutor locks,
       TenantService tenants,
-      BalanceSnapshotService snapshots,
+      EodService eod,
+      EodSchedule schedule,
       int batchSize,
       Duration lockAtMostFor,
       Duration lockAtLeastFor,
       Clock clock) {
     this.locks = locks;
     this.tenants = tenants;
-    this.snapshots = snapshots;
+    this.eod = eod;
+    this.schedule = schedule;
     this.batchSize = batchSize;
     this.lockAtMostFor = lockAtMostFor;
     this.lockAtLeastFor = lockAtLeastFor;
@@ -53,7 +64,9 @@ public class BalanceSnapshotJob {
   }
 
   /** The schedule's entry point; never throws, so the schedule survives failures. */
-  @Scheduled(cron = "${ledger.snapshots.cron:0 0 0 * * *}", zone = "UTC")
+  @Scheduled(
+      fixedDelayString = "${ledger.snapshots.tick:1m}",
+      initialDelayString = "${ledger.snapshots.tick:1m}")
   public void scheduled() {
     try {
       run();
@@ -65,7 +78,7 @@ public class BalanceSnapshotJob {
   /**
    * One run if this node wins the lock.
    *
-   * @return the snapshots written, or {@code -1} when another node holds the lock
+   * @return the EOD snapshots written, or {@code -1} when another node holds the lock
    */
   public int run() {
     TaskResult<Integer> result;
@@ -73,7 +86,8 @@ public class BalanceSnapshotJob {
       result =
           locks.executeWithLock(
               this::snapshotAllTenants,
-              new LockConfiguration(clock.instant(), LOCK_NAME, lockAtMostFor, lockAtLeastFor));
+              // ShedLock's own clock: the lock lives in real time even when the EOD clock does not.
+              new LockConfiguration(ClockProvider.now(), LOCK_NAME, lockAtMostFor, lockAtLeastFor));
     } catch (RuntimeException | Error e) {
       throw e;
     } catch (Throwable e) {
@@ -89,21 +103,29 @@ public class BalanceSnapshotJob {
 
   private Integer snapshotAllTenants() {
     int written = 0;
+    Instant now = clock.instant();
     for (int offset = 0; ; offset += TENANT_PAGE) {
       List<Tenant> page = tenants.list(TENANT_PAGE, offset);
       for (Tenant tenant : page) {
         try {
-          written +=
-              TenantContext.callAs(tenant.tenantId(), () -> snapshots.takeSnapshots(batchSize));
+          Optional<LocalDate> due =
+              schedule.due(ZoneId.of(tenant.timezone()), now, tenant.createdAt());
+          if (due.isPresent()) {
+            EodService.Outcome outcome =
+                TenantContext.callAs(tenant.tenantId(), () -> eod.close(due.get(), batchSize));
+            written += outcome.written();
+          }
         } catch (RuntimeException e) {
-          log.warn("balance snapshots of tenant {} failed: {}", tenant.tenantId(), e.toString());
+          log.warn("EOD of tenant {} failed: {}", tenant.tenantId(), e.toString());
         }
       }
       if (page.size() < TENANT_PAGE) {
         break;
       }
     }
-    log.info("balance snapshot job wrote {} snapshots", written);
+    if (written > 0) {
+      log.info("EOD job wrote {} snapshots", written);
+    }
     return written;
   }
 }

@@ -224,6 +224,18 @@
     {
       "key": "sr_run_id",
       "value": ""
+    },
+    {
+      "key": "export_id",
+      "value": ""
+    },
+    {
+      "key": "export_from",
+      "value": ""
+    },
+    {
+      "key": "export_to",
+      "value": ""
     }
   ],
   "event": [
@@ -6861,6 +6873,252 @@
             "method": "POST",
             "header": [],
             "url": "{{base_url}}/admin/self-recon/run",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 EOD exports",
+      "description": "CSV exports to MinIO/S3 (jledger ticket 17, D-117.2), platform admin only: start an export of the default tenant's transactions and balance snapshots for a range of its business dates, then poll it until done and read the object keys and row counts. The files are in the MinIO bucket jblink-exports (console http://localhost:9001). The per-tenant EOD run (snapshots + integrity check) is scheduled on the worker; see docs/retention-policy.md and the run-and-test guide.",
+      "item": [
+        {
+          "name": "Start export: transactions and balance snapshots",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The export range is in the tenant's business dates (its timezone, default Asia/Dhaka).",
+                  "// Yesterday..tomorrow in UTC covers 'today' wherever the tenant is.",
+                  "const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('export_from', day(-1));",
+                  "pm.collectionVariables.set('export_to', day(1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 202 Accepted: the export runs in the background. Keep export_id to poll it.",
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "const b = pm.response.json();",
+                  "pm.test('export id and pending/running state', () => { pm.expect(b.export_id).to.match(/^exp_/); pm.expect(['pending', 'running', 'done']).to.include(b.status); });",
+                  "pm.test('tenant-scoped', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));",
+                  "pm.test('started by the API', () => pm.expect(b.trigger).to.eql('API'));",
+                  "pm.collectionVariables.set('export_id', b.export_id);",
+                  "pm.collectionVariables.set('poll_count', '0');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"{{export_from}}\",\n  \"to\": \"{{export_to}}\",\n  \"kinds\": [\"transactions\", \"balance_snapshots\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Poll export until done",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// pending -> running -> done (or failed). Re-run this request until it settles.",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const n = Number(pm.collectionVariables.get('poll_count') || 0);",
+                  "if (['pending', 'running'].includes(b.status) && n < 30) {",
+                  "  pm.collectionVariables.set('poll_count', String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('poll_count', '0');",
+                  "  pm.test('export done', () => pm.expect(b.status, b.error).to.eql('done'));",
+                  "  pm.test('one CSV object per kind', () => { pm.expect(b.object_keys.transactions).to.match(/transactions\\.csv$/); pm.expect(b.object_keys.balance_snapshots).to.match(/balance_snapshots\\.csv$/); });",
+                  "  pm.test('row counts', () => { pm.expect(b.row_counts.transactions).to.be.a('number'); pm.expect(b.row_counts.balance_snapshots).to.be.a('number'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports/{{export_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR from after to",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-02-01\",\n  \"to\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR unknown kind",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant\": \"{{tenant_id}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"kinds\": [\"ledgers\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_MISSING_PARAMETER no tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TENANT_NOT_FOUND unknown tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant\": \"tnt_{{unknown}}\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND unknown export",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/exports/exp_{{unknown}}",
             "auth": {
               "type": "noauth"
             }

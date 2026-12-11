@@ -27,9 +27,10 @@ Every tenant also has a **timezone** (default **Asia/Dhaka**). Jblink's daily jo
 **Careful:** the console itself runs as the tenant named **"default"**. Create a fresh tenant here and practise suspend and rotate on that one. Never use them on "default".`,
   diagram: `X-Platform-Key ──► /admin/tenants             create · list · get · suspend · rotate key
                 ├─► /admin/verify-chain        re-hash every tenant's transaction chain
-                └─► /admin/self-recon/run      recompute every balance from its transactions`,
+                ├─► /admin/self-recon/run      recompute every balance from its transactions
+                └─► /admin/exports             CSV of a tenant's transactions + snapshots → MinIO`,
   concepts: ['platform-key', 'tenant', 'master-key', 'hash-chain', 'self-recon', 'error-envelope'],
-  folders: ['18', '25'],
+  folders: ['18', '25', '26'],
   related: ['system', 'api-keys'],
   requires: {
     kind: 'platform',
@@ -164,6 +165,43 @@ Every tenant also has a **timezone** (default **Asia/Dhaka**). Jblink's daily jo
       ],
       fields: [
         { name: 'tenant', label: 'Tenant', in: 'query', kind: 'ref', ref: 'tenant', help: 'The tenant to check. Required with the platform key; with a master key leave it empty (or give that key\'s own tenant).', example: '{{tenant_id}}' },
+      ],
+    },
+    {
+      id: 'start-export',
+      title: 'Export to CSV (MinIO/S3)',
+      method: 'POST',
+      path: '/admin/exports',
+      summary: 'Starts a background export of one tenant\'s transactions and/or balance snapshots, as CSV files in the MinIO bucket, and returns its export id at once (202).',
+      details:
+        'Auditors and finance teams use these files: one CSV per kind, written to `<prefix>/<tenant>/<export id>/<kind>.csv` in the bucket (MinIO console: http://localhost:9001, bucket `jblink-exports`). `from` and `to` are **business dates in the tenant\'s timezone**, both included: a transaction counts when it was created between `from` 00:00 and the end of `to` in that zone. Snapshots are the end-of-day ones of those dates plus any ad hoc ones taken then. The export streams, so a big range never needs more memory, only more time. Follow it with **Export status**.',
+      credential: 'platform',
+      successStatus: 202,
+      tips: [
+        'from after to, an unknown kind or a range over 366 days is 400 GEN_VALIDATION_ERROR.',
+        'An unknown tenant is 404 TENANT_NOT_FOUND.',
+        'Set JBLINK_EXPORT_AFTER_EOD=true and every passed end-of-day run exports its own day (trigger "EOD").',
+      ],
+      fields: [
+        { name: 'tenant', label: 'Tenant', in: 'body', kind: 'ref', ref: 'tenant', required: true, help: 'Whose data to export. Each export covers exactly one tenant.', example: '{{tenant_id}}' },
+        { name: 'from', label: 'From (date)', in: 'body', kind: 'text', required: true, help: 'First business date, YYYY-MM-DD, in the tenant\'s timezone.', example: '2026-12-01' },
+        { name: 'to', label: 'To (date)', in: 'body', kind: 'text', required: true, help: 'Last business date, YYYY-MM-DD, included.', example: '2026-12-31' },
+        { name: 'kinds', label: 'Kinds', in: 'body', kind: 'json', help: 'Which files: ["transactions", "balance_snapshots"]. Leave it empty for both.', example: ['transactions', 'balance_snapshots'], advanced: true },
+      ],
+    },
+    {
+      id: 'get-export',
+      title: 'Export status',
+      method: 'GET',
+      path: '/admin/exports/{id}',
+      summary: 'Shows an export\'s state (pending, running, done or failed), and once done the object key and row count of each CSV file.',
+      details:
+        'Poll this until `status` is `done` (or `failed`, with `error` saying why). `object_keys.transactions` is the file\'s key inside `bucket`; `row_counts` counts data rows, not the header line.',
+      credential: 'platform',
+      successStatus: 200,
+      tips: ['An unknown id is 404 GEN_NOT_FOUND.'],
+      fields: [
+        { name: 'id', label: 'Export id', in: 'path', kind: 'text', required: true, help: 'The export_id (exp_…) from Export to CSV.', example: '{{export_id}}' },
       ],
     },
   ],

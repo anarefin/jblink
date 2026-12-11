@@ -1,8 +1,9 @@
 package com.jblink.ledger.queue.config;
 
 import com.jblink.ledger.queue.scheduler.BalanceSnapshotJob;
-import com.jblink.ledger.service.BalanceSnapshotService;
+import com.jblink.ledger.service.EodService;
 import com.jblink.ledger.service.TenantService;
+import com.jblink.ledger.service.schedule.EodSchedule;
 import java.time.Clock;
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockProvider;
@@ -17,7 +18,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Ticket 31 (03 §12, 09 §5): the daily balance-snapshot job, {@code @Scheduled} on the worker
+ * Ticket 31 (03 §12, 09 §5), jledger 17: the per-tenant EOD job, {@code @Scheduled} on the worker
  * profile and ShedLock-guarded through ShedLock's Redis provider (the {@code shedlock-spring} and
  * {@code shedlock-provider-redis-spring} dependencies of this module) on the Redisson-backed {@link
  * RedisConnectionFactory}. Lock keys are {@value #KEY_PREFIX}{@code :}{@value #ENVIRONMENT}{@code
@@ -55,13 +56,14 @@ public class QueueSnapshotConfiguration {
   BalanceSnapshotJob balanceSnapshotJob(
       LockingTaskExecutor locks,
       TenantService tenants,
-      BalanceSnapshotService snapshots,
+      EodService eod,
       SnapshotJobProperties properties,
       Clock clock) {
     return new BalanceSnapshotJob(
         locks,
         tenants,
-        snapshots,
+        eod,
+        EodSchedule.of(properties.cron()),
         properties.batchSize(),
         properties.lockAtMostFor(),
         properties.lockAtLeastFor(),
