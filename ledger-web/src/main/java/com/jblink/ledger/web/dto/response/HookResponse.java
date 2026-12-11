@@ -1,5 +1,6 @@
 package com.jblink.ledger.web.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -17,5 +18,5 @@ public record HookResponse(
     int timeout,
     int retryCount,
     Instant createdAt,
-    @Nullable Instant lastRun,
-    @Nullable Instant lastSuccess) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant lastRun,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant lastSuccess) {}

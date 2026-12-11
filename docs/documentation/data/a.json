@@ -890,8 +890,8 @@
         {
           "name": "inflight_expires_at",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
         },
         {
           "name": "meta_data",
@@ -949,7 +949,6 @@
             "currency": "USD",
             "precision": 100,
             "created_at": "2026-12-10T01:25:52.145352Z",
-            "inflight_expires_at": "0001-01-01T00:00:00Z",
             "meta_data": {
               "purpose": "main wallet"
             },
@@ -1201,8 +1200,8 @@
         {
           "name": "inflight_expires_at",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
         },
         {
           "name": "meta_data",
@@ -1263,7 +1262,6 @@
               }
             },
             "created_at": "2026-12-10T01:25:52.145352Z",
-            "inflight_expires_at": "0001-01-01T00:00:00Z",
             "meta_data": {
               "purpose": "main wallet"
             },
@@ -1426,8 +1424,8 @@
         {
           "name": "inflight_expires_at",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
         },
         {
           "name": "meta_data",
@@ -1478,7 +1476,6 @@
             "currency": "USD",
             "precision": 100,
             "created_at": "2026-12-10T01:25:52.297012Z",
-            "inflight_expires_at": "0001-01-01T00:00:00Z",
             "meta_data": {},
             "track_fund_lineage": false,
             "allocation_strategy": "FIFO"
@@ -1764,8 +1761,8 @@
         {
           "name": "inflight_expires_at",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
         },
         {
           "name": "meta_data",
@@ -1816,7 +1813,6 @@
               "currency": "USD",
               "precision": 100,
               "created_at": "2026-12-10T01:25:52.220458Z",
-              "inflight_expires_at": "0001-01-01T00:00:00Z",
               "meta_data": {
                 "purpose": "lineage wallet"
               },
@@ -2069,8 +2065,8 @@
             {
               "name": "inflight_expires_at",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
             },
             {
               "name": "meta_data",
@@ -2147,7 +2143,6 @@
                 "currency": "USD",
                 "precision": 100,
                 "created_at": "2026-12-10T01:25:52.145352Z",
-                "inflight_expires_at": "0001-01-01T00:00:00Z",
                 "meta_data": {
                   "purpose": "main wallet"
                 },
@@ -3884,8 +3879,8 @@
         {
           "name": "dob",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Date of birth at midnight UTC. Omitted when unset."
         },
         {
           "name": "created_at",
@@ -4125,8 +4120,8 @@
         {
           "name": "dob",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Date of birth at midnight UTC. Omitted when unset."
         },
         {
           "name": "created_at",
@@ -4653,8 +4648,8 @@
         {
           "name": "dob",
           "type": "string (date-time)",
-          "required": true,
-          "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+          "required": false,
+          "description": "Date of birth at midnight UTC. Omitted when unset."
         },
         {
           "name": "created_at",
@@ -4697,7 +4692,6 @@
               "state": "",
               "post_code": "94105",
               "city": "San Francisco",
-              "dob": "0001-01-01T00:00:00Z",
               "created_at": "2026-12-10T01:26:38.744789Z",
               "meta_data": {
                 "source": "docs-a"
@@ -4970,8 +4964,8 @@
             {
               "name": "dob",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Date of birth at midnight UTC. Omitted when unset."
             },
             {
               "name": "created_at",
@@ -5043,7 +5037,6 @@
               "state": "",
               "post_code": "",
               "city": "",
-              "dob": "0001-01-01T00:00:00Z",
               "created_at": "2026-12-10T01:26:38.816797Z",
               "meta_data": {
                 "source": "docs-a"
@@ -5913,8 +5906,8 @@
             {
               "name": "inflight_expires_at",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
             },
             {
               "name": "meta_data",
@@ -6046,8 +6039,8 @@
             {
               "name": "dob",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Date of birth at midnight UTC. Omitted when unset."
             },
             {
               "name": "created_at",
@@ -6402,8 +6395,8 @@
             {
               "name": "inflight_expires_at",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
             },
             {
               "name": "meta_data",
@@ -6535,8 +6528,8 @@
             {
               "name": "dob",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Date of birth at midnight UTC. Omitted when unset."
             },
             {
               "name": "created_at",
@@ -6606,7 +6599,6 @@
               "balance_id": "bln_01a25d8f-b1cd-7838-8eb8-c0b5e6eb63dd",
               "currency": "GBP",
               "created_at": "2026-12-10T01:27:07.980712Z",
-              "inflight_expires_at": "0001-01-01T00:00:00Z",
               "meta_data": {},
               "track_fund_lineage": false,
               "allocation_strategy": "FIFO"
@@ -6901,8 +6893,8 @@
             {
               "name": "inflight_expires_at",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
             },
             {
               "name": "meta_data",
@@ -7034,8 +7026,8 @@
             {
               "name": "dob",
               "type": "string (date-time)",
-              "required": true,
-              "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+              "required": false,
+              "description": "Date of birth at midnight UTC. Omitted when unset."
             },
             {
               "name": "created_at",
@@ -7419,8 +7411,8 @@
                 {
                   "name": "inflight_expires_at",
                   "type": "string (date-time)",
-                  "required": true,
-                  "description": "Expiry of the balance's inflight hold, when one is set. `0001-01-01T00:00:00Z` when unset."
+                  "required": false,
+                  "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
                 },
                 {
                   "name": "meta_data",
@@ -7552,8 +7544,8 @@
                 {
                   "name": "dob",
                   "type": "string (date-time)",
-                  "required": true,
-                  "description": "Date of birth at midnight UTC. `0001-01-01T00:00:00Z` when unset."
+                  "required": false,
+                  "description": "Date of birth at midnight UTC. Omitted when unset."
                 },
                 {
                   "name": "created_at",

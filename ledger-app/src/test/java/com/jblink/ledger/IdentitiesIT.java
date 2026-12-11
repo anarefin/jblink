@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -101,7 +102,7 @@ class IdentitiesIT {
         .statusCode(201)
         .body("first_name", equalTo(""))
         .body("last_name", equalTo(""))
-        .body("dob", equalTo("0001-01-01T00:00:00Z"))
+        .body("$", not(hasKey("dob")))
         .body("meta_data", equalTo(Map.of()));
   }
 

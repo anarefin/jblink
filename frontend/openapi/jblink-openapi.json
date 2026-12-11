@@ -4164,8 +4164,6 @@
      "active",
      "created_at",
      "id",
-     "last_run",
-     "last_success",
      "name",
      "retry_count",
      "timeout",
@@ -4744,7 +4742,6 @@
      "city",
      "country",
      "created_at",
-     "dob",
      "email_address",
      "first_name",
      "gender",
@@ -4888,7 +4885,6 @@
      "inflight_balance",
      "inflight_credit_balance",
      "inflight_debit_balance",
-     "inflight_expires_at",
      "ledger_id",
      "meta_data",
      "track_fund_lineage",
@@ -5039,7 +5035,6 @@
      "created_at",
      "expires_at",
      "is_revoked",
-     "last_used_at",
      "name",
      "owner_id",
      "scopes"
@@ -5325,11 +5320,9 @@
      }
     },
     "required": [
-     "completed_at",
      "is_dry_run",
      "matched_transactions",
      "reconciliation_id",
-     "started_at",
      "status",
      "unmatched_transactions",
      "upload_id"

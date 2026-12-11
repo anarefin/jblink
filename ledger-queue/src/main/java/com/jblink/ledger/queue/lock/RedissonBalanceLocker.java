@@ -14,10 +14,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * {@link BalanceLocker} on Redisson (04 §2, port of Jblink {@code internal/lock/lock.go}): one
- * {@link RedissonMultiLock} over the sorted keys, all or none, acquired with {@code tryLock(wait,
- * lease)}. Because the lease is explicit, Redisson's watchdog does not extend it (Jblink's fixed
- * TTL). Not {@code RedissonRedLock}, which Redisson deprecates.
+ * {@link BalanceLocker} on Redisson (04 §2, a port of {@code internal/lock/lock.go} in the upstream
+ * Go ledger that Jblink re-implements; see 00-index §1): one {@link RedissonMultiLock} over the
+ * sorted keys, all or none, acquired with {@code tryLock(wait, lease)}. Because the lease is
+ * explicit, Redisson's watchdog does not extend it (the upstream's fixed TTL). Not {@code
+ * RedissonRedLock}, which Redisson deprecates.
  */
 public class RedissonBalanceLocker implements BalanceLocker {
 
