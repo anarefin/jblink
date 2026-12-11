@@ -7,7 +7,7 @@
  */
 import catalogJson from '@/scenarios/catalog.generated.json';
 import type { ApiRequest, Catalog, CatalogFolder, CatalogRequest, ScenarioRun, TestOutcome } from './types';
-import { runScript } from './pm-runtime';
+import { runScript, toPmResponse, type PendingRequest } from './pm-runtime';
 import { send } from './http';
 import { missingVars } from './template';
 import { useConsole } from './store';
@@ -62,11 +62,24 @@ export async function runScenario(item: CatalogRequest): Promise<ScenarioRun> {
   for (let attempt = 0; attempt < 25; attempt++) {
     // pre-request: collection then request (same order as Newman)
     let waitMs = 0;
+    const pending: PendingRequest[] = [];
     for (const code of [catalog.collection.prerequest, item.prerequest]) {
       const o = runScript(code, { requestName: item.name, vars, env: ENV, request: req });
       vars = o.vars;
       waitMs = Math.max(waitMs, o.waitMs);
+      pending.push(...o.pending);
     }
+    // pm.sendRequest: send in parallel, then run each callback (they may set variables in `vars`).
+    await Promise.all(
+      pending.map(async (p) => {
+        const r = await send(p.request);
+        try {
+          p.callback?.(r.networkError ? new Error(r.networkError) : null, r.networkError ? null : toPmResponse(r));
+        } catch {
+          // a failing callback must not stop the run; its effect shows up in the test results
+        }
+      }),
+    );
     useConsole.getState().setVars(vars);
     if (waitMs) await sleep(waitMs);
 

@@ -20,8 +20,11 @@ class RedisKeysTest {
     assertThat(keys).hasSizeGreaterThanOrEqualTo(14);
     for (Method m : keys) {
       assertThat(m.getReturnType()).isEqualTo(String.class);
-      Object[] args = new Object[m.getParameterCount()];
-      Arrays.fill(args, "x");
+      Class<?>[] types = m.getParameterTypes();
+      Object[] args = new Object[types.length];
+      for (int i = 0; i < types.length; i++) {
+        args[i] = types[i] == int.class ? (Object) 1 : "x";
+      }
       args[0] = "tnt_1";
       assertThat((String) m.invoke(null, args)).as(m.getName()).startsWith("ledger:tnt_1:");
     }

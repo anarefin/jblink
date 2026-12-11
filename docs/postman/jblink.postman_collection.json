@@ -206,6 +206,18 @@
       "value": "0"
     },
     {
+      "key": "evt_hold",
+      "value": ""
+    },
+    {
+      "key": "evt_rejected_parent",
+      "value": ""
+    },
+    {
+      "key": "evt_monitor",
+      "value": ""
+    },
+    {
       "key": "sr_cursor",
       "value": "0"
     },
@@ -1067,7 +1079,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('3 balances in seed ledger', () => pm.expect(pm.response.json().total_count).to.eql(3));",
+                  "pm.test('2 balances in seed ledger (Alice and Bob)', () => pm.expect(pm.response.json().total_count).to.eql(2));",
                   "{",
                   "  pm.test('sorted by created_at asc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort()); });",
                   "}"
@@ -5303,7 +5315,7 @@
             "url": "{{base_url}}/transactions/filter",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\"\n}",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5661,15 +5673,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// 19 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 20 x 2.50.",
+                  "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.",
+                  "// Kept under the per-address auth-failure guard (20 in-flight tokens, less the 401s a full run spends).",
                   "// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.",
                   "pm.collectionVariables.set('hot_parallel_ok', '0');",
-                  "for (let i = 0; i < 19; i++) {",
+                  "for (let i = 0; i < 9; i++) {",
                   "  pm.sendRequest({",
                   "    url: pm.variables.replaceIn('{{base_url}}/transactions'),",
                   "    method: 'POST',",
                   "    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },",
-                  "    body: { mode: 'raw', raw: JSON.stringify({ amount: 2.5, precision: 100, currency: 'USD',",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',",
                   "      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',",
                   "      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }",
                   "  }, (err, res) => {",
@@ -5687,7 +5700,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('all 19 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(19));"
+                  "pm.test('all 9 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(9));"
                 ]
               }
             }
@@ -5703,7 +5716,7 @@
             "url": "{{base_url}}/transactions",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"amount\": 2.5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "raw": "{\n  \"amount\": 5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5722,7 +5735,7 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
-                  "pm.test('balance is the sum of the 20 credits', () => pm.expect(b.balance).to.eql(5000));",
+                  "pm.test('balance is the sum of the 10 credits', () => pm.expect(b.balance).to.eql(5000));",
                   "pm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));",
                   "pm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));"
                 ]
@@ -6144,7 +6157,7 @@
     },
     {
       "name": "22 Events",
-      "description": "The ledger_events pull feed (jledger ticket 10, D-110.1), the replacement for webhooks: read the feed to its end, post a transaction, then poll GET /events?after=<cursor> and see its transaction.applied event. See docs/events.md.",
+      "description": "The ledger_events pull feed (jledger ticket 10, D-110.1), the replacement for webhooks: read the feed to its end, post a transaction, then poll GET /events?after=<cursor> and see its transaction.applied event. See docs/events.md. Ticket 11 adds an inflight void (transaction.void), a worker rejection (transaction.rejected) and a firing balance monitor (balance.monitor), each with payload.data the aggregate at commit.",
       "item": [
         {
           "name": "Events: create ledger",
@@ -6330,6 +6343,320 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/events?after={{evt_cursor}}&type=transaction.applied"
+          }
+        },
+        {
+          "name": "Inflight: hold 5.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('INFLIGHT', () => pm.expect(pm.response.json().status).to.eql('INFLIGHT'));",
+                  "pm.collectionVariables.set('evt_hold', pm.response.json().transaction_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 5,\n  \"reference\": \"events-hold-{{run}}\",\n  \"description\": \"Feed demo hold\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"inflight\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Inflight: void the hold",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('VOID', () => pm.expect(pm.response.json().status).to.eql('VOID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/inflight/{{evt_hold}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"void\",\n  \"skip_queue\": true,\n  \"reference\": \"events-void-{{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Poll transaction.void",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const e = b.events.find((x) => x.payload.data && x.payload.data.parent_transaction === pm.collectionVariables.get('evt_hold'));",
+                  "const n = Number(pm.collectionVariables.get('poll_count') || 0);",
+                  "if (!e && n < 20) {",
+                  "  pm.collectionVariables.set('poll_count', String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('poll_count', '0');",
+                  "  pm.test('transaction.void event found', () => pm.expect(e, 'event').to.be.an('object'));",
+                  "  pm.test('payload.data is the snapshot at commit', () => {",
+                  "    pm.expect(e.type).to.eql('transaction.void');",
+                  "    pm.expect(e.payload.event).to.eql('transaction.void');",
+                  "    pm.expect(e.aggregate_id).to.eql(pm.collectionVariables.get('evt_hold'));",
+                  "    pm.expect(e.payload.data.status).to.eql('VOID');",
+                  "    pm.expect(Number(e.payload.data.precise_amount)).to.eql(500);",
+                  "    pm.expect(e.payload.data.inflight).to.eql(false);",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 500);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{evt_cursor}}&type=transaction.void&limit=100",
+            "description": "The void writes a VOID child of the hold; its transaction.void event carries that child as committed (jledger 11)."
+          }
+        },
+        {
+          "name": "Rejection: queue a transfer the balance cannot fund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));",
+                  "pm.collectionVariables.set('evt_rejected_parent', pm.response.json().transaction_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1000000,\n  \"reference\": \"events-reject-{{run}}\",\n  \"description\": \"Feed demo rejection\",\n  \"source\": \"{{evt_balance}}\",\n  \"destination\": \"@World\",\n  \"skip_queue\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Queued, so the funds check runs in the worker: it fails and the worker writes a REJECTED <ref>_q copy."
+          }
+        },
+        {
+          "name": "Poll transaction.rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const e = b.events.find((x) => x.payload.parent_transaction_id === pm.collectionVariables.get('evt_rejected_parent'));",
+                  "const n = Number(pm.collectionVariables.get('poll_count') || 0);",
+                  "if (!e && n < 20) {",
+                  "  pm.collectionVariables.set('poll_count', String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('poll_count', '0');",
+                  "  pm.test('transaction.rejected event found', () => pm.expect(e, 'event').to.be.an('object'));",
+                  "  pm.test('payload.data is the snapshot at commit', () => {",
+                  "    pm.expect(e.type).to.eql('transaction.rejected');",
+                  "    pm.expect(e.payload.event).to.eql('transaction.rejected');",
+                  "    pm.expect(e.payload.data.status).to.eql('REJECTED');",
+                  "    pm.expect(e.payload.data.reference).to.eql('events-reject-' + pm.variables.get('run') + '_q');",
+                  "    pm.expect(e.payload.data.parent_transaction).to.eql(pm.collectionVariables.get('evt_rejected_parent'));",
+                  "    pm.expect(e.payload.data.meta_data.jblink_rejection_reason).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 500);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{evt_cursor}}&type=transaction.rejected&limit=100",
+            "description": "Retries until the worker has rejected the queued transfer (needs the collection runner / Newman)."
+          }
+        },
+        {
+          "name": "Monitor: watch the balance above 1.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('evt_monitor', pm.response.json().monitor_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balance-monitors",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"balance_id\": \"{{evt_balance}}\",\n  \"description\": \"Events demo\",\n  \"condition\": {\n    \"field\": \"balance\",\n    \"operator\": \">\",\n    \"value\": 1,\n    \"precision\": 100\n  },\n  \"trigger\": \"edge\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Monitor: credit the balance (sync)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 1,\n  \"reference\": \"events-monitor-{{run}}\",\n  \"description\": \"Feed demo monitor\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The write after which the monitor is evaluated; the balance is already above 1.00, so the edge monitor fires."
+          }
+        },
+        {
+          "name": "Poll balance.monitor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const e = b.events.find((x) => x.aggregate_id === pm.collectionVariables.get('evt_monitor'));",
+                  "const n = Number(pm.collectionVariables.get('poll_count') || 0);",
+                  "if (!e && n < 20) {",
+                  "  pm.collectionVariables.set('poll_count', String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('poll_count', '0');",
+                  "  pm.test('balance.monitor event found', () => pm.expect(e, 'event').to.be.an('object'));",
+                  "  pm.test('payload.data is the snapshot at commit', () => {",
+                  "    pm.expect(e.type).to.eql('balance.monitor');",
+                  "    pm.expect(e.payload.event).to.eql('balance.monitor');",
+                  "    pm.expect(e.aggregate_type).to.eql('balance_monitor');",
+                  "    pm.expect(e.payload.data.monitor_id).to.eql(pm.collectionVariables.get('evt_monitor'));",
+                  "    pm.expect(e.payload.data.balance.balance_id).to.eql(pm.collectionVariables.get('evt_balance'));",
+                  "    pm.expect(e.payload.data).to.not.have.property('call_back_url');",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 500);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{evt_cursor}}&type=balance.monitor&limit=100",
+            "description": "Monitors are evaluated after the write by the outbox relay, so this retries until balance.monitor appears."
           }
         },
         {

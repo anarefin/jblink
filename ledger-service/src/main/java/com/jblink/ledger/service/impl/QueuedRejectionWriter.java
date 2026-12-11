@@ -7,8 +7,6 @@ import com.jblink.ledger.persistence.entity.TransactionEntity;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.model.RejectionOutcome;
 import com.jblink.ledger.service.model.TransactionTask;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -16,25 +14,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The rejection's database transaction (03 §14, 04 §3.4): the REJECTED queue copy and its {@code
- * transaction.rejected} event commit together or not at all. Balances are not touched. jledger
- * ticket 03: the event was a {@code WEBHOOK} outbox row; it goes to the {@link LedgerEventSink}
- * until ticket 10 writes {@code ledger_events}.
+ * transaction.rejected} event, carrying the copy as committed (jledger 11), commit together or not
+ * at all. Balances are not touched.
  */
 @Service
 @Transactional
 public class QueuedRejectionWriter {
 
-  static final String AGGREGATE_TYPE = "transaction";
-
   /** The event name (08 §1). */
   public static final String EVENT = "transaction.rejected";
 
   private final TransactionRepository transactions;
-  private final LedgerEventSink sink;
+  private final LedgerEvents events;
 
-  QueuedRejectionWriter(TransactionRepository transactions, LedgerEventSink sink) {
+  QueuedRejectionWriter(TransactionRepository transactions, LedgerEvents events) {
     this.transactions = transactions;
-    this.sink = sink;
+    this.events = events;
   }
 
   /**
@@ -71,12 +66,7 @@ public class QueuedRejectionWriter {
       }
       throw e;
     }
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("event", EVENT);
-    payload.put("transaction_id", copy.transactionId());
-    payload.put("parent_transaction_id", parent.transactionId());
-    sink.emit(
-        EVENT, AGGREGATE_TYPE, copy.transactionId(), EVENT + ":" + copy.transactionId(), payload);
+    events.transactionRejected(copy);
     return RejectionOutcome.rejected(TransactionRows.toModel(saved, false));
   }
 }

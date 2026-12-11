@@ -55,11 +55,12 @@ tasks.withType<Test>().configureEach {
         includeEngines("junit-jupiter", "jqwik", "archunit")
         // 10 §5 long-running tests are @Tag("slow"): only `slowTest` runs them, never `check`.
         // Jledger 08 property and chaos suites are @Tag("invariant") / @Tag("chaos"): only the
-        // CI profile task `invariantTest` runs them.
+        // CI profile task `invariantTest` runs them. Jledger 13 CDC ITs (Kafka + Debezium) are
+        // @Tag("cdc") and run there too.
         when (name) {
             "slowTest" -> includeTags("slow")
-            "invariantTest" -> includeTags("invariant", "chaos")
-            else -> excludeTags("slow", "invariant", "chaos")
+            "invariantTest" -> includeTags("invariant", "chaos", "cdc")
+            else -> excludeTags("slow", "invariant", "chaos", "cdc")
         }
     }
     jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off")

@@ -48,12 +48,13 @@ public class LedgerServiceImpl implements LedgerService {
     LedgerEntity entity = new LedgerEntity(ids.next("ldg"), ledger.name());
     entity.setMetaData(ledger.metaData());
     LedgerEntity saved = ledgers.saveAndFlush(entity);
-    ledgerEvents.ledgerCreated(saved.getLedgerId());
+    Ledger created = toModel(saved);
+    ledgerEvents.ledgerCreated(created);
     AuditLog.event("ledger_created")
         .with("tenant_id", TenantContext.current().orElse(null))
         .with(LEDGER_ID, saved.getLedgerId())
         .info();
-    return toModel(saved);
+    return created;
   }
 
   @Override

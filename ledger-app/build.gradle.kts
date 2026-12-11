@@ -16,6 +16,8 @@ dependencies {
     testImplementation(libs.rest.assured)
     testImplementation("io.opentelemetry:opentelemetry-sdk-trace")
     testImplementation(libs.wiremock.standalone)
+    // Jledger 13 CDC ITs: the deduping test consumer reads jblink.events.
+    testImplementation("org.apache.kafka:kafka-clients")
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
