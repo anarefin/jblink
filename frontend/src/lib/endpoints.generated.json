@@ -22,6 +22,20 @@
     "hasBody": true
   },
   {
+    "method": "POST",
+    "path": "/admin/self-recon/run",
+    "summary": "",
+    "tag": "admin-self-recon-controller",
+    "params": [
+      {
+        "name": "tenant",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
     "method": "GET",
     "path": "/admin/tenants",
     "summary": "",

@@ -208,6 +208,17 @@ ledger:
     batch-size: 1000
     lock-at-most-for: 1h
     lock-at-least-for: 5m
+  # Jledger 12 (D-112.1): the daily self-reconciliation on worker instances. Every `tick` each
+  # worker checks whether `cron` (six-field Spring cron, seconds first) fired in each tenant's own
+  # timezone since its last tick; one worker per tenant and fire wins a ShedLock lock and runs it.
+  # JBLINK_SELF_RECON_CRON / _ENABLED / _TICK. Demos: "0 * * * * *" (every minute).
+  # POST /admin/self-recon/run runs it on demand, enabled or not.
+  self-recon:
+    enabled: true
+    cron: "0 30 0 * * *"
+    tick: 15s
+    lock-at-most-for: 30m
+    lock-at-least-for: 5m
   # 08 §5.1, 07 §10 (ticket 35): POST /reconciliation/upload with a url fetches only from these
   # hosts (exact, case-insensitive; JBLINK_UPLOAD_DOMAIN_WHITELIST, comma-separated). Empty denies
   # every URL upload. A host resolving to a private, loopback or link-local address is refused, on

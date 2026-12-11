@@ -65,6 +65,22 @@ Because `seq` has no gaps, a consumer that always resumes from its stored cursor
 | `balance.created` | `balance_event` | A balance is created, including an indicator balance created on the fly |
 | `<entity>.metadata.updated` | the entity's | `POST /{id}/metadata` changed it |
 | `bulk_transaction.<status>`, `balance.monitor` | `bulk`, `balance_monitor` | A bulk batch finishes; a balance monitor fires |
+| `ledger.self_recon.completed`, `ledger.self_recon.drift` | `self_recon` (aggregate id = `run_id`) | A self-reconciliation run (daily job or `POST /admin/self-recon/run`, D-112.1) found every balance matching its transactions, or found drift |
+
+Self-reconciliation payloads carry `run_id`, `trigger` (`scheduled` or `manual`), `scheduled_for`
+(scheduled runs only), `started_at`, `finished_at`, `balances_checked` and `drifting_balances`. A
+drift event adds `drifts` (at most 100 balances; `drifts_truncated` says whether more drifted), each
+`{balance_id, fields: {<column>: {stored, recomputed}}}` with amounts in minor units as strings. A
+scheduled fire is recorded at most once per tenant (dedup key on the fire time):
+
+```json
+{"event": "ledger.self_recon.drift", "run_id": "sr_sched_1765391400", "trigger": "scheduled",
+ "scheduled_for": "2026-12-10T18:30:00Z", "started_at": "2026-12-10T18:30:04.210Z",
+ "finished_at": "2026-12-10T18:30:04.260Z", "balances_checked": 42, "drifting_balances": 1,
+ "drifts": [{"balance_id": "bln_…", "fields": {"credit_balance": {"stored": "11700",
+ "recomputed": "11000"}, "balance": {"stored": "3200", "recomputed": "2500"}}}],
+ "drifts_truncated": false}
+```
 
 Ticket 11 completes the snapshot payloads of the bulk, inflight, queued-batch, rejection and monitor events and documents each with an example.
 

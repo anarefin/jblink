@@ -9,10 +9,10 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.commons.logging.Log;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -119,6 +119,7 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapReconciliationUpload(environment, mapped);
     mapReconciliationRun(environment, mapped);
     mapHashChain(environment, mapped);
+    mapSelfRecon(environment, mapped);
     mapTenantBootstrap(environment, mapped);
     mapDatabasePool(environment, mapped);
     mapRedisPool(environment, mapped);
@@ -266,6 +267,18 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     if (value != null && !value.isBlank()) {
       mapped.put(property, goDurationExact(variable, value.trim()).toMillis() + "ms");
     }
+  }
+
+  /**
+   * Jledger 12 (D-112.1): the daily self-reconciliation. {@code JBLINK_SELF_RECON_CRON} is a
+   * six-field Spring cron read in each tenant's timezone, e.g. {@code 0 * * * * *} (every minute)
+   * for demos.
+   */
+  private static void mapSelfRecon(
+      ConfigurableEnvironment environment, Map<String, Object> mapped) {
+    putTrimmed(environment, mapped, "JBLINK_SELF_RECON_CRON", "ledger.self-recon.cron");
+    putTrimmed(environment, mapped, "JBLINK_SELF_RECON_ENABLED", "ledger.self-recon.enabled");
+    putDuration(environment, mapped, "JBLINK_SELF_RECON_TICK", "ledger.self-recon.tick");
   }
 
   /** 09 §1.1: the transaction hash chain sealer (ticket 32, 03 §13). */

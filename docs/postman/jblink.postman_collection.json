@@ -204,6 +204,14 @@
     {
       "key": "evt_cursor",
       "value": "0"
+    },
+    {
+      "key": "sr_cursor",
+      "value": "0"
+    },
+    {
+      "key": "sr_run_id",
+      "value": ""
     }
   ],
   "event": [
@@ -6356,6 +6364,179 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/events?after=-1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 Self-reconciliation",
+      "description": "The daily self-reconciliation (jledger ticket 12, D-112.1, D-112.2): POST /admin/self-recon/run recomputes every balance from its transactions now and compares with the stored amounts; the result also lands in the event feed as ledger.self_recon.completed (or ledger.self_recon.drift). The master key runs its own tenant; the platform key names one with ?tenant=. The daily schedule is ledger.self-recon.cron (JBLINK_SELF_RECON_CRON), read in each tenant's timezone.",
+      "item": [
+        {
+          "name": "Self-recon: find the feed's end",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember where the event feed ends, so the run's event can be found after it.",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('sr_cursor', String(b.next_cursor));",
+                  "if (b.events.length === 100) postman.setNextRequest(pm.info.requestName);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{sr_cursor}}&limit=100"
+          }
+        },
+        {
+          "name": "Self-recon: run now with the master key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Recomputes every balance of the default tenant from its transactions and compares.",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('own tenant, manual run', () => {",
+                  "  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));",
+                  "  pm.expect(b.trigger).to.eql('manual');",
+                  "  pm.expect(b.run_id).to.match(/^sr_/);",
+                  "  pm.expect(b.scheduled_for).to.eql(null);",
+                  "});",
+                  "pm.test('counts and drift list', () => {",
+                  "  pm.expect(b.balances_checked).to.be.a('number');",
+                  "  pm.expect(b.drifts).to.be.an('array');",
+                  "  pm.expect(b.drifting_balances).to.eql(b.drifts.length);",
+                  "});",
+                  "pm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));",
+                  "pm.collectionVariables.set('sr_run_id', b.run_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/admin/self-recon/run"
+          }
+        },
+        {
+          "name": "Self-recon: the completed event is in the feed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const e = b.events.find((x) => x.payload.run_id === pm.collectionVariables.get('sr_run_id'));",
+                  "pm.test('ledger.self_recon.completed for the run', () => pm.expect(e, 'event').to.be.an('object'));",
+                  "pm.test('payload has the counts', () => {",
+                  "  pm.expect(e.type).to.eql('ledger.self_recon.completed');",
+                  "  pm.expect(e.aggregate_type).to.eql('self_recon');",
+                  "  pm.expect(e.payload.trigger).to.eql('manual');",
+                  "  pm.expect(e.payload.balances_checked).to.be.a('number');",
+                  "  pm.expect(e.payload.drifting_balances).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{sr_cursor}}&type=ledger.self_recon.completed&limit=100"
+          }
+        },
+        {
+          "name": "Self-recon: run now as the platform admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('the named tenant', () => pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id')));",
+                  "pm.test('clean is a boolean', () => pm.expect(b.clean).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/self-recon/run?tenant={{tenant_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR platform admin without tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/self-recon/run",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 404 TENANT_NOT_FOUND platform admin with unknown tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platform_key}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/self-recon/run?tenant=tnt_{{unknown}}",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NEG 403 AUTH_INSUFFICIENT_PERMISSIONS master key naming another tenant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/admin/self-recon/run?tenant=tnt_{{unknown}}"
+          }
+        },
+        {
+          "name": "NEG 401 AUTH_MISSING_API_KEY no credential",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/admin/self-recon/run",
+            "auth": {
+              "type": "noauth"
+            }
           }
         }
       ]

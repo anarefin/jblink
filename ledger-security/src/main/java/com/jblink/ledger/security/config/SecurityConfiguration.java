@@ -63,6 +63,9 @@ public class SecurityConfiguration {
 
   private static final Logger log = LoggerFactory.getLogger(SecurityConfiguration.class);
 
+  /** Jledger 12: on-demand self-reconciliation, open to the tenant admin as well. */
+  static final String SELF_RECON_RUN = "/admin/self-recon/run";
+
   /** API-key verification (07 §4.3); without a Redis-backed cache every request hits the DB. */
   @Bean
   ApiKeyAuthenticator apiKeyAuthenticator(
@@ -141,6 +144,11 @@ public class SecurityConfiguration {
               .permitAll()
               .requestMatchers("/error")
               .permitAll()
+              // Jledger 12 (D-112.2): the tenant admin runs its own self-reconciliation; the
+              // controller refuses API keys. The only /admin route a tenant credential reaches.
+              .requestMatchers(HttpMethod.POST, SELF_RECON_RUN)
+              .hasAnyAuthority(
+                  LedgerAuthentication.ROLE_PLATFORM_ADMIN, LedgerAuthentication.ROLE_TENANT)
               .requestMatchers("/admin", "/admin/**")
               .hasAuthority(LedgerAuthentication.ROLE_PLATFORM_ADMIN);
           if (secure) {
