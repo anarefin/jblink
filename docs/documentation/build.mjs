@@ -110,7 +110,6 @@ const ERRORS = [
   ['HOOK_INVALID', 400, 'The hook definition is invalid.'],
   ['HOOK_OPERATION_FAILED', 500, 'The hook could not be saved.'],
   ['QUEUE_BACKPRESSURE', 503, 'The transaction queue is under pressure; back off and retry with the same reference.'],
-  ['ADMIN_BACKUP_FAILED', 500, 'The backup failed (operators only).'],
   ['TENANT_NOT_FOUND', 404, 'No such tenant (operators only).'],
   ['TENANT_SUSPENDED', 403, 'The tenant is suspended.'],
 ];

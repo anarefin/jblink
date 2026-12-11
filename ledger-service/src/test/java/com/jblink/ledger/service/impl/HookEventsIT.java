@@ -272,9 +272,7 @@ class HookEventsIT {
   private String balance() {
     return as(
             tenant,
-            () ->
-                balances.create(
-                    new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+            () -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

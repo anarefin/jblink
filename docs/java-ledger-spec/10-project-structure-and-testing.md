@@ -20,7 +20,7 @@ ledger-persistence/   entity/ (JPA @Entity), repository/ (Spring Data + native S
 ledger-service/       service/ (interfaces), service/impl/, domain/ (pure logic, no Spring/JPA), model/
 ledger-security/      config/, filter/, service/, tokenization/, context/
 ledger-queue/         config/, producer/, consumer/, lease/, outbox/, scheduler/, model/
-ledger-integration/   webhook/, hook/, monitor/, reconciliation/, lineage/, backup/
+ledger-integration/   webhook/, hook/, monitor/, reconciliation/
 ledger-web/           controller/, dto/request, dto/response, mapper/, validation/, advice/, filter/
 ledger-app/           Spring Boot main, profile config (api|worker), runner/ (CLI), application*.yml
 ledger-test-support/  Testcontainers fixtures, builders, Jblink contract fixtures
@@ -74,8 +74,8 @@ Each phase ends with its acceptance criteria green in CI.
 | **6. History** | Balance-at-time, snapshots job, hash chain plus `verify-chain` | Backdating replay tests pass. Chain verification passes after 1M rows |
 | **7. Search** | Removed by jledger ticket 04 (D-104.1) | — |
 | **8. Reconciliation** | Upload (file and URL with the SSRF guard), rules, three strategies, instant reconciliation, progress resume | Ported Jblink reconciliation scenarios pass |
-| **9. Lineage** | Shadow and aggregate balances, allocation strategies, inflight shadows, lineage endpoints | Ported lineage integration scenarios pass |
-| **10. Hardening** | Performance tuning to the SLOs, Helm chart, runbooks, backup endpoints, security review, OpenAPI publishing | All SLOs met. Pen-test findings closed |
+| **9. Lineage** (removed, D-102.2) | Shadow and aggregate balances, allocation strategies, inflight shadows, lineage endpoints | Ported lineage integration scenarios pass |
+| **10. Hardening** | Performance tuning to the SLOs, Helm chart, runbooks, security review, OpenAPI publishing | All SLOs met. Pen-test findings closed |
 
 ## 6. Definition of done (per feature)
 1. Behaviour matches the cited Jblink source, or a deviation (00 §4) is documented.

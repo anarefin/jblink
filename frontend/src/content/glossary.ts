@@ -248,22 +248,6 @@ export const GLOSSARY: Term[] = [
     example: '"effective_date": "2024-01-31T23:59:59Z"',
   },
 
-  // ── Fund lineage ───────────────────────────────────────────────────────────────────────
-  {
-    id: 'lineage',
-    term: 'Fund lineage',
-    short: 'Tracking which funding provider\'s money sits in a balance, e.g. "180.00 still from Stripe".',
-    long: 'Create the balance with `track_fund_lineage: true` (this needs an `identity_id`). Credits name their provider in `meta_data.JBLINK_LINEAGE_PROVIDER`. Each debit is then allocated across the providers by the balance\'s allocation strategy. Read the results with `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage`.',
-    example: '"meta_data": { "JBLINK_LINEAGE_PROVIDER": "stripe" }',
-  },
-  {
-    id: 'allocation-strategy',
-    term: 'Allocation strategy',
-    short: 'How a debit from a lineage-tracked balance is split across its funding providers: FIFO, LIFO or PROPORTIONAL.',
-    long: '`FIFO` (the default) spends the oldest provider\'s money first. `LIFO` spends the newest first. `PROPORTIONAL` takes from each provider in proportion to what it has left, and the rounding remainder goes to the last one. No provider is ever drawn below zero.',
-    example: '{ "track_fund_lineage": true, "allocation_strategy": "FIFO", "identity_id": "idt_…", … }',
-  },
-
   // ── Observation ────────────────────────────────────────────────────────────────────────
   {
     id: 'balance-history',
@@ -311,7 +295,7 @@ export const GLOSSARY: Term[] = [
     id: 'meta-data',
     term: 'meta_data',
     short: 'A free-form JSON object you can attach to ledgers, balances, transactions and identities.',
-    long: 'Use it for your own labels (`order_id`, `channel`, …). It is returned as stored, can be filtered on (`meta_data.channel`), and can be merged later with `POST /{id}/metadata`, where new keys are added and existing keys are overwritten. A few `JBLINK_*` keys have meaning, e.g. `JBLINK_LINEAGE_PROVIDER`.',
+    long: 'Use it for your own labels (`order_id`, `channel`, …). It is returned as stored, can be filtered on (`meta_data.channel`), and can be merged later with `POST /{id}/metadata`, where new keys are added and existing keys are overwritten.',
     example: '"meta_data": { "channel": "web", "order_id": "42" }',
   },
   {
@@ -334,7 +318,7 @@ export const GLOSSARY: Term[] = [
     id: 'master-key',
     term: 'Master key',
     short: 'The tenant\'s all-powerful key, sent as `X-Jblink-Key`; it may call every tenant endpoint.',
-    long: 'Its format is `mk_<tenant_id>_<secret>`. It is shown only once, when the tenant is created or its key is rotated (`POST /admin/tenants/{id}/rotate-master-key`). Scopes do not limit it, but it cannot call platform routes such as /admin or /backup (403).',
+    long: 'Its format is `mk_<tenant_id>_<secret>`. It is shown only once, when the tenant is created or its key is rotated (`POST /admin/tenants/{id}/rotate-master-key`). Scopes do not limit it, but it cannot call platform routes such as /admin (403).',
     example: 'X-Jblink-Key: mk_tnt_01a2…_s3cr3t',
   },
   {
@@ -348,14 +332,14 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata, backup. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
+    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {
     id: 'platform-key',
     term: 'Platform key',
     short: 'The operator\'s key for the platform admin API, sent as `X-Platform-Key`.',
-    long: 'It manages tenants (`/admin/tenants`: create, list, suspend, rotate master key), verifies hash chains (`/admin/verify-chain`) and runs backups (`/backup`, `/backup-s3`). It belongs to no tenant, so tenant routes such as /ledgers answer 401 `AUTH_MISSING_PRINCIPAL` with it.',
+    long: 'It manages tenants (`/admin/tenants`: create, list, suspend, rotate master key), and verifies hash chains (`/admin/verify-chain`). It belongs to no tenant, so tenant routes such as /ledgers answer 401 `AUTH_MISSING_PRINCIPAL` with it.',
     example: 'X-Platform-Key: <platform secret>',
   },
   {
@@ -375,16 +359,10 @@ export const GLOSSARY: Term[] = [
     example: '{ "verified": true, "tenants": [ { "tenant_id": "tnt_…", "verified": true, "last_seq": 0, "broken_seq": null } ] }',
   },
   {
-    id: 'backup',
-    term: 'Backup',
-    short: 'A database dump the platform admin can trigger, to local disk or to S3-compatible storage.',
-    long: '`GET /backup` writes a pg_dump to disk, and `GET /backup-s3` uploads it (MinIO locally). Both need the platform key, and a failure is 500 `ADMIN_BACKUP_FAILED` in the nested error envelope.',
-  },
-  {
     id: 'error-envelope',
     term: 'Error envelope',
     short: 'The JSON shape of every error; always branch on `error_detail.code`, never on the message.',
-    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are four shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances); bare `{code, message, details, error_detail}` (hooks); and nested `{"error": {code, message, details}, error_detail}` (backups). A 500 `GEN_INTERNAL` always says just "internal server error".',
+    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are three shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances); and bare `{code, message, details, error_detail}` (hooks). A 500 `GEN_INTERNAL` always says just "internal server error".',
     example: '{ "error": "transaction not found", "error_detail": { "code": "TXN_NOT_FOUND", "message": "transaction not found", "details": null } }',
   },
   {

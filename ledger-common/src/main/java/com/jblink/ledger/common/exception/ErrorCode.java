@@ -83,7 +83,6 @@ public enum ErrorCode {
   HOOK_INVALID(400),
   HOOK_OPERATION_FAILED(500),
   QUEUE_BACKPRESSURE(503),
-  ADMIN_BACKUP_FAILED(500),
   /** New: platform admin API only. */
   TENANT_NOT_FOUND(404),
   /** New: any call by a suspended tenant. */

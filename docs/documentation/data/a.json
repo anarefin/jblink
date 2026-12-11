@@ -759,7 +759,7 @@
         "name": "identity_id",
         "type": "string",
         "required": false,
-        "description": "Identity that owns the balance. Must exist in your tenant. Required when `track_fund_lineage` is `true`."
+        "description": "Identity that owns the balance. Must exist in your tenant."
       },
       {
         "name": "precision",
@@ -772,25 +772,6 @@
         "type": "string",
         "required": false,
         "description": "Alias for a General Ledger balance, such as `@Settlement`. Must start with `@` and contain no whitespace. Allowed only when `ledger_id` is `general_ledger_id`; unique per tenant and currency."
-      },
-      {
-        "name": "track_fund_lineage",
-        "type": "boolean",
-        "required": false,
-        "default": "false",
-        "description": "Track which funding provider's money sits in this balance. Requires `identity_id`."
-      },
-      {
-        "name": "allocation_strategy",
-        "type": "string",
-        "required": false,
-        "default": "FIFO",
-        "enum": [
-          "FIFO",
-          "LIFO",
-          "PROPORTIONAL"
-        ],
-        "description": "How debits are allocated across funding providers when lineage is tracked. Case-insensitive."
       },
       {
         "name": "meta_data",
@@ -898,23 +879,6 @@
           "type": "object",
           "required": true,
           "description": "Your custom key-value data. `{}` when none was set."
-        },
-        {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
         }
       ]
     },
@@ -951,24 +915,20 @@
             "created_at": "2026-12-10T01:25:52.145352Z",
             "meta_data": {
               "purpose": "main wallet"
-            },
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            }
           }
         },
         {
           "status": 400,
           "body": {
             "errors": {
-              "allocation_strategy": "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL",
-              "identity_id": "identity_id is required when track_fund_lineage is enabled"
+              "track_fund_lineage": "unknown parameter: fund lineage was removed"
             },
             "error_detail": {
               "code": "BAL_VALIDATION_ERROR",
-              "message": "allocation_strategy: allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL; identity_id: identity_id is required when track_fund_lineage is enabled.",
+              "message": "track_fund_lineage: unknown parameter: fund lineage was removed.",
               "details": {
-                "allocation_strategy": "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL",
-                "identity_id": "identity_id is required when track_fund_lineage is enabled"
+                "track_fund_lineage": "unknown parameter: fund lineage was removed"
               }
             }
           }
@@ -990,7 +950,7 @@
       {
         "status": 400,
         "code": "BAL_VALIDATION_ERROR",
-        "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, unknown `allocation_strategy`, or `track_fund_lineage` without `identity_id`. Field messages are in `errors`."
+        "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, or a removed fund-lineage field (`track_fund_lineage` or `allocation_strategy`) was sent. Field messages are in `errors`."
       },
       {
         "status": 400,
@@ -1208,23 +1168,6 @@
           "type": "object",
           "required": true,
           "description": "Your custom key-value data. `{}` when none was set."
-        },
-        {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
         }
       ]
     },
@@ -1264,9 +1207,7 @@
             "created_at": "2026-12-10T01:25:52.145352Z",
             "meta_data": {
               "purpose": "main wallet"
-            },
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            }
           }
         },
         {
@@ -1432,23 +1373,6 @@
           "type": "object",
           "required": true,
           "description": "Your custom key-value data. `{}` when none was set."
-        },
-        {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
         }
       ]
     },
@@ -1476,9 +1400,7 @@
             "currency": "USD",
             "precision": 100,
             "created_at": "2026-12-10T01:25:52.297012Z",
-            "meta_data": {},
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            "meta_data": {}
           }
         },
         {
@@ -1769,23 +1691,6 @@
           "type": "object",
           "required": true,
           "description": "Your custom key-value data. `{}` when none was set."
-        },
-        {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
         }
       ]
     },
@@ -1814,10 +1719,8 @@
               "precision": 100,
               "created_at": "2026-12-10T01:25:52.220458Z",
               "meta_data": {
-                "purpose": "lineage wallet"
-              },
-              "track_fund_lineage": true,
-              "allocation_strategy": "FIFO"
+                "purpose": "savings wallet"
+              }
             }
           ]
         },
@@ -2073,23 +1976,6 @@
               "type": "object",
               "required": true,
               "description": "Your custom key-value data. `{}` when none was set."
-            },
-            {
-              "name": "track_fund_lineage",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-            },
-            {
-              "name": "allocation_strategy",
-              "type": "string",
-              "required": false,
-              "enum": [
-                "FIFO",
-                "LIFO",
-                "PROPORTIONAL"
-              ],
-              "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
             }
           ]
         },
@@ -2145,9 +2031,7 @@
                 "created_at": "2026-12-10T01:25:52.145352Z",
                 "meta_data": {
                   "purpose": "main wallet"
-                },
-                "track_fund_lineage": false,
-                "allocation_strategy": "FIFO"
+                }
               }
             ],
             "total_count": 2
@@ -2429,161 +2313,6 @@
     ],
     "related": [
       "get-historical-balance"
-    ]
-  },
-  {
-    "group": "Balances",
-    "slug": "get-balance-lineage",
-    "title": "Get balance lineage",
-    "method": "GET",
-    "path": "/balances/{id}/lineage",
-    "summary": "See which funding providers' money sits in a balance.",
-    "description": "For a balance created with `track_fund_lineage: true`, returns how much of its money came from each funding provider, and how much of each is still available. Providers are taken from `meta_data.JBLINK_LINEAGE_PROVIDER` on the transactions that credit the balance; lineage is processed asynchronously, so it can lag a transaction by a moment.",
-    "auth": "tenant",
-    "scope": "balances:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The balance id (`bln_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the lineage breakdown.",
-      "fields": [
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "The balance id."
-        },
-        {
-          "name": "total_with_lineage",
-          "type": "integer",
-          "required": true,
-          "description": "Sum of `available` across providers, in minor units."
-        },
-        {
-          "name": "aggregate_balance_id",
-          "type": "string",
-          "required": true,
-          "description": "Internal aggregate balance that collects this identity's lineage. `\"\"` when no funds have been tracked yet."
-        },
-        {
-          "name": "providers",
-          "type": "array<object>",
-          "required": true,
-          "description": "One entry per funding provider. Empty when no funds have been tracked yet.",
-          "children": [
-            {
-              "name": "provider",
-              "type": "string",
-              "required": true,
-              "description": "Provider name, from `JBLINK_LINEAGE_PROVIDER`."
-            },
-            {
-              "name": "amount",
-              "type": "integer",
-              "required": true,
-              "description": "Total received from this provider, in minor units."
-            },
-            {
-              "name": "available",
-              "type": "integer",
-              "required": true,
-              "description": "Amount from this provider still in the balance: `amount - spent`."
-            },
-            {
-              "name": "spent",
-              "type": "integer",
-              "required": true,
-              "description": "Amount from this provider already debited out, in minor units."
-            },
-            {
-              "name": "shadow_balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Internal shadow balance that tracks this provider's funds."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/balances/bln_01a25d8e-89dd-7980-8624-af374fb27180/lineage",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "balance_id": "bln_01a25d8e-89dd-7980-8624-af374fb27180",
-            "total_with_lineage": 80000,
-            "aggregate_balance_id": "bln_01a25d8e-b1b4-7366-85f9-bdbe0763ac92",
-            "providers": [
-              {
-                "provider": "stripe",
-                "amount": 50000,
-                "available": 50000,
-                "spent": 0,
-                "shadow_balance_id": "bln_01a25d8e-b1ad-7445-a47e-3134518271d6"
-              },
-              {
-                "provider": "wise",
-                "amount": 30000,
-                "available": 30000,
-                "spent": 0,
-                "shadow_balance_id": "bln_01a25d8e-b200-72e9-bd15-f975e46233aa"
-              }
-            ]
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 does not have fund lineage tracking enabled",
-            "error_detail": {
-              "code": "GEN_BAD_REQUEST",
-              "message": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 does not have fund lineage tracking enabled",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_BAD_REQUEST",
-        "when": "The balance was not created with `track_fund_lineage: true`."
-      },
-      {
-        "status": 404,
-        "code": "BAL_NOT_FOUND",
-        "when": "No balance with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Debits from a tracked balance are allocated across providers by the balance's `allocation_strategy` (`FIFO`, `LIFO` or `PROPORTIONAL`)."
-      }
-    ],
-    "related": [
-      "create-balance",
-      "record-transaction",
-      "get-transaction"
     ]
   },
   {
@@ -5786,7 +5515,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic`, the queued-parent marker and the lineage keys; on identities `tokenized_fields`."
+        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic` and the queued-parent marker; on identities `tokenized_fields`."
       },
       {
         "type": "note",

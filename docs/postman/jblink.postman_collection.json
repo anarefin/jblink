@@ -66,10 +66,6 @@
       "value": ""
     },
     {
-      "key": "bal_lineage",
-      "value": ""
-    },
-    {
       "key": "bal_cash",
       "value": ""
     },
@@ -99,10 +95,6 @@
     },
     {
       "key": "txn_refundable",
-      "value": ""
-    },
-    {
-      "key": "txn_lineage_out",
       "value": ""
     },
     {
@@ -1365,45 +1357,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"bob\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Create balance: lineage-tracked",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);",
-                  "{",
-                  "  const b = pm.response.json();",
-                  "  pm.test('lineage on, FIFO', () => { pm.expect(b.track_fund_lineage).to.eql(true); pm.expect(b.allocation_strategy).to.eql('FIFO'); });",
-                  "  pm.test('linked identity', () => pm.expect(b.identity_id).to.eql(pm.collectionVariables.get('identity_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/balances",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"identity_id\": \"{{identity_id}}\",\n  \"track_fund_lineage\": true,\n  \"allocation_strategy\": \"FIFO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3144,141 +3097,6 @@
               }
             ],
             "url": "{{base_url}}/transactions/txn_{{unknown}}/reverse"
-          }
-        }
-      ]
-    },
-    {
-      "name": "09 Fund lineage",
-      "item": [
-        {
-          "name": "Credit lineage balance (provider stripe)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "{",
-                  "  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"JBLINK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Debit lineage balance",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('txn_lineage_out', pm.response.json().transaction_id);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 120.0,\n  \"reference\": \"seed-lineage-out-{{run}}\",\n  \"description\": \"Spend\",\n  \"source\": \"{{bal_lineage}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"skip_queue\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Balance lineage",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('stripe provider: 30000 in, 12000 spent, 18000 left', () => { const b = pm.response.json(); const p = b.providers.find(x => x.provider === 'stripe'); pm.expect(p.amount).to.eql(30000); pm.expect(p.spent).to.eql(12000); pm.expect(p.available).to.eql(18000); pm.expect(b.total_with_lineage).to.eql(18000); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances/{{bal_lineage}}/lineage"
-          }
-        },
-        {
-          "name": "Transaction lineage",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('allocated to stripe', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_lineage_out')); pm.expect(b.fund_allocation).to.deep.include({ amount: 12000, provider: 'stripe' }); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/transactions/{{txn_lineage_out}}/lineage"
-          }
-        },
-        {
-          "name": "NEG 404 BAL_NOT_FOUND lineage of unknown balance",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances/bln_{{unknown}}/lineage"
-          }
-        },
-        {
-          "name": "NEG 404 TXN_NOT_FOUND lineage of unknown transaction",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/transactions/txn_{{unknown}}/lineage"
           }
         }
       ]
@@ -5111,66 +4929,6 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/admin/tenants"
-          }
-        },
-        {
-          "name": "Backup to disk",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/backup",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Backup to S3 (MinIO)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/backup-s3",
-            "auth": {
-              "type": "noauth"
-            }
           }
         },
         {

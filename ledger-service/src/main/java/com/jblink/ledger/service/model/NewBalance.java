@@ -10,7 +10,6 @@ import org.jspecify.annotations.Nullable;
  *
  * @param ledgerId as the client sent it ({@code general_ledger_id} for the general ledger)
  * @param precision the fixed precision (D-15), or {@code null} to leave it to the first transaction
- * @param allocationStrategy {@code FIFO}, {@code LIFO} or {@code PROPORTIONAL}
  */
 public record NewBalance(
     String ledgerId,
@@ -18,8 +17,6 @@ public record NewBalance(
     @Nullable String identityId,
     @Nullable Long precision,
     @Nullable String indicator,
-    boolean trackFundLineage,
-    String allocationStrategy,
     Map<String, Object> metaData) {
 
   public NewBalance {

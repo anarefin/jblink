@@ -90,7 +90,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     mapWebhook(environment, mapped);
     mapTokenization(environment, mapped);
     mapHashChain(environment, mapped);
-    mapBackup(environment, mapped);
     if (mapped.isEmpty()) {
       return;
     }
@@ -149,40 +148,6 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
     if (secret != null && !secret.isBlank()) {
       mapped.put("ledger.tokenization.local-secret", secret);
     }
-  }
-
-  /**
-   * 09 §1.1: the backup directory and S3 target (ticket 39). An endpoint means an S3-compatible
-   * store such as MinIO, which Jblink always addresses path-style. The AWS keys are not trimmed.
-   */
-  private static void mapBackup(ConfigurableEnvironment environment, Map<String, Object> mapped) {
-    putTrimmed(environment, mapped, "JBLINK_BACKUP_DIR", "ledger.backup.dir");
-    putTrimmed(environment, mapped, "JBLINK_S3_BUCKET_NAME", "ledger.backup.s3.bucket");
-    putTrimmed(environment, mapped, "JBLINK_S3_REGION", "ledger.backup.s3.region");
-    if (putTrimmed(environment, mapped, "JBLINK_S3_ENDPOINT", "ledger.backup.s3.endpoint")) {
-      mapped.put("ledger.backup.s3.path-style", "true");
-    }
-    String keyId = environment.getProperty("JBLINK_AWS_ACCESS_KEY_ID");
-    if (keyId != null && !keyId.isBlank()) {
-      mapped.put("ledger.backup.s3.access-key-id", keyId);
-    }
-    String secret = environment.getProperty("JBLINK_AWS_SECRET_ACCESS_KEY");
-    if (secret != null && !secret.isBlank()) {
-      mapped.put("ledger.backup.s3.secret-access-key", secret);
-    }
-  }
-
-  private static boolean putTrimmed(
-      ConfigurableEnvironment environment,
-      Map<String, Object> mapped,
-      String variable,
-      String property) {
-    String value = environment.getProperty(variable);
-    if (value == null || value.isBlank()) {
-      return false;
-    }
-    mapped.put(property, value.trim());
-    return true;
   }
 
   /** 09 §1.1: rate limits; Jblink's cleanup interval (seconds) becomes the idle-bucket expiry. */

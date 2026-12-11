@@ -147,22 +147,6 @@
   },
   {
     "method": "GET",
-    "path": "/backup",
-    "summary": "",
-    "tag": "backup-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/backup-s3",
-    "summary": "",
-    "tag": "backup-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
     "path": "/balance-monitors",
     "summary": "",
     "tag": "balance-monitor-controller",
@@ -329,20 +313,6 @@
       }
     ],
     "hasBody": true
-  },
-  {
-    "method": "GET",
-    "path": "/balances/{id}/lineage",
-    "summary": "",
-    "tag": "lineage-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
   },
   {
     "method": "GET",
@@ -819,20 +789,6 @@
     "path": "/transactions/{id}",
     "summary": "",
     "tag": "transaction-query-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/transactions/{id}/lineage",
-    "summary": "",
-    "tag": "lineage-controller",
     "params": [
       {
         "name": "id",

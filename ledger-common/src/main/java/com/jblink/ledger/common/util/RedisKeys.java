@@ -38,14 +38,6 @@ public final class RedisKeys {
     return tenant(tenantId, "lock:atomic-batch:" + batchId);
   }
 
-  /**
-   * Serializes the lineage work on one identity's shadow and aggregate balances (ticket 37; Jblink
-   * {@code acquireLineageLocks}).
-   */
-  public static String lineageLock(String tenantId, String identityId) {
-    return tenant(tenantId, "lock:lineage:" + identityId);
-  }
-
   // ---------------------------------------------------------------- marks and state
 
   /** The pending marker of a queued inflight action (IF-7). */

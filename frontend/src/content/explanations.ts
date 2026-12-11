@@ -104,8 +104,6 @@ export const SCENARIO_WHY: Record<string, string> = {
   'Create balance: Alice USD':
     'Creates an empty USD balance with precision 100 (cents) in the seed ledger. It starts at zero: money only arrives through transactions.',
   'Create balance: Bob USD': 'A second USD balance (Bob), so the scenarios can move money between two wallets.',
-  'Create balance: lineage-tracked':
-    'A balance with track_fund_lineage and allocation_strategy FIFO, linked to Jane. Lineage needs an identity_id, and FIFO means the oldest provider\'s money is spent first.',
   'Create balance: @cash_{{run}} (general ledger)':
     'Indicator balances (@name) may only live in the general ledger, so ledger_id is general_ledger_id. Afterwards the balance can be used as "@cash_…" instead of its bln_ id.',
   'Get balance (include ledger, with queued)':
@@ -215,17 +213,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'A transaction can be refunded only once; a second refund would pay the money back twice, so it is refused with 409 TXN_ALREADY_REFUNDED.',
   'NEG 400 TXN_BULK_EMPTY bulk with no transactions': 'A bulk request with an empty transactions list has nothing to record: 400 TXN_BULK_EMPTY.',
   'NEG 404 TXN_NOT_FOUND refund unknown transaction': 'You can only refund a transaction that exists, so a random id is 404 TXN_NOT_FOUND.',
-
-  // ── 09 Fund lineage ──────────────────────────────────────────────────────────────────────
-  'Credit lineage balance (provider stripe)':
-    'Funds the lineage-tracked balance with $300 and tags the money\'s origin with meta_data.JBLINK_LINEAGE_PROVIDER = "stripe".',
-  'Debit lineage balance':
-    'Spends $120 from the lineage balance. Jblink records which provider that money came from (stripe, by FIFO).',
-  'Balance lineage':
-    'Shows per provider how much came in, how much was spent and what is left: stripe 30000 in, 12000 spent, 18000 remaining (minor units).',
-  'Transaction lineage': 'For the $120 debit, shows how it was allocated across providers: all of it to stripe.',
-  'NEG 404 BAL_NOT_FOUND lineage of unknown balance': 'Lineage is read from a balance, and this one does not exist: 404 BAL_NOT_FOUND.',
-  'NEG 404 TXN_NOT_FOUND lineage of unknown transaction': 'No such transaction exists, so there is no allocation to show: 404 TXN_NOT_FOUND.',
 
   // ── 10 Balance history & snapshots ───────────────────────────────────────────────────────
   'Balance now':
@@ -354,9 +341,6 @@ export const SCENARIO_WHY: Record<string, string> = {
     'Replays every tenant\'s tamper-evident transaction hash chain and reports verified per tenant. On a stack where chain sealing is disabled (the default), chains are empty and verify trivially.',
   'NEG 403 AUTH_INSUFFICIENT_PERMISSIONS tenant key on /admin is refused':
     'A tenant master key is all-powerful inside its tenant but has no platform rights. /admin needs X-Platform-Key, so the answer is 403 AUTH_INSUFFICIENT_PERMISSIONS.',
-  'Backup to disk': 'The platform admin triggers a pg_dump of the database to local disk. It answers "backup successful".',
-  'Backup to S3 (MinIO)':
-    'Same backup, uploaded to S3-compatible storage (MinIO in the local stack). It answers "backup successful".',
   'NEG 401 AUTH_MISSING_API_KEY admin without credential':
     'The admin API also requires a credential. With none, the answer is 401 AUTH_MISSING_API_KEY.',
   'NEG 401 AUTH_INVALID_API_KEY admin with wrong platform key':

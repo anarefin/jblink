@@ -31,6 +31,8 @@ Each removal ticket adds one row here.
 |---|---|---|
 | Typesense search (D-104.1) | `POST /search/:collection`, `POST /multi-search`, `POST`/`GET /search/reindex`, `BLNK_TYPESENSE_*` settings, the `typesense` service | `GET /<resource>?<field>_<op>=…` and `POST /<resource>/filter` on ledgers, balances, transactions and identities. Index the event stream in your own search engine if you need full text |
 | Accounts (D-104.2) | `POST /accounts`, `GET /accounts`, `GET /accounts/:id`, `POST /accounts/filter`, `GET /mocked-account`, `account_number_generation` | Keep bank-account details in the balance's `meta_data` (for example `bank_name`, `account_number`) and filter on them |
+| Backup API (D-102.1) | `GET /backup`, `GET /backup-s3`; `BLNK_BACKUP_DIR`, S3 / AWS settings | Back up with your database platform: managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator |
+| Fund lineage (D-102.2) | `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage`; `track_fund_lineage` and `allocation_strategy` on `POST /balances`; `meta_data.BLNK_LINEAGE_PROVIDER` | Track funding sources in your product, for example one balance per provider or your own `meta_data` keys. Sending either balance field now fails with 400 `BAL_VALIDATION_ERROR` |
 
 ## Kept drift
 

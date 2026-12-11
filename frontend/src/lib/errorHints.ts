@@ -68,8 +68,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Authentication (401) ─────────────────────────────────────────────────────────────────
   AUTH_MISSING_API_KEY: {
     status: 401,
-    why: 'No credential was sent. Every route except /, /health, readiness and /v3/api-docs needs an X-Jblink-Key (tenant routes) or X-Platform-Key (/admin, /backup).',
-    fix: 'Pick a credential in the request editor: "Tenant master key" for tenant routes, "Platform admin key" for /admin/** and /backup.',
+    why: 'No credential was sent. Every route except /, /health, readiness and /v3/api-docs needs an X-Jblink-Key (tenant routes) or X-Platform-Key (/admin).',
+    fix: 'Pick a credential in the request editor: "Tenant master key" for tenant routes, "Platform admin key" for /admin/**.',
   },
   AUTH_INVALID_API_KEY: {
     status: 401,
@@ -84,7 +84,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   AUTH_MISSING_PRINCIPAL: {
     status: 401,
     why: 'The caller authenticated but no tenant could be found for it. The usual cause is using the platform admin key on a tenant route such as /ledgers.',
-    fix: 'Tenant routes need a tenant credential. Switch to "Tenant master key" or a scoped API key. Keep the platform key for /admin/** and /backup.',
+    fix: 'Tenant routes need a tenant credential. Switch to "Tenant master key" or a scoped API key. Keep the platform key for /admin/**.',
   },
   AUTH_INVALID_BEARER_TOKEN: {
     status: 401,
@@ -100,8 +100,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Authorization (403) ──────────────────────────────────────────────────────────────────
   AUTH_INSUFFICIENT_PERMISSIONS: {
     status: 403,
-    why: 'You are authenticated but not allowed to do this. Either an API key lacks the resource:action scope (for example POST /ledgers needs ledgers:write), or a tenant key called a platform-only route (/admin/**, /backup).',
-    fix: 'For tenant routes use the "Tenant master key" or create an API key with the needed scope on the API keys page. For /admin and /backup pick "Platform admin key".',
+    why: 'You are authenticated but not allowed to do this. Either an API key lacks the resource:action scope (for example POST /ledgers needs ledgers:write), or a tenant key called a platform-only route (/admin/**).',
+    fix: 'For tenant routes use the "Tenant master key" or create an API key with the needed scope on the API keys page. For /admin pick "Platform admin key".',
   },
   AUTH_UNKNOWN_RESOURCE: {
     status: 403,
@@ -142,7 +142,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   APIKEY_INVALID: {
     status: 400,
-    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata, backup or *) and action (read, write, delete or *), or expires_at is in the past.',
+    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata or *) and action (read, write, delete or *), or expires_at is in the past.',
     fix: 'Fix the scope list, for example ["ledgers:read", "balances:write"], and set expires_at to a future RFC 3339 time.',
   },
 
@@ -256,7 +256,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   BAL_VALIDATION_ERROR: {
     status: 400,
-    why: 'The create-balance body breaks a rule: ledger_id or currency missing, precision not a whole number, an indicator outside the general ledger or not starting with @, an unknown allocation_strategy, or track_fund_lineage without identity_id.',
+    why: 'The create-balance body breaks a rule: ledger_id or currency missing, precision not a whole number, an indicator outside the general ledger or not starting with @, or a removed fund-lineage field (track_fund_lineage, allocation_strategy).',
     fix: 'Check the "errors" map in the response. A minimal body is {"ledger_id": "<ldg_ id>", "currency": "USD", "precision": 100}.',
   },
 
@@ -400,11 +400,6 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     status: 503,
     why: 'The transaction queue is overloaded (Redis near its memory limit, too many pending tasks, or the tenant\'s pending-queue quota reached), so new queued transactions are refused before anything is written.',
     fix: 'Retry later, or send with "skip_queue": true to apply synchronously. Locally, check the worker is running so the queue drains.',
-  },
-  ADMIN_BACKUP_FAILED: {
-    status: 500,
-    why: 'The database backup (pg_dump to disk, or the upload to S3 or MinIO) failed on the server. Backup errors use the "nested" envelope where "error" is an object.',
-    fix: 'Check pg_dump and the S3/MinIO settings in the backend environment and the backend logs. Use the "Platform admin key".',
   },
   TENANT_NOT_FOUND: {
     status: 404,

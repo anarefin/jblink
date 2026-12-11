@@ -40,7 +40,6 @@ class ErrorCodeTest {
     "META_INVALID_ENTITY_ID, 400",
     "HOOK_OPERATION_FAILED, 500",
     "QUEUE_BACKPRESSURE, 503",
-    "ADMIN_BACKUP_FAILED, 500",
     "TENANT_NOT_FOUND, 404",
     "TENANT_SUSPENDED, 403",
   })
@@ -52,8 +51,8 @@ class ErrorCodeTest {
   void theFullCatalogueIsDefined() {
     // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
     // TENANT_SUSPENDED. jledger ticket 04 removed the 3 ACC_* and 4 SRCH_* codes; jledger 06
-    // added TXN_ALREADY_REVERSED.
-    assertThat(ErrorCode.values()).hasSize(76);
+    // added TXN_ALREADY_REVERSED; jledger 02 removed ADMIN_BACKUP_FAILED.
+    assertThat(ErrorCode.values()).hasSize(75);
   }
 
   @ParameterizedTest

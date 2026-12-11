@@ -29,8 +29,8 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | 05 | [05-api-contract.md](05-api-contract.md) | Every HTTP endpoint, with request and response shapes, filters and pagination |
 | 06 | [06-errors.md](06-errors.md) | Error envelope, error codes, exception hierarchy |
 | 07 | [07-security-and-tenancy.md](07-security-and-tenancy.md) | Multi-tenancy (RLS), JWT, API keys, scopes, PII tokenization, rate limiting |
-| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, fund lineage, account generator |
-| 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, backup, deployment |
+| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, account generator (fund lineage removed, D-102.2) |
+| 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, deployment |
 | 10 | [10-project-structure-and-testing.md](10-project-structure-and-testing.md) | Code layout, conventions, testing strategy, delivery phases |
 | 11 | [11-integration-profile.md](11-integration-profile.md) | Guidance for API consumers: choosing sync or async per flow, hold-then-commit, retries and idempotency, hot accounts, reconciliation |
 
@@ -85,6 +85,8 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | D-107 | Funds, overdraft and once-only delivery are enforced only in application code guarded by Redis locks | **Postgres is the final guard** (jledger Q7): (1) every balance write is version-checked (`WHERE version = ?`) and zero rows is a retryable `GEN_CONFLICT`; (2) trigger `balances_guard_floor` (V107.1) refuses any update that lowers available (`balance - inflight_debit_balance`) below its floor: 0, or `-overdraft_limit`, or none, as declared per balance in the transaction-local setting `jblink.balance_floors`; a refusal maps to `TXN_INSUFFICIENT_FUNDS`; (3) `uq_txn_reference (tenant_id, reference)` (V8.1) backs duplicate reference and idempotent replay; (4) the stream worker records the QUEUED parent id in `processed_messages` in the posting's own DB transaction, and a redelivered message finds it and is acknowledged as already processed; (5) the hash chain job verifies every tenant's chain each `ledger.transaction.hashchain.verify-interval` (default 1h), sets gauge `ledger.chain.verify_status` (1 OK, 0 mismatch) and logs a mismatch at ERROR with ids only | jledger spec Phase 2 items 3, 6 |
 | D-104.1 | Typesense search: `POST /search/:collection`, `POST /multi-search`, reindex, and search indexing after every write | **jledger Q14/15, ticket 04: removed.** The routes answer 404 `GEN_NOT_FOUND`. No `INDEX` outbox events are written and pending ones are deleted (V104.1); `--ledger.command=reindex` is refused at start-up; compose has no `typesense` service; the `search` API-key scope and the `SRCH_*` codes are gone. Use the `/filter` endpoints | 05 §10, 08 §4 |
 | D-104.2 | Accounts (`/accounts`, `/accounts/:id`, `/accounts/filter`) and the account-number generator (`GET /mocked-account`, `account_number_generation`) | **jledger Q14/15, ticket 04: removed.** The routes answer 404 `GEN_NOT_FOUND`. V104.1 drops the `accounts` table with its foreign keys; the `accounts` API-key scope, the `ACC_*` codes and `ledger.account-number-generation.*` are gone. Keep bank details in balance `meta_data` | 02 §2.5, 05 §8, 08 §8 |
+| D-102.1 | `GET /backup` and `GET /backup-s3` run `pg_dump` for the server admin, to disk or to S3 (`api/admin.go`, `internal/pg-backups`) | **Removed (jledger Q14/15, ticket 02).** Both routes answer 404 `GEN_NOT_FOUND`; `ADMIN_BACKUP_FAILED`, the nested error envelope, the `backup` scope resource and the `JBLINK_BACKUP_DIR` / `JBLINK_S3_*` / `JBLINK_AWS_*` mappings are gone. V102.1 revokes V39.1's read grant. Back up with the database platform (managed PostgreSQL PITR or an operator-run `pg_dump`). MinIO stays in compose for the bulk export (Q11) | 08 §9 |
+| D-102.2 | Fund lineage: `track_fund_lineage` / `allocation_strategy` on balances, shadow balances fed by `JBLINK_LINEAGE_PROVIDER`, `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage` (`lineage*.go`) | **Removed (jledger Q14/15, ticket 02).** Both routes answer 404 `GEN_NOT_FOUND`. `POST /balances` treats `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, in line with D-16), and balance responses no longer carry them. V102.1 drops `lineage_mappings`, both balance columns and pending `LINEAGE` outbox events; existing shadow and aggregate balances stay as ordinary balances. Split distribution is unchanged | 08 §6 |
 
 ## 5. Glossary
 
@@ -102,7 +104,6 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | **Snapshot** | A daily copy of a balance's state, used to speed up balance-at-time queries |
 | **Monitor** | A threshold rule on a balance field that fires a webhook |
 | **Hook** | A tenant-registered HTTP callback that runs before or after a transaction |
-| **Lineage** | Tracking of which funding provider's money sits in a balance, through shadow balances |
 | **Tenant** | An isolated customer of the platform. Every row belongs to exactly one tenant |
 
 ## 6. Version matrix
@@ -125,4 +126,4 @@ Verified on 2026-11-28 against Maven Central, Docker Hub and GitHub releases. Pi
 | Testcontainers | 2.x | |
 | JUnit, AssertJ | Boot-managed | |
 | ArchUnit, jqwik | 1.5.x, 1.10.x | |
-| AWS SDK v2 (S3) | latest | Backups (MinIO locally) |
+| AWS SDK v2 (S3) | latest | Kept for the planned bulk export (MinIO locally); the backup API is removed (D-102.1) |

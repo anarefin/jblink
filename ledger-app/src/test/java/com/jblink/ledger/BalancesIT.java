@@ -86,8 +86,6 @@ class BalancesIT {
             .body("inflight_debit_balance", equalTo(0))
             .body("version", equalTo(1))
             .body("identity_id", equalTo(""))
-            .body("track_fund_lineage", equalTo(false))
-            .body("allocation_strategy", equalTo("FIFO"))
             .body("meta_data.k", equalTo("v"))
             .body("created_at", matchesPattern(".*Z"));
     assertThat(Instant.parse(created.extract().<String>path("created_at"))).isAfter(before);
@@ -221,47 +219,9 @@ class BalancesIT {
         .body("indicator", equalTo("@trimmed"));
   }
 
-  // 01 §3.2: allocation_strategy and track_fund_lineage
+  // Ticket 29: an identity the tenant does not have is refused like an unknown ledger.
   @Test
-  void allocationStrategyIsUppercasedAndLineageNeedsAnIdentity() {
-    create(Map.of("ledger_id", ledger, "currency", "USD", "allocation_strategy", " lifo "))
-        .statusCode(201)
-        .body("allocation_strategy", equalTo("LIFO"));
-    create(Map.of("ledger_id", ledger, "currency", "USD", "allocation_strategy", "Proportional"))
-        .statusCode(201)
-        .body("allocation_strategy", equalTo("PROPORTIONAL"));
-    create(Map.of("ledger_id", ledger, "currency", "USD", "allocation_strategy", "random"))
-        .statusCode(400)
-        .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"))
-        .body("errors.allocation_strategy", notNullValue());
-
-    String identity =
-        as(master)
-            .contentType(ContentType.JSON)
-            .body(Map.of("first_name", "Lineage"))
-            .post("/identities")
-            .then()
-            .statusCode(201)
-            .extract()
-            .path("identity_id");
-    create(Map.of("ledger_id", ledger, "currency", "USD", "track_fund_lineage", true))
-        .statusCode(400)
-        .body("error_detail.code", equalTo("BAL_VALIDATION_ERROR"))
-        .body("errors.identity_id", notNullValue());
-    create(
-            Map.of(
-                "ledger_id",
-                ledger,
-                "currency",
-                "USD",
-                "track_fund_lineage",
-                true,
-                "identity_id",
-                identity))
-        .statusCode(201)
-        .body("track_fund_lineage", equalTo(true))
-        .body("identity_id", equalTo(identity));
-    // Ticket 29: an identity the tenant does not have is refused like an unknown ledger.
+  void anUnknownIdentityIsRefused() {
     create(Map.of("ledger_id", ledger, "currency", "EUR", "identity_id", "idt_123"))
         .statusCode(400)
         .body("error_detail.code", equalTo("GEN_BAD_REQUEST"));

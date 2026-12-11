@@ -100,23 +100,7 @@ Port of `reconciliation.go`, `api/reconciliation_api.go`.
 - Retries: `max-retries` (3) with `retry-delay` (5 s) for transient failures.
 
 ## 6. Fund lineage
-Port of `lineage*.go`.
-- **Scope:** balances with `track_fund_lineage=true`, which requires an identity. The provider comes from the transaction's `meta_data.JBLINK_LINEAGE_PROVIDER`.
-- **Credit into a tracked balance:**
-  - Ensure the shadow balance `@{provider}_{identityId}_lineage` and the aggregate balance `@{identityId}_lineage` exist, in the general ledger and the transaction's currency.
-  - Upsert the `lineage_mappings` row.
-  - Post a shadow transaction from shadow to aggregate, with `reference=<ref>_shadow_<provider>` and `meta_data:{_shadow_for:<txn_id>, _provider, …}`.
-- **Debit from a tracked balance:**
-  - Allocate the amount across the provider shadows by `allocation_strategy`:
-    - **FIFO:** oldest mapping first.
-    - **LIFO:** newest first.
-    - **PROPORTIONAL:** pro-rata by available amount, capped at available, with the remainder going to the last provider.
-  - Post release transactions from aggregate to shadow (`<ref>_release_<provider>`).
-  - If the destination is also tracked, post receive transactions (`<ref>_receive_<provider>`).
-  - Record `meta_data.JBLINK_FUND_ALLOCATION=[{provider, amount}]` on the original through a metadata update.
-- **Inflight:** shadow transactions are created as inflight. When the parent is committed (including partial commits) or voided, the shadows follow (`shadow_commit` and `shadow_void`), keyed by `_shadow_for` with work ID `<parent>_<commitId>_<type>`.
-- **Execution:** outbox `LINEAGE` events, written in the same DB transaction as the ledger write. They are processed by the lineage processor, which polls every 1 s, handles batches of 100, uses a 30 s lease and makes at most 5 attempts.
-- **Queries:** see 05 §3 (`/balances/{id}/lineage`) and §5 (`/transactions/{id}/lineage`).
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. The routes `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage` answer 404 `GEN_NOT_FOUND`, and `POST /balances` refuses `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, D-16).
 
 ## 7. Identities
 - CRUD and filtering as in 05 §7. Creation emits `identity.created`.
@@ -134,9 +118,4 @@ Port of `account.go:39-160`, with D-7.
 - `GET /mocked-account` returns a random 10-digit number with `bank_name: "Jblink Bank"`.
 
 ## 9. Backups
-- `GET /backup` and `GET /backup-s3` (platform admin only) run `pg_dump` as a subprocess (`ProcessBuilder`), using a `pg_dump` 18 binary in the image.
-  - `/backup` writes to `ledger.backup.dir`.
-  - `/backup-s3` streams the dump to S3 (AWS SDK v2 multipart, path-style when configured).
-  - (ticket 39) The dump is plain SQL named `<yyyy-MM-dd>/<database>-<HHmmss>.sql` (UTC), under the directory or as the object key after `ledger.backup.s3.prefix`. `pg_dump` connects as `ledger_admin` through the libpq environment (`PGPASSWORD`), never command-line arguments. At most one part (`ledger.backup.s3.part-size`, default 8 MB) is held in memory, and a failure at any point, including a non-zero `pg_dump` exit after the last byte, aborts the multipart upload. `ledger.backup.s3.create-bucket` creates a missing bucket (compose turns it on, since the MinIO image has no `mc`). V39.1 grants `ledger_admin` SELECT on every existing table, including Flyway's history table.
-  - Errors use the nested backup envelope: 500 `ADMIN_BACKUP_FAILED` `"error creating backup"`, with the cause logged (request ID, no credentials). Tenant credentials, including master keys, get 403 `AUTH_INSUFFICIENT_PERMISSIONS`. Every attempt writes audit event `backup` with `principal`, `target` (`dir`/`s3`), `outcome` and `duration_ms`.
-- Production SHOULD rely on managed Postgres PITR. These endpoints exist for parity only.
+Removed by jledger ticket 02 (Q14/15, D-102.1): the backup API is gone. Use the database platform's own backups (managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator). `GET /backup` and `GET /backup-s3` answer 404 `GEN_NOT_FOUND`. MinIO stays in `docker-compose.yaml` for the planned bulk export (Q11).

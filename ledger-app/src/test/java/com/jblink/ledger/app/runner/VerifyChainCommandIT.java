@@ -110,7 +110,7 @@ class VerifyChainCommandIT {
           String balance =
               context
                   .getBean(BalanceService.class)
-                  .create(new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of()))
+                  .create(new NewBalance(ledger, "USD", null, 100L, null, Map.of()))
                   .balanceId();
           for (int i = 0; i < rows; i++) {
             ids.add(

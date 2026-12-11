@@ -292,7 +292,7 @@ class PostgresFinalGuardIT {
   private String balance() {
     return as(() ->
             balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+                new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

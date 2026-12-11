@@ -140,14 +140,6 @@ class BalanceSchemaIT {
     sqlUnchecked("UPDATE ledger.balances SET currency = 'USD' WHERE balance_id = ?", id);
   }
 
-  @Test
-  void allocationStrategyIsOneOfTheThree() {
-    String id = inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
-    assertViolates(id, "allocation_strategy = 'fifo'", "allocation_strategy");
-    sqlUnchecked(
-        "UPDATE ledger.balances SET allocation_strategy = 'PROPORTIONAL' WHERE balance_id = ?", id);
-  }
-
   // D-10: an indicator and currency are unique per tenant, not globally.
   @Test
   void indicatorAndCurrencyAreUniquePerTenant() {

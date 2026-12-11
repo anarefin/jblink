@@ -92,24 +92,6 @@
         "200": "array<#ApiKeyResponse>"
       }
     },
-    "GET /backup": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "string"
-      }
-    },
-    "GET /backup-s3": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "string"
-      }
-    },
     "GET /balance-monitors": {
       "success": [
         "200"
@@ -171,15 +153,6 @@
       "auth": true,
       "responses": {
         "200": "#BalanceAtTimeResponse"
-      }
-    },
-    "GET /balances/{id}/lineage": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "#BalanceLineageResponse"
       }
     },
     "GET /balances/{id}/metadata/history": {
@@ -314,15 +287,6 @@
       "auth": true,
       "responses": {
         "200": "#TransactionResponse"
-      }
-    },
-    "GET /transactions/{id}/lineage": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "#TransactionLineageResponse"
       }
     },
     "GET /transactions/{id}/metadata/history": {
@@ -791,20 +755,6 @@
         "timestamp"
       ]
     },
-    "BalanceLineageResponse": {
-      "properties": {
-        "aggregate_balance_id": "string",
-        "balance_id": "string",
-        "providers": "array<#Provider>",
-        "total_with_lineage": "integer"
-      },
-      "required": [
-        "aggregate_balance_id",
-        "balance_id",
-        "providers",
-        "total_with_lineage"
-      ]
-    },
     "BalanceMonitorResponse": {
       "properties": {
         "balance_id": "string",
@@ -825,7 +775,6 @@
     },
     "BalanceResponse": {
       "properties": {
-        "allocation_strategy": "string",
         "balance": "integer",
         "balance_id": "string",
         "created_at": "string:date-time",
@@ -844,7 +793,6 @@
         "precision": "integer:int64",
         "queued_credit_balance": "integer",
         "queued_debit_balance": "integer",
-        "track_fund_lineage": "boolean",
         "version": "integer:int64"
       },
       "required": [
@@ -860,7 +808,6 @@
         "inflight_debit_balance",
         "ledger_id",
         "meta_data",
-        "track_fund_lineage",
         "version"
       ]
     },
@@ -1005,14 +952,12 @@
     },
     "CreateBalanceRequest": {
       "properties": {
-        "allocation_strategy": "string",
         "currency": "string",
         "identity_id": "string",
         "indicator": "string",
         "ledger_id": "string",
         "meta_data": "map<any>",
-        "precision": "number",
-        "track_fund_lineage": "boolean"
+        "precision": "number"
       },
       "required": [
         "currency",
@@ -1371,22 +1316,6 @@
         "old_value"
       ]
     },
-    "Provider": {
-      "properties": {
-        "amount": "integer",
-        "available": "integer",
-        "provider": "string",
-        "shadow_balance_id": "string",
-        "spent": "integer"
-      },
-      "required": [
-        "amount",
-        "available",
-        "provider",
-        "shadow_balance_id",
-        "spent"
-      ]
-    },
     "QueuedInflightResponse": {
       "properties": {
         "allow_overdraft": "boolean",
@@ -1560,17 +1489,6 @@
         "webhook_headers",
         "webhook_secret_set",
         "webhook_url"
-      ]
-    },
-    "TransactionLineageResponse": {
-      "properties": {
-        "fund_allocation": "array<map<any>>",
-        "shadow_transactions": "array<#TransactionResponse>",
-        "transaction_id": "string"
-      },
-      "required": [
-        "shadow_transactions",
-        "transaction_id"
       ]
     },
     "TransactionPreviewResponse": {

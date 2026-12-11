@@ -35,7 +35,7 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 ## 3. Balances
 | Method & path | Request | Success | Notes |
 |---|---|---|---|
-| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, track_fund_lineage, allocation_strategy, meta_data}` | 201 Balance | Webhook `balance.created`. See 01 §3.2 for the rules |
+| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, meta_data}` | 201 Balance | Webhook `balance.created`. See 01 §3.2 for the rules |
 | `GET /balances` | `limit` (10), `offset`, filters | 200 Balance[] | |
 | `POST /balances/filter` | FilterRequest | 200 | |
 | `GET /balances/{id}` | `include[]=identity\|ledger`, `with_queued=true` | 200 Balance | Adds the `queued_*` fields when `with_queued=true` |
@@ -43,11 +43,10 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 | `GET /balances/{id}/at` | `timestamp*` (RFC 3339), `from_source=true\|1` | 200 `{balance:{balance,debit_balance,credit_balance,currency,balance_id}, timestamp, from_source}` | 03 §12 |
 | `POST /balances-snapshots` | `batch_size` (1000) | 200 `{message}` | Runs asynchronously |
 | `PUT /balances/{id}/identity` | `{identity_id*}` | 200 `{message:"Balance identity updated successfully"}` | Built in the 26–40 final fix pass. Missing or blank `identity_id` 400 `GEN_VALIDATION_ERROR`; unknown identity 404 `IDT_NOT_FOUND`, then unknown balance 404 `BAL_NOT_FOUND`. An API key also needs `identities:read` (07 §5) |
-| `GET /balances/{id}/lineage` | — | 200 `{balance_id, total_with_lineage, aggregate_balance_id, providers:[{provider, amount, available, spent, shadow_balance_id}]}` | 08 §6 |
 
-`POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, an unknown `allocation_strategy`, `track_fund_lineage` without `identity_id`) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Jblink's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
+`POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, or a removed lineage field `track_fund_lineage` / `allocation_strategy`, which is an unknown parameter (D-16, D-102.2)) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Jblink's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
 
-Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger`, `identity` and `allocation_strategy` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
+Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger` and `identity` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
 
 ## 4. Balance monitors
 | Method & path | Request | Success |
@@ -72,7 +71,6 @@ Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`
 | `PUT /transactions/inflight/{txID}` | `{status*: "commit"\|"void", amount, precise_amount, skip_queue, reference, dry_run}` | 200 child Transaction. Queued: 200 `{…Transaction, queued:true}`. Pending conflict: 409 `GEN_CONFLICT`. As built (ticket 20): `precise_amount` wins over `amount`; an `amount` that rounds to 0 minor units is `TXN_INVALID_AMOUNT`; a reference reused for another action or amount is 409 `TXN_DUPLICATE_REFERENCE`; the child reference is the caller's reference when the action covers one leg (sync or queued), else `<leg>_<commit\|void>_<reference\|actionId>`, else `ref_<uuid>`. With `dry_run`: 200 Preview (`operation`, settled amount, both balances); nothing is settled or queued (03 §10) |
 | `POST /transactions/inflight/bulk/void` | `{transaction_ids*[] (≤100), skip_queue, dry_run}` | 200 `{succeeded, failed, results:[{transaction_id, status:"succeeded"\|"failed"\|"queued", code, message}]}` |
 | `POST /transactions/inflight/bulk/commit` | `{transactions*:[{transaction_id, amount?, precise_amount?}] (≤100), skip_queue, dry_run}` | as above. As built (ticket 24): `code`/`message` are omitted on success; codes are listed in 03 §7 IF-12; 400 for 0 or >100 items, a missing id or a bad amount (nothing is acted on); With `dry_run`: 200 bulk preview, one Preview per item (03 §10); an item's own `dry_run` without the top-level one is 400. `PUT /transactions/inflight/{bulk_id}` settles every leg of the batch (IF-10) |
-| `GET /transactions/{id}/lineage` | — | 200 `{transaction_id, fund_allocation, shadow_transactions}` |
 | `POST /transactions/recover` | `threshold` (Go-style duration such as `5m` or `2h`; minimum 2m) | 200 `{recovered, threshold}` |
 
 The response Transaction lifts `meta_data.inflight` into the top-level `inflight` field (`api/transactions.go:45`).
@@ -220,8 +218,6 @@ As built (ticket 34):
 | `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), webhook_url?, webhook_secret?, webhook_headers?, settings?}`; `""` clears `webhook_url`/`webhook_secret` | 200 Tenant | Platform admin only |
 | `POST /admin/tenants/{id}/rotate-master-key` | — | 200 `{master_key}`; the old key stops working at once | Platform admin only |
 | `GET /admin/verify-chain?tenant=` | — | 200 `{verified, tenants: [{tenant_id, verified, last_seq, head_hash, broken_seq, broken_transaction_id, reason}]}`: every tenant's hash chain (03 §13), or only `tenant`'s; `broken_*` and `reason` name the first divergence and are null when intact. Unknown `tenant` → 404 `TENANT_NOT_FOUND` | Platform admin only (ticket 32; same report as `verify-chain`) |
-| `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
-| `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
 
 Tenant responses never carry the master key (outside the 201 above) or the webhook secret, which is stored AES-256-GCM encrypted (`ledger.tenancy.at-rest-encryption-key`). A supplied `master_key` is the secret part only (16 to 72 printable ASCII characters); the key clients send is `mk_<tenant_id>_<secret>` (A-14). Until ticket 12 adds the JWT `platform_admin` role, the platform admin is `X-Platform-Key: <ledger.security.platform-admin-key>`.
 

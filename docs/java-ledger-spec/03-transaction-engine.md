@@ -11,9 +11,8 @@ A transaction request moves `precise_amount` from a **source** balance to a **de
 | Inflight commit | caller reference, or `ref_<uuid>`, or `<leg>_commit_<actionId>` | inflight transaction | APPLIED |
 | Inflight void | as above, with `void` | inflight transaction | VOID |
 | Refund | `<original_txn_id>_refund` | original | (normal lifecycle) |
-| Lineage shadow | `<ref>_shadow_<provider>`, `<ref>_release_<provider>`, `<ref>_receive_<provider>` | — | APPLIED or INFLIGHT |
 
-Sources: `transaction_queue.go:415-460`, `transaction_inflight.go:641-645`, `transaction_refunds.go:200-240`, `lineage_credit.go:154`, `lineage_debit.go:117-121`.
+Sources: `transaction_queue.go:415-460`, `transaction_inflight.go:641-645`, `transaction_refunds.go:200-240`.
 
 > **Reporting rule:** balance replays, statements and reconciliation MUST count only `status='APPLIED'` rows (plus INFLIGHT rows for inflight views). QUEUED parents are intent records and MUST NOT be summed.
 
@@ -99,7 +98,7 @@ Port of `transaction_execution.go:523-682`.
 9. **One DB transaction (default READ COMMITTED):**
    - `UPDATE balances … SET …, version = version + 1 WHERE balance_id = ? AND version = ?` for each balance. If 0 rows are affected → `OptimisticLockException` (409 `GEN_CONFLICT`) (`database/balance.go:876-910`). `currency` is never in the SET clause.
    - `INSERT` the transaction row with its final status.
-   - `INSERT` the outbox rows: `WEBHOOK transaction.<status>`, `INDEX` (the transaction plus both balances), `HOOK` (post-transaction), `MONITOR_EVAL` (per balance), and `LINEAGE` when either balance has `track_fund_lineage`.
+   - `INSERT` the outbox rows: `WEBHOOK transaction.<status>`, `INDEX` (the transaction plus both balances), `HOOK` (post-transaction), `MONITOR_EVAL` (per balance).
 10. Release the lock.
 11. **Zero amount:** a zero-amount split leg on the direct path is dropped silently and not persisted (`transaction_execution.go:503`). A zero-amount transaction that reaches the queue is REJECTED.
 

@@ -78,8 +78,6 @@ CREATE TABLE ledger.balances (
   inflight_credit_balance NUMERIC(78,0) NOT NULL DEFAULT 0 CHECK (inflight_credit_balance >= 0),
   inflight_debit_balance  NUMERIC(78,0) NOT NULL DEFAULT 0 CHECK (inflight_debit_balance >= 0),
   version BIGINT NOT NULL DEFAULT 1,
-  track_fund_lineage BOOLEAN NOT NULL DEFAULT FALSE,
-  allocation_strategy TEXT NOT NULL DEFAULT 'FIFO' CHECK (allocation_strategy IN ('FIFO','LIFO','PROPORTIONAL')),
   inflight_expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   meta_data JSONB NOT NULL DEFAULT '{}',
@@ -93,7 +91,7 @@ CREATE INDEX ON ledger.balances (ledger_id);
 CREATE INDEX ON ledger.balances (tenant_id, currency, identity_id);
 ```
 - The `bal_eq` and `bal_if_eq` CHECK constraints are new, and enforce BAL-1 and BAL-2 in the database.
-- As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`, `bal_allocation_strategy`). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
+- As built (`V7.1__balances.sql`, ticket 07): the non-negative and precision CHECKs are named (`bal_credit_nonneg`, `bal_debit_nonneg`, `bal_inflight_credit_nonneg`, `bal_inflight_debit_nonneg`, `bal_precision_positive`; `bal_allocation_strategy` went with its column in V102.1). `identity_id` has no foreign key until ticket 29. A `BEFORE UPDATE` trigger `balances_guard_immutable` refuses any change of `currency`, and any change of a `precision` once it is set (D-15); NULL → value stays allowed for the first transaction. `ledger_app` gets no DELETE. The service checks the ledger under RLS before inserting, because foreign-key checks bypass row security. The reconcile trigger below needs `transactions`; ticket 08 created that table but left the trigger out, because it is not on the apply path (it is an admin reconciliation; it comes with the reconciliation tickets).
 - **Reconcile trigger** (port of `sql/1742101752.sql`): `BEFORE UPDATE`. When `NEW.meta_data->>'JBLINK_RUN_RECONCILIATION' = 'SOURCE'`, it recomputes `debit_balance`, `credit_balance` and `balance` from `SUM(COALESCE(precise_amount, amount))` over **APPLIED** transactions. It then removes the flag and writes `meta_data.JBLINK_RECONCILIATION_RESULT`. The trigger is kept for parity, and the same logic is exposed as an admin operation.
 
 ### 2.5 accounts (removed)
@@ -312,24 +310,15 @@ As built (ticket 35, `V35.1__reconciliation.sql`): every table has `tenant_id RE
 
 As built (ticket 36, `V36.1__reconciliation_runs.sql`): `reconciliations` gains `strategy` (CHECK on the three strategies), `grouping_criteria` and `matching_rules` JSONB (a snapshot of the rules' criteria taken at start, so a resumed run matches as the first attempt did), plus a partial index on open runs for the worker poll. `matches` is unique on `(tenant_id, reconciliation_id, internal_transaction_id, external_transaction_id)` and `unmatched` on `(tenant_id, reconciliation_id, external_transaction_id)`. `reconciliation_progress.last_processed_external_txn_id` is the last external id (`one_to_one`, `one_to_many`) or external group key (`many_to_one`), in `COLLATE "C"` order, committed with the step it covers.
 
-### 2.14 lineage_mappings (`sql/1768746546.sql`, `1769343506.sql`)
-```sql
-CREATE TABLE ledger.lineage_mappings (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id TEXT NOT NULL,
-  balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id) ON DELETE CASCADE,
-  provider TEXT NOT NULL,
-  shadow_balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id) ON DELETE CASCADE,
-  aggregate_balance_id TEXT NOT NULL REFERENCES ledger.balances(balance_id) ON DELETE CASCADE,
-  identity_id TEXT NOT NULL REFERENCES ledger.identity(identity_id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (balance_id, provider));
-```
+### 2.14 lineage_mappings
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. `V102.1__drop_lineage_and_backup.sql` drops the table (created by V37.1), the outbox index for pending LINEAGE events, any undelivered LINEAGE events and the balance columns `track_fund_lineage` and `allocation_strategy`.
 
 ### 2.15 outbox_events (new, D-2; replaces and generalizes Jblink's `lineage_outbox`)
 ```sql
 CREATE TABLE ledger.outbox_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | HOOK | LINEAGE | MONITOR_EVAL (INDEX removed, D-104.1)
+  event_type TEXT NOT NULL,        -- ENQUEUE | WEBHOOK | HOOK | MONITOR_EVAL (INDEX removed, D-104.1; LINEAGE removed, D-102.2)
   aggregate_type TEXT NOT NULL,    -- transaction | balance | ledger | identity | reconciliation | bulk
   aggregate_id TEXT NOT NULL,
   dedup_key TEXT,                  -- e.g. lineage: transaction_id
@@ -347,7 +336,6 @@ CREATE UNIQUE INDEX ON ledger.outbox_events (tenant_id, event_type, dedup_key) W
 CREATE INDEX ON ledger.outbox_events (next_attempt_at, id) WHERE status IN ('pending','processing');
 CREATE INDEX ON ledger.outbox_events (status) WHERE status = 'failed';
 ```
-- Lineage entries use `event_type='LINEAGE'`, and their `payload` carries `lineage_type` (`credit`, `debit`, `both`, `shadow_commit` or `shadow_void`), `source_balance_id`, `destination_balance_id`, `provider` and `inflight`.
 - Completed rows are purged after `ledger.outbox.retention` (default 7 days).
 - As built (`V13.1__outbox_events.sql`, ticket 13): `tenant_id` references `tenants`, named CHECKs `outbox_event_type`, `outbox_status` and `outbox_attempts`, the indexes are named (`outbox_events_dedup_idx`, `_due_idx`, `_failed_idx`) plus `outbox_events_completed_idx` on `processed_at` for the purge. RLS applies; `ledger_app` gets SELECT and INSERT (requests write events in their own transaction) and the relay works as `ledger_admin`. ENQUEUE rows use `aggregate_type = 'balance'` and `aggregate_id` = the source balance, so the relay's per-aggregate order is the partition order; `dedup_key` and `payload.transaction_id` are the queue copy's id, and `payload` adds `source_balance_id` to the task fields.
 
@@ -367,7 +355,7 @@ CREATE POLICY tenant_isolation ON ledger.<t>
 - **Roles:**
   - `ledger_owner` owns the schema and runs Flyway.
   - `ledger_app` (no `BYPASSRLS`) is the runtime role for the API and workers.
-  - `ledger_admin` (`BYPASSRLS`) is used only for platform-admin jobs, such as cross-tenant maintenance and backups.
+  - `ledger_admin` (`BYPASSRLS`) is used only for platform-admin jobs, such as cross-tenant maintenance. (V39.1's backup read grant on the Flyway history is revoked by V102.1, D-102.1.)
 - Every DB transaction MUST run `SELECT set_config('app.tenant_id', :tenant, true)` (transaction-local) first. See 07 §2 for how Spring does this. If the setting is missing, `current_setting(...)` returns NULL, so **no rows are visible**. The behaviour is fail-closed.
 - `tenant_id` columns default to `current_setting('app.tenant_id')`, so inserts cannot forget them:
   `ALTER TABLE ... ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id', true);`

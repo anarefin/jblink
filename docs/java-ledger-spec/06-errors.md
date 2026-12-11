@@ -10,7 +10,6 @@ Standard form:
 ```
 - **Legacy validation key:** when a transaction, ledger or balance request fails validation, the top-level key is `"errors"` instead of `"error"`, and its value is the list or map of validation messages. `error_detail` is still present.
 - **Hook endpoints** use the bare form `{ "code", "message", "details", "error_detail" }`.
-- **Backup endpoints** use `{ "error": {code,message,details}, "error_detail": {…} }`.
 - Never leak internal messages. A `GEN_INTERNAL` error always has the message `"internal server error"`, and the cause is logged together with the request ID.
 
 ## 2. Java design (replaces message-substring classification, D-3)
@@ -21,7 +20,7 @@ public sealed abstract class LedgerException extends RuntimeException
   public Object details() { return null; }
 }
 public enum ErrorCode {
-  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., ADMIN_BACKUP_FAILED(500);
+  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., TENANT_SUSPENDED(403);
   final int status;
 }
 ```
@@ -117,7 +116,6 @@ Port of `internal/apierror/codes.go:140-240`.
 | HOOK_INVALID | 400 | |
 | HOOK_OPERATION_FAILED | 500 | |
 | QUEUE_BACKPRESSURE | 503 | |
-| ADMIN_BACKUP_FAILED | 500 | |
 | TENANT_NOT_FOUND *(new)* | 404 | Platform admin API only |
 | TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
 
