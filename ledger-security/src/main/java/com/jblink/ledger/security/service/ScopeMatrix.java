@@ -20,8 +20,6 @@ public final class ScopeMatrix {
   /** Path segments that are not resource names themselves (07 §5). */
   private static final Map<String, String> ALIASES =
       Map.of(
-          "mocked-account", "accounts",
-          "multi-search", "search",
           "refund-transaction", "transactions",
           "balances-snapshots", "balances");
 
@@ -36,13 +34,7 @@ public final class ScopeMatrix {
 
   /** POST endpoints that only read: {@code :read} or {@code :write} both suffice (Jblink). */
   private static final Set<String> READ_QUERY_PATHS =
-      Set.of(
-          "/ledgers/filter",
-          "/balances/filter",
-          "/accounts/filter",
-          "/identities/filter",
-          "/transactions/filter",
-          "/multi-search");
+      Set.of("/ledgers/filter", "/balances/filter", "/identities/filter", "/transactions/filter");
 
   private ScopeMatrix() {}
 
@@ -154,14 +146,7 @@ public final class ScopeMatrix {
   }
 
   private static boolean isReadQueryPath(String path) {
-    if (READ_QUERY_PATHS.contains(path)) {
-      return true;
-    }
-    if (!path.startsWith("/search/")) {
-      return false;
-    }
-    String collection = path.substring("/search/".length());
-    return !collection.isEmpty() && !collection.equals("reindex") && !collection.contains("/");
+    return READ_QUERY_PATHS.contains(path);
   }
 
   private static String stripLeadingSlash(String path) {

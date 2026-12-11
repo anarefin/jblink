@@ -10,7 +10,6 @@ export interface Bootstrap {
   ready: boolean;
   tenantId?: string;
   tenantName?: string;
-  searchEnabled?: boolean;
   error?: string;
   apiUrl: string;
   checkedAt: string;
@@ -145,7 +144,6 @@ export const VAR_LABELS: Record<string, string> = {
   identity_org_id: 'Acme Corp (organization identity)',
   bal_alice: 'Alice USD balance',
   bal_bob: 'Bob USD balance',
-  bal_lineage: 'Lineage-tracked balance',
   bal_cash: '@cash balance (general ledger)',
   txn_fund: 'Funding transaction (@World → Alice)',
   txn_queued: 'Queued transfer (Alice → Bob)',
@@ -154,10 +152,7 @@ export const VAR_LABELS: Record<string, string> = {
   hold_3: 'Hold 3 (20.00)',
   batch_id: 'Bulk batch',
   txn_refundable: 'Refundable payment',
-  txn_lineage_out: 'Lineage debit',
   monitor_id: 'Balance monitor',
-  acct_no: 'Mocked account number',
-  account_id: 'Account',
   api_key: 'API key (plaintext)',
   api_key_id: 'API key id',
   rule_id: 'Matching rule',

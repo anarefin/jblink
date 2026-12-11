@@ -27,15 +27,8 @@ val apiTestCoverage by tasks.registering(Exec::class) {
 
 val apiTestStack by tasks.registering(Exec::class) {
     group = "verification"
-    description = "Starts docker compose (add -PapiSearch to include the Typesense search profile)."
-    val search = providers.gradleProperty("apiSearch").isPresent
-    // The profile only starts Typesense; the ledger indexes into it once this points at it.
-    if (search) environment("JBLINK_TYPESENSE_DNS", "http://typesense:8108")
-    commandLine(
-        listOf("docker", "compose") +
-            (if (search) listOf("--profile", "search") else emptyList()) +
-            listOf("up", "-d", "--wait"),
-    )
+    description = "Starts docker compose."
+    commandLine("docker", "compose", "up", "-d", "--wait")
 }
 
 tasks.register<Exec>("apiTest") {

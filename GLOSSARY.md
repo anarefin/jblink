@@ -25,11 +25,11 @@ A human-readable alias such as `@World` that names a balance in the general ledg
 _Avoid_: Alias, system account
 
 **Identity**:
-A person or organisation that balances and accounts can belong to.
+A person or organisation that balances can belong to.
 _Avoid_: Customer, user, party
 
-**Account**:
-An external bank-account record (bank name and number) linked to one balance; never a synonym for a balance.
+**Account** (removed):
+The external bank-account record (bank name and number) linked to one balance was removed by jledger ticket 04 (D-104.2). Never use the word as a synonym for a balance.
 _Avoid_: Balance, wallet
 
 ## Money
@@ -90,9 +90,6 @@ _Avoid_: Checkpoint
 A threshold rule on one balance field that records when its condition holds.
 _Avoid_: Alert, trigger
 
-**Lineage**:
-The record of which funding provider's money sits in a balance.
-_Avoid_: Provenance, fund tracking
 
 **Reconciliation**:
 Matching externally reported transactions against the ledger's transactions.

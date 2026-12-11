@@ -3,7 +3,7 @@ import type { FeatureSpec } from './types';
 /**
  * Source of truth: ledger-web/.../controller/RootController.java (GET /, /health),
  * ledger-app/.../observability/MetricsAliasController.java (GET /metrics → /actuator/prometheus),
- * ledger-security/.../config/SecurityConfiguration.java (public routes, /admin, backups),
+ * ledger-security/.../config/SecurityConfiguration.java (public routes, /admin),
  * ledger-security/.../filter/CredentialAuthenticationFilter.java (X-Jblink-Key, X-Platform-Key) and
  * AuthFailureRateLimitFilter.java (20 refused credentials per minute → 429).
  */
@@ -15,7 +15,7 @@ export const system: FeatureSpec = {
   tagline: 'Health checks, credentials, and clean-up.',
   intro: `This page answers two questions: **is Jblink running?** and **how do I prove who I am?** The health, readiness and OpenAPI routes are public, so they work with no credential at all.
 
-Almost every other call needs a header. A **tenant** (one customer's isolated set of books) is reached with \`X-Jblink-Key\`. That header holds either the tenant's **master key**, which looks like \`mk_<tenant_id>_<secret>\` and may do anything, or an **API key** you minted on the API keys page, which may only do what its scopes allow. The platform operator uses a separate \`X-Platform-Key\` for \`/admin/**\` and \`/backup\`. Tenant keys are refused there, and the platform key is refused on tenant routes because it belongs to no tenant. \`GET /metrics\` takes \`Authorization: Bearer <token>\` instead.
+Almost every other call needs a header. A **tenant** (one customer's isolated set of books) is reached with \`X-Jblink-Key\`. That header holds either the tenant's **master key**, which looks like \`mk_<tenant_id>_<secret>\` and may do anything, or an **API key** you minted on the API keys page, which may only do what its scopes allow. The platform operator uses a separate \`X-Platform-Key\` for \`/admin/**\`. Tenant keys are refused there, and the platform key is refused on tenant routes because it belongs to no tenant. \`GET /metrics\` takes \`Authorization: Bearer <token>\` instead.
 
 **401 vs 403:** 401 means "I don't know who you are". The credential is missing (\`AUTH_MISSING_API_KEY\`), wrong (\`AUTH_INVALID_API_KEY\`) or expired (\`AUTH_EXPIRED_API_KEY\`). 403 means "I know who you are, but you may not do this". Examples are an API key without the right scope (\`AUTH_INSUFFICIENT_PERMISSIONS\`), a tenant key on \`/admin\`, or a suspended tenant (\`TENANT_SUSPENDED\`).
 
@@ -23,7 +23,7 @@ Almost every other call needs a header. A **tenant** (one customer's isolated se
   diagram: `request ──► public route? (/, /health, /actuator/health/**, /v3/api-docs)
                │ yes → answered, no credential needed
                ▼ no
-   X-Platform-Key ──► /admin/**, /backup*      (else 401/403)
+   X-Platform-Key ──► /admin/**                (else 401/403)
    X-Jblink-Key   ──► mk_<tenant>_<secret> → master key: everything in the tenant
                   └─► anything else         → API key: only its scopes (else 403)
    nothing        ──► 401 AUTH_MISSING_API_KEY

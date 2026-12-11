@@ -113,9 +113,7 @@ function IntroCard({ feature }: { feature: FeatureSpec }) {
 }
 
 function RequiresBanner({ feature }: { feature: FeatureSpec }) {
-  const searchEnabled = useConsole((s) => s.bootstrap?.searchEnabled);
   if (!feature.requires) return null;
-  if (feature.requires.kind === 'search' && searchEnabled) return null;
   return (
     <div className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />

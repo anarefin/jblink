@@ -239,8 +239,7 @@ class MetadataServiceIT {
   }
 
   private String balance(Map<String, Object> meta) {
-    return as(() ->
-            balances.create(new NewBalance(ledger, "USD", null, null, null, false, "FIFO", meta)))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, null, null, meta)))
         .balanceId();
   }
 

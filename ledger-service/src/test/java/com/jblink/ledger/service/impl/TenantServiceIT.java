@@ -144,7 +144,7 @@ class TenantServiceIT {
     assertThat(updated.settings()).containsEntry("x", 1);
     assertThat(updated.status()).isEqualTo(TenantStatus.ACTIVE);
     assertThat(tenants.get(id)).isEqualTo(updated);
-    // jledger ticket 03 (D-30): V103.1 dropped webhook_url, webhook_secret and webhook_headers.
+    // jledger ticket 03 (D-103.1): V103.1 dropped webhook_url, webhook_secret and webhook_headers.
     assertThat(
             single(
                 "SELECT count(*)::text FROM information_schema.columns WHERE table_schema ="

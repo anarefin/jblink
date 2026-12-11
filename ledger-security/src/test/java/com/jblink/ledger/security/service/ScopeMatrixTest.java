@@ -20,8 +20,6 @@ class ScopeMatrixTest {
   @ParameterizedTest(name = "{0} -> {1}")
   @CsvSource({
     "/ledgers, ledgers",
-    "/accounts/123, accounts",
-    "/mocked-account, accounts",
     "/transactions, transactions",
     "/refund-transaction/txn_1, transactions",
     "/identities/xyz, identities",
@@ -29,20 +27,27 @@ class ScopeMatrixTest {
     "/balances-snapshots, balances",
     "/balance-monitors, balance-monitors",
     "/api-keys, api-keys",
-    "/search, search",
-    "/multi-search, search",
     "/reconciliation, reconciliation",
     "/metadata, metadata",
     "/:id/metadata, metadata",
     "/ldg_123/metadata, metadata",
-    "/backup, backup",
   })
   void mapsThePathToItsResource(String path, String resource) {
     assertThat(ScopeMatrix.resourceFor(path)).contains(resource);
   }
 
   @ParameterizedTest(name = "{0} is unknown")
-  @CsvSource({"/unknown", "''", "/", "/ledgersx"})
+  @CsvSource({
+    "/unknown",
+    "''",
+    "/",
+    "/ledgersx",
+    // jledger ticket 04: search and accounts are removed.
+    "/accounts/123",
+    "/mocked-account",
+    "/search/ledgers",
+    "/multi-search"
+  })
   void unknownSegmentsMapToNoResource(String path) {
     assertThat(ScopeMatrix.resourceFor(path)).isEmpty();
   }
@@ -70,17 +75,12 @@ class ScopeMatrixTest {
   @CsvSource({
     "/ledgers/filter, ledgers:read, true",
     "/balances/filter, balances:read, true",
-    "/accounts/filter, accounts:read, true",
     "/identities/filter, identities:read, true",
     "/transactions/filter, transactions:read, true",
-    "/search/transactions, search:read, true",
-    "/multi-search, search:read, true",
     "/ledgers/filter, ledgers:write, true",
     "/transactions/filter, transactions:write, true",
-    "/search/transactions, search:write, true",
     "/transactions, transactions:read, false",
     "/refund-transaction/filter, transactions:read, false",
-    "/search/reindex, search:read, false",
   })
   void readScopedKeysCanPostQueryRoutes(String path, String scope, boolean allowed) {
     ScopeMatrix.Decision d = ScopeMatrix.decide(key(scope), "POST", path);
@@ -92,8 +92,8 @@ class ScopeMatrixTest {
 
   @Test
   void theDenialNamesTheMissingScope() {
-    ScopeMatrix.Decision d = ScopeMatrix.decide(key("search:read"), "POST", "/search/reindex");
-    assertThat(d.message()).isEqualTo("Insufficient permissions for search:write");
+    ScopeMatrix.Decision d = ScopeMatrix.decide(key("ledgers:read"), "POST", "/ledgers");
+    assertThat(d.message()).isEqualTo("Insufficient permissions for ledgers:write");
   }
 
   @Test

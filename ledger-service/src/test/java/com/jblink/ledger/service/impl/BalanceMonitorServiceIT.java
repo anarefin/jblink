@@ -151,8 +151,7 @@ class BalanceMonitorServiceIT {
                 foreignTenant,
                 () ->
                     balances.create(
-                        new NewBalance(
-                            foreignLedger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+                        new NewBalance(foreignLedger, "USD", null, 100L, null, Map.of())))
             .balanceId();
 
     for (String balance : List.of("bln_missing", foreign)) {
@@ -614,9 +613,7 @@ class BalanceMonitorServiceIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

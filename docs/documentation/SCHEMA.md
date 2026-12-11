@@ -57,7 +57,7 @@ string (date-time), string (date).
   validator, service) — NOT from memory. Required = what the validator actually enforces.
 - Example bodies: obtain REAL responses by calling the running local server (see your brief) and
   paste them (you may shorten long arrays to 1-2 items). Errors too: trigger them for real where
-  cheap. If a call cannot be made (e.g. search disabled), build the example from the response DTO.
+  cheap. If a call cannot be made, build the example from the response DTO.
 - Errors in examples use the exact envelope the endpoint really returns.
 - Cover every endpoint in your list; one object per endpoint, in sidebar order.
 - Write the file, then validate it parses: `node -e 'JSON.parse(require("fs").readFileSync(F))'`.

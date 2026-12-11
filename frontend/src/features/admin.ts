@@ -2,8 +2,8 @@ import type { FeatureSpec } from './types';
 
 /**
  * Source of truth: ledger-web/.../controller/AdminTenantController.java, AdminChainController.java,
- * BackupController.java, dto/request/CreateTenantRequest.java and UpdateTenantRequest.java.
- * Every route here is platform-admin only (SecurityConfiguration: /admin/**, /backup, /backup-s3).
+ * dto/request/CreateTenantRequest.java and UpdateTenantRequest.java.
+ * Every route here is platform-admin only (SecurityConfiguration: /admin/**).
  */
 const DEFAULT_TENANT_WARNING =
   'Never do this to the tenant named "default". The console runs on its master key, so suspending or rotating it breaks every page until the database is reset.';
@@ -13,16 +13,15 @@ export const admin: FeatureSpec = {
   title: 'Platform admin',
   group: 'Platform',
   icon: 'ShieldCheck',
-  tagline: 'Tenants, hash-chain verification and backups.',
-  intro: `These are the operator's tools. They are not used by a tenant's app; they are used by whoever runs the Jblink installation. Each **tenant** is a fully isolated set of books with its own ledgers, balances, keys and hash chain. Here you create tenants, suspend them, rotate their master keys, prove their transaction history has not been tampered with, and take backups.
+  tagline: 'Tenants and hash-chain verification.',
+  intro: `These are the operator's tools. They are not used by a tenant's app; they are used by whoever runs the Jblink installation. Each **tenant** is a fully isolated set of books with its own ledgers, balances, keys and hash chain. Here you create tenants, suspend them, rotate their master keys, and prove their transaction history has not been tampered with. (The old backup routes are removed; back up with your PostgreSQL tooling instead.)
 
 Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by \`LEDGER_SECURITY_PLATFORM_ADMIN_KEY\` on the server, and the console sends it when the credential is "Platform key". A tenant master key or API key is refused with **403 \`AUTH_INSUFFICIENT_PERMISSIONS\`**, and a wrong platform key with **401 \`AUTH_INVALID_API_KEY\`**.
 
 **Careful:** the console itself runs as the tenant named **"default"**. Create a fresh tenant here and practise suspend and rotate on that one. Never use them on "default".`,
   diagram: `X-Platform-Key ──► /admin/tenants             create · list · get · suspend · rotate key
-                ├─► /admin/verify-chain        re-hash every tenant's transaction chain
-                └─► /backup, /backup-s3        dump the database (disk / S3)`,
-  concepts: ['platform-key', 'tenant', 'master-key', 'hash-chain', 'backup', 'error-envelope'],
+                └─► /admin/verify-chain        re-hash every tenant's transaction chain`,
+  concepts: ['platform-key', 'tenant', 'master-key', 'hash-chain', 'error-envelope'],
   folders: ['18'],
   related: ['system', 'api-keys'],
   requires: {
@@ -131,28 +130,6 @@ Every route needs the **platform key**, sent as \`X-Platform-Key\`. It is set by
       fields: [
         { name: 'tenant', label: 'Tenant', in: 'query', kind: 'ref', ref: 'tenant', help: 'Check only this tenant. Leave it empty to check every tenant, which is slower on big databases.', example: '{{tenant_id}}' },
       ],
-    },
-    {
-      id: 'backup',
-      title: 'Back up to disk',
-      method: 'GET',
-      path: '/backup',
-      summary: 'Dumps the database to the server\'s backup directory and answers "backup successful".',
-      details: 'The backup path is on the ledger container, not your machine. Tenant keys, even master keys, are refused with 403.',
-      credential: 'platform',
-      successStatus: 200,
-      fields: [],
-    },
-    {
-      id: 'backup-s3',
-      title: 'Back up to S3',
-      method: 'GET',
-      path: '/backup-s3',
-      summary: 'Dumps the database and uploads it to the configured S3 bucket (MinIO in the local docker-compose).',
-      details: 'Needs the S3 settings on the server. Locally, MinIO from docker-compose is used, and you can browse the bucket in its web console.',
-      credential: 'platform',
-      successStatus: 200,
-      fields: [],
     },
   ],
   browse: {

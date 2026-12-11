@@ -30,18 +30,15 @@ class ErrorCodeTest {
     "TXN_DUPLICATE_REFERENCE, 409",
     "TXN_IDEMPOTENCY_MISMATCH, 409",
     "TXN_ALREADY_REFUNDED, 409",
+    "TXN_ALREADY_REVERSED, 409",
     "BAL_HISTORY_NOT_FOUND, 404",
     "LGR_DUPLICATE, 409",
-    "ACC_GENERATION_FAILED, 500",
     "IDT_FIELD_ALREADY_TOKENIZED, 409",
     "IDT_TOKENIZATION_DISABLED, 403",
     "RECON_UPLOAD_HOST_NOT_ALLOWED, 400",
     "RECON_START_FAILED, 500",
     "META_INVALID_ENTITY_ID, 400",
     "QUEUE_BACKPRESSURE, 503",
-    "SRCH_REINDEX_IN_PROGRESS, 409",
-    "SRCH_REINDEX_NOT_STARTED, 404",
-    "ADMIN_BACKUP_FAILED, 500",
     "TENANT_NOT_FOUND, 404",
     "TENANT_SUSPENDED, 403",
   })
@@ -52,8 +49,10 @@ class ErrorCodeTest {
   @Test
   void theFullCatalogueIsDefined() {
     // 06 §3 lists 82 codes, including the new TXN_IDEMPOTENCY_MISMATCH, TENANT_NOT_FOUND and
-    // TENANT_SUSPENDED; jledger ticket 03 removed AUTH_MASTER_KEY_REQUIRED and the three HOOK_*.
-    assertThat(ErrorCode.values()).hasSize(78);
+    // TENANT_SUSPENDED. jledger ticket 04 removed the 3 ACC_* and 4 SRCH_* codes; jledger 06
+    // added TXN_ALREADY_REVERSED; jledger 02 removed ADMIN_BACKUP_FAILED; jledger 03 removed
+    // AUTH_MASTER_KEY_REQUIRED and the three HOOK_*.
+    assertThat(ErrorCode.values()).hasSize(71);
   }
 
   @ParameterizedTest

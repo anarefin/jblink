@@ -60,7 +60,7 @@ export function SeedDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             <Sprout className="size-5 text-emerald-500" /> Seed demo data
           </DialogTitle>
           <DialogDescription>
-            Creates a small, realistic data set through the real API — a ledger, two customers, wallets with money in them, a monitor, an account,
+            Creates a small, realistic data set through the real API — a ledger, two customers, wallets with money in them, a monitor,
             an API key and more. Safe to run as often as you like: every run uses new unique names.
           </DialogDescription>
         </DialogHeader>

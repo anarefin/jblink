@@ -1,9 +1,7 @@
 package com.jblink.ledger.service.impl;
 
-import com.jblink.ledger.persistence.entity.BalanceEntity;
 import com.jblink.ledger.service.domain.BalanceSnapshot;
 import com.jblink.ledger.service.model.BalanceMonitor;
-import java.math.BigInteger;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -16,9 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>A thin facade: each event family has its own bean, so a change to one never touches the others
  * ({@link TransactionEvents} events of transactions, ledgers, balances and metadata; {@link
- * MonitorEvents} monitor evaluations and alerts; {@link IdentityEvents}; {@link LineageEvents}
- * lineage and shadow work). The ledger's own events go to the {@link LedgerEventSink} (jledger
- * ticket 03 removed their {@code WEBHOOK} outbox rows); internal work stays on the outbox.
+ * MonitorEvents} monitor evaluations and alerts; {@link IdentityEvents}). The ledger's own events
+ * go to the {@link LedgerEventSink} (jledger ticket 03 removed their {@code WEBHOOK} outbox rows);
+ * internal work stays on the outbox.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -30,17 +28,11 @@ public class LedgerEvents {
   private final TransactionEvents transactions;
   private final MonitorEvents monitors;
   private final IdentityEvents identities;
-  private final LineageEvents lineage;
 
-  LedgerEvents(
-      TransactionEvents transactions,
-      MonitorEvents monitors,
-      IdentityEvents identities,
-      LineageEvents lineage) {
+  LedgerEvents(TransactionEvents transactions, MonitorEvents monitors, IdentityEvents identities) {
     this.transactions = transactions;
     this.monitors = monitors;
     this.identities = identities;
-    this.lineage = lineage;
   }
 
   /**
@@ -69,24 +61,6 @@ public class LedgerEvents {
   /** {@code identity.created} (ticket 29). */
   public void identityCreated(String identityId) {
     identities.created(identityId);
-  }
-
-  /** See {@link LineageEvents#lineage}. */
-  public @Nullable Long lineage(
-      PreparedTransaction row, BalanceEntity source, BalanceEntity destination) {
-    return lineage.lineage(row, source, destination);
-  }
-
-  /** See {@link LineageEvents#shadowWork}. */
-  public @Nullable Long shadowWork(
-      PreparedTransaction leg,
-      PreparedTransaction child,
-      boolean commit,
-      BigInteger amount,
-      boolean settlesRest,
-      BalanceEntity source,
-      BalanceEntity destination) {
-    return lineage.shadowWork(leg, child, commit, amount, settlesRest, source, destination);
   }
 
   /** See {@link MonitorEvents#evaluations}. */

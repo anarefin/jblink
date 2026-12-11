@@ -112,7 +112,7 @@ export function GettingStarted() {
             </Button>
           }
         >
-          Creates a ledger, two customers (Alice and Bob) with USD wallets, money, a monitor, an account, an API key and more — so every form has
+          Creates a ledger, two customers (Alice and Bob) with USD wallets, money, a monitor, an API key and more — so every form has
           something to pick from.
         </Step>
         <Step

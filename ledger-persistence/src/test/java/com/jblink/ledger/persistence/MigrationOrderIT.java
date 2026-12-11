@@ -32,9 +32,7 @@ class MigrationOrderIT {
    */
   static final Set<String> MERGED_LATE =
       Set.of(
-          "V27.1__hooks.sql",
-          "V28.1__balance_monitors.sql",
-          "V103.1__drop_hooks_and_webhooks.sql");
+          "V27.1__hooks.sql", "V28.1__balance_monitors.sql", "V103.1__drop_hooks_and_webhooks.sql");
 
   @TempDir Path early;
 

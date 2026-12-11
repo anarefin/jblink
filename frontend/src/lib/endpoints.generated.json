@@ -23,54 +23,6 @@
   },
   {
     "method": "GET",
-    "path": "/accounts",
-    "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
-    "tag": "account-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/accounts",
-    "summary": "",
-    "tag": "account-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
-    "path": "/accounts/{id}",
-    "summary": "",
-    "tag": "account-controller",
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true
-      },
-      {
-        "name": "include",
-        "in": "query",
-        "required": false
-      },
-      {
-        "name": "include[]",
-        "in": "query",
-        "required": false
-      }
-    ],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/accounts/filter",
-    "summary": "",
-    "tag": "account-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
     "path": "/admin/tenants",
     "summary": "",
     "tag": "admin-tenant-controller",
@@ -191,22 +143,6 @@
         "required": false
       }
     ],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/backup",
-    "summary": "",
-    "tag": "backup-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "GET",
-    "path": "/backup-s3",
-    "summary": "",
-    "tag": "backup-controller",
-    "params": [],
     "hasBody": false
   },
   {
@@ -380,14 +316,24 @@
   },
   {
     "method": "GET",
-    "path": "/balances/{id}/lineage",
+    "path": "/balances/{id}/metadata/history",
     "summary": "",
-    "tag": "lineage-controller",
+    "tag": "metadata-history-controller",
     "params": [
       {
         "name": "id",
         "in": "path",
         "required": true
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
       }
     ],
     "hasBody": false
@@ -628,26 +574,34 @@
     "hasBody": true
   },
   {
-    "method": "POST",
-    "path": "/ledgers/filter",
-    "summary": "",
-    "tag": "ledger-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
     "method": "GET",
-    "path": "/mocked-account",
+    "path": "/ledgers/{id}/metadata/history",
     "summary": "",
-    "tag": "mocked-account-controller",
-    "params": [],
+    "tag": "metadata-history-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
+      }
+    ],
     "hasBody": false
   },
   {
     "method": "POST",
-    "path": "/multi-search",
+    "path": "/ledgers/filter",
     "summary": "",
-    "tag": "search-controller",
+    "tag": "ledger-controller",
     "params": [],
     "hasBody": true
   },
@@ -751,36 +705,6 @@
     "hasBody": true
   },
   {
-    "method": "POST",
-    "path": "/search/{collection}",
-    "summary": "",
-    "tag": "search-controller",
-    "params": [
-      {
-        "name": "collection",
-        "in": "path",
-        "required": true
-      }
-    ],
-    "hasBody": true
-  },
-  {
-    "method": "GET",
-    "path": "/search/reindex",
-    "summary": "",
-    "tag": "search-reindex-controller",
-    "params": [],
-    "hasBody": false
-  },
-  {
-    "method": "POST",
-    "path": "/search/reindex",
-    "summary": "",
-    "tag": "search-reindex-controller",
-    "params": [],
-    "hasBody": true
-  },
-  {
     "method": "GET",
     "path": "/transactions",
     "summary": "Query: limit, offset, and filters <field>_<op>=<value> (05 §13.1)",
@@ -812,9 +736,33 @@
   },
   {
     "method": "GET",
-    "path": "/transactions/{id}/lineage",
+    "path": "/transactions/{id}/metadata/history",
     "summary": "",
-    "tag": "lineage-controller",
+    "tag": "metadata-history-controller",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "POST",
+    "path": "/transactions/{id}/reverse",
+    "summary": "",
+    "tag": "reversal-controller",
     "params": [
       {
         "name": "id",

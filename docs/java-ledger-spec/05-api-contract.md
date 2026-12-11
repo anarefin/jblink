@@ -35,7 +35,7 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 ## 3. Balances
 | Method & path | Request | Success | Notes |
 |---|---|---|---|
-| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, track_fund_lineage, allocation_strategy, meta_data}` | 201 Balance | Ledger event `balance.created`. See 01 §3.2 for the rules |
+| `POST /balances` | `{ledger_id*, currency*, identity_id, precision, indicator, meta_data}` | 201 Balance | Ledger event `balance.created`. See 01 §3.2 for the rules |
 | `GET /balances` | `limit` (10), `offset`, filters | 200 Balance[] | |
 | `POST /balances/filter` | FilterRequest | 200 | |
 | `GET /balances/{id}` | `include[]=identity\|ledger`, `with_queued=true` | 200 Balance | Adds the `queued_*` fields when `with_queued=true` |
@@ -43,11 +43,10 @@ Every controller uses `@RestController`, `@Validated` request DTOs (records with
 | `GET /balances/{id}/at` | `timestamp*` (RFC 3339), `from_source=true\|1` | 200 `{balance:{balance,debit_balance,credit_balance,currency,balance_id}, timestamp, from_source}` | 03 §12 |
 | `POST /balances-snapshots` | `batch_size` (1000) | 200 `{message}` | Runs asynchronously |
 | `PUT /balances/{id}/identity` | `{identity_id*}` | 200 `{message:"Balance identity updated successfully"}` | Built in the 26–40 final fix pass. Missing or blank `identity_id` 400 `GEN_VALIDATION_ERROR`; unknown identity 404 `IDT_NOT_FOUND`, then unknown balance 404 `BAL_NOT_FOUND`. An API key also needs `identities:read` (07 §5) |
-| `GET /balances/{id}/lineage` | — | 200 `{balance_id, total_with_lineage, aggregate_balance_id, providers:[{provider, amount, available, spent, shadow_balance_id}]}` | 08 §6 |
 
-`POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, an unknown `allocation_strategy`, `track_fund_lineage` without `identity_id`) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Jblink's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
+`POST /balances` errors: a body rule (missing `ledger_id`/`currency`, a negative or fractional `precision`, a bad or non-general-ledger `indicator`, or a removed lineage field `track_fund_lineage` / `allocation_strategy`, which is an unknown parameter (D-16, D-102.2)) → 400 `BAL_VALIDATION_ERROR` with the legacy `errors` key. A `ledger_id` the tenant does not have → 400 `GEN_BAD_REQUEST` `"Invalid ledger ID"` (Jblink's foreign-key answer). A second indicator balance for the same currency in the tenant → 409 `GEN_CONFLICT` `"Balance already exists for indicator '<indicator>' and '<currency>'"`.
 
-Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger`, `identity` and `allocation_strategy` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
+Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`, `ledger` and `identity` are omitempty; `identity_id` is `""` when unset; an unset `inflight_expires_at` is omitted (D-23, jledger Q17; Blnk sends Go's zero time). `precision` (D-15) is added, and omitted while unset. `include[]=ledger` and Gin's repeated `include=ledger` are both accepted.
 
 ## 4. Balance monitors
 | Method & path | Request | Success |
@@ -72,7 +71,6 @@ Balance response: Jblink's `model.Balance` fields in Jblink's order. `indicator`
 | `PUT /transactions/inflight/{txID}` | `{status*: "commit"\|"void", amount, precise_amount, skip_queue, reference, dry_run}` | 200 child Transaction. Queued: 200 `{…Transaction, queued:true}`. Pending conflict: 409 `GEN_CONFLICT`. As built (ticket 20): `precise_amount` wins over `amount`; an `amount` that rounds to 0 minor units is `TXN_INVALID_AMOUNT`; a reference reused for another action or amount is 409 `TXN_DUPLICATE_REFERENCE`; the child reference is the caller's reference when the action covers one leg (sync or queued), else `<leg>_<commit\|void>_<reference\|actionId>`, else `ref_<uuid>`. With `dry_run`: 200 Preview (`operation`, settled amount, both balances); nothing is settled or queued (03 §10) |
 | `POST /transactions/inflight/bulk/void` | `{transaction_ids*[] (≤100), skip_queue, dry_run}` | 200 `{succeeded, failed, results:[{transaction_id, status:"succeeded"\|"failed"\|"queued", code, message}]}` |
 | `POST /transactions/inflight/bulk/commit` | `{transactions*:[{transaction_id, amount?, precise_amount?}] (≤100), skip_queue, dry_run}` | as above. As built (ticket 24): `code`/`message` are omitted on success; codes are listed in 03 §7 IF-12; 400 for 0 or >100 items, a missing id or a bad amount (nothing is acted on); With `dry_run`: 200 bulk preview, one Preview per item (03 §10); an item's own `dry_run` without the top-level one is 400. `PUT /transactions/inflight/{bulk_id}` settles every leg of the batch (IF-10) |
-| `GET /transactions/{id}/lineage` | — | 200 `{transaction_id, fund_allocation, shadow_transactions}` |
 | `POST /transactions/recover` | `threshold` (Go-style duration such as `5m` or `2h`; minimum 2m) | 200 `{recovered, threshold}` |
 
 The response Transaction lifts `meta_data.inflight` into the top-level `inflight` field (`api/transactions.go:45`).
@@ -135,11 +133,13 @@ As built (ticket 29):
 - Deliberate deviations from Jblink (security over parity, user ruling of 2026-11-28; 07 §5, §8): both detokenize routes need `identities:write`, and the format-preserving mask covers every Unicode letter and digit with an HKDF-derived HMAC key, so visible parts differ from Jblink's.
 - Every field is optional (organisation identities need no name). `dob` is a date or an RFC 3339 timestamp; the response carries Jblink's field order, `""` for unset text, and an unset `dob` is omitted (D-23). A bad `dob` is 400 `IDT_VALIDATION_ERROR`. `GET /identities` pages by 20.
 - `PUT` sets each non-empty field and merges `meta_data`; a body with nothing in it is 400 `GEN_BAD_REQUEST` `"No fields provided for update"`. A new value for a tokenized field is tokenized again. `meta_data.tokenized_fields` is server-owned: create, `PUT` and `POST /{idt_…}/metadata` drop it from the client's patch.
-- `DELETE` while a balance (or, from ticket 30, an account) names the identity is 409 `GEN_CONFLICT`. `POST /balances` with an `identity_id` the tenant does not have is 400 `GEN_BAD_REQUEST` `"Invalid identity ID"`.
+- `DELETE` while a balance names the identity is 409 `GEN_CONFLICT`. `POST /balances` with an `identity_id` the tenant does not have is 400 `GEN_BAD_REQUEST` `"Invalid identity ID"`.
 - Field names are snake_case (`first_name`); Jblink's camelCase (`firstName`) is accepted. `tokenized_fields` is stored as `{"first_name": true}` and listed in snake_case. Tokenize defaults to the format-preserving form (as Jblink); `?mode=standard` stores the bare AES-GCM token. A batch tokenize is all or nothing.
 - Errors: a non-tokenizable field 400 `IDT_FIELD_NOT_TOKENIZABLE`; already tokenized 409 `IDT_FIELD_ALREADY_TOKENIZED`; detokenizing a field that is not tokenized 400 `IDT_FIELD_NOT_TOKENIZED`; no key 403 `IDT_TOKENIZATION_DISABLED`; an empty `fields` on batch tokenize 400 `GEN_VALIDATION_ERROR`.
 
-## 8. Accounts
+## 8. Accounts (removed)
+> **Removed by jledger ticket 04 (D-104.2 accounts).** The routes answer 404 `GEN_NOT_FOUND`; `V104.1__drop_accounts_and_index_events.sql` drops the table. This section is kept as history.
+
 | Method & path | Request | Success |
 |---|---|---|
 | `POST /accounts` | `{bank_name, number, currency, identity_id, ledger_id, balance_id, meta_data}`. Send either `balance_id`, or `ledger_id`+`identity_id`+`currency` | 201 Account |
@@ -159,15 +159,17 @@ As built (ticket 30):
 `POST /{entity-id}/metadata`, with body `{meta_data*: {…}}` → 200 `{meta_data: <merged>}`.
 - The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
 - Shallow merge; new keys win. Server-owned transaction flags are ignored (03 §15).
-- Ledger event `<entity>.metadata.updated` (to `LedgerEventSink` (a no-op until jledger ticket 10 adds the `ledger_events` pull feed)), plus an index refresh.
+- Ledger event `<entity>.metadata.updated` (to `LedgerEventSink`, a no-op until jledger ticket 10 adds the `ledger_events` pull feed).
 - Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
 
 As built (ticket 11):
 - IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (ticket 29), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
 - The merge is one `UPDATE … SET meta_data = meta_data || :patch … RETURNING meta_data`, so concurrent updates keep each other's keys; the reply is the merged map that statement stored. A transaction patch drops `inflight`, `atomic`, `allow_overdraft` and `overdraft_limit` (in Java and again in SQL) and also reaches the rows whose `parent_transaction` is the ID (queue copy, legs, commits); when only such rows exist, the reply is the applied patch, as in Jblink.
-- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: it feeds the ledger event and the index refresh (ticket 33).
+- Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: it feeds the ledger event.
 
-## 10. Search (Typesense)
+## 10. Search (Typesense) (removed)
+> **Removed by jledger ticket 04 (D-104.1 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.
+
 | Method & path | Request | Success |
 |---|---|---|
 | `POST /search/{collection}` | Typesense `SearchCollectionParams` (`q`, `query_by`, `filter_by`, `sort_by`, `page`, `per_page`, …) | **201**, passed through from Typesense. Jblink returns 201; keep it |
@@ -200,7 +202,7 @@ As built (ticket 34):
 - Runs (ticket 36): `start` needs `upload_id` and `strategy` (else 400 `GEN_MALFORMED_REQUEST`) and a non-empty `matching_rule_ids` (else 400 `RECON_MATCHING_RULES_REQUIRED`); an unknown rule is 404 `RECON_RULE_NOT_FOUND`; an unsupported strategy, or a missing or unsupported `grouping_criteria` for `one_to_many` (a transaction column or `meta_data.<key>`) or `many_to_one` (`id, amount, reference, currency, description, date, source`), is 400 `GEN_VALIDATION_ERROR`; any other failure is 500 `RECON_START_FAILED`. `start-instant` defaults the strategy to `ledger.reconciliation.default-strategy`, answers 400 `RECON_EXTERNAL_TXNS_REQUIRED` for an empty list, and 400 `GEN_VALIDATION_ERROR` for more than 10,000 entries, an entry without `amount` (≤ 18 decimals, ≤ 30 integer digits) or `date`, or a repeated `id`. Reconciliation: `{reconciliation_id, upload_id, status, matched_transactions, unmatched_transactions, is_dry_run, started_at, completed_at}`, `completed_at` null until completed; another tenant's id is 404 `RECON_NOT_FOUND` "Reconciliation not found". The counts are match and miss rows (one per matched member in grouped strategies), recorded also in a dry run, which only skips the metadata stamp.
 
 ## 12. API keys, admin
-`/hooks` was removed by jledger ticket 03 (D-31): every `/hooks` route is 404 `GEN_NOT_FOUND` with the master key, and an API key gets 403 `AUTH_UNKNOWN_RESOURCE`.
+`/hooks` was removed by jledger ticket 03 (D-103.2): every `/hooks` route is 404 `GEN_NOT_FOUND` with the master key, and an API key gets 403 `AUTH_UNKNOWN_RESOURCE`.
 
 | Method & path | Request | Success | Auth |
 |---|---|---|---|
@@ -213,10 +215,8 @@ As built (ticket 34):
 | `PATCH /admin/tenants/{id}` | `{status? (ACTIVE\|SUSPENDED), settings?}` | 200 Tenant | Platform admin only |
 | `POST /admin/tenants/{id}/rotate-master-key` | — | 200 `{master_key}`; the old key stops working at once | Platform admin only |
 | `GET /admin/verify-chain?tenant=` | — | 200 `{verified, tenants: [{tenant_id, verified, last_seq, head_hash, broken_seq, broken_transaction_id, reason}]}`: every tenant's hash chain (03 §13), or only `tenant`'s; `broken_*` and `reason` name the first divergence and are null when intact. Unknown `tenant` → 404 `TENANT_NOT_FOUND` | Platform admin only (ticket 32; same report as `verify-chain`) |
-| `GET /backup` | — | 200 `"backup successful"` | Platform admin only |
-| `GET /backup-s3` | — | 200 `"backup successful"` | Platform admin only |
 
-Tenant responses never carry the master key (outside the 201 above). The webhook fields were removed by jledger ticket 03 (D-30): `webhook_url`, `webhook_secret` and `webhook_headers` in a request body are ignored like any unknown field. A supplied `master_key` is the secret part only (16 to 72 printable ASCII characters); the key clients send is `mk_<tenant_id>_<secret>` (A-14). Until ticket 12 adds the JWT `platform_admin` role, the platform admin is `X-Platform-Key: <ledger.security.platform-admin-key>`.
+Tenant responses never carry the master key (outside the 201 above). The webhook fields were removed by jledger ticket 03 (D-103.1): `webhook_url`, `webhook_secret` and `webhook_headers` in a request body are ignored like any unknown field. A supplied `master_key` is the secret part only (16 to 72 printable ASCII characters); the key clients send is `mk_<tenant_id>_<secret>` (A-14). Until ticket 12 adds the JWT `platform_admin` role, the platform admin is `X-Platform-Key: <ledger.security.platform-admin-key>`.
 
 ## 13. Filtering and pagination
 Port of `api/filter_helper.go` and `internal/filter/`.
@@ -252,6 +252,5 @@ Port of `api/filter_helper.go` and `internal/filter/`.
 | balances | balance_id, ledger_id, identity_id, indicator, currency, balance, credit_balance, debit_balance, inflight_balance, inflight_credit_balance, inflight_debit_balance, created_at, meta_data |
 | ledgers | ledger_id, name, created_at, meta_data |
 | identities | identity_id, first_name, last_name, other_names, gender, dob, email_address, phone_number, nationality, street, country, state, organization_name, category, identity_type, post_code, city, created_at, meta_data |
-| accounts | account_id, name, number, bank_name, currency, ledger_id, identity_id, balance_id, created_at, meta_data |
 
 **Implementation** (ruling A-8: no jOOQ): parameterised native SQL. `persistence.specification.FilterCompiler` compiles a `FilterQuery` against a per-entity `FilterSchema` whitelist (registered in `FilterSchemas`). Column names come only from the schema and are **never** taken from the request. Every value is a bound parameter, including the `meta_data` key, which is read with `jsonb_extract_path_text(meta_data, :key)`. `meta_data.<key> eq` compiles to `meta_data @> :doc::jsonb`. Numeric comparisons cast only values that look numeric, so other documents never fail the query. Equality on a timestamp field matches the whole unit of the given precision (Jblink `computeTimestampRange`). An unknown field, key, operator or sort field is refused with 400, never dropped. Errors from both GET and POST filters use the legacy shape: `errors` and `error_detail.details` each hold a list of `{param, message}`.

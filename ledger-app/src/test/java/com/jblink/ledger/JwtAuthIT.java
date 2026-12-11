@@ -165,7 +165,7 @@ class JwtAuthIT {
     "DELETE, /ledgers/ldg_1, ledgers:*",
     "GET, /balance-monitors, ledgers:read",
     "GET, /unknown-thing, *:*",
-    "GET, /search/re%69ndex, search:read",
+    "POST, /ledgers/f%69lter, ledgers:read",
   })
   void aJwtAndAnApiKeyWithEqualScopesGetTheSameDecision(String method, String path, String scope) {
     String owner = "owner_" + UUID.randomUUID();

@@ -3,7 +3,7 @@ import type { FeatureSpec, FieldSpec } from './types';
 /**
  * Source of truth for fields: ledger-web/.../dto/request/RecordTransactionRequest.java,
  * DistributionRequest.java, FilterRequest.java, TransactionController.java,
- * TransactionQueryController.java, TransactionRecoveryController.java and LineageController.java.
+ * TransactionQueryController.java and TransactionRecoveryController.java.
  */
 
 /** Filterable transaction fields (ledger-persistence FilterSchemas.TRANSACTIONS). */
@@ -270,13 +270,12 @@ The **reference** is your idempotency key. Send the same body again and you get 
     'distribution',
     'scheduled',
     'effective-date',
-    'lineage',
     'filter',
     'pagination',
     'error-envelope',
   ],
   folders: ['05', '06'],
-  related: ['balances', 'holds', 'bulk-refunds', 'search'],
+  related: ['balances', 'holds', 'bulk-refunds'],
   endpoints: [
     {
       id: 'fund',
@@ -486,28 +485,6 @@ The **reference** is your idempotency key. Send the same body again and you get 
           advanced: true,
         },
         { name: 'include_count', label: 'Include total count', in: 'body', kind: 'boolean', help: 'Also return how many rows match in total (the answer becomes { data, total_count }).', example: true },
-      ],
-    },
-    {
-      id: 'lineage',
-      title: 'Fund lineage of a transaction',
-      method: 'GET',
-      path: '/transactions/{id}/lineage',
-      summary: 'Shows which earlier deposits a transaction’s money came from.',
-      details:
-        'Lineage is only recorded for balances created with `track_fund_lineage: true`. For anything else the answer is an empty `shadow_transactions` list — that is normal, not an error. Try it on the seeded lineage debit.',
-      successStatus: 200,
-      fields: [
-        {
-          name: 'id',
-          label: 'Transaction',
-          in: 'path',
-          kind: 'ref',
-          ref: 'transaction',
-          required: true,
-          help: 'The transaction id (starts with txn_).',
-          example: '{{txn_lineage_out}}',
-        },
       ],
     },
     {

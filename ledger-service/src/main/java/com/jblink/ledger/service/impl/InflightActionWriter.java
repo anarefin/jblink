@@ -59,7 +59,6 @@ public class InflightActionWriter {
   private final LedgerEventSink sink;
   private final IdGenerator ids;
   private final Clock clock;
-  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
 
   InflightActionWriter(
@@ -70,7 +69,6 @@ public class InflightActionWriter {
       LedgerEventSink sink,
       IdGenerator ids,
       Clock clock,
-      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents) {
     this.ledgerEvents = ledgerEvents;
     this.transactions = transactions;
@@ -80,7 +78,6 @@ public class InflightActionWriter {
     this.sink = sink;
     this.ids = ids;
     this.clock = clock;
-    this.searchIndex = searchIndex;
   }
 
   /** 03 §1: a commit is stored APPLIED, a void VOID. */
@@ -173,7 +170,6 @@ public class InflightActionWriter {
       throw e;
     }
     events(child, action);
-    searchIndex.transactionWritten(child.transactionId(), child.source(), child.destination());
     // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
     ledgerEvents.monitorEvaluations(
         child.transactionId(),
@@ -182,15 +178,6 @@ public class InflightActionWriter {
                 BalanceSnapshot.of(
                     w.balance().getBalanceId(), w.balance().getVersion() + 1, w.amounts()))
             .toList());
-    // Ticket 38: the leg's lineage shadows follow this commit or void (08 §6).
-    ledgerEvents.shadowWork(
-        leg,
-        child,
-        action == InflightAction.COMMIT,
-        x,
-        action == InflightAction.VOID || remaining.subtract(x).signum() <= 0,
-        source,
-        destination);
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 
@@ -253,15 +240,25 @@ public class InflightActionWriter {
 
   private void update(Write w) {
     BalanceEntity b = w.balance();
-    int rows =
-        balanceWrites.updateAmounts(
-            b.getBalanceId(),
-            b.getVersion(),
-            w.amounts().creditBalance(),
-            w.amounts().debitBalance(),
-            w.amounts().inflightCreditBalance(),
-            w.amounts().inflightDebitBalance(),
-            null);
+    int rows;
+    try {
+      // A commit or void never lowers available, so no floor is declared (D-107): the database
+      // refuses one that would, and that surfaces as insufficient funds rather than a 500.
+      rows =
+          balanceWrites.updateAmounts(
+              b.getBalanceId(),
+              b.getVersion(),
+              w.amounts().creditBalance(),
+              w.amounts().debitBalance(),
+              w.amounts().inflightCreditBalance(),
+              w.amounts().inflightDebitBalance(),
+              null);
+    } catch (DataIntegrityViolationException e) {
+      if (Constraints.violates(e, TransactionWriter.BAL_AVAILABLE_FLOOR)) {
+        throw com.jblink.ledger.service.domain.FundsCheck.floorViolated(BigInteger.ZERO);
+      }
+      throw e;
+    }
     if (rows == 0) {
       throw new ConflictException(
           ErrorCode.GEN_CONFLICT,

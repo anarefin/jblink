@@ -17,8 +17,18 @@ import org.jspecify.annotations.Nullable;
 public record FilterCondition(
     String field, FilterOperator operator, @Nullable Object value, List<@Nullable Object> values) {
 
-  public FilterCondition {
-    values = Collections.unmodifiableList(new ArrayList<>(values));
+  // Explicit, not compact: javac records the element @Nullable of a compact constructor's
+  // parameters as a FIELD annotation, so incremental builds reading this class file would see
+  // List<Object> and NullAway would reject List<@Nullable Object> arguments.
+  public FilterCondition(
+      String field,
+      FilterOperator operator,
+      @Nullable Object value,
+      List<@Nullable Object> values) {
+    this.field = field;
+    this.operator = operator;
+    this.value = value;
+    this.values = Collections.unmodifiableList(new ArrayList<>(values));
   }
 
   public static FilterCondition of(String field, FilterOperator operator, @Nullable Object value) {

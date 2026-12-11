@@ -57,8 +57,6 @@ public record Money(BigInteger minorUnits, long precision, String currency) {
 | `inflight_credit_balance`, `inflight_debit_balance` | integer | Held amounts |
 | `queued_debit_balance`, `queued_credit_balance` | integer | **Computed** on read with `with_queued=true`. Not stored |
 | `version` | long | Optimistic-lock counter, starts at 1 |
-| `track_fund_lineage` | bool | When true, `identity_id` is required |
-| `allocation_strategy` | enum | `FIFO` (default), `LIFO`, `PROPORTIONAL`. Uppercased on input |
 | `inflight_expires_at` | timestamp | Informational |
 | `created_at`, `meta_data` | | |
 | `identity`, `ledger` | object | Embedded when `include[]=identity\|ledger` is sent |
@@ -132,7 +130,7 @@ Fields: `identity_id` (`idt_`), `identity_type`, `first_name`, `last_name`, `oth
 `api_key_id` (`api_key_`), `key` (the plaintext, returned **only at creation**), `name`, `owner_id`, `scopes[]`, `expires_at`, `created_at`, `last_used_at`, `is_revoked`, `revoked_at`.
 
 ### 3.9 Hook
-Removed by jledger ticket 03 (D-30/D-31). Jblink has no hooks.
+Removed by jledger ticket 03 (D-103.1/D-103.2). Jblink has no hooks.
 
 ### 3.10 Reconciliation (`model/reconciliation_model.go`)
 - **Reconciliation:** `reconciliation_id`, `upload_id`, `status` (`started`, `in_progress`, `completed` or `failed`), `matched_transactions`, `unmatched_transactions`, `is_dry_run`, `started_at`, `completed_at`.
@@ -140,9 +138,8 @@ Removed by jledger ticket 03 (D-30/D-31). Jblink has no hooks.
 - **MatchingRule:** `rule_id`, `name`, `description`, `criteria[]`. Each criterion is `{field, operator, value, pattern, allowable_drift}`.
 - **Match:** `external_transaction_id`, `internal_transaction_id`, `reconciliation_id`, `amount`, `date`.
 
-### 3.11 Lineage (`model/lineage.go`)
-- **LineageMapping:** `balance_id`, `provider`, `shadow_balance_id`, `aggregate_balance_id`, `identity_id`, `created_at`.
-- Lineage outbox entries: see 08 §6.
+### 3.11 Lineage
+Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink.
 
 ## 4. Java modelling conventions
 - Model entities as Java `record`s (immutable) wherever possible. The domain `Balance` is a mutable aggregate inside one unit of work only, with `apply(Transaction)`, `commitInflight(...)` and `voidInflight(...)` methods that enforce BAL-1 to BAL-3.

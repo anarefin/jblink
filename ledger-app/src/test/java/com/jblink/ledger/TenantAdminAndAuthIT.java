@@ -71,7 +71,7 @@ class TenantAdminAndAuthIT {
         .body("tenant_id", equalTo(id))
         .body("settings.enable_queued_checks", equalTo(true))
         .body("master_key", nullValue())
-        // jledger ticket 03 (D-30): webhook settings are gone; sent ones are ignored.
+        // jledger ticket 03 (D-103.1): webhook settings are gone; sent ones are ignored.
         .body("$", not(hasKey("webhook_url")))
         .body("$", not(hasKey("webhook_secret")))
         .body("$", not(hasKey("webhook_secret_set")))

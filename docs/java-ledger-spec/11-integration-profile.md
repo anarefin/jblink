@@ -66,7 +66,7 @@ The same reasoning applies to large merchant collection wallets and distributor 
 ## 6. Final status of a queued transaction
 The 201 response returns the QUEUED **parent**. The worker writes the outcome on a **queue copy** with reference `<ref>_q` and `parent_transaction` = the parent's ID (03 §1). The parent stays QUEUED. Do not poll it.
 
-1. **Polling.** Jblink sends no webhooks (removed by jledger ticket 03, D-30). Call `GET /transactions/reference/{ref}_q`, or `POST /transactions/filter` on `parent_transaction`. A 404 means the transaction is not processed yet. Back off exponentially (for example 200 ms, then doubling up to 5 s) and stop at a timeout you define. Match the result to your business record with `reference` (strip `_q`) or `meta_data`. A rejection gives its reason in `meta_data.jblink_rejection_reason`.
+1. **Polling.** Jblink sends no webhooks (removed by jledger ticket 03, D-103.1). Call `GET /transactions/reference/{ref}_q`, or `POST /transactions/filter` on `parent_transaction`. A 404 means the transaction is not processed yet. Back off exponentially (for example 200 ms, then doubling up to 5 s) and stop at a timeout you define. Match the result to your business record with `reference` (strip `_q`) or `meta_data`. A rejection gives its reason in `meta_data.jblink_rejection_reason`.
 2. **Never** report QUEUED rows as money moved (03 §1 reporting rule).
 
 ## 7. Reconciliation job

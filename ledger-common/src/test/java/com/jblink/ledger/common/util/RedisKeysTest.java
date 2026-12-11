@@ -32,8 +32,6 @@ class RedisKeysTest {
     assertThat(RedisKeys.Global.rateLimitIp("10.0.0.1")).isEqualTo("ledger:ratelimit:ip:10.0.0.1");
     assertThat(RedisKeys.Global.rateLimitPrincipal("p")).isEqualTo("ledger:ratelimit:principal:p");
     // The 26-40 queue keys moved here unchanged (they are deployed state).
-    assertThat(RedisKeys.Global.indexStream()).isEqualTo("ledger:q:index");
-    assertThat(RedisKeys.Global.searchSchemaLock()).isEqualTo("ledger:lock:job:search-schema");
   }
 
   // The key strings are deployed state: pinned, so a refactor cannot move them by accident.

@@ -38,6 +38,18 @@ class StartupValidationTest {
     assertThat(rootMessage(failure)).contains("ledger.command");
   }
 
+  @Test
+  void rejectsTheRemovedReindexCommandWithAClearMessage() {
+    Throwable failure =
+        start(
+            "--spring.datasource.url=jdbc:postgresql://localhost:1/ledger",
+            "--spring.data.redis.url=redis://localhost:1",
+            "--ledger.command=reindex");
+
+    assertThat(failure).hasRootCauseInstanceOf(BindValidationException.class);
+    assertThat(rootMessage(failure)).contains("ledger.command").contains("reindex was removed");
+  }
+
   private static Throwable start(String... args) {
     SpringApplication app = new SpringApplication(LedgerApplication.class);
     app.setDefaultProperties(java.util.Map.of("server.port", "0"));

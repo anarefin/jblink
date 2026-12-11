@@ -103,10 +103,13 @@ class BalanceSchemaIT {
     assertViolates(
         id, "inflight_debit_balance = -1, inflight_balance = 1", "bal_inflight_debit_nonneg");
 
-    // balance and inflight_balance themselves may go negative.
+    // balance and inflight_balance themselves may go negative (given a declared floor, V107.1).
     sqlUnchecked(
         "UPDATE ledger.balances SET debit_balance = 7, balance = -7, inflight_debit_balance = 3,"
-            + " inflight_balance = -3 WHERE balance_id = ?",
+            + " inflight_balance = -3"
+            + " FROM (SELECT set_config('jblink.balance_floors', ?, true)) AS floors"
+            + " WHERE balance_id = ?",
+        "{\"" + id + "\": null}",
         id);
     assertThat(query("SELECT balance::text FROM ledger.balances WHERE balance_id = ?", id))
         .containsExactly("-7");
@@ -135,14 +138,6 @@ class BalanceSchemaIT {
             () -> sql("UPDATE ledger.balances SET currency = 'EUR' WHERE balance_id = ?", id))
         .hasMessageContaining("currency");
     sqlUnchecked("UPDATE ledger.balances SET currency = 'USD' WHERE balance_id = ?", id);
-  }
-
-  @Test
-  void allocationStrategyIsOneOfTheThree() {
-    String id = inTenant(tenantA, () -> balances.saveAndFlush(newBalance(ledgerA))).getBalanceId();
-    assertViolates(id, "allocation_strategy = 'fifo'", "allocation_strategy");
-    sqlUnchecked(
-        "UPDATE ledger.balances SET allocation_strategy = 'PROPORTIONAL' WHERE balance_id = ?", id);
   }
 
   // D-10: an indicator and currency are unique per tenant, not globally.

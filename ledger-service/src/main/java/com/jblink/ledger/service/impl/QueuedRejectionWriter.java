@@ -31,13 +31,10 @@ public class QueuedRejectionWriter {
 
   private final TransactionRepository transactions;
   private final LedgerEventSink sink;
-  private final SearchIndexEvents searchIndex;
 
-  QueuedRejectionWriter(
-      TransactionRepository transactions, LedgerEventSink sink, SearchIndexEvents searchIndex) {
+  QueuedRejectionWriter(TransactionRepository transactions, LedgerEventSink sink) {
     this.transactions = transactions;
     this.sink = sink;
-    this.searchIndex = searchIndex;
   }
 
   /**
@@ -80,7 +77,6 @@ public class QueuedRejectionWriter {
     payload.put("parent_transaction_id", parent.transactionId());
     sink.emit(
         EVENT, AGGREGATE_TYPE, copy.transactionId(), EVENT + ":" + copy.transactionId(), payload);
-    searchIndex.transactionWritten(copy.transactionId(), copy.source(), copy.destination());
     return RejectionOutcome.rejected(TransactionRows.toModel(saved, false));
   }
 }

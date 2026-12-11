@@ -1,4 +1,4 @@
--- jledger ticket 03 (Q13, D-30, D-31): webhooks and hooks are removed. Runs as ledger_owner.
+-- jledger ticket 03 (Q13, D-103.1, D-103.2): webhooks and hooks are removed. Runs as ledger_owner.
 -- Forward-only: the hooks table (V27.1) and the tenant webhook settings (V3.1) are dropped.
 
 DROP TABLE ledger.hooks;

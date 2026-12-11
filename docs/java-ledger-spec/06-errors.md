@@ -8,8 +8,7 @@ Standard form:
 { "error": "<human message>",
   "error_detail": { "code": "TXN_INSUFFICIENT_FUNDS", "message": "<human message>", "details": null } }
 ```
-- **Legacy validation key:** when a transaction, ledger, balance or account request fails validation, the top-level key is `"errors"` instead of `"error"`, and its value is the list or map of validation messages. `error_detail` is still present.
-- **Backup endpoints** use `{ "error": {code,message,details}, "error_detail": {…} }`.
+- **Legacy validation key:** when a transaction, ledger or balance request fails validation, the top-level key is `"errors"` instead of `"error"`, and its value is the list or map of validation messages. `error_detail` is still present.
 - Never leak internal messages. A `GEN_INTERNAL` error always has the message `"internal server error"`, and the cause is logged together with the request ID.
 
 ## 2. Java design (replaces message-substring classification, D-3)
@@ -20,7 +19,7 @@ public sealed abstract class LedgerException extends RuntimeException
   public Object details() { return null; }
 }
 public enum ErrorCode {
-  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., ADMIN_BACKUP_FAILED(500);
+  GEN_MALFORMED_REQUEST(400), GEN_VALIDATION_ERROR(400), ..., TENANT_SUSPENDED(403);
   final int status;
 }
 ```
@@ -83,6 +82,7 @@ Port of `internal/apierror/codes.go:140-240`.
 | TXN_ALREADY_COMMITTED | 409 | |
 | TXN_ALREADY_VOIDED | 409 | |
 | TXN_ALREADY_REFUNDED | 409 | |
+| TXN_ALREADY_REVERSED | 409 | **New (D-106).** The transaction already has its reversal or its refund |
 | BAL_NOT_FOUND | 404 | |
 | BAL_HISTORY_NOT_FOUND | 404 | |
 | BAL_MONITOR_NOT_FOUND | 404 | |
@@ -90,9 +90,6 @@ Port of `internal/apierror/codes.go:140-240`.
 | BAL_VALIDATION_ERROR | 400 | |
 | LGR_NOT_FOUND | 404 | |
 | LGR_DUPLICATE | 409 | |
-| ACC_NOT_FOUND | 404 | |
-| ACC_DUPLICATE | 409 | |
-| ACC_GENERATION_FAILED | 500 | The external account-number generator failed |
 | IDT_NOT_FOUND | 404 | |
 | IDT_VALIDATION_ERROR | 400 | |
 | IDT_FIELD_NOT_TOKENIZABLE | 400 | |
@@ -114,11 +111,6 @@ Port of `internal/apierror/codes.go:140-240`.
 | META_UNSUPPORTED_ENTITY | 400 | |
 | META_INVALID_ENTITY_ID | 400 | |
 | QUEUE_BACKPRESSURE | 503 | |
-| SRCH_QUERY_INVALID | 400 | |
-| SRCH_FAILED | 500 | |
-| SRCH_REINDEX_IN_PROGRESS | 409 | |
-| SRCH_REINDEX_NOT_STARTED | 404 | |
-| ADMIN_BACKUP_FAILED | 500 | |
 | TENANT_NOT_FOUND *(new)* | 404 | Platform admin API only |
 | TENANT_SUSPENDED *(new)* | 403 | Any call by a suspended tenant |
 

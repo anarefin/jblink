@@ -6,7 +6,7 @@ import type { FeatureSpec } from './types';
  * ledger-security/.../service/ScopeMatrix.java (which scope each route needs).
  */
 const SCOPE_HELP =
-  'Each scope is resource:action. Resources: ledgers, balances, accounts, identities, transactions, balance-monitors, api-keys, search, reconciliation, metadata, backup, or * (all). Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE), or * (all). Example: ledgers:read, transactions:*, *:*.';
+  'Each scope is resource:action. Resources: ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata, or * (all). Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE), or * (all). Example: ledgers:read, transactions:*, *:*.';
 
 export const apiKeys: FeatureSpec = {
   slug: 'api-keys',
@@ -16,7 +16,7 @@ export const apiKeys: FeatureSpec = {
   tagline: 'Scoped keys for apps — and testing permission errors.',
   intro: `Your tenant's **master key** can do everything, so you would not give it to a mobile app or a partner. Instead you mint an **API key** with a list of **scopes**, such as \`ledgers:read\` and \`transactions:write\`. The key is sent in the same \`X-Jblink-Key\` header as the master key. Jblink tells them apart because a master key starts with \`mk_<tenant>_\`.
 
-A scope is \`resource:action\`. The action comes from the HTTP method: GET is \`read\`, POST/PUT/PATCH is \`write\`, and DELETE is \`delete\`. Read-only POSTs such as \`/ledgers/filter\` and \`/search/{collection}\` accept either \`read\` or \`write\`. \`*\` is a wildcard for either part. If a key lacks the scope a call needs, the answer is **403 \`AUTH_INSUFFICIENT_PERMISSIONS\`**.
+A scope is \`resource:action\`. The action comes from the HTTP method: GET is \`read\`, POST/PUT/PATCH is \`write\`, and DELETE is \`delete\`. Read-only POSTs such as \`/ledgers/filter\` and \`/transactions/filter\` accept either \`read\` or \`write\`. \`*\` is a wildcard for either part. If a key lacks the scope a call needs, the answer is **403 \`AUTH_INSUFFICIENT_PERMISSIONS\`**.
 
 Every key has an **owner** (a free-text id such as a user or app name). With the master key you must pass \`owner\` when you create, list and revoke keys. The plaintext \`key\` is returned **once**, on create, so save it then. To try a 403, create a read-only key, then pick **"API key"** in the credential switcher. The console stores the seeded key automatically, so no copy-paste is needed.`,
   diagram: `X-Jblink-Key: <api key>   scopes = [ledgers:read, balances:read]

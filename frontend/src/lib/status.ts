@@ -15,7 +15,7 @@ export const STATUS_TEXT: Record<number, { title: string; meaning: string }> = {
   429: { title: 'Too many requests', meaning: 'Rate limit hit. Wait for Retry-After seconds, then retry.' },
   500: { title: 'Server error', meaning: 'Something failed inside the backend. Check the ledger container logs.' },
   502: { title: 'Bad gateway', meaning: 'The UI proxy could not talk to the backend.' },
-  503: { title: 'Unavailable', meaning: 'A dependency is down or disabled (e.g. search without Typesense), or the queue is full.' },
+  503: { title: 'Unavailable', meaning: 'A dependency is down or disabled, or the queue is full.' },
 };
 
 export function statusInfo(status: number) {

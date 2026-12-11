@@ -65,6 +65,7 @@ import org.springframework.test.annotation.DirtiesContext;
       "ledger.transaction.hashchain.poll-interval=200ms",
       "ledger.transaction.hashchain.trailing-delay=0s",
       "ledger.transaction.hashchain.batch-size=3",
+      "ledger.transaction.hashchain.verify-interval=0s",
       "ledger.metrics.tenant-tag-enabled=true"
     })
 @Import({LedgerContainersConfiguration.class, HashChainJobIT.Meters.class})
@@ -89,6 +90,7 @@ class HashChainJobIT {
   @Autowired TenantService tenants;
   @Autowired MeterRegistry meters;
   @Autowired Clock clock;
+  @Autowired com.jblink.ledger.service.ChainVerificationService verification;
 
   String tenant;
   String ledger;
@@ -153,6 +155,8 @@ class HashChainJobIT {
               50,
               Duration.ZERO,
               Duration.ofMinutes(1),
+              verification,
+              Duration.ofHours(1),
               clock));
     }
     try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -174,6 +178,33 @@ class HashChainJobIT {
                     + " WHERE tenant_id = ?"))
         .containsExactly("20");
     assertThat(as(() -> chain.verify()).verified()).isTrue();
+  }
+
+  // Jledger 07 (D-107): every tick also verifies each tenant's chain; a tampered row flips the
+  // tenant's verify-status gauge to 0 (mismatch), and it reads 1 (OK) while the chain matches.
+  @Test
+  void aTamperedChainRowFlipsTheVerifyStatusMetric() throws SQLException {
+    String source = balance();
+    for (int i = 0; i < 3; i++) {
+      record(source, "@Fees", "1");
+    }
+    await().atMost(Duration.ofSeconds(30)).until(() -> count("chain_seq IS NULL") == 0);
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() -> assertThat(gauge(ChainMetrics.VERIFY_STATUS)).isEqualTo(1));
+
+    try (Connection c = LedgerContainers.superuserConnection();
+        PreparedStatement ps =
+            c.prepareStatement(
+                "UPDATE ledger.transactions SET chain_hash = repeat('f', 64)"
+                    + " WHERE tenant_id = ? AND chain_seq = 2")) {
+      ps.setString(1, tenant);
+      assertThat(ps.executeUpdate()).isEqualTo(1);
+    }
+
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() -> assertThat(gauge(ChainMetrics.VERIFY_STATUS)).isZero());
   }
 
   private double gauge(String name) {
@@ -213,9 +244,7 @@ class HashChainJobIT {
   }
 
   private String balance() {
-    return as(() ->
-            balances.create(
-                new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of())))
+    return as(() -> balances.create(new NewBalance(ledger, "USD", null, 100L, null, Map.of())))
         .balanceId();
   }
 

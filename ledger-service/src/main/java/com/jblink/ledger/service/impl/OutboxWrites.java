@@ -13,9 +13,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The outbox row writing shared by the internal event families ({@link MonitorEvents}, {@link
- * LineageEvents}): one row in the caller's transaction (D-2), then {@link OutboxEventsWritten} for
- * the after-commit fast path.
+ * The outbox row writing shared by the internal event families ({@link MonitorEvents}): one row in
+ * the caller's transaction (D-2), then {@link OutboxEventsWritten} for the after-commit fast path.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)

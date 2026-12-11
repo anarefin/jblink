@@ -41,7 +41,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   GEN_CONFLICT: {
     status: 409,
-    why: 'The action clashes with the current state. Typical cases: deleting an identity that balances or accounts still use, a balance changing under a concurrent write, a hold that already has a pending action queued, or a refund that applied only to some legs.',
+    why: 'The action clashes with the current state. Typical cases: deleting an identity that balances still use, a balance changing under a concurrent write, a hold that already has a pending action queued, or a refund that applied only to some legs.',
     fix: 'Read the message. For an identity, unlink or delete what uses it first. For concurrency cases, wait a moment and retry the same request.',
   },
   GEN_RESOURCE_LOCKED: {
@@ -68,8 +68,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Authentication (401) ─────────────────────────────────────────────────────────────────
   AUTH_MISSING_API_KEY: {
     status: 401,
-    why: 'No credential was sent. Every route except /, /health, readiness and /v3/api-docs needs an X-Jblink-Key (tenant routes) or X-Platform-Key (/admin, /backup).',
-    fix: 'Pick a credential in the request editor: "Tenant master key" for tenant routes, "Platform admin key" for /admin/** and /backup.',
+    why: 'No credential was sent. Every route except /, /health, readiness and /v3/api-docs needs an X-Jblink-Key (tenant routes) or X-Platform-Key (/admin).',
+    fix: 'Pick a credential in the request editor: "Tenant master key" for tenant routes, "Platform admin key" for /admin/**.',
   },
   AUTH_INVALID_API_KEY: {
     status: 401,
@@ -84,7 +84,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   AUTH_MISSING_PRINCIPAL: {
     status: 401,
     why: 'The caller authenticated but no tenant could be found for it. The usual cause is using the platform admin key on a tenant route such as /ledgers.',
-    fix: 'Tenant routes need a tenant credential. Switch to "Tenant master key" or a scoped API key. Keep the platform key for /admin/** and /backup.',
+    fix: 'Tenant routes need a tenant credential. Switch to "Tenant master key" or a scoped API key. Keep the platform key for /admin/**.',
   },
   AUTH_INVALID_BEARER_TOKEN: {
     status: 401,
@@ -100,8 +100,8 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   // ── Authorization (403) ──────────────────────────────────────────────────────────────────
   AUTH_INSUFFICIENT_PERMISSIONS: {
     status: 403,
-    why: 'You are authenticated but not allowed to do this. Either an API key lacks the resource:action scope (for example POST /ledgers needs ledgers:write), or a tenant key called a platform-only route (/admin/**, /backup).',
-    fix: 'For tenant routes use the "Tenant master key" or create an API key with the needed scope on the API keys page. For /admin and /backup pick "Platform admin key".',
+    why: 'You are authenticated but not allowed to do this. Either an API key lacks the resource:action scope (for example POST /ledgers needs ledgers:write), or a tenant key called a platform-only route (/admin/**).',
+    fix: 'For tenant routes use the "Tenant master key" or create an API key with the needed scope on the API keys page. For /admin pick "Platform admin key".',
   },
   AUTH_UNKNOWN_RESOURCE: {
     status: 403,
@@ -137,7 +137,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   APIKEY_INVALID: {
     status: 400,
-    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, accounts, identities, transactions, balance-monitors, api-keys, search, reconciliation, metadata, backup or *) and action (read, write, delete or *), or expires_at is in the past.',
+    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata or *) and action (read, write, delete or *), or expires_at is in the past.',
     fix: 'Fix the scope list, for example ["ledgers:read", "balances:write"], and set expires_at to a future RFC 3339 time.',
   },
 
@@ -217,6 +217,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     why: 'The hold was already voided (released), so it cannot be committed or voided again.',
     fix: 'Create a new hold on the Holds page and act on that one.',
   },
+  TXN_ALREADY_REVERSED: {
+    status: 409,
+    why: 'This transaction has already been corrected, by a reversal (reference <id>_reversal) or a refund. A transaction is corrected only once.',
+    fix: 'Nothing to do. Look at its children (parent_transaction = this id) to find the correction.',
+  },
   TXN_ALREADY_REFUNDED: {
     status: 409,
     why: 'This transaction has already been refunded. Each transaction can be refunded only once (its refund has reference <id>_refund).',
@@ -246,11 +251,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   BAL_VALIDATION_ERROR: {
     status: 400,
-    why: 'The create-balance body breaks a rule: ledger_id or currency missing, precision not a whole number, an indicator outside the general ledger or not starting with @, an unknown allocation_strategy, or track_fund_lineage without identity_id.',
+    why: 'The create-balance body breaks a rule: ledger_id or currency missing, precision not a whole number, an indicator outside the general ledger or not starting with @, or a removed fund-lineage field (track_fund_lineage, allocation_strategy).',
     fix: 'Check the "errors" map in the response. A minimal body is {"ledger_id": "<ldg_ id>", "currency": "USD", "precision": 100}.',
   },
 
-  // ── Ledgers & accounts ───────────────────────────────────────────────────────────────────
+  // ── Ledgers ───────────────────────────────────────────────────────────────────────────
   LGR_NOT_FOUND: {
     status: 404,
     why: 'No ledger with this ldg_ id exists in your tenant.',
@@ -261,26 +266,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     why: 'Reserved for a duplicate ledger. The current backend does not send it, because ledger names do not have to be unique.',
     fix: 'If you see this, the backend version differs from this console. Try a different name.',
   },
-  ACC_NOT_FOUND: {
-    status: 404,
-    why: 'No account with this acc_ id exists in your tenant.',
-    fix: 'Copy an id from GET /accounts on the Accounts page.',
-  },
-  ACC_DUPLICATE: {
-    status: 409,
-    why: 'An account with this bank account number already exists.',
-    fix: 'Use another "number". GET /mocked-account gives you a fresh 10-digit one.',
-  },
-  ACC_GENERATION_FAILED: {
-    status: 500,
-    why: 'The server could not generate an account number or create the account.',
-    fix: 'Pass your own "number" in the body (or one from GET /mocked-account), and check the backend logs if it keeps happening.',
-  },
 
   // ── Identities ───────────────────────────────────────────────────────────────────────────
   IDT_NOT_FOUND: {
     status: 404,
-    why: 'No identity with this idt_ id exists in your tenant. Endpoints that link something to an identity (balances, accounts) answer this too.',
+    why: 'No identity with this idt_ id exists in your tenant. Endpoints that link a balance to an identity answer this too.',
     fix: 'Copy an id from the Identities page or "My test data".',
   },
   IDT_VALIDATION_ERROR: {
@@ -383,36 +373,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     fix: 'Put a full id in the path: POST /bln_…/metadata.',
   },
 
-  // ── Queue, search, admin ─────────────────────────────────────────────────────────────────
+  // ── Queue, admin ─────────────────────────────────────────────────────────────────────────
   QUEUE_BACKPRESSURE: {
     status: 503,
     why: 'The transaction queue is overloaded (Redis near its memory limit, too many pending tasks, or the tenant\'s pending-queue quota reached), so new queued transactions are refused before anything is written.',
     fix: 'Retry later, or send with "skip_queue": true to apply synchronously. Locally, check the worker is running so the queue drains.',
-  },
-  SRCH_QUERY_INVALID: {
-    status: 400,
-    why: 'The search request is invalid: unknown collection, missing query_by, empty searches list, or an unbalanced filter_by.',
-    fix: 'Use a collection such as transactions, balances or ledgers and always include "q" and "query_by".',
-  },
-  SRCH_FAILED: {
-    status: 500,
-    why: 'Search failed or is not enabled. Typesense runs only with `docker compose --profile search`. When search is simply disabled, the search endpoints answer HTTP 503 with this code instead of 500.',
-    fix: 'Start the stack with `docker compose --profile search up -d`, then reindex (POST /search/reindex). Without it, a 503 here is expected.',
-  },
-  SRCH_REINDEX_IN_PROGRESS: {
-    status: 409,
-    why: 'A reindex is already running for your tenant. The response carries its current progress.',
-    fix: 'Wait, and watch GET /search/reindex until it finishes, then start another if needed.',
-  },
-  SRCH_REINDEX_NOT_STARTED: {
-    status: 404,
-    why: 'You asked for reindex progress, but no reindex has been run yet.',
-    fix: 'Start one with POST /search/reindex first.',
-  },
-  ADMIN_BACKUP_FAILED: {
-    status: 500,
-    why: 'The database backup (pg_dump to disk, or the upload to S3 or MinIO) failed on the server. Backup errors use the "nested" envelope where "error" is an object.',
-    fix: 'Check pg_dump and the S3/MinIO settings in the backend environment and the backend logs. Use the "Platform admin key".',
   },
   TENANT_NOT_FOUND: {
     status: 404,
