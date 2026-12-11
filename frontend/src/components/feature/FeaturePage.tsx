@@ -12,6 +12,7 @@ import { glossaryById } from '@/content/glossary';
 import { featureBySlug } from '@/features/registry';
 import { FeatureIcon } from '@/components/icons';
 import { EndpointForm } from '@/components/api/EndpointForm';
+import { EventFeedPanel } from '@/components/feature/EventFeedPanel';
 import { ScenarioCard, ScenarioList } from '@/components/api/Scenarios';
 import { MethodBadge, RichText } from '@/components/api/bits';
 import { JsonView } from '@/components/api/JsonView';
@@ -225,12 +226,19 @@ export function FeaturePage({ slug }: { slug: string }) {
       <IntroCard feature={feature} />
       <RequiresBanner feature={feature} />
 
-      <Tabs defaultValue="try">
+      <Tabs defaultValue={feature.panel ? 'panel' : 'try'}>
         <TabsList>
+          {feature.panel === 'events-feed' && <TabsTrigger value="panel">Cursor polling</TabsTrigger>}
           <TabsTrigger value="try">Try it</TabsTrigger>
           <TabsTrigger value="scenarios">Test scenarios ({all.length})</TabsTrigger>
           {feature.browse && <TabsTrigger value="browse">Browse data</TabsTrigger>}
         </TabsList>
+
+        {feature.panel === 'events-feed' && (
+          <TabsContent value="panel" className="mt-4">
+            <EventFeedPanel />
+          </TabsContent>
+        )}
 
         <TabsContent value="try" className="mt-4">
           {feature.endpoints.length === 0 ? (

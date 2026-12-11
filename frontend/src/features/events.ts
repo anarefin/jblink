@@ -1,0 +1,84 @@
+import type { FeatureSpec } from './types';
+
+/**
+ * Events: the ledger_events pull feed (jledger ticket 10, D-110.1), the replacement for webhooks.
+ * Source of truth: ledger-web/.../controller/EventController.java,
+ * service/impl/LedgerEventLog.java (seq allocation), service/impl/TransactionSnapshots.java
+ * (payload.data of a transaction event), V110.1__ledger_events.sql.
+ */
+export const events: FeatureSpec = {
+  slug: 'events',
+  title: 'Events',
+  group: 'Operations',
+  icon: 'Radio',
+  tagline: 'Read everything that happened, in order, by polling with a cursor.',
+  intro: `Jblink keeps an **event log**: every change it makes leaves one event, such as \`transaction.applied\` when money moves, \`ledger.created\` or \`balance.created\`. The event is written in the **same database transaction** as the change, so an event exists if and only if the change happened. A failed or rolled-back posting leaves no event. Events never change and are never deleted. Their \`payload\` is a snapshot taken at that moment: for a transaction event, \`payload.data\` is the transaction exactly as it was saved, even if its metadata is updated later.
+
+Jblink does not push events to you (there are no webhooks). **You pull them**: call \`GET /events?after=<cursor>\` and Jblink answers with the events that came after your cursor, oldest first, plus a \`next_cursor\`.
+
+Every event has a **seq**: 1, 2, 3, … for your tenant, with no gaps and no duplicates. Your cursor is simply the last seq you handled. Start at 0. Save \`next_cursor\` after you process a page, and pass it as \`after\` next time. When a page comes back empty, nothing new has happened: wait a little and ask again with the same cursor. Deduplicate on \`event_id\` if your consumer can process a page twice.
+
+Use the **Cursor polling** tab to try it step by step. It needs the \`events:read\` scope when you use an API key.`,
+  diagram: `your app                         Jblink
+cursor = 0 ───► GET /events?after=0 ───► events 1..20, next_cursor 20
+   save 20 ◄─────────────────────────────┘
+cursor = 20 ──► GET /events?after=20 ──► events 21..23, next_cursor 23
+cursor = 23 ──► GET /events?after=23 ──► [] (nothing new), next_cursor 23
+              … wait, then ask again with 23`,
+  concepts: ['event-log', 'cursor', 'scope'],
+  folders: ['21'],
+  related: ['transactions', 'metadata', 'api-keys'],
+  panel: 'events-feed',
+  endpoints: [
+    {
+      id: 'feed',
+      title: 'Read the event feed',
+      method: 'GET',
+      path: '/events',
+      summary: 'Returns your events with seq greater than `after`, oldest first, plus `next_cursor` for the next call.',
+      details:
+        '`after` is your cursor (default 0, the start of the log). `limit` is 1 to 100 (default 20). `type` keeps only one event type, for example `transaction.applied`. `next_cursor` is the seq of the last event returned, or your `after` when nothing is new.',
+      successStatus: 200,
+      tips: [
+        'Needs events:read with an API key. Each tenant sees only its own events.',
+        'A limit above 100, a negative after or a non-number is 400 GEN_VALIDATION_ERROR.',
+        'Post a transaction on the Transactions page, then come back and fetch again: its transaction.applied event is there.',
+      ],
+      fields: [
+        {
+          name: 'after',
+          label: 'After (cursor)',
+          in: 'query',
+          kind: 'number',
+          help: 'The last seq you have already handled. 0 reads from the start.',
+          example: 0,
+        },
+        {
+          name: 'limit',
+          label: 'Limit',
+          in: 'query',
+          kind: 'number',
+          help: 'How many events per page, 1 to 100. Default 20.',
+          example: 20,
+          advanced: true,
+        },
+        {
+          name: 'type',
+          label: 'Event type',
+          in: 'query',
+          kind: 'select',
+          help: 'Only events of this type. Leave empty for all.',
+          options: [
+            { value: 'transaction.applied', label: 'transaction.applied', help: 'Money moved.' },
+            { value: 'transaction.queued', label: 'transaction.queued', help: 'A transaction was accepted for the queue.' },
+            { value: 'transaction.inflight', label: 'transaction.inflight', help: 'A hold was placed.' },
+            { value: 'ledger.created', label: 'ledger.created' },
+            { value: 'balance.created', label: 'balance.created' },
+          ],
+          example: 'transaction.applied',
+          advanced: true,
+        },
+      ],
+    },
+  ],
+};

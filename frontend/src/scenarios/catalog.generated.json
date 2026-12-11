@@ -44,7 +44,11 @@
       "unknown": "01a22565-59ce-718a-98dc-a5996f66ebba",
       "hot_ledger": "",
       "hot_fees": "",
-      "hot_parallel_ok": ""
+      "hot_parallel_ok": "",
+      "evt_ledger": "",
+      "evt_balance": "",
+      "evt_txn": "",
+      "evt_cursor": "0"
     }
   },
   "folders": [
@@ -4697,8 +4701,8 @@
     },
     {
       "id": "21",
-      "name": "Hot balances",
-      "fullName": "21 Hot balances",
+      "name": "Events",
+      "fullName": "21 Events",
       "deps": [
         "01"
       ],
@@ -4706,24 +4710,24 @@
         {
           "id": "21.01",
           "folder": "21",
-          "name": "Create hot-balances ledger",
-          "title": "Create hot-balances ledger",
+          "name": "Events: create ledger",
+          "title": "Events: create ledger",
           "kind": "happy",
           "method": "POST",
           "path": "/ledgers",
           "credential": "master",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"name\": \"Hot balances {{run}}\"\n}",
+          "raw": "{\n  \"name\": \"Events {{run}}\"\n}",
           "expect": {
             "status": [
               201
             ]
           },
           "captures": [
-            "hot_ledger"
+            "evt_ledger"
           ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('hot_ledger', pm.response.json().ledger_id);",
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('evt_ledger', pm.response.json().ledger_id);",
           "checks": [
             "status is 201"
           ]
@@ -4731,112 +4735,113 @@
         {
           "id": "21.02",
           "folder": "21",
-          "name": "Create hot balance (8 shards)",
-          "title": "Create hot balance (8 shards)",
+          "name": "Events: create balance",
+          "title": "Events: create balance",
           "kind": "happy",
           "method": "POST",
           "path": "/balances",
           "credential": "master",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"hot\": {\n    \"shard_count\": 8\n  },\n  \"meta_data\": {\n    \"purpose\": \"fee pool\"\n  }\n}",
+          "raw": "{\n  \"ledger_id\": \"{{evt_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
           "expect": {
             "status": [
               201
             ]
           },
           "captures": [
-            "hot_fees"
+            "evt_balance"
           ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('shard_count is 8', () => pm.expect(b.shard_count).to.eql(8));\npm.test('starts empty', () => pm.expect(b.balance).to.eql(0));\npm.test('shards are never exposed', () => pm.expect(b).to.not.have.property('shards'));\npm.collectionVariables.set('hot_fees', b.balance_id);",
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('evt_balance', pm.response.json().balance_id);",
           "checks": [
-            "status is 201",
-            "shard_count is 8",
-            "starts empty",
-            "shards are never exposed"
+            "status is 201"
           ]
         },
         {
           "id": "21.03",
           "folder": "21",
-          "name": "Create hot balance (default 32 shards)",
-          "title": "Create hot balance (default 32 shards)",
+          "name": "Catch up: read the feed to its end",
+          "title": "Catch up: read the feed to its end",
           "kind": "happy",
-          "method": "POST",
-          "path": "/balances",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&limit=100",
           "credential": "master",
           "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {}\n}",
           "expect": {
             "status": [
-              201
+              200
             ]
           },
-          "captures": [],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('hot: {} means 32 shards', () => pm.expect(pm.response.json().shard_count).to.eql(32));",
+          "captures": [
+            "evt_cursor"
+          ],
+          "test": "// A consumer keeps the last seq it handled and asks for what comes after it.\n// Loop on this request until a page is not full: then the cursor is at the end of the log.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('events array and next_cursor', () => { pm.expect(b.events).to.be.an('array'); pm.expect(b.next_cursor).to.be.a('number'); });\npm.test('seq ascending, gap-free', () => b.events.forEach((e, i) => pm.expect(e.seq).to.eql(Number(pm.collectionVariables.get('evt_cursor') || 0) + i + 1)));\npm.collectionVariables.set('evt_cursor', String(b.next_cursor));\nif (b.events.length === 100) postman.setNextRequest(pm.info.requestName);",
           "checks": [
-            "status is 201",
-            "hot: {} means 32 shards"
+            "status is 200",
+            "events array and next_cursor",
+            "seq ascending, gap-free"
           ]
         },
         {
           "id": "21.04",
           "folder": "21",
-          "name": "NEG 400 BAL_VALIDATION_ERROR hot shard_count outside 8/16/32/64",
-          "title": "hot shard_count outside 8/16/32/64",
-          "kind": "unhappy",
+          "name": "Post a transaction (sync)",
+          "title": "Post a transaction (sync)",
+          "kind": "happy",
           "method": "POST",
-          "path": "/balances",
+          "path": "/transactions",
           "credential": "master",
           "headers": {},
           "contentType": "application/json",
-          "raw": "{\n  \"ledger_id\": \"{{hot_ledger}}\",\n  \"currency\": \"USD\",\n  \"hot\": {\n    \"shard_count\": 7\n  }\n}",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"events-{{run}}\",\n  \"description\": \"Feed demo\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"order\": \"o-1\"\n  }\n}",
           "expect": {
             "status": [
-              400
-            ],
-            "code": "BAL_VALIDATION_ERROR"
+              201
+            ]
           },
-          "captures": [],
-          "test": "pm.test('errors.hot names the field', () => pm.expect(pm.response.json().errors).to.have.property('hot'));",
+          "captures": [
+            "evt_txn"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('APPLIED', () => pm.expect(b.status).to.eql('APPLIED'));\npm.collectionVariables.set('evt_txn', b.transaction_id);",
           "checks": [
-            "errors.hot names the field"
+            "status is 201",
+            "APPLIED"
           ]
         },
         {
           "id": "21.05",
           "folder": "21",
-          "name": "Post concurrent credits to the hot balance",
-          "title": "Post concurrent credits to the hot balance",
+          "name": "Poll the feed after the cursor",
+          "title": "Poll the feed after the cursor",
           "kind": "happy",
-          "method": "POST",
-          "path": "/transactions",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&type=transaction.applied",
           "credential": "master",
           "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"amount\": 2.5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
           "expect": {
             "status": [
-              201
+              200
             ]
           },
-          "captures": [],
-          "prerequest": "// 19 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 20 x 2.50.\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 19; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 2.5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('all 19 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(19));",
+          "captures": [
+            "evt_cursor"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.aggregate_id === pm.collectionVariables.get('evt_txn'));\npm.test('transaction.applied for the posted transaction', () => pm.expect(e, 'event').to.be.an('object'));\npm.test('payload is the transaction as committed', () => {\n  pm.expect(e.type).to.eql('transaction.applied');\n  pm.expect(e.aggregate_type).to.eql('transaction');\n  pm.expect(e.event_id).to.match(/^[0-9a-f-]{36}$/);\n  pm.expect(e.seq).to.be.above(Number(pm.collectionVariables.get('evt_cursor')));\n  pm.expect(e.payload.event).to.eql('transaction.applied');\n  pm.expect(e.payload.data.status).to.eql('APPLIED');\n  pm.expect(Number(e.payload.data.precise_amount)).to.eql(1250);\n  pm.expect(e.payload.data.meta_data.order).to.eql('o-1');\n});\npm.test('next_cursor is the last seq returned', () => pm.expect(b.next_cursor).to.eql(b.events[b.events.length - 1].seq));\npm.collectionVariables.set('evt_cursor', String(b.next_cursor));",
           "checks": [
-            "status is 201",
-            "all 19 parallel credits were applied"
+            "status is 200",
+            "transaction.applied for the posted transaction",
+            "payload is the transaction as committed",
+            "next_cursor is the last seq returned"
           ]
         },
         {
           "id": "21.06",
           "folder": "21",
-          "name": "Get hot balance (one aggregate across shards)",
-          "title": "Get hot balance (one aggregate across shards)",
+          "name": "Poll again: nothing new keeps the cursor",
+          "title": "Poll again: nothing new keeps the cursor",
           "kind": "happy",
           "method": "GET",
-          "path": "/balances/{{hot_fees}}",
+          "path": "/events?after={{evt_cursor}}&type=transaction.applied",
           "credential": "master",
           "headers": {},
           "expect": {
@@ -4845,80 +4850,50 @@
             ]
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('balance is the sum of the 20 credits', () => pm.expect(b.balance).to.eql(5000));\npm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));\npm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));",
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('no new events of this type', () => pm.expect(b.events).to.have.length(0));\npm.test('cursor unchanged', () => pm.expect(String(b.next_cursor)).to.eql(pm.collectionVariables.get('evt_cursor')));",
           "checks": [
             "status is 200",
-            "balance is the sum of the 20 credits",
-            "credit_balance matches",
-            "shard_count is shown"
+            "no new events of this type",
+            "cursor unchanged"
           ]
         },
         {
           "id": "21.07",
           "folder": "21",
-          "name": "Debit the hot balance across shards",
-          "title": "Debit the hot balance across shards",
-          "kind": "happy",
-          "method": "POST",
-          "path": "/transactions",
-          "credential": "master",
-          "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"amount\": 40,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_payout_{{run}}\",\n  \"description\": \"payout larger than any one shard\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
-          "expect": {
-            "status": [
-              201
-            ]
-          },
-          "captures": [],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('applied', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
-          "checks": [
-            "status is 201",
-            "applied"
-          ]
-        },
-        {
-          "id": "21.08",
-          "folder": "21",
-          "name": "NEG 400 TXN_INSUFFICIENT_FUNDS overdraft is checked on the aggregate",
-          "title": "overdraft is checked on the aggregate",
+          "name": "NEG 400 GEN_VALIDATION_ERROR events limit over 100",
+          "title": "events limit over 100",
           "kind": "unhappy",
-          "method": "POST",
-          "path": "/transactions",
+          "method": "GET",
+          "path": "/events?limit=101",
           "credential": "master",
           "headers": {},
-          "contentType": "application/json",
-          "raw": "{\n  \"amount\": 10.01,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_over_{{run}}\",\n  \"description\": \"one cent more than the aggregate holds\",\n  \"source\": \"{{hot_fees}}\",\n  \"destination\": \"@hot-payout-{{run}}\",\n  \"skip_queue\": true\n}",
           "expect": {
             "status": [
               400
             ],
-            "code": "TXN_INSUFFICIENT_FUNDS"
+            "code": "GEN_VALIDATION_ERROR"
           },
           "captures": [],
           "checks": []
         },
         {
-          "id": "21.09",
+          "id": "21.08",
           "folder": "21",
-          "name": "Get hot balance after the payout",
-          "title": "Get hot balance after the payout",
-          "kind": "happy",
+          "name": "NEG 400 GEN_VALIDATION_ERROR events negative cursor",
+          "title": "events negative cursor",
+          "kind": "unhappy",
           "method": "GET",
-          "path": "/balances/{{hot_fees}}",
+          "path": "/events?after=-1",
           "credential": "master",
           "headers": {},
           "expect": {
             "status": [
-              200
-            ]
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
           },
           "captures": [],
-          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('balance is 50.00 - 40.00', () => pm.expect(pm.response.json().balance).to.eql(1000));",
-          "checks": [
-            "status is 200",
-            "balance is 50.00 - 40.00"
-          ]
+          "checks": []
         }
       ]
     }

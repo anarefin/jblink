@@ -137,7 +137,7 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   },
   APIKEY_INVALID: {
     status: 400,
-    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata or *) and action (read, write, delete or *), or expires_at is in the past.',
+    why: 'The key request is invalid: a scope is not resource:action with a known resource (ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events or *) and action (read, write, delete or *), or expires_at is in the past.',
     fix: 'Fix the scope list, for example ["ledgers:read", "balances:write"], and set expires_at to a future RFC 3339 time.',
   },
 
