@@ -40,6 +40,8 @@ test('every endpoint form sends its example', async ({ page }) => {
   const bad: string[] = [];
   for (const f of FEATURES) {
     await page.goto(`/${f.slug}`);
+    // Pages with a walkthrough panel (Events) open on it; the endpoint forms are under Try it.
+    if (f.panel) await page.getByRole('tab', { name: 'Try it' }).click();
     for (const e of f.endpoints) {
       if (e.destructive) continue;
       await page.locator(`[data-endpoint="${e.id}"]`).click();

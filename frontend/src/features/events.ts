@@ -26,7 +26,7 @@ cursor = 20 ──► GET /events?after=20 ──► events 21..23, next_cursor 
 cursor = 23 ──► GET /events?after=23 ──► [] (nothing new), next_cursor 23
               … wait, then ask again with 23`,
   concepts: ['event-log', 'cursor', 'scope'],
-  folders: ['21'],
+  folders: ['22'],
   related: ['transactions', 'metadata', 'api-keys'],
   panel: 'events-feed',
   endpoints: [

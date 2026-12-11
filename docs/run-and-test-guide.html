@@ -147,8 +147,8 @@
   <p>A step-by-step guide to starting the Java/Spring Boot ledger on your laptop (fully in Docker, or with a local JDK), seeding it
   with realistic data from the bundled Postman collection, and calling each endpoint by hand.</p>
   <div class="stats">
-    <div class="stat"><b>208</b>requests in the collection (89 negative)</div>
-    <div class="stat"><b>17</b>API areas</div>
+    <div class="stat"><b>250</b>requests in the collection (104 negative)</div>
+    <div class="stat"><b>20</b>API areas</div>
     <div class="stat"><b>port 5001</b></div>
     <div class="stat">Verified with Newman against a fresh <code>docker compose up</code></div>
   </div>
@@ -375,7 +375,7 @@ data set, chains every id into collection variables, and asserts each response. 
 references and names, so you can run it again and again against the same database.</p>
 <div class="tablewrap"><table>
   <tr><th>File</th><th>What</th></tr>
-  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 17 folders, 208 requests, 89 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
+  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 20 folders, 250 requests, 104 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
   <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code>, <code>platform_key</code>, <code>default_secret</code>, <code>metrics_token</code></td></tr>
   <tr><td><a href="postman/recon-statement.csv">docs/postman/recon-statement.csv</a></td><td>Bank statement used by the reconciliation upload</td></tr>
 </table></div>
@@ -404,7 +404,7 @@ references and names, so you can run it again and again against the same databas
 
 # without Gradle
 cd api-tests &amp;&amp; npm ci &amp;&amp; node run.mjs --folder 05</code></pre>
-<p>Expected summary on a default stack: <strong>217 requests (the 208 in the collection plus 9 parallel <code>pm.sendRequest</code> calls in folder 21), 1053 assertions, 0 failed</strong> in about 20 s. Reports land in
+<p>Expected summary on a default stack: <strong>259 requests (the 250 in the collection plus 9 parallel <code>pm.sendRequest</code> calls in folder 21), 1265 assertions, 0 failed</strong> in about 25 s. A second run against the same database sends a few more, because the event-feed catch-up requests in folders 22 and 25 page through the events of the earlier run. Reports land in
 <code>build/reports/newman/</code> (HTML and JUnit). Requests named <code>NEG &lt;status&gt; [CODE] …</code> are negative cases; the
 collection-level script asserts their status, error envelope and code. Details, the 401 rate-limit budget and how to add cases:
 <a href="../api-tests/README.md">api-tests/README.md</a>.</p>

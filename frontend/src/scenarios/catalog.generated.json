@@ -5596,7 +5596,9 @@
       "id": "25",
       "name": "Self-reconciliation",
       "fullName": "25 Self-reconciliation",
-      "deps": [],
+      "deps": [
+        "01"
+      ],
       "requests": [
         {
           "id": "25.01",
@@ -5639,7 +5641,7 @@
           "captures": [
             "sr_run_id"
           ],
-          "test": "// Recomputes every balance of the default tenant from its transactions and compares.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('own tenant, manual run', () => {\n  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));\n  pm.expect(b.trigger).to.eql('manual');\n  pm.expect(b.run_id).to.match(/^sr_/);\n  pm.expect(b.scheduled_for).to.eql(null);\n});\npm.test('counts and drift list', () => {\n  pm.expect(b.balances_checked).to.be.a('number');\n  pm.expect(b.drifts).to.be.an('array');\n  pm.expect(b.drifting_balances).to.eql(b.drifts.length);\n});\npm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));\npm.collectionVariables.set('sr_run_id', b.run_id);",
+          "test": "// Recomputes every balance of the default tenant from its transactions and compares.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('own tenant, manual run', () => {\n  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));\n  pm.expect(b.trigger).to.eql('manual');\n  pm.expect(b.run_id).to.match(/^sr_/);\n  pm.expect(b, 'nulls are omitted').to.not.have.property('scheduled_for');\n});\npm.test('counts and drift list', () => {\n  pm.expect(b.balances_checked).to.be.a('number');\n  pm.expect(b.drifts).to.be.an('array');\n  pm.expect(b.drifting_balances).to.eql(b.drifts.length);\n});\npm.test('every balance matches its transactions', () => pm.expect(b.clean, JSON.stringify(b.drifts)).to.eql(true));\npm.collectionVariables.set('sr_run_id', b.run_id);",
           "checks": [
             "status is 200",
             "own tenant, manual run",

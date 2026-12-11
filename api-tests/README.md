@@ -42,7 +42,7 @@ don't publish reports from a shared environment.
   code. A new negative case usually needs no test script of its own.
 - Unknown ids use `{{unknown}}`, a well-formed UUIDv7 behind the right prefix (`ldg_{{unknown}}`).
 - **401 budget.** `ledger.rate-limit.auth-failures` allows 20 refused credentials per minute per
-  client, then answers 429. A full run spends 8, all in leaf folders (00, 14, 18, 19), so
+  client, then answers 429. A full run spends 9, all in leaf folders (00, 14, 18, 19, 25), so
   dependency folders never spend any. Don't add 401 cases to folders 01–05. More than about two
   full runs within a minute will start failing with 429.
   The guard also holds one token per request in flight from the same address, so keep parallel
