@@ -13,3 +13,13 @@ dependencies {
     // Nimbus comes with the version Spring Security's JOSE support is built against.
     api("org.springframework.security:spring-security-oauth2-jose")
 }
+
+// Jledger 19: the invariant check the load suite (load-tests/run-suite.sh) runs after each k6 run,
+// against the compose database. Configured by env: TENANT_ID, UNLIMITED_BALANCES, JDBC_URL, ...
+// (see LoadTestInvariantMain).
+tasks.register<JavaExec>("loadTestInvariants") {
+    description = "Jledger 19: checks the ledger invariants of one tenant on a running stack."
+    group = "verification"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.jblink.ledger.testsupport.LoadTestInvariantMain")
+}

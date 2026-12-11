@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The ledger's core invariants for one tenant (jledger 08, spec Phase 2 items 4 and 5), read from
- * the shared {@link LedgerContainers} database as the superuser:
+ * the shared {@link LedgerContainers} database as the superuser, or through {@link #connection}:
  *
  * <ol>
  *   <li>Σ {@code balance} and Σ {@code inflight_balance} per currency are 0 (money is only moved,
@@ -40,6 +40,7 @@ public final class InvariantChecker {
   private final Map<String, BigInteger> floors = new HashMap<>();
   private final Set<String> unlimited = new HashSet<>();
   private @Nullable Supplier<Optional<String>> chain;
+  private ConnectionSource connections = LedgerContainers::superuserConnection;
 
   private InvariantChecker(String tenantId) {
     this.tenantId = tenantId;
@@ -69,6 +70,21 @@ public final class InvariantChecker {
     return this;
   }
 
+  /**
+   * Reads the ledger through {@code source} instead of the shared test container, e.g. the compose
+   * database for the load suite (jledger 19). The connection must bypass RLS (a superuser).
+   */
+  public InvariantChecker connection(ConnectionSource source) {
+    this.connections = source;
+    return this;
+  }
+
+  /** Opens a JDBC connection; may throw {@link SQLException}. */
+  @FunctionalInterface
+  public interface ConnectionSource {
+    Connection open() throws SQLException;
+  }
+
   /** Throws an {@link AssertionError} listing every violation, if any. */
   public void assertHolds() {
     List<String> violations = violations();
@@ -85,7 +101,7 @@ public final class InvariantChecker {
   public List<String> violations() {
     List<Row> balances;
     List<Txn> txns;
-    try (Connection c = LedgerContainers.superuserConnection()) {
+    try (Connection c = connections.open()) {
       c.setAutoCommit(false);
       c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
       balances = balances(c);

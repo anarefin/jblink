@@ -23,6 +23,7 @@ import com.jblink.ledger.testsupport.LedgerContainers;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import java.math.BigInteger;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -162,6 +163,24 @@ class InvariantCheckerIT {
   void aBrokenHashChainIsReported() {
     assertThat(checker().chain(() -> Optional.of("seq 3 hash mismatch")).violations())
         .anySatisfy(v -> assertThat(v).contains("chain").contains("seq 3 hash mismatch"));
+  }
+
+  // Ticket 19: the load suite points the checker at the compose database, not the container.
+  @Test
+  void theCheckerReadsThroughTheConnectionItIsGiven() {
+    int[] opened = {0};
+    InvariantChecker given =
+        checker()
+            .connection(() -> {
+              opened[0]++;
+              return DriverManager.getConnection(
+                  LedgerContainers.jdbcUrl(),
+                  LedgerContainers.postgres().getUsername(),
+                  LedgerContainers.postgres().getPassword());
+            });
+
+    assertThat(given.violations()).isEmpty();
+    assertThat(opened[0]).isEqualTo(1);
   }
 
   private InvariantChecker checker() {
