@@ -192,6 +192,20 @@ export const GLOSSARY: Term[] = [
     example: 'GET /balances/bln_123/metadata/history?limit=20&offset=0',
   },
   {
+    id: 'event-log',
+    term: 'Event log',
+    short: 'Every change Jblink makes, recorded once, in order, forever: the pull-based replacement for webhooks.',
+    long: 'Each change (for example `transaction.applied`, `ledger.created`, `balance.created`) writes one event in the same database transaction as the change, so a rolled-back change leaves no event. Events are numbered per tenant by `seq` (1, 2, 3, … with no gaps), never change and are never deleted. `payload` is a snapshot at that moment; for a transaction event `payload.data` is the transaction as saved. Read the log with `GET /events?after=<cursor>` (scope `events:read`).',
+    example: 'GET /events?after=0&limit=20&type=transaction.applied',
+  },
+  {
+    id: 'cursor',
+    term: 'Cursor',
+    short: 'A bookmark in the event log: the seq of the last event you have handled.',
+    long: 'Start at 0. Each `GET /events?after=<cursor>` answer has `next_cursor`: store it once you have processed the page, and send it as `after` next time. An empty page means nothing new; the cursor stays the same and you ask again later. Because seq has no gaps, a consumer that always resumes from its stored cursor never misses an event.',
+    example: '{ "events": [ … ], "next_cursor": 42 }',
+  },
+  {
     id: 'overdraft',
     term: 'Overdraft',
     short: 'Letting a source balance go below zero.',
@@ -325,7 +339,7 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`.',
+    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, api-keys, reconciliation, metadata, events. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {

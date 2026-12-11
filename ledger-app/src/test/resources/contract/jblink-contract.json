@@ -155,6 +155,15 @@
         "200": "array<#MetadataChangeResponse>"
       }
     },
+    "GET /events": {
+      "success": [
+        "200"
+      ],
+      "auth": true,
+      "responses": {
+        "200": "#EventPageResponse"
+      }
+    },
     "GET /health": {
       "success": [
         "200"
@@ -991,6 +1000,16 @@
         "error_detail"
       ]
     },
+    "EventPageResponse": {
+      "properties": {
+        "events": "array<#LedgerEventResponse>",
+        "next_cursor": "integer:int64"
+      },
+      "required": [
+        "events",
+        "next_cursor"
+      ]
+    },
     "ExternalTransaction": {
       "properties": {
         "amount": "number",
@@ -1132,6 +1151,26 @@
         "transaction_id": "string"
       },
       "required": []
+    },
+    "LedgerEventResponse": {
+      "properties": {
+        "aggregate_id": "string",
+        "aggregate_type": "string",
+        "event_id": "string",
+        "occurred_at": "string:date-time",
+        "payload": "map<any>",
+        "seq": "integer:int64",
+        "type": "string"
+      },
+      "required": [
+        "aggregate_id",
+        "aggregate_type",
+        "event_id",
+        "occurred_at",
+        "payload",
+        "seq",
+        "type"
+      ]
     },
     "LedgerResponse": {
       "properties": {

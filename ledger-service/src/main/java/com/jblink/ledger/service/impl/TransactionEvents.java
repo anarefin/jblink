@@ -99,6 +99,8 @@ class TransactionEvents {
     if (parent != null) {
       payload.put("parent_transaction_id", parent);
     }
+    // jledger 10: the transaction as committed, kept with the event.
+    payload.put("data", TransactionSnapshots.of(row));
     sink.emit(
         event,
         TRANSACTION_AGGREGATE,

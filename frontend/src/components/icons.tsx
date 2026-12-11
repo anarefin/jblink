@@ -1,14 +1,14 @@
 import {
   BookOpen, Rocket, Library, Users, Wallet, ArrowLeftRight, Hand, Layers, BellRing, Landmark, Tags,
   KeyRound, Scale, Search, ShieldCheck, Terminal, FlaskConical, GraduationCap, Database,
-  Activity, Settings, History, GitBranch, type LucideIcon,
+  Activity, Settings, History, GitBranch, Radio, type LucideIcon,
 } from 'lucide-react';
 
 /** Icon names usable in FeatureSpec.icon. Add here if you need another lucide icon. */
 export const ICONS: Record<string, LucideIcon> = {
   BookOpen, Rocket, Library, Users, Wallet, ArrowLeftRight, Hand, Layers, BellRing, Landmark, Tags,
   KeyRound, Scale, Search, ShieldCheck, Terminal, FlaskConical, GraduationCap, Database,
-  Activity, Settings, History, GitBranch,
+  Activity, Settings, History, GitBranch, Radio,
 };
 
 export function iconFor(name: string): LucideIcon {

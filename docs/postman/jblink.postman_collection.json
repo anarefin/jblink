@@ -184,6 +184,22 @@
     {
       "key": "unknown",
       "value": "01a22565-59ce-718a-98dc-a5996f66ebba"
+    },
+    {
+      "key": "evt_ledger",
+      "value": ""
+    },
+    {
+      "key": "evt_balance",
+      "value": ""
+    },
+    {
+      "key": "evt_txn",
+      "value": ""
+    },
+    {
+      "key": "evt_cursor",
+      "value": "0"
     }
   ],
   "event": [
@@ -6022,6 +6038,232 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/balances/indicator/@fx-USD/currency/USD"
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 Events",
+      "description": "The ledger_events pull feed (jledger ticket 10, D-110.1), the replacement for webhooks: read the feed to its end, post a transaction, then poll GET /events?after=<cursor> and see its transaction.applied event. See docs/events.md.",
+      "item": [
+        {
+          "name": "Events: create ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('evt_ledger', pm.response.json().ledger_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ledgers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Events {{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Events: create balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('evt_balance', pm.response.json().balance_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/balances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ledger_id\": \"{{evt_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Catch up: read the feed to its end",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A consumer keeps the last seq it handled and asks for what comes after it.",
+                  "// Loop on this request until a page is not full: then the cursor is at the end of the log.",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('events array and next_cursor', () => { pm.expect(b.events).to.be.an('array'); pm.expect(b.next_cursor).to.be.a('number'); });",
+                  "pm.test('seq ascending, gap-free', () => b.events.forEach((e, i) => pm.expect(e.seq).to.eql(Number(pm.collectionVariables.get('evt_cursor') || 0) + i + 1)));",
+                  "pm.collectionVariables.set('evt_cursor', String(b.next_cursor));",
+                  "if (b.events.length === 100) postman.setNextRequest(pm.info.requestName);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{evt_cursor}}&limit=100"
+          }
+        },
+        {
+          "name": "Post a transaction (sync)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('APPLIED', () => pm.expect(b.status).to.eql('APPLIED'));",
+                  "pm.collectionVariables.set('evt_txn', b.transaction_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"events-{{run}}\",\n  \"description\": \"Feed demo\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"order\": \"o-1\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Poll the feed after the cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const e = b.events.find((x) => x.aggregate_id === pm.collectionVariables.get('evt_txn'));",
+                  "pm.test('transaction.applied for the posted transaction', () => pm.expect(e, 'event').to.be.an('object'));",
+                  "pm.test('payload is the transaction as committed', () => {",
+                  "  pm.expect(e.type).to.eql('transaction.applied');",
+                  "  pm.expect(e.aggregate_type).to.eql('transaction');",
+                  "  pm.expect(e.event_id).to.match(/^[0-9a-f-]{36}$/);",
+                  "  pm.expect(e.seq).to.be.above(Number(pm.collectionVariables.get('evt_cursor')));",
+                  "  pm.expect(e.payload.event).to.eql('transaction.applied');",
+                  "  pm.expect(e.payload.data.status).to.eql('APPLIED');",
+                  "  pm.expect(Number(e.payload.data.precise_amount)).to.eql(1250);",
+                  "  pm.expect(e.payload.data.meta_data.order).to.eql('o-1');",
+                  "});",
+                  "pm.test('next_cursor is the last seq returned', () => pm.expect(b.next_cursor).to.eql(b.events[b.events.length - 1].seq));",
+                  "pm.collectionVariables.set('evt_cursor', String(b.next_cursor));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{evt_cursor}}&type=transaction.applied"
+          }
+        },
+        {
+          "name": "Poll again: nothing new keeps the cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('no new events of this type', () => pm.expect(b.events).to.have.length(0));",
+                  "pm.test('cursor unchanged', () => pm.expect(String(b.next_cursor)).to.eql(pm.collectionVariables.get('evt_cursor')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after={{evt_cursor}}&type=transaction.applied"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR events limit over 100",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?limit=101"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR events negative cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/events?after=-1"
           }
         }
       ]

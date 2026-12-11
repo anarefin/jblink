@@ -367,6 +367,30 @@
   },
   {
     "method": "GET",
+    "path": "/events",
+    "summary": "",
+    "tag": "event-controller",
+    "params": [
+      {
+        "name": "after",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false
+      },
+      {
+        "name": "type",
+        "in": "query",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
+    "method": "GET",
     "path": "/health",
     "summary": "",
     "tag": "root-controller",

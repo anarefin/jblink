@@ -103,4 +103,6 @@ export interface FeatureSpec {
   /** Optional dependency banner (e.g. tokenization needs a key). */
   requires?: { kind: 'tokenization' | 'platform'; message: string };
   related?: string[]; // other feature slugs
+  /** Optional hands-on panel shown as the first tab (e.g. the Events page's cursor walkthrough). */
+  panel?: 'events-feed';
 }

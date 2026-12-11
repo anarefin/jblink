@@ -11,9 +11,10 @@ import { metadata } from './metadata';
 import { apiKeys } from './api-keys';
 import { reconciliation } from './reconciliation';
 import { admin } from './admin';
+import { events } from './events';
 
 /** Every feature page, in sidebar order within its group. */
-export const FEATURES: FeatureSpec[] = [system, ledgers, identities, balances, transactions, holds, bulkRefunds, monitors, metadata, reconciliation, apiKeys, admin];
+export const FEATURES: FeatureSpec[] = [system, ledgers, identities, balances, transactions, holds, bulkRefunds, monitors, metadata, events, reconciliation, apiKeys, admin];
 
 export const GROUP_ORDER: FeatureSpec['group'][] = ['Start here', 'Core ledger', 'Money movement', 'Operations', 'Platform'];
 

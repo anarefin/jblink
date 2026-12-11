@@ -327,6 +327,17 @@ CREATE INDEX ON ledger.outbox_events (status) WHERE status = 'failed';
 - **`ledger.queue_partition_leases`** (04 §4): `(partition INT PRIMARY KEY, owner TEXT, lease_until TIMESTAMPTZ)`. This is optional; it is used only if leases live in Postgres instead of Redis.
 - **`ledger.flyway_schema_history`**: managed by Flyway.
 
+### 2.17 ledger_events (jledger ticket 10, D-110.1)
+`V110.1__ledger_events.sql`. The immutable event log that replaced webhooks:
+```sql
+ledger_events(id BIGINT GENERATED ALWAYS AS IDENTITY, event_id UUID, tenant_id TEXT REFERENCES tenants,
+  seq BIGINT, type TEXT, aggregate_type TEXT, aggregate_id TEXT, payload JSONB, occurred_at TIMESTAMPTZ,
+  PRIMARY KEY (id, occurred_at)) PARTITION BY RANGE (occurred_at);
+ledger_event_counters(tenant_id PRIMARY KEY, last_seq BIGINT);           -- one row per tenant
+ledger_event_keys(tenant_id, dedup_key, seq, PRIMARY KEY (tenant_id, dedup_key), UNIQUE (tenant_id, seq));
+```
+Monthly partitions `ledger_events_YYYY_MM` are created by `ledger.ensure_ledger_events_partitions(months_ahead)` (SECURITY DEFINER; run by the migration for 12 months and by the app at start-up and daily for 3), with `ledger_events_default` catching any month without one. All three tables are under RLS; `ledger_events` and `ledger_event_keys` are append-only (trigger for every role, UPDATE/DELETE/TRUNCATE revoked from `ledger_app` and `ledger_admin`). A partitioned table cannot carry a unique index without its partition key, so `ledger_event_keys` holds the per-tenant uniqueness of `seq` and of the writer's dedup key. Retention is at least seven years: no deletes.
+
 ## 3. Row-Level Security
 Every table except `tenants` and `flyway_schema_history`:
 ```sql

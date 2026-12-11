@@ -43,7 +43,11 @@
       "pat_fx_usd_before": "",
       "pat_fx_bdt_before": "",
       "pat_fx_batch": "",
-      "unknown": "01a22565-59ce-718a-98dc-a5996f66ebba"
+      "unknown": "01a22565-59ce-718a-98dc-a5996f66ebba",
+      "evt_ledger": "",
+      "evt_balance": "",
+      "evt_txn": "",
+      "evt_cursor": "0"
     }
   },
   "folders": [
@@ -5198,6 +5202,204 @@
             "status is 200",
             "moved by 10000"
           ]
+        }
+      ]
+    },
+    {
+      "id": "21",
+      "name": "Events",
+      "fullName": "21 Events",
+      "deps": [
+        "01"
+      ],
+      "requests": [
+        {
+          "id": "21.01",
+          "folder": "21",
+          "name": "Events: create ledger",
+          "title": "Events: create ledger",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/ledgers",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"name\": \"Events {{run}}\"\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "evt_ledger"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('evt_ledger', pm.response.json().ledger_id);",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "21.02",
+          "folder": "21",
+          "name": "Events: create balance",
+          "title": "Events: create balance",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/balances",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"ledger_id\": \"{{evt_ledger}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "evt_balance"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('evt_balance', pm.response.json().balance_id);",
+          "checks": [
+            "status is 201"
+          ]
+        },
+        {
+          "id": "21.03",
+          "folder": "21",
+          "name": "Catch up: read the feed to its end",
+          "title": "Catch up: read the feed to its end",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&limit=100",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "evt_cursor"
+          ],
+          "test": "// A consumer keeps the last seq it handled and asks for what comes after it.\n// Loop on this request until a page is not full: then the cursor is at the end of the log.\npm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('events array and next_cursor', () => { pm.expect(b.events).to.be.an('array'); pm.expect(b.next_cursor).to.be.a('number'); });\npm.test('seq ascending, gap-free', () => b.events.forEach((e, i) => pm.expect(e.seq).to.eql(Number(pm.collectionVariables.get('evt_cursor') || 0) + i + 1)));\npm.collectionVariables.set('evt_cursor', String(b.next_cursor));\nif (b.events.length === 100) postman.setNextRequest(pm.info.requestName);",
+          "checks": [
+            "status is 200",
+            "events array and next_cursor",
+            "seq ascending, gap-free"
+          ]
+        },
+        {
+          "id": "21.04",
+          "folder": "21",
+          "name": "Post a transaction (sync)",
+          "title": "Post a transaction (sync)",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "master",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"events-{{run}}\",\n  \"description\": \"Feed demo\",\n  \"source\": \"@World\",\n  \"destination\": \"{{evt_balance}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"order\": \"o-1\"\n  }\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "evt_txn"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\nconst b = pm.response.json();\npm.test('APPLIED', () => pm.expect(b.status).to.eql('APPLIED'));\npm.collectionVariables.set('evt_txn', b.transaction_id);",
+          "checks": [
+            "status is 201",
+            "APPLIED"
+          ]
+        },
+        {
+          "id": "21.05",
+          "folder": "21",
+          "name": "Poll the feed after the cursor",
+          "title": "Poll the feed after the cursor",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&type=transaction.applied",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [
+            "evt_cursor"
+          ],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\nconst e = b.events.find((x) => x.aggregate_id === pm.collectionVariables.get('evt_txn'));\npm.test('transaction.applied for the posted transaction', () => pm.expect(e, 'event').to.be.an('object'));\npm.test('payload is the transaction as committed', () => {\n  pm.expect(e.type).to.eql('transaction.applied');\n  pm.expect(e.aggregate_type).to.eql('transaction');\n  pm.expect(e.event_id).to.match(/^[0-9a-f-]{36}$/);\n  pm.expect(e.seq).to.be.above(Number(pm.collectionVariables.get('evt_cursor')));\n  pm.expect(e.payload.event).to.eql('transaction.applied');\n  pm.expect(e.payload.data.status).to.eql('APPLIED');\n  pm.expect(Number(e.payload.data.precise_amount)).to.eql(1250);\n  pm.expect(e.payload.data.meta_data.order).to.eql('o-1');\n});\npm.test('next_cursor is the last seq returned', () => pm.expect(b.next_cursor).to.eql(b.events[b.events.length - 1].seq));\npm.collectionVariables.set('evt_cursor', String(b.next_cursor));",
+          "checks": [
+            "status is 200",
+            "transaction.applied for the posted transaction",
+            "payload is the transaction as committed",
+            "next_cursor is the last seq returned"
+          ]
+        },
+        {
+          "id": "21.06",
+          "folder": "21",
+          "name": "Poll again: nothing new keeps the cursor",
+          "title": "Poll again: nothing new keeps the cursor",
+          "kind": "happy",
+          "method": "GET",
+          "path": "/events?after={{evt_cursor}}&type=transaction.applied",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              200
+            ]
+          },
+          "captures": [],
+          "test": "pm.test('status is 200', () => pm.response.to.have.status(200));\nconst b = pm.response.json();\npm.test('no new events of this type', () => pm.expect(b.events).to.have.length(0));\npm.test('cursor unchanged', () => pm.expect(String(b.next_cursor)).to.eql(pm.collectionVariables.get('evt_cursor')));",
+          "checks": [
+            "status is 200",
+            "no new events of this type",
+            "cursor unchanged"
+          ]
+        },
+        {
+          "id": "21.07",
+          "folder": "21",
+          "name": "NEG 400 GEN_VALIDATION_ERROR events limit over 100",
+          "title": "events limit over 100",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/events?limit=101",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
+        },
+        {
+          "id": "21.08",
+          "folder": "21",
+          "name": "NEG 400 GEN_VALIDATION_ERROR events negative cursor",
+          "title": "events negative cursor",
+          "kind": "unhappy",
+          "method": "GET",
+          "path": "/events?after=-1",
+          "credential": "master",
+          "headers": {},
+          "expect": {
+            "status": [
+              400
+            ],
+            "code": "GEN_VALIDATION_ERROR"
+          },
+          "captures": [],
+          "checks": []
         }
       ]
     }

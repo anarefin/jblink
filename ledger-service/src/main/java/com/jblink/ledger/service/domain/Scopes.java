@@ -26,7 +26,8 @@ public final class Scopes {
           "balance-monitors",
           "api-keys",
           "reconciliation",
-          "metadata");
+          "metadata",
+          "events");
 
   public static final Set<String> ACTIONS = Set.of(READ, WRITE, DELETE);
 

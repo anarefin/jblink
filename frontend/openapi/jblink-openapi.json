@@ -3000,6 +3000,62 @@
      }
     }
    }
+  },
+  "/events": {
+   "get": {
+    "tags": [
+     "event-controller"
+    ],
+    "operationId": "events",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventPageResponse"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Error (06 §1)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -4784,6 +4840,61 @@
      "id",
      "new_value",
      "old_value"
+    ]
+   },
+   "LedgerEventResponse": {
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "event_id": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "aggregate_type": {
+      "type": "string"
+     },
+     "aggregate_id": {
+      "type": "string"
+     },
+     "payload": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "aggregate_id",
+     "aggregate_type",
+     "event_id",
+     "occurred_at",
+     "payload",
+     "seq",
+     "type"
+    ]
+   },
+   "EventPageResponse": {
+    "properties": {
+     "events": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/LedgerEventResponse"
+      }
+     },
+     "next_cursor": {
+      "type": "integer",
+      "format": "int64"
+     }
+    },
+    "required": [
+     "events",
+     "next_cursor"
     ]
    }
   },
