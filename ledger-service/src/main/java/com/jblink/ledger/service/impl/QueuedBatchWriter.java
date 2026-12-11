@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -118,7 +117,6 @@ public class QueuedBatchWriter {
   private final LedgerEvents ledgerEvents;
   private final BalanceWriteRepository balanceWrites;
   private final ProcessedMessageRepository processedMessages;
-  private final HotBalanceWriter hotBalances;
 
   public QueuedBatchWriter(
       TransactionRepository transactions,
@@ -132,9 +130,7 @@ public class QueuedBatchWriter {
       InflightTimerRecorder inflightTimers,
       LedgerEvents ledgerEvents,
       BalanceWriteRepository balanceWrites,
-      ProcessedMessageRepository processedMessages,
-      HotBalanceWriter hotBalances) {
-    this.hotBalances = hotBalances;
+      ProcessedMessageRepository processedMessages) {
     this.ledgerEvents = ledgerEvents;
     this.balanceWrites = balanceWrites;
     this.processedMessages = processedMessages;
@@ -185,7 +181,16 @@ public class QueuedBatchWriter {
       balanceIds.add(Objects.requireNonNull(s.getSource()));
       balanceIds.add(Objects.requireNonNull(s.getDestination()));
     }
-    Balances balances = new Balances(coalescing.balances(balanceIds), queuedDebits);
+    List<BalanceEntity> loadedBalances = coalescing.balances(balanceIds);
+    // Jledger 14 (D-114): a hot balance is never coalesced. A batch writes one combined change per
+    // balance under its most permissive floor, which on shards (no row version to re-check) would
+    // let a stale in-memory funds check slip past a concurrent writer. Each transaction is applied
+    // alone instead, with its own floor, under the shard lock scheme; sharding already removes
+    // the row bottleneck that coalescing exists for.
+    if (loadedBalances.stream().anyMatch(HotBalanceWriter::isHot)) {
+      throw new NothingToCoalesce();
+    }
+    Balances balances = new Balances(loadedBalances, queuedDebits);
 
     List<PreparedTransaction> appliedCopies = new ArrayList<>();
     List<PreparedTransaction> rejectedCopies = new ArrayList<>();
@@ -240,8 +245,6 @@ public class QueuedBatchWriter {
     // which the in-memory checks above already held every intermediate state to.
     balanceWrites.declareFloors(balances.floors());
     try {
-      // Jledger 14 (D-114): hot balances go to their shards; the rest are version-checked rows.
-      balances.writeHot(hotBalances, leaderCopy.transactionId());
       if (coalescing.updateBalances(updates).size() != updates.size()) {
         throw new ConflictException(
             ErrorCode.GEN_CONFLICT,
@@ -532,29 +535,11 @@ public class QueuedBatchWriter {
       return floors;
     }
 
-    /** Writes every changed hot balance to its shards, in balance id order (D-114). */
-    void writeHot(HotBalanceWriter writer, String routingId) {
-      for (String id : new TreeSet<>(changed)) {
-        BalanceEntity b = Objects.requireNonNull(loaded.get(id));
-        if (HotBalanceWriter.isHot(b)) {
-          writer.write(
-              b,
-              HotBalanceWriter.amounts(b),
-              Objects.requireNonNull(amounts.get(id)),
-              routingId,
-              b.getPrecision() == null ? fixedPrecision.get(id) : null);
-        }
-      }
-    }
-
-    /** The version-checked writes of every changed balance that is not hot, in balance id order. */
+    /** The version-checked writes of every changed balance, in balance id order. */
     List<CoalescingRepository.BalanceUpdate> updates() {
       Map<String, CoalescingRepository.BalanceUpdate> updates = new TreeMap<>();
       for (String id : changed) {
         BalanceEntity b = Objects.requireNonNull(loaded.get(id));
-        if (HotBalanceWriter.isHot(b)) {
-          continue;
-        }
         BalanceAmounts a = Objects.requireNonNull(amounts.get(id));
         updates.put(
             id,

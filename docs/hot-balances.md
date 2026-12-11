@@ -53,14 +53,23 @@ which draws on all shards.
 
 ## Locks and deadlock freedom
 
-- **Redis** (performance layer): `TransactionApplier` locks `ledger:{tenant}:lock:balance:{id}`
-  for an ordinary balance and `ledger:{tenant}:lock:balance:{id}:shard:{h}` for a hot one. Keys are
-  sorted, so every writer takes them in one order. The inflight commit/void and coalesced-batch
-  paths keep the whole-balance key.
+- **Redis** (performance layer): `HotBalanceLocks` gives every writer of a hot balance the same
+  keys: `ledger:{tenant}:lock:balance:{id}` for an ordinary balance and
+  `ledger:{tenant}:lock:balance:{id}:shard:{h}` for a hot one, where `h` is the shard the writer
+  starts on. Sync and worker postings (`TransactionApplier`) and hold commits/voids
+  (`InflightServiceImpl`) use it; keys are sorted, so every writer takes them in one order.
+- **No coalescing**: a queued batch that touches a hot balance is not coalesced
+  (`QueuedBatchApplier` skips it, `QueuedBatchWriter` refuses it). A batch writes one combined
+  change per balance under its most permissive floor; on shards, with no row version to re-check,
+  that could let a stale in-memory funds check pass a concurrent debit. Each queued transaction is
+  applied alone instead, with its own floor. Sharding already removes the row bottleneck that
+  coalescing exists for.
 - **Postgres** (final guard): a fast try runs inside a savepoint and is rolled back when the shard
   cannot take the change (Postgres would otherwise keep the lock of a row it rejected on re-check),
   so a writer never waits for a shard while holding another shard of the same balance; the slow
-  path locks all shards in shard order. Balances are written in balance id order, as before.
+  path locks all shards in shard order and writes each changed shard with a version check (zero
+  rows is a retryable `GEN_CONFLICT`). Balances are written in balance id order, as before. Every
+  writer declares its own transaction's floor before writing, so ticket 07's trigger checks it.
 
 ## The floor on the aggregate (ticket 07)
 
@@ -90,7 +99,7 @@ BAL-1..3 checks as balances, under the same RLS.
 
 - Monitor evaluation (`MONITOR_EVAL`) of a hot balance carries the aggregate as the writer saw it;
   concurrent postings may evaluate against the same `version`, so the dedup key also names the
-  transaction. A coalesced batch writes no monitor evaluation for its hot balances.
+  transaction.
 - Shard skew is not rebalanced yet: that is ticket 15's rebalancer. A skewed hot balance still works,
   its debits just take the slow path more often.
 - The invariant checker of ticket 08 does not exist yet; the hot-balance property tests

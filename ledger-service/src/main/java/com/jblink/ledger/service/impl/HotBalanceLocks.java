@@ -49,6 +49,11 @@ public class HotBalanceLocks {
         .toList();
   }
 
+  /** Whether the tenant's balance is hot (cached; see the class comment). */
+  public boolean isHot(String tenantId, String balanceId) {
+    return shardCount(tenantId, balanceId).isPresent();
+  }
+
   /** Drops the cached shard count of one balance. */
   public void forget(String tenantId, String balanceId) {
     shardCounts.remove(tenantId + "\n" + balanceId);

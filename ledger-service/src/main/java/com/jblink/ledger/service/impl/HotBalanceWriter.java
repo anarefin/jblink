@@ -105,14 +105,27 @@ public class HotBalanceWriter {
           null,
           e);
     }
-    changed.forEach((shard, a) ->
-        shards.write(
-            id,
-            shard,
-            a.creditBalance(),
-            a.debitBalance(),
-            a.inflightCreditBalance(),
-            a.inflightDebitBalance()));
+    // Under the lock nothing can change the shards, but the write is version-checked anyway, as
+    // every balance amount write is (D-107).
+    for (Map.Entry<Integer, BalanceAmounts> e : changed.entrySet()) {
+      BalanceAmounts a = e.getValue();
+      int rows =
+          shards.write(
+              id,
+              e.getKey(),
+              locked.get(e.getKey()).version(),
+              a.creditBalance(),
+              a.debitBalance(),
+              a.inflightCreditBalance(),
+              a.inflightDebitBalance());
+      if (rows == 0) {
+        throw new ConflictException(
+            ErrorCode.GEN_CONFLICT,
+            "Optimistic locking failure: a shard of balance with ID '%s' was updated by another"
+                    .formatted(id)
+                + " transaction");
+      }
+    }
   }
 
   private boolean tryShard(String id, int shard, BalanceAmounts d) {

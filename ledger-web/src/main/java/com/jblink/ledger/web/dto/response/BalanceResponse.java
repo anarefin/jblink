@@ -12,9 +12,9 @@ import org.jspecify.annotations.Nullable;
  * and {@code ledger}; {@code identity_id} is always present, as {@code ""} when unset. {@code
  * precision} is this service's addition (D-15), shown once fixed. The {@code queued_*} sums (01
  * §3.2) are present only when {@code with_queued=true} asked for them. An unset {@code
- * inflight_expires_at} is omitted (Q17, D-number in 00-index §4).
- * {@code shard_count} is shown only for a hot balance (jledger 14, D-114); its amounts are the
- * aggregate across shards, and the shards themselves are never shown.
+ * inflight_expires_at} is omitted (Q17, D-number in 00-index §4). {@code shard_count} is shown only
+ * for a hot balance (jledger 14, D-114); its amounts are the aggregate across shards, and the
+ * shards themselves are never shown.
  */
 public record BalanceResponse(
     BigInteger balance,

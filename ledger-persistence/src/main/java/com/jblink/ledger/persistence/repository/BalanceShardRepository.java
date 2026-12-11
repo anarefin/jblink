@@ -30,7 +30,8 @@ public class BalanceShardRepository {
       BigInteger creditBalance,
       BigInteger debitBalance,
       BigInteger inflightCreditBalance,
-      BigInteger inflightDebitBalance) {}
+      BigInteger inflightDebitBalance,
+      long version) {}
 
   static final String TRY_APPLY =
       """
@@ -53,7 +54,7 @@ public class BalanceShardRepository {
   static final String LOCK_ALL =
       """
       SELECT shard_no, CAST(credit_balance AS text), CAST(debit_balance AS text),
-             CAST(inflight_credit_balance AS text), CAST(inflight_debit_balance AS text)
+             CAST(inflight_credit_balance AS text), CAST(inflight_debit_balance AS text), version
       FROM ledger.balance_shards WHERE balance_id = :balanceId ORDER BY shard_no FOR UPDATE
       """;
 
@@ -67,7 +68,7 @@ public class BalanceShardRepository {
         inflight_debit_balance = :inflightDebit,
         inflight_balance = CAST(:inflightCredit AS numeric) - CAST(:inflightDebit AS numeric),
         version = version + 1
-      WHERE balance_id = :balanceId AND shard_no = :shardNo
+      WHERE balance_id = :balanceId AND shard_no = :shardNo AND version = :version
       """;
 
   static final String FIX_PRECISION =
@@ -142,20 +143,26 @@ public class BalanceShardRepository {
               new BigInteger(r[1].toString()),
               new BigInteger(r[2].toString()),
               new BigInteger(r[3].toString()),
-              new BigInteger(r[4].toString())));
+              new BigInteger(r[4].toString()),
+              ((Number) r[5]).longValue()));
     }
     return result;
   }
 
-  /** Sets one locked shard's component sums. */
-  public void write(
+  /**
+   * Sets one locked shard's component sums if its version is still {@code expectedVersion}.
+   *
+   * @return 1, or 0 when the shard changed since {@link #lockAll} read it
+   */
+  public int write(
       String balanceId,
       int shardNo,
+      long expectedVersion,
       BigInteger credit,
       BigInteger debit,
       BigInteger inflightCredit,
       BigInteger inflightDebit) {
-    entityManager
+    return entityManager
         .createNativeQuery(WRITE)
         .setParameter("credit", new BigDecimal(credit))
         .setParameter("debit", new BigDecimal(debit))
@@ -163,6 +170,7 @@ public class BalanceShardRepository {
         .setParameter("inflightDebit", new BigDecimal(inflightDebit))
         .setParameter("balanceId", balanceId)
         .setParameter("shardNo", shardNo)
+        .setParameter("version", expectedVersion)
         .executeUpdate();
   }
 
