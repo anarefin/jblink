@@ -1,8 +1,10 @@
 package com.jblink.ledger.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -35,7 +37,8 @@ class HotBalanceRebalanceFailureTest {
     SimpleMeterRegistry meters = new SimpleMeterRegistry();
     HotBalanceMaintenanceSteps steps = mock(HotBalanceMaintenanceSteps.class);
     TenantService tenants = mock(TenantService.class);
-    when(tenants.list(anyInt(), anyInt())).thenReturn(List.of(tenant("tnt_a"), tenant("tnt_b")));
+    when(tenants.listAfter(any(), anyInt())).thenReturn(List.of(tenant("tnt_a"), tenant("tnt_b")));
+    doCallRealMethod().when(tenants).forEachTenant(any());
     when(steps.hotBalances(anyString(), anyInt()))
         .thenThrow(new IllegalStateException("database down"))
         .thenReturn(List.of());
