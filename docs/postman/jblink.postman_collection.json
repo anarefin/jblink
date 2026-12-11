@@ -6749,7 +6749,7 @@
                   "  pm.expect(b.tenant_id).to.eql(pm.collectionVariables.get('tenant_id'));",
                   "  pm.expect(b.trigger).to.eql('manual');",
                   "  pm.expect(b.run_id).to.match(/^sr_/);",
-                  "  pm.expect(b.scheduled_for).to.eql(null);",
+                  "  pm.expect(b, 'nulls are omitted').to.not.have.property('scheduled_for');",
                   "});",
                   "pm.test('counts and drift list', () => {",
                   "  pm.expect(b.balances_checked).to.be.a('number');",
