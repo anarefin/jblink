@@ -94,7 +94,7 @@ export function ScenarioDashboard() {
               <button className="flex w-full flex-wrap items-center gap-2 p-3 text-left" onClick={() => setOpenFolder(isOpen ? null : f.id)}>
                 <span className="font-mono text-xs text-muted-foreground">{f.id}</span>
                 <span className="font-medium">{f.name}</span>
-                <span className="flex gap-0.5">
+                <span className="flex flex-wrap gap-0.5">
                   {f.requests.map((r) => (
                     <RunStatusIcon key={r.id} run={runs[r.id]} className="size-3" />
                   ))}

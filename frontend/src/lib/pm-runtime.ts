@@ -9,7 +9,7 @@
  * src/scenarios/catalog.generated.json), never from user input.
  */
 import { expect } from 'chai';
-import type { ApiRequest, ApiResult, TestOutcome } from './types';
+import type { ApiRequest, ApiResult, Credential, HttpMethod, TestOutcome } from './types';
 
 export interface PmContext {
   requestName: string;
@@ -27,6 +27,74 @@ export interface PmOutcome {
   /** Largest setTimeout delay requested by a pre-request script (Newman waits for timers). */
   waitMs: number;
   scriptError?: string;
+  /**
+   * Requests a script queued with pm.sendRequest. The runner sends them in parallel (as Newman
+   * does) and calls each callback before it continues; callbacks may set variables in `vars`.
+   */
+  pending: PendingRequest[];
+}
+
+/** The part of a Postman response a pm.sendRequest callback can read. */
+export interface PmResponse {
+  code: number;
+  status: string;
+  headers: { get: (n: string) => string | undefined };
+  json: () => unknown;
+  text: () => string;
+}
+
+export interface PendingRequest {
+  request: ApiRequest;
+  callback?: (err: unknown, res: PmResponse | null) => void;
+}
+
+/** Postman's `{ url, method, header, body: { mode: 'raw', raw } }` (or a bare URL). */
+type PmRequestSpec =
+  | string
+  | {
+      url: string;
+      method?: string;
+      header?: Record<string, string> | { key: string; value: string }[];
+      body?: { mode?: string; raw?: string };
+    };
+
+/** Turns a pm.sendRequest argument into a proxy request. The proxy adds the credential. */
+export function toPendingRequest(spec: PmRequestSpec): ApiRequest {
+  const s = typeof spec === 'string' ? { url: spec } : spec;
+  let path = s.url.replace('{{base_url}}', '');
+  const m = /^https?:\/\/[^/]+(.*)$/.exec(path);
+  if (m) path = m[1] || '/';
+  const list = Array.isArray(s.header)
+    ? s.header.map((h) => [h.key, h.value] as const)
+    : Object.entries(s.header ?? {});
+  let credential: Credential = 'none';
+  const headers: Record<string, string> = {};
+  let contentType: string | undefined;
+  for (const [k, v] of list) {
+    const key = k.toLowerCase();
+    if (key === 'x-jblink-key') credential = 'master';
+    else if (key === 'x-platform-key') credential = 'platform';
+    else if (key === 'content-type') contentType = v;
+    else headers[k] = v;
+  }
+  return {
+    method: (s.method ?? 'GET').toUpperCase() as HttpMethod,
+    path,
+    credential,
+    headers: Object.keys(headers).length ? headers : undefined,
+    contentType,
+    body: s.body?.raw,
+  };
+}
+
+export function toPmResponse(r: ApiResult): PmResponse {
+  return {
+    code: r.status,
+    status: r.statusText,
+    headers: { get: (n: string) => r.headers[n.toLowerCase()] },
+    json: () => JSON.parse(r.text),
+    text: () => r.text,
+  };
 }
 
 export function runScript(code: string | undefined, ctx: PmContext): PmOutcome {
@@ -34,7 +102,8 @@ export function runScript(code: string | undefined, ctx: PmContext): PmOutcome {
   const vars = { ...ctx.vars };
   let nextRequest: string | null | undefined;
   let waitMs = 0;
-  if (!code?.trim()) return { tests, vars, waitMs };
+  const pending: PendingRequest[] = [];
+  if (!code?.trim()) return { tests, vars, waitMs, pending };
 
   const r = ctx.result;
   const responseJson = () => {
@@ -50,6 +119,7 @@ export function runScript(code: string | undefined, ctx: PmContext): PmOutcome {
     unset: (k: string) => {
       delete vars[k];
     },
+    replaceIn: (t: string) => t.replace(/\{\{([^{}]+)\}\}/g, (all, k: string) => vars[k] ?? ctx.env[k] ?? all),
   };
   const pm = {
     info: { requestName: ctx.requestName },
@@ -91,6 +161,9 @@ export function runScript(code: string | undefined, ctx: PmContext): PmOutcome {
       }
     },
     expect,
+    sendRequest: (spec: PmRequestSpec, callback?: PendingRequest['callback']) => {
+      pending.push({ request: toPendingRequest(spec), callback });
+    },
   };
   const postman = {
     setNextRequest: (n: string | null) => {
@@ -106,7 +179,7 @@ export function runScript(code: string | undefined, ctx: PmContext): PmOutcome {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     tests.push({ name: 'script ran without errors', passed: false, error: msg });
-    return { tests, vars, nextRequest, waitMs, scriptError: msg };
+    return { tests, vars, nextRequest, waitMs, scriptError: msg, pending };
   }
-  return { tests, vars, nextRequest, waitMs };
+  return { tests, vars, nextRequest, waitMs, pending };
 }
