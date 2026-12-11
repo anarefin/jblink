@@ -25,7 +25,7 @@ A **refund** undoes a transaction by recording a new one that moves the same amo
   REFUND POST /refund-transaction/{txn}
          original  @World ── 25 ──▶ Bob          (APPLIED)
          refund    Bob    ── 25 ──▶ @World       reference: <txn>_refund`,
-  concepts: ['bulk', 'atomic', 'clearing-batch', 'fx-paired-legs', 'refund', 'transaction', 'reference', 'idempotency', 'skip-queue', 'queue', 'dry-run', 'inflight', 'world', 'error-envelope', 'rate-limit'],
+  concepts: ['bulk', 'reversal', 'atomic', 'clearing-batch', 'fx-paired-legs', 'refund', 'transaction', 'reference', 'idempotency', 'skip-queue', 'queue', 'dry-run', 'inflight', 'world', 'error-envelope', 'rate-limit'],
   folders: ['08', '20'],
   related: ['transactions', 'holds', 'balances'],
   endpoints: [
@@ -171,6 +171,32 @@ A **refund** undoes a transaction by recording a new one that moves the same amo
           kind: 'boolean',
           help: 'Show the reversal and the resulting balances without writing it.',
           advanced: true,
+        },
+      ],
+    },
+    {
+      id: 'reverse',
+      title: 'Reverse a transaction',
+      method: 'POST',
+      path: '/transactions/{id}/reverse',
+      summary: 'Corrects an APPLIED transaction by posting its exact opposite at once, linked to the original.',
+      details:
+        'Posted money is never edited or deleted, not even by Jblink itself: the database refuses it. A **reversal** is the correction:\n\n- it is applied immediately (status `APPLIED`), source and destination swapped, same amount and currency\n- its reference is `<original id>_reversal`, `parent_transaction` is the original, and `meta_data.reversal_of` names the original\n- a transaction is corrected once: a second reversal, or a reversal after a refund, is 409 TXN_ALREADY_REVERSED\n- only `APPLIED` transactions: a hold, a queued one or a reversal itself is 400 TXN_INVALID_STATUS_ACTION; an unknown id is 404 TXN_NOT_FOUND\n\nNo body. 201 with the reversal.',
+      successStatus: 201,
+      tips: [
+        'Like a refund, a reversal runs with allow_overdraft: true, so a correction can always be posted.',
+        'Several reversal requests at the same time still give exactly one reversal; the others get 409.',
+      ],
+      fields: [
+        {
+          name: 'id',
+          label: 'Transaction to reverse',
+          in: 'path',
+          kind: 'ref',
+          ref: 'transaction',
+          required: true,
+          help: 'The APPLIED transaction (txn_…) to correct.',
+          example: '{{txn_refundable}}',
         },
       ],
     },

@@ -4245,6 +4245,346 @@
   },
   {
     "group": "Transactions",
+    "slug": "reverse-transaction",
+    "title": "Reverse a transaction",
+    "method": "POST",
+    "path": "/transactions/{id}/reverse",
+    "summary": "Correct an applied transaction by posting its linked opposite.",
+    "description": "Posted money is append-only: a transaction is never edited or deleted. To correct one, reverse it. The reversal is applied at once, with source and destination swapped, the same amount and currency, reference `<id>_reversal`, `parent_transaction` set to the original and `meta_data.reversal_of` set to the original's ID. A transaction is corrected once: by a reversal or by a refund, not both.",
+    "auth": "tenant",
+    "scope": "transactions:write",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the `APPLIED` transaction to reverse. A transfer that was queued may be named by its queued ID once the worker has applied it."
+      }
+    ],
+    "query_params": [],
+    "body": [],
+    "response": {
+      "status": 201,
+      "description": "Returns the reversal Transaction, `APPLIED`.",
+      "fields": [
+        {
+          "name": "precise_amount",
+          "type": "integer",
+          "required": false,
+          "description": "The amount in minor units (`amount` x `precision`). Omitted only when empty."
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": false,
+          "description": "The amount in major units, computed exactly as `precise_amount / precision`. Always present."
+        },
+        {
+          "name": "amount_string",
+          "type": "string",
+          "required": false,
+          "description": "`amount` as an exact decimal string, such as `\"25.5\"`. Use it instead of `amount` when your JSON parser would round large numbers."
+        },
+        {
+          "name": "precision",
+          "type": "integer",
+          "required": false,
+          "description": "Scale factor between `amount` and `precise_amount`, for example `100` for cents."
+        },
+        {
+          "name": "overdraft_limit",
+          "type": "number",
+          "required": false,
+          "description": "Overdraft limit in major units that applied to this transaction. `0` when none."
+        },
+        {
+          "name": "transaction_id",
+          "type": "string",
+          "required": false,
+          "description": "Unique ID, prefixed `txn_`."
+        },
+        {
+          "name": "parent_transaction",
+          "type": "string",
+          "required": false,
+          "description": "ID of the row this one derives from: the transfer for a queue copy or leg, the hold for a commit or void, the original for a refund or reversal, or the batch ID (`bulk_...`) for a bulk item. `\"\"` when none."
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "required": false,
+          "description": "Balance ID that is debited. Indicators are returned resolved to their balance ID. Omitted on the response of a transfer whose sources are split."
+        },
+        {
+          "name": "destination",
+          "type": "string",
+          "required": false,
+          "description": "Balance ID that is credited. Omitted on the response of a transfer whose destinations are split."
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "required": false,
+          "description": "Your reference. Derived rows carry suffixed references: `<ref>_q` for the queue copy, `<ref>_<n>` for split legs, `<transaction_id>_refund` for refunds, `<transaction_id>_reversal` for reversals."
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "required": false,
+          "description": "Currency code."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "Description. Omitted when empty."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "QUEUED",
+            "SCHEDULED",
+            "APPLIED",
+            "INFLIGHT",
+            "VOID",
+            "REJECTED"
+          ],
+          "description": "Lifecycle status of this row."
+        },
+        {
+          "name": "hash",
+          "type": "string",
+          "required": false,
+          "description": "SHA-256 hash of the request's amount, reference, currency, source and destination as sent."
+        },
+        {
+          "name": "allow_overdraft",
+          "type": "boolean",
+          "required": false,
+          "description": "Whether the source was allowed to go negative."
+        },
+        {
+          "name": "inflight",
+          "type": "boolean",
+          "required": false,
+          "description": "Whether this transaction is (or was recorded as) a hold."
+        },
+        {
+          "name": "skip_queue",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` on the response of a synchronous request. Reads of stored rows return `false`."
+        },
+        {
+          "name": "atomic",
+          "type": "boolean",
+          "required": false,
+          "description": "Whether the transaction was part of an atomic split or batch."
+        },
+        {
+          "name": "sources",
+          "type": "array<object>",
+          "required": false,
+          "description": "Split sources as sent, each with the ID of its leg. Present only on the response that recorded a split.",
+          "children": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "required": false,
+              "description": "The balance ID or indicator, as sent."
+            },
+            {
+              "name": "distribution",
+              "type": "string",
+              "required": false,
+              "description": "The `distribution` value as sent; `\"\"` when only `precise_distribution` was sent."
+            },
+            {
+              "name": "precise_distribution",
+              "type": "string",
+              "required": false,
+              "description": "The `precise_distribution` value as sent. Omitted when not sent."
+            },
+            {
+              "name": "transaction_id",
+              "type": "string",
+              "required": false,
+              "description": "ID of the leg created for this entry. `\"\"` when the entry received no leg, for example a zero share on a synchronous split."
+            }
+          ]
+        },
+        {
+          "name": "destinations",
+          "type": "array<object>",
+          "required": false,
+          "description": "Split destinations as sent, each with the ID of its leg. Present only on the response that recorded a split.",
+          "children": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "required": false,
+              "description": "The balance ID or indicator, as sent."
+            },
+            {
+              "name": "distribution",
+              "type": "string",
+              "required": false,
+              "description": "The `distribution` value as sent; `\"\"` when only `precise_distribution` was sent."
+            },
+            {
+              "name": "precise_distribution",
+              "type": "string",
+              "required": false,
+              "description": "The `precise_distribution` value as sent. Omitted when not sent."
+            },
+            {
+              "name": "transaction_id",
+              "type": "string",
+              "required": false,
+              "description": "ID of the leg created for this entry. `\"\"` when the entry received no leg, for example a zero share on a synchronous split."
+            }
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When the row was created (UTC)."
+        },
+        {
+          "name": "effective_date",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "The business date the movement counts on, for historical balances. Defaults to `created_at`."
+        },
+        {
+          "name": "scheduled_for",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When a scheduled transaction is due. Omitted when not set."
+        },
+        {
+          "name": "inflight_expiry_date",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When an uncommitted hold is voided automatically. Omitted when not set."
+        },
+        {
+          "name": "inflight_commit_date",
+          "type": "string (date-time)",
+          "required": false,
+          "description": "When an uncommitted hold is committed automatically. Omitted when not set."
+        },
+        {
+          "name": "meta_data",
+          "type": "object",
+          "required": false,
+          "description": "Your metadata plus server-set keys: `allow_overdraft`, `atomic` and `overdraft_limit` mirror the flags, and `QUEUED_PARENT_TRANSACTION` names the queued transfer. Omitted when empty."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/transactions/txn_01a25d8e-77be-79ba-905e-75a99bfe0418/reverse",
+        "query": "",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 201,
+          "body": {
+            "precise_amount": 2550,
+            "amount": 25.5,
+            "amount_string": "25.5",
+            "precision": 100,
+            "overdraft_limit": 0,
+            "transaction_id": "txn_01a25d93-5c10-7f21-a3c4-1b2e3f405162",
+            "parent_transaction": "txn_01a25d8e-77be-79ba-905e-75a99bfe0418",
+            "source": "bln_01a25d8e-3496-72ec-8608-451a3a49772d",
+            "destination": "bln_01a25d8e-341c-774f-bf8e-d839d3f13425",
+            "reference": "txn_01a25d8e-77be-79ba-905e-75a99bfe0418_reversal",
+            "currency": "USD",
+            "description": "Reversal of txn_01a25d8e-77be-79ba-905e-75a99bfe0418",
+            "status": "APPLIED",
+            "hash": "a659f60c8c30d911ab523aadd9164907c903f57487e0081a441855c3f59433ff",
+            "allow_overdraft": true,
+            "inflight": false,
+            "skip_queue": true,
+            "atomic": false,
+            "created_at": "2026-12-10T01:28:44.787509Z",
+            "effective_date": "2026-12-10T01:28:44.787509Z",
+            "meta_data": {
+              "reversal_of": "txn_01a25d8e-77be-79ba-905e-75a99bfe0418",
+              "allow_overdraft": true
+            }
+          }
+        },
+        {
+          "status": 409,
+          "body": {
+            "error": "transaction txn_01a25d8e-77be-79ba-905e-75a99bfe0418 has already been reversed or refunded",
+            "error_detail": {
+              "code": "TXN_ALREADY_REVERSED",
+              "message": "transaction txn_01a25d8e-77be-79ba-905e-75a99bfe0418 has already been reversed or refunded",
+              "details": null
+            }
+          }
+        },
+        {
+          "status": 400,
+          "body": {
+            "error": "transaction txn_01a25d93-5c10-7f21-a3c4-1b2e3f405162 is itself a reversal and cannot be reversed",
+            "error_detail": {
+              "code": "TXN_INVALID_STATUS_ACTION",
+              "message": "transaction txn_01a25d93-5c10-7f21-a3c4-1b2e3f405162 is itself a reversal and cannot be reversed",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "TXN_INVALID_STATUS_ACTION",
+        "when": "The target is not `APPLIED` (for example a hold, or a transfer still queued), is itself a reversal, or is a split or batch ID (reverse each leg)."
+      },
+      {
+        "status": 404,
+        "code": "TXN_NOT_FOUND",
+        "when": "No transaction with this ID exists for your tenant."
+      },
+      {
+        "status": 409,
+        "code": "TXN_ALREADY_REVERSED",
+        "when": "The transaction already has its reversal or its refund."
+      },
+      {
+        "status": 423,
+        "code": "GEN_RESOURCE_LOCKED",
+        "when": "The balances stayed locked for the whole wait. Retry after `Retry-After`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "Concurrent reversal requests for one transaction produce exactly one reversal; the others get `409 TXN_ALREADY_REVERSED`."
+      },
+      {
+        "type": "tip",
+        "text": "Like a refund, a reversal runs with `allow_overdraft: true`, so a correction can always be posted."
+      }
+    ],
+    "related": [
+      "refund-transaction",
+      "get-transaction",
+      "transaction-metadata-history"
+    ]
+  },
+  {
+    "group": "Transactions",
     "slug": "recover-queued-transactions",
     "title": "Recover stuck queued transactions",
     "method": "POST",

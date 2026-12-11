@@ -222,6 +222,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
     why: 'The hold was already voided (released), so it cannot be committed or voided again.',
     fix: 'Create a new hold on the Holds page and act on that one.',
   },
+  TXN_ALREADY_REVERSED: {
+    status: 409,
+    why: 'This transaction has already been corrected, by a reversal (reference <id>_reversal) or a refund. A transaction is corrected only once.',
+    fix: 'Nothing to do. Look at its children (parent_transaction = this id) to find the correction.',
+  },
   TXN_ALREADY_REFUNDED: {
     status: 409,
     why: 'This transaction has already been refunded. Each transaction can be refunded only once (its refund has reference <id>_refund).',

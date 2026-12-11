@@ -178,6 +178,20 @@ export const GLOSSARY: Term[] = [
     long: '`POST /refund-transaction/{id}` works on APPLIED (or VOID) transactions and creates a refund with reference `<id>_refund`. A transaction can be refunded only once: a second try is 409 `TXN_ALREADY_REFUNDED`. The original is never changed.',
   },
   {
+    id: 'reversal',
+    term: 'Reversal',
+    short: 'The one way to correct money that is already posted: a new, linked transaction that moves the same amount back.',
+    long: 'Posted money is append-only: Jblink (and its database) never edits or deletes a transaction. `POST /transactions/{id}/reverse` posts the opposite of an APPLIED transaction at once, with reference `<id>_reversal`, `parent_transaction` = the original and `meta_data.reversal_of` = the original id. A transaction is corrected once: a second reversal, or a reversal after a refund, is 409 `TXN_ALREADY_REVERSED`; reversing a reversal or a non-APPLIED transaction is 400 `TXN_INVALID_STATUS_ACTION`.',
+    example: 'POST /transactions/txn_123/reverse',
+  },
+  {
+    id: 'metadata-history',
+    term: 'Metadata history',
+    short: 'Every change to a record\'s meta_data, kept forever: who changed it, when, and the value before and after.',
+    long: 'The database records one entry per change of a ledger, balance or transaction `meta_data`. Read it with `GET /{ledgers|balances|transactions}/{id}/metadata/history`, oldest first, paged with `limit` (1–100, default 20) and `offset`. `changed_by` is the API key id, the JWT subject or `master_key`.',
+    example: 'GET /balances/bln_123/metadata/history?limit=20&offset=0',
+  },
+  {
     id: 'overdraft',
     term: 'Overdraft',
     short: 'Letting a source balance go below zero.',

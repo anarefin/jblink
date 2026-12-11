@@ -3017,6 +3017,134 @@
               }
             }
           }
+        },
+        {
+          "name": "Reversible payment @World -> Bob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('txn_reversible', pm.response.json().transaction_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"seed-reversible-{{run}}\",\n  \"description\": \"Posted by mistake\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reverse it (linked reversal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('txn_reversal', b.transaction_id);",
+                  "pm.test('APPLIED, linked to the original', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('txn_reversible')); pm.expect(b.meta_data.reversal_of).to.eql(pm.collectionVariables.get('txn_reversible')); pm.expect(b.reference).to.eql(pm.collectionVariables.get('txn_reversible') + '_reversal'); });",
+                  "pm.test('opposite legs, same amount', () => { pm.expect(b.source).to.eql(pm.collectionVariables.get('bal_bob')); pm.expect(b.precise_amount).to.eql(1250); pm.expect(b.currency).to.eql('USD'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/{{txn_reversible}}/reverse"
+          }
+        },
+        {
+          "name": "NEG 409 TXN_ALREADY_REVERSED reverse again is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/{{txn_reversible}}/reverse"
+          }
+        },
+        {
+          "name": "NEG 400 TXN_INVALID_STATUS_ACTION reversing a reversal is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/{{txn_reversal}}/reverse"
+          }
+        },
+        {
+          "name": "NEG 404 TXN_NOT_FOUND reverse unknown transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/txn_{{unknown}}/reverse"
+          }
         }
       ]
     },
@@ -3732,6 +3860,101 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Metadata history of balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const h = pm.response.json();",
+                  "pm.test('oldest first, the merge is recorded', () => { pm.expect(h).to.be.an('array').that.is.not.empty; const last = h[h.length - 1]; pm.expect(last.entity_type).to.eql('balance'); pm.expect(last.new_value).to.include({ tier: 'gold' }); pm.expect(last.changed_by).to.be.a('string'); pm.expect(last).to.have.property('old_value'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{bal_alice}}/metadata/history?limit=20&offset=0"
+          }
+        },
+        {
+          "name": "Metadata history of transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('the merge is recorded', () => pm.expect(pm.response.json().some((e) => e.new_value && e.new_value.note === 'seeded')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/transactions/{{txn_fund}}/metadata/history"
+          }
+        },
+        {
+          "name": "Metadata history of ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('entries are ledger changes', () => pm.response.json().forEach((e) => pm.expect(e.entity_type).to.eql('ledger')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers/{{ledger_id}}/metadata/history"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND metadata history of unknown balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/bln_{{unknown}}/metadata/history"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR metadata history limit over 100",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers/{{ledger_id}}/metadata/history?limit=101"
           }
         }
       ]

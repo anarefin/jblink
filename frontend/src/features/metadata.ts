@@ -55,6 +55,60 @@ function forKind(
   };
 }
 
+/** GET /{collection}/{id}/metadata/history (jledger 06): MetadataHistoryController.java. */
+function history(
+  id: string,
+  collection: string,
+  kind: EntityKind,
+  noun: string,
+  example: string,
+): EndpointSpec {
+  return {
+    id,
+    title: `Metadata history of a ${noun}`,
+    method: 'GET',
+    path: `/${collection}/{id}/metadata/history`,
+    summary: `Lists every change to the ${noun}’s meta_data, oldest first: who, when, the value before and after.`,
+    details:
+      'The database writes one entry for each metadata change, and entries can never be edited or deleted. `changed_by` is the API key id, the JWT subject or `master_key` (the database role for background work). Paged with `limit` (1–100, default 20) and `offset`.',
+    successStatus: 200,
+    tips: [
+      `Needs ${collection}:read. An unknown ${noun}, or one of another tenant, is 404.`,
+      'Merge some metadata above first, then come back here to see the change.',
+    ],
+    fields: [
+      {
+        name: 'id',
+        label: noun.charAt(0).toUpperCase() + noun.slice(1),
+        in: 'path',
+        kind: 'ref',
+        ref: kind,
+        required: true,
+        help: `The ${noun} whose metadata changes you want to see.`,
+        example,
+      },
+      {
+        name: 'limit',
+        label: 'Limit',
+        in: 'query',
+        kind: 'number',
+        help: 'How many entries per page, 1 to 100. Default 20.',
+        example: 20,
+        advanced: true,
+      },
+      {
+        name: 'offset',
+        label: 'Offset',
+        in: 'query',
+        kind: 'number',
+        help: 'How many entries to skip, for the next page.',
+        example: 0,
+        advanced: true,
+      },
+    ],
+  };
+}
+
 export const metadata: FeatureSpec = {
   slug: 'metadata',
   title: 'Metadata',
@@ -65,11 +119,13 @@ export const metadata: FeatureSpec = {
 
 You usually set metadata when you create a record. This page changes it later. There is a single endpoint, \`POST /{id}/metadata\`, and Jblink works out the record type from the id prefix: \`ldg_\` ledger, \`bln_\` balance, \`idt_\` identity, \`txn_\` transaction.
 
-The update is a **merge**: keys you send are added or overwritten, and every other key stays. The answer is the full metadata after the merge.`,
+The update is a **merge**: keys you send are added or overwritten, and every other key stays. The answer is the full metadata after the merge.
+
+Every change is also kept in a **history** that can never be edited: read it for a ledger, balance or transaction with \`GET /{ledgers|balances|transactions}/{id}/metadata/history\`.`,
   diagram: `before   {"owner": "alice"}
 send     {"tier": "gold"}
 after    {"owner": "alice", "tier": "gold"}`,
-  concepts: ['meta-data', 'ledger', 'balance', 'identity', 'transaction', 'filter'],
+  concepts: ['meta-data', 'metadata-history', 'ledger', 'balance', 'identity', 'transaction', 'filter'],
   folders: ['13'],
   related: ['balances', 'transactions', 'ledgers', 'identities'],
   endpoints: [
@@ -85,6 +141,9 @@ after    {"owner": "alice", "tier": "gold"}`,
     forKind('identity', 'identity', 'identity', '{{identity_id}}', { segment: 'retail' }, [
       'The tokenized_fields key belongs to tokenization and is silently dropped from your patch.',
     ]),
+    history('ledger-history', 'ledgers', 'ledger', 'ledger', '{{ledger_id}}'),
+    history('balance-history', 'balances', 'balance', 'balance', '{{bal_alice}}'),
+    history('transaction-history', 'transactions', 'transaction', 'transaction', '{{txn_fund}}'),
     {
       id: 'any',
       title: 'Merge metadata on any id',
