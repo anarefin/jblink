@@ -103,6 +103,7 @@
 | `ledger.outbox.pending`, `ledger.outbox.failed.total`, `ledger.outbox.lag` | gauge / counter / timer | event_type |
 | `ledger.chain.backlog`, `.head_seq`, `.lag_seconds` | gauge | tenant |
 | `ledger.balance.shard.skew` | gauge | balance_id, tenant (hot balances only; `(max - min) / mean` of shard funds as the rebalancer last saw it; jledger 15, D-115.2) |
+| `ledger.balance.rebalance.failures` | counter | tenant (one per tenant whose shard rebalance run failed; the job logs it at ERROR and moves on) |
 
   The tenant tag is limited by `ledger.metrics.tenant-tag-enabled`, default false, to avoid a cardinality explosion.
 - **Health:** Actuator `/actuator/health`, with liveness and readiness groups. Readiness includes `db`, `redis` and `outboxLag`. `/health` is aliased to it and returns `{"status":"UP"}`, or 503 `DOWN` if the database is unreachable (`cmd/server.go:180-202`).

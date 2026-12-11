@@ -77,7 +77,9 @@ funds drift apart and debits fall to the slow path more often. A leader-elected 
   "like", "value": "internal.rebalance.%"}`. `GET /transactions/{id}` and
   `/transactions/reference/{ref}` always find them.
 - **Metric**: gauge `ledger.balance.shard.skew{balance_id}` (plus `tenant` when tenant tags are
-  on), the skew as the rebalancer last saw it, for ticket 18's dashboards.
+  on), the skew as the rebalancer last saw it, for ticket 18's dashboards. Counter
+  `ledger.balance.rebalance.failures{tenant}` counts tenants whose rebalance run failed (each is
+  also logged at ERROR with its stack trace; the job carries on with the next tenant).
 
 ## What callers see
 
