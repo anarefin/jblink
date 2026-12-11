@@ -55,7 +55,7 @@ curl localhost:5001/health    # {"status":"UP"}, or 503 {"status":"DOWN"} if the
 
 A Next.js 16 web console for exploring and testing every endpoint without prior ledger knowledge:
 guided "Getting started" checklist, step-by-step tutorials, one page per feature with friendly forms,
-a one-click **Seed demo data**, and all 245 happy/unhappy scenarios from the Postman collection
+a one-click **Seed demo data**, and all 208 happy/unhappy scenarios from the Postman collection
 runnable in the browser with pass/fail and plain-English error explanations.
 
 ```sh

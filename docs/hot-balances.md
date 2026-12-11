@@ -106,5 +106,5 @@ BAL-1..3 checks as balances, under the same RLS.
   (`ShardAllocationTest`, `HotBalanceIT`) check the same invariants (aggregate = sum of postings,
   floor never breached across shards).
 
-Try it: Postman folder 21 creates a hot balance, posts 20 credits in parallel and reads the
+Try it: Postman folder 21 creates a hot balance, posts 10 credits in parallel and reads the
 aggregate.

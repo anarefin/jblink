@@ -1043,7 +1043,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('3 balances in seed ledger', () => pm.expect(pm.response.json().total_count).to.eql(3));",
+                  "pm.test('2 balances in seed ledger (Alice and Bob)', () => pm.expect(pm.response.json().total_count).to.eql(2));",
                   "{",
                   "  pm.test('sorted by created_at asc', () => { const d = pm.response.json().data.map(x => x.created_at); pm.expect(d).to.eql([...d].sort()); });",
                   "}"
@@ -5249,7 +5249,7 @@
             "url": "{{base_url}}/transactions/filter",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\"\n}",
+              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"parent_transaction\",\n      \"operator\": \"eq\",\n      \"value\": \"{{pat_fx_batch}}\"\n    }\n  ],\n  \"sort_by\": \"created_at\",\n  \"sort_order\": \"asc\",\n  \"include_count\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5607,15 +5607,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// 19 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 20 x 2.50.",
+                  "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.",
+                  "// Kept under the per-address auth-failure guard (20 in-flight tokens, less the 401s a full run spends).",
                   "// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.",
                   "pm.collectionVariables.set('hot_parallel_ok', '0');",
-                  "for (let i = 0; i < 19; i++) {",
+                  "for (let i = 0; i < 9; i++) {",
                   "  pm.sendRequest({",
                   "    url: pm.variables.replaceIn('{{base_url}}/transactions'),",
                   "    method: 'POST',",
                   "    header: { 'Content-Type': 'application/json', 'X-Jblink-Key': pm.variables.get('master_key') },",
-                  "    body: { mode: 'raw', raw: JSON.stringify({ amount: 2.5, precision: 100, currency: 'USD',",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',",
                   "      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',",
                   "      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }",
                   "  }, (err, res) => {",
@@ -5633,7 +5634,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('all 19 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(19));"
+                  "pm.test('all 9 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(9));"
                 ]
               }
             }
@@ -5649,7 +5650,7 @@
             "url": "{{base_url}}/transactions",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"amount\": 2.5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "raw": "{\n  \"amount\": 5,\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"reference\": \"ref_hot_main_{{run}}\",\n  \"description\": \"fee credit\",\n  \"source\": \"@World\",\n  \"destination\": \"{{hot_fees}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5668,7 +5669,7 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
-                  "pm.test('balance is the sum of the 20 credits', () => pm.expect(b.balance).to.eql(5000));",
+                  "pm.test('balance is the sum of the 10 credits', () => pm.expect(b.balance).to.eql(5000));",
                   "pm.test('credit_balance matches', () => pm.expect(b.credit_balance).to.eql(5000));",
                   "pm.test('shard_count is shown', () => pm.expect(b.shard_count).to.eql(8));"
                 ]
