@@ -97,7 +97,7 @@ public class SecurityConfiguration {
     boolean secure = enforceAuthentication(properties, environment);
     boolean gateway = properties.authMode() == LedgerSecurityProperties.AuthMode.GATEWAY;
     if (gateway) {
-      requireStrongGatewaySecret(properties.gatewaySharedSecret());
+      requireStrongGatewaySecret(properties.gatewaySharedSecret(), environment);
       log.warn(
           "ledger.security.auth-mode=gateway: the ledger verifies no credential and trusts the"
               + " X-Jblink-Tenant / -Subject / -Roles / -Scopes headers (jledger 19, D-119.1);"
@@ -195,13 +195,25 @@ public class SecurityConfiguration {
   static final int MIN_GATEWAY_SECRET_CHARS = 16;
 
   /**
-   * A configured gateway shared secret must be at least {@value #MIN_GATEWAY_SECRET_CHARS}
-   * characters (D-119.1); none at all is allowed (network policy is then the only guard).
+   * Gateway mode fails closed (D-119.1): it needs a gateway shared secret of at least {@value
+   * #MIN_GATEWAY_SECRET_CHARS} characters, so headers from a caller that bypassed the gateway are
+   * refused. Only profile {@code local} may run without one (with a warning).
    *
-   * @throws IllegalStateException when it is shorter
+   * @throws IllegalStateException when the secret is missing (outside {@code local}) or shorter
    */
-  static void requireStrongGatewaySecret(@Nullable String secret) {
-    if (secret != null && !secret.isBlank() && secret.strip().length() < MIN_GATEWAY_SECRET_CHARS) {
+  static void requireStrongGatewaySecret(@Nullable String secret, Environment environment) {
+    if (secret == null || secret.isBlank()) {
+      if (!environment.acceptsProfiles(Profiles.of("local"))) {
+        throw new IllegalStateException(
+            "ledger.security.auth-mode=gateway requires ledger.security.gateway-shared-secret"
+                + " (JBLINK_GATEWAY_SHARED_SECRET); only profile 'local' may omit it");
+      }
+      log.warn(
+          "SECURITY WARNING: gateway mode without a gateway shared secret (profile 'local' only):"
+              + " anyone who reaches the ledger can claim any tenant.");
+      return;
+    }
+    if (secret.strip().length() < MIN_GATEWAY_SECRET_CHARS) {
       throw new IllegalStateException(
           "ledger.security.gateway-shared-secret must be at least "
               + MIN_GATEWAY_SECRET_CHARS

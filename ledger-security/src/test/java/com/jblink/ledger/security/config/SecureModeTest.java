@@ -56,14 +56,21 @@ class SecureModeTest {
     return env;
   }
 
-  // Jledger 19 (D-119.1).
+  // Jledger 19 (D-119.1): gateway mode fails closed.
   @org.junit.jupiter.api.Test
-  void aShortGatewaySecretFailsStartUp() {
+  void gatewayModeNeedsAStrongSharedSecretOutsideLocal() {
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> SecurityConfiguration.requireStrongGatewaySecret("short"))
+            () -> SecurityConfiguration.requireStrongGatewaySecret("short", env("local")))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("at least 16");
-    SecurityConfiguration.requireStrongGatewaySecret(null);
-    SecurityConfiguration.requireStrongGatewaySecret("gateway-secret-of-16+");
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> SecurityConfiguration.requireStrongGatewaySecret(null, env("prod")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("requires");
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> SecurityConfiguration.requireStrongGatewaySecret(" ", env()))
+        .isInstanceOf(IllegalStateException.class);
+    SecurityConfiguration.requireStrongGatewaySecret(null, env("local"));
+    SecurityConfiguration.requireStrongGatewaySecret("gateway-secret-of-16+", env("prod"));
   }
 }
