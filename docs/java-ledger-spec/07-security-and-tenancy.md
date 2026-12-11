@@ -63,7 +63,7 @@ Port of `database/api_key.go`, `api/middleware/auth.go:218-312`, `scope.go`.
 ## 5. Authorization (scope model)
 Port of `api/middleware/scope.go`.
 - A scope is `resource:action`.
-  - **Resources:** `ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, *` (`accounts` and `search` removed by jledger ticket 04, `backup` by ticket 02, `hooks` by ticket 03, `identities` by ticket 05).
+  - **Resources:** `ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events, *` (`events` added by jledger ticket 10, D-110.1: `GET /events` needs `events:read`; JWT scopes use the same names, e.g. `ledger:events:read`; `accounts` and `search` removed by jledger ticket 04, `backup` by ticket 02, `hooks` by ticket 03, `identities` by ticket 05).
   - **Actions:** `read, write, delete, *`.
 - **Mapping a request to a resource:** the first path segment, with these special cases: `refund-transaction` → transactions, `balances-snapshots` → balances, `/{id}/metadata` → metadata. An unknown segment → `AUTH_UNKNOWN_RESOURCE`.
 - **Mapping a request to an action:** GET and HEAD → read; POST, PUT and PATCH → write; DELETE → delete.

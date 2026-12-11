@@ -257,6 +257,12 @@ class HotBalanceMaintenanceIT {
                 rebalanceId))
         .isOne();
     assertThat(verification.verify(tenant)).allSatisfy(r -> assertThat(r.verified()).isTrue());
+    // ...and in the ledger_events log (ticket 10).
+    assertThat(
+            count(
+                "SELECT count(*)::text FROM ledger.ledger_events WHERE aggregate_id = ?",
+                rebalanceId))
+        .isPositive();
   }
 
   // Rebalance transfers racing debits and credits on one hot balance: the aggregate equals the

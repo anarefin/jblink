@@ -6,7 +6,7 @@ import type { FeatureSpec } from './types';
  * ledger-security/.../service/ScopeMatrix.java (which scope each route needs).
  */
 const SCOPE_HELP =
-  'Each scope is resource:action. Resources: ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, or * (all). Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE), or * (all). Example: ledgers:read, transactions:*, *:*.';
+  'Each scope is resource:action. Resources: ledgers, balances, transactions, balance-monitors, api-keys, reconciliation, metadata, events, or * (all). Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE), or * (all). Example: ledgers:read, transactions:*, *:*.';
 
 export const apiKeys: FeatureSpec = {
   slug: 'api-keys',

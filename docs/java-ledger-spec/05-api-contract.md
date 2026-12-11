@@ -162,13 +162,20 @@ As built (ticket 30):
 - No PII in `meta_data` (Q8): products own personal data; Jblink stores no identities. This holds for every `meta_data` field (ledgers, balances, transactions, balance monitors, reconciliation) and for this endpoint.
 - The entity type comes from the ID prefix (01 ID-4). An unknown prefix → `META_UNSUPPORTED_ENTITY`; a malformed ID → `META_INVALID_ENTITY_ID`; a missing entity → `META_ENTITY_NOT_FOUND`.
 - Shallow merge; new keys win. Server-owned transaction flags are ignored (03 §15).
-- Ledger event `<entity>.metadata.updated` (to `LedgerEventSink`, a no-op until jledger ticket 10 adds the `ledger_events` pull feed).
+- Ledger event `<entity>.metadata.updated`, appended to `ledger_events` (jledger ticket 10, D-110.1).
 - Spring routing: `@PostMapping("/{entityId}/metadata")`. It must not clash with any other single-segment POST path, because no other route has the shape `/{x}/metadata`.
 
 As built (ticket 11):
 - IDs are `<lowercase prefix>_<1-128 of [A-Za-z0-9_-]>`; anything else is 400 `META_INVALID_ENTITY_ID`. `txn_`, `ldg_` and `bln_` are wired; `idt_` (identities removed, D-105.1), `bulk_` (ticket 23) and every other prefix are 400 `META_UNSUPPORTED_ENTITY`. An entity missing in the caller's tenant (RLS) is 404 `META_ENTITY_NOT_FOUND` (`"entity not found"`). A missing `meta_data` or a malformed body is 400 `GEN_MALFORMED_REQUEST`; a number outside `Money.isBounded` anywhere in `meta_data` is 400 `GEN_VALIDATION_ERROR`.
 - The merge is one `UPDATE … SET meta_data = meta_data || :patch … RETURNING meta_data`, so concurrent updates keep each other's keys; the reply is the merged map that statement stored. A transaction patch drops `inflight`, `atomic`, `allow_overdraft` and `overdraft_limit` (in Java and again in SQL) and also reaches the rows whose `parent_transaction` is the ID (queue copy, legs, commits); when only such rows exist, the reply is the applied patch, as in Jblink.
 - Each update publishes `MetadataUpdated` (tenant, entity, ID, patch, merged map) inside its transaction: it feeds the ledger event.
+
+## 9a. Events (jledger ticket 10, D-110.1)
+`GET /events?after=<seq>&limit=&type=` → 200 `{events: [{seq, event_id, type, aggregate_type, aggregate_id, payload, occurred_at}], next_cursor}`. Scope `events:read`; tenant-scoped by RLS.
+- `after` (default 0) is the cursor: events with `seq > after`, in `seq` order. `seq` is per tenant, gap-free from 1, and in commit order.
+- `limit` 1 to 100 (default 20), as every list (D-17); `type` filters on the event name. A bad `after`, `limit` or an empty `type` → 400 `GEN_VALIDATION_ERROR`.
+- `next_cursor` is the last `seq` returned, or `after` when the page is empty.
+- `payload` is the snapshot at commit; `payload.event` is the name and, for `transaction.<status>`, `payload.data` is the transaction as committed (snake_case, exact amounts, unset dates left out).
 
 ## 10. Search (Typesense) (removed)
 > **Removed by jledger ticket 04 (D-104.1 search).** The routes answer 404 `GEN_NOT_FOUND`; no `INDEX` outbox events are written, and `--ledger.command=reindex` is refused at start-up. This section is kept as history.

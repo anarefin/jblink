@@ -103,4 +103,6 @@ export interface FeatureSpec {
   /** Optional dependency banner (e.g. the platform admin key). */
   requires?: { kind: 'platform'; message: string };
   related?: string[]; // other feature slugs
+  /** Optional hands-on panel shown as the first tab (e.g. the Events page's cursor walkthrough). */
+  panel?: 'events-feed';
 }

@@ -1,7 +1,7 @@
 # 08: Integrations and Secondary Features
 
 ## 1. Ledger events
-Webhooks were removed by jledger ticket 03 (D-103.1). The writers still produce the events below in the same DB transaction as the change, but they go to `LedgerEventSink` (a no-op until jledger ticket 10 adds the `ledger_events` pull feed). Nothing is sent over HTTP. Consumers poll the ledger instead (11 §6).
+Webhooks were removed by jledger ticket 03 (D-103.1). Since jledger ticket 10 (D-110.1) the writers hand the events below to `LedgerEventSink`, whose implementation `LedgerEventLog` appends each one to the immutable `ledger_events` log (02 §2.17) just before the change's DB transaction commits, with the tenant's next gap-free `seq`. Nothing is sent over HTTP: consumers read `GET /events?after=<seq>&limit=&type=` (05, scope `events:read`) by cursor; see `docs/events.md`. A transaction event's `payload.data` is the transaction as committed. Ticket 11 finishes the snapshot payloads of the other families.
 - **Event catalogue:**
 
 | Event | Trigger | Source |
