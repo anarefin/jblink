@@ -49,3 +49,4 @@ Jblink keeps these differences from Blnk (jledger spec Q2). Update a client that
 | D-n | Area | Blnk | Jblink |
 |---|---|---|---|
 | D-23 | Unset dates (jledger Q17) | Sent as Go's zero time `0001-01-01T00:00:00Z` | Left out of every response. A set date is unchanged (RFC 3339, UTC, `Z`). Check whether the field is present, not whether it equals the zero time |
+| D-107 | Database final guard (jledger Q7) | Funds, overdraft and once-only delivery are checked in application code only | Postgres also refuses a balance update below its floor (0, or `-overdraft_limit`), a duplicate `(tenant_id, reference)` and a stream message posted twice. A refusal looks like the usual `TXN_INSUFFICIENT_FUNDS` / duplicate-reference response, so clients see no new error. New gauge `ledger.chain.verify_status` (1 OK, 0 mismatch) from the scheduled chain verification |

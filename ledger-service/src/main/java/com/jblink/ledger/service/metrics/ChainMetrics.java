@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.metrics;
 
+import com.jblink.ledger.service.model.ChainReport;
 import com.jblink.ledger.service.model.ChainStatus;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -16,12 +17,17 @@ import java.util.function.ToDoubleFunction;
  * ledger.metrics.tenant-tag-enabled} each tenant gets its own series tagged {@code tenant}; without
  * it one series each aggregates every tenant (backlog and head summed, lag the worst), since
  * per-tenant gauges with the tag dropped would collapse into one arbitrary tenant's value.
+ *
+ * <p>{@value #VERIFY_STATUS} (jledger 07, D-107) is the last scheduled chain verification: 1 when
+ * the tenant's chain matched, 0 on a mismatch. Untagged, it is the worst tenant's (0 if any chain
+ * is broken, 1 when none has been verified yet).
  */
 public final class ChainMetrics {
 
   public static final String BACKLOG = "ledger.chain.backlog";
   public static final String HEAD_SEQ = "ledger.chain.head_seq";
   public static final String LAG_SECONDS = "ledger.chain.lag_seconds";
+  public static final String VERIFY_STATUS = "ledger.chain.verify_status";
 
   private record Values(long backlog, long headSeq, double lagSeconds) {}
 
@@ -29,6 +35,7 @@ public final class ChainMetrics {
   private final boolean tenantTagged;
   private final Clock clock;
   private final Map<String, Values> tenants = new ConcurrentHashMap<>();
+  private final Map<String, Double> verified = new ConcurrentHashMap<>();
 
   public ChainMetrics(MeterRegistry registry, boolean tenantTagged, Clock clock) {
     this.registry = registry;
@@ -41,6 +48,22 @@ public final class ChainMetrics {
           LAG_SECONDS,
           null,
           m -> m.values().stream().mapToDouble(Values::lagSeconds).max().orElse(0));
+      Gauge.builder(
+              VERIFY_STATUS,
+              verified,
+              m -> m.values().stream().mapToDouble(Double::doubleValue).min().orElse(1))
+          .register(registry);
+    }
+  }
+
+  /** Records a tenant's scheduled chain verification: 1 when it matched, 0 on a mismatch. */
+  public void recordVerification(ChainReport report) {
+    String tenant = report.tenantId();
+    Double previous = verified.put(tenant, report.verified() ? 1d : 0d);
+    if (tenantTagged && previous == null) {
+      Gauge.builder(VERIFY_STATUS, verified, m -> m.getOrDefault(tenant, 1d))
+          .tag(LedgerMetrics.TENANT_TAG, tenant)
+          .register(registry);
     }
   }
 

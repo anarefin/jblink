@@ -14,6 +14,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param trailingDelay only rows created longer ago than this are sealed, so a row that commits
  *     late is not skipped by a later one
  * @param lockAtMostFor how long the ShedLock lock survives a node that died mid-tick
+ * @param verifyInterval how often a tick also verifies every tenant's chain (jledger 07, D-107); 0
+ *     verifies on every tick
  */
 @ConfigurationProperties("ledger.transaction.hashchain")
 public record HashChainProperties(
@@ -21,7 +23,8 @@ public record HashChainProperties(
     @DefaultValue("5s") Duration pollInterval,
     @DefaultValue("1000") int batchSize,
     @DefaultValue("30s") Duration trailingDelay,
-    @DefaultValue("10m") Duration lockAtMostFor) {
+    @DefaultValue("10m") Duration lockAtMostFor,
+    @DefaultValue("1h") Duration verifyInterval) {
 
   /** Jblink {@code maxBatchesPerTick}: one tick seals at most this many batches per tenant. */
   public static final int MAX_BATCHES_PER_TICK = 50;
@@ -32,6 +35,10 @@ public record HashChainProperties(
     }
     if (pollInterval.isNegative() || pollInterval.isZero()) {
       throw new IllegalArgumentException("ledger.transaction.hashchain.poll-interval must be > 0");
+    }
+    if (verifyInterval.isNegative()) {
+      throw new IllegalArgumentException(
+          "ledger.transaction.hashchain.verify-interval must be >= 0");
     }
     if (trailingDelay.isNegative() || lockAtMostFor.isNegative() || lockAtMostFor.isZero()) {
       throw new IllegalArgumentException(

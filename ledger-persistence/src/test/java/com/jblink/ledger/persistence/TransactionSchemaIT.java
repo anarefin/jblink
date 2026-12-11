@@ -166,7 +166,14 @@ class TransactionSchemaIT {
   void aBalanceWriteWithAStaleVersionAffectsNoRow() {
     int first =
         inTenant(
-            tenantA, () -> balanceWrites.updateAmounts(srcA, 1, n(0), n(250), n(0), n(10), 100L));
+            tenantA,
+            () -> {
+              // V107.1: going below zero needs a declared floor (here: none).
+              java.util.Map<String, BigInteger> floors = new java.util.HashMap<>();
+              floors.put(srcA, null);
+              balanceWrites.declareFloors(floors);
+              return balanceWrites.updateAmounts(srcA, 1, n(0), n(250), n(0), n(10), 100L);
+            });
     assertThat(first).isEqualTo(1);
     BalanceEntity after = inTenant(tenantA, () -> balances.findByBalanceId(srcA).orElseThrow());
     assertThat(after.getVersion()).isEqualTo(2);

@@ -1,9 +1,11 @@
 package com.jblink.ledger.queue.scheduler;
 
 import com.jblink.ledger.common.tenant.TenantContext;
+import com.jblink.ledger.service.ChainVerificationService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.TenantService;
 import com.jblink.ledger.service.metrics.ChainMetrics;
+import com.jblink.ledger.service.model.ChainReport;
 import com.jblink.ledger.service.model.Tenant;
 import java.time.Clock;
 import java.time.Duration;
@@ -12,6 +14,7 @@ import java.util.List;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor.TaskResult;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,6 +26,11 @@ import org.springframework.scheduling.annotation.Scheduled;
  * (at most {@value com.jblink.ledger.queue.config.HashChainProperties#MAX_BATCHES_PER_TICK} per
  * tenant per tick), then records the tenant's {@code ledger.chain.*} gauges. The per-tenant {@code
  * chain_state} row lock keeps the chain linear even if two nodes ever tick together.
+ *
+ * <p>At most once per {@code verify-interval} the tick also replays each tenant's chain through
+ * {@link ChainVerificationService} (jledger 07, D-107; spec Phase 2 item 6). The result goes to
+ * {@link ChainMetrics#VERIFY_STATUS}; a mismatch is logged at ERROR with only the tenant id, the
+ * sequence, the row id and the reason (no PII).
  */
 public class HashChainJob {
 
@@ -39,7 +47,10 @@ public class HashChainJob {
   private final int maxBatches;
   private final Duration trailingDelay;
   private final Duration lockAtMostFor;
+  private final ChainVerificationService verification;
+  private final Duration verifyInterval;
   private final Clock clock;
+  private volatile @Nullable Instant lastVerified;
 
   public HashChainJob(
       LockingTaskExecutor locks,
@@ -50,7 +61,11 @@ public class HashChainJob {
       int maxBatches,
       Duration trailingDelay,
       Duration lockAtMostFor,
+      ChainVerificationService verification,
+      Duration verifyInterval,
       Clock clock) {
+    this.verification = verification;
+    this.verifyInterval = verifyInterval;
     this.locks = locks;
     this.tenants = tenants;
     this.chain = chain;
@@ -99,7 +114,13 @@ public class HashChainJob {
   }
 
   private Integer sealAllTenants() {
-    Instant cutoff = clock.instant().minus(trailingDelay);
+    Instant now = clock.instant();
+    Instant cutoff = now.minus(trailingDelay);
+    Instant last = lastVerified;
+    boolean verify = last == null || !now.isBefore(last.plus(verifyInterval));
+    if (verify) {
+      lastVerified = now;
+    }
     int sealed = 0;
     for (int offset = 0; ; offset += TENANT_PAGE) {
       List<Tenant> page = tenants.list(TENANT_PAGE, offset);
@@ -108,6 +129,9 @@ public class HashChainJob {
           sealed += TenantContext.callAs(tenant.tenantId(), () -> sealTenant(cutoff));
         } catch (RuntimeException e) {
           log.warn("hash chain sealing of tenant {} failed: {}", tenant.tenantId(), e.toString());
+        }
+        if (verify) {
+          verify(tenant.tenantId());
         }
       }
       if (page.size() < TENANT_PAGE) {
@@ -118,6 +142,25 @@ public class HashChainJob {
       log.debug("hash chain sealed {} rows", sealed);
     }
     return sealed;
+  }
+
+  private void verify(String tenantId) {
+    try {
+      for (ChainReport report : verification.verify(tenantId)) {
+        metrics.recordVerification(report);
+        if (!report.verified()) {
+          log.error(
+              "hash chain verification failed: tenant={} broken_seq={} transaction_id={}"
+                  + " reason={}",
+              report.tenantId(),
+              report.brokenSeq(),
+              report.brokenTransactionId(),
+              report.reason());
+        }
+      }
+    } catch (RuntimeException e) {
+      log.warn("hash chain verification of tenant {} failed: {}", tenantId, e.toString());
+    }
   }
 
   private int sealTenant(Instant cutoff) {
