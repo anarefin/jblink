@@ -737,7 +737,7 @@
     "method": "POST",
     "path": "/balances",
     "summary": "Create a balance in a ledger to hold value in one currency.",
-    "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision; it is not an account (accounts are external bank-account records linked to a balance). Set `indicator` only on General Ledger balances to give them an `@alias`. Emits the `balance.created` webhook.",
+    "description": "Creates an empty balance in the given ledger. A balance holds value in exactly one currency and one precision; Set `indicator` only on General Ledger balances to give them an `@alias`. Emits the `balance.created` webhook.",
     "auth": "tenant",
     "scope": "balances:write",
     "path_params": [],
@@ -759,7 +759,7 @@
         "name": "identity_id",
         "type": "string",
         "required": false,
-        "description": "Identity that owns the balance. Must exist in your tenant. Required when `track_fund_lineage` is `true`."
+        "description": "Identity that owns the balance. Must exist in your tenant."
       },
       {
         "name": "precision",
@@ -772,25 +772,6 @@
         "type": "string",
         "required": false,
         "description": "Alias for a General Ledger balance, such as `@Settlement`. Must start with `@` and contain no whitespace. Allowed only when `ledger_id` is `general_ledger_id`; unique per tenant and currency."
-      },
-      {
-        "name": "track_fund_lineage",
-        "type": "boolean",
-        "required": false,
-        "default": "false",
-        "description": "Track which funding provider's money sits in this balance. Requires `identity_id`."
-      },
-      {
-        "name": "allocation_strategy",
-        "type": "string",
-        "required": false,
-        "default": "FIFO",
-        "enum": [
-          "FIFO",
-          "LIFO",
-          "PROPORTIONAL"
-        ],
-        "description": "How debits are allocated across funding providers when lineage is tracked. Case-insensitive."
       },
       {
         "name": "meta_data",
@@ -906,23 +887,6 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-        },
-        {
           "name": "shard_count",
           "type": "integer",
           "required": false,
@@ -963,24 +927,20 @@
             "created_at": "2026-12-10T01:25:52.145352Z",
             "meta_data": {
               "purpose": "main wallet"
-            },
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            }
           }
         },
         {
           "status": 400,
           "body": {
             "errors": {
-              "allocation_strategy": "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL",
-              "identity_id": "identity_id is required when track_fund_lineage is enabled"
+              "track_fund_lineage": "unknown parameter: fund lineage was removed"
             },
             "error_detail": {
               "code": "BAL_VALIDATION_ERROR",
-              "message": "allocation_strategy: allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL; identity_id: identity_id is required when track_fund_lineage is enabled.",
+              "message": "track_fund_lineage: unknown parameter: fund lineage was removed.",
               "details": {
-                "allocation_strategy": "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL",
-                "identity_id": "identity_id is required when track_fund_lineage is enabled"
+                "track_fund_lineage": "unknown parameter: fund lineage was removed"
               }
             }
           }
@@ -1002,7 +962,7 @@
       {
         "status": 400,
         "code": "BAL_VALIDATION_ERROR",
-        "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, unknown `allocation_strategy`, or `track_fund_lineage` without `identity_id`. Field messages are in `errors`."
+        "when": "A body rule failed: `ledger_id` or `currency` missing or blank, `precision` negative or fractional, `indicator` without the General Ledger or not of the form `@name`, or a removed fund-lineage field (`track_fund_lineage` or `allocation_strategy`) was sent. Field messages are in `errors`."
       },
       {
         "status": 400,
@@ -1222,23 +1182,6 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-        },
-        {
           "name": "shard_count",
           "type": "integer",
           "required": false,
@@ -1282,9 +1225,7 @@
             "created_at": "2026-12-10T01:25:52.145352Z",
             "meta_data": {
               "purpose": "main wallet"
-            },
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            }
           }
         },
         {
@@ -1452,23 +1393,6 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-        },
-        {
           "name": "shard_count",
           "type": "integer",
           "required": false,
@@ -1500,9 +1424,7 @@
             "currency": "USD",
             "precision": 100,
             "created_at": "2026-12-10T01:25:52.297012Z",
-            "meta_data": {},
-            "track_fund_lineage": false,
-            "allocation_strategy": "FIFO"
+            "meta_data": {}
           }
         },
         {
@@ -1795,23 +1717,6 @@
           "description": "Your custom key-value data. `{}` when none was set."
         },
         {
-          "name": "track_fund_lineage",
-          "type": "boolean",
-          "required": true,
-          "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-        },
-        {
-          "name": "allocation_strategy",
-          "type": "string",
-          "required": false,
-          "enum": [
-            "FIFO",
-            "LIFO",
-            "PROPORTIONAL"
-          ],
-          "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-        },
-        {
           "name": "shard_count",
           "type": "integer",
           "required": false,
@@ -1844,10 +1749,8 @@
               "precision": 100,
               "created_at": "2026-12-10T01:25:52.220458Z",
               "meta_data": {
-                "purpose": "lineage wallet"
-              },
-              "track_fund_lineage": true,
-              "allocation_strategy": "FIFO"
+                "purpose": "savings wallet"
+              }
             }
           ]
         },
@@ -2105,23 +2008,6 @@
               "description": "Your custom key-value data. `{}` when none was set."
             },
             {
-              "name": "track_fund_lineage",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-            },
-            {
-              "name": "allocation_strategy",
-              "type": "string",
-              "required": false,
-              "enum": [
-                "FIFO",
-                "LIFO",
-                "PROPORTIONAL"
-              ],
-              "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-            },
-            {
               "name": "shard_count",
               "type": "integer",
               "required": false,
@@ -2181,9 +2067,7 @@
                 "created_at": "2026-12-10T01:25:52.145352Z",
                 "meta_data": {
                   "purpose": "main wallet"
-                },
-                "track_fund_lineage": false,
-                "allocation_strategy": "FIFO"
+                }
               }
             ],
             "total_count": 2
@@ -2465,161 +2349,6 @@
     ],
     "related": [
       "get-historical-balance"
-    ]
-  },
-  {
-    "group": "Balances",
-    "slug": "get-balance-lineage",
-    "title": "Get balance lineage",
-    "method": "GET",
-    "path": "/balances/{id}/lineage",
-    "summary": "See which funding providers' money sits in a balance.",
-    "description": "For a balance created with `track_fund_lineage: true`, returns how much of its money came from each funding provider, and how much of each is still available. Providers are taken from `meta_data.JBLINK_LINEAGE_PROVIDER` on the transactions that credit the balance; lineage is processed asynchronously, so it can lag a transaction by a moment.",
-    "auth": "tenant",
-    "scope": "balances:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The balance id (`bln_...`)."
-      }
-    ],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the lineage breakdown.",
-      "fields": [
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "The balance id."
-        },
-        {
-          "name": "total_with_lineage",
-          "type": "integer",
-          "required": true,
-          "description": "Sum of `available` across providers, in minor units."
-        },
-        {
-          "name": "aggregate_balance_id",
-          "type": "string",
-          "required": true,
-          "description": "Internal aggregate balance that collects this identity's lineage. `\"\"` when no funds have been tracked yet."
-        },
-        {
-          "name": "providers",
-          "type": "array<object>",
-          "required": true,
-          "description": "One entry per funding provider. Empty when no funds have been tracked yet.",
-          "children": [
-            {
-              "name": "provider",
-              "type": "string",
-              "required": true,
-              "description": "Provider name, from `JBLINK_LINEAGE_PROVIDER`."
-            },
-            {
-              "name": "amount",
-              "type": "integer",
-              "required": true,
-              "description": "Total received from this provider, in minor units."
-            },
-            {
-              "name": "available",
-              "type": "integer",
-              "required": true,
-              "description": "Amount from this provider still in the balance: `amount - spent`."
-            },
-            {
-              "name": "spent",
-              "type": "integer",
-              "required": true,
-              "description": "Amount from this provider already debited out, in minor units."
-            },
-            {
-              "name": "shadow_balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Internal shadow balance that tracks this provider's funds."
-            }
-          ]
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/balances/bln_01a25d8e-89dd-7980-8624-af374fb27180/lineage",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "balance_id": "bln_01a25d8e-89dd-7980-8624-af374fb27180",
-            "total_with_lineage": 80000,
-            "aggregate_balance_id": "bln_01a25d8e-b1b4-7366-85f9-bdbe0763ac92",
-            "providers": [
-              {
-                "provider": "stripe",
-                "amount": 50000,
-                "available": 50000,
-                "spent": 0,
-                "shadow_balance_id": "bln_01a25d8e-b1ad-7445-a47e-3134518271d6"
-              },
-              {
-                "provider": "wise",
-                "amount": 30000,
-                "available": 30000,
-                "spent": 0,
-                "shadow_balance_id": "bln_01a25d8e-b200-72e9-bd15-f975e46233aa"
-              }
-            ]
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 does not have fund lineage tracking enabled",
-            "error_detail": {
-              "code": "GEN_BAD_REQUEST",
-              "message": "balance bln_01a25d8e-8993-72f8-9375-67f73865db09 does not have fund lineage tracking enabled",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_BAD_REQUEST",
-        "when": "The balance was not created with `track_fund_lineage: true`."
-      },
-      {
-        "status": 404,
-        "code": "BAL_NOT_FOUND",
-        "when": "No balance with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `balances:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "Debits from a tracked balance are allocated across providers by the balance's `allocation_strategy` (`FIFO`, `LIFO` or `PROPORTIONAL`)."
-      }
-    ],
-    "related": [
-      "create-balance",
-      "record-transaction",
-      "get-transaction"
     ]
   },
   {
@@ -4029,8 +3758,7 @@
     "related": [
       "get-identity",
       "tokenize-fields",
-      "create-balance",
-      "create-account"
+      "create-balance"
     ]
   },
   {
@@ -5704,2099 +5432,6 @@
     ]
   },
   {
-    "group": "Accounts",
-    "slug": "create-account",
-    "title": "Create account",
-    "method": "POST",
-    "path": "/accounts",
-    "summary": "Record an external bank account and link it to a balance.",
-    "description": "Creates an account: an external bank-account record (bank name and number) linked to exactly one balance. Either pass an existing `balance_id` (the account takes the balance's ledger, currency and identity), or pass `ledger_id`, `identity_id` and `currency` and Jblink creates a new balance for the account in the same step (emitting `balance.created`). Accounts emit no webhook of their own.",
-    "auth": "tenant",
-    "scope": "accounts:write",
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "balance_id",
-        "type": "string",
-        "required": false,
-        "description": "Existing balance to link. When set, `ledger_id` and `currency` must not be sent."
-      },
-      {
-        "name": "ledger_id",
-        "type": "string",
-        "required": false,
-        "description": "Ledger for the new balance. Required when `balance_id` is absent; forbidden with it."
-      },
-      {
-        "name": "identity_id",
-        "type": "string",
-        "required": false,
-        "description": "Identity that owns the account. Required when `balance_id` is absent. With `balance_id`, used only if the balance has no identity (otherwise the balance's identity wins)."
-      },
-      {
-        "name": "currency",
-        "type": "string",
-        "required": false,
-        "description": "Currency for the new balance. Required when `balance_id` is absent; forbidden with it."
-      },
-      {
-        "name": "number",
-        "type": "string",
-        "required": false,
-        "description": "Bank account number. Unique within your tenant. Required unless account-number generation is enabled for your deployment, in which case a missing value is generated."
-      },
-      {
-        "name": "bank_name",
-        "type": "string",
-        "required": false,
-        "description": "Name of the bank. Required unless account-number generation is enabled, in which case a missing value is generated."
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": false,
-        "description": "Account holder name. Defaults to the identity's `organization_name`, or else `first_name last_name`."
-      },
-      {
-        "name": "meta_data",
-        "type": "object",
-        "required": false,
-        "description": "Your custom key-value data."
-      }
-    ],
-    "response": {
-      "status": 201,
-      "description": "Returns the created Account object; `ledger`, `balance` and `identity` are `null`.",
-      "fields": [
-        {
-          "name": "account_id",
-          "type": "string",
-          "required": true,
-          "description": "Unique account id, prefixed `acc_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Account holder name."
-        },
-        {
-          "name": "number",
-          "type": "string",
-          "required": true,
-          "description": "Bank account number. Unique within the tenant."
-        },
-        {
-          "name": "bank_name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the bank that holds the account."
-        },
-        {
-          "name": "currency",
-          "type": "string",
-          "required": true,
-          "description": "Currency of the linked balance."
-        },
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "Balance the account is linked to."
-        },
-        {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity that owns the account."
-        },
-        {
-          "name": "ledger_id",
-          "type": "string",
-          "required": true,
-          "description": "Ledger of the linked balance."
-        },
-        {
-          "name": "ledger",
-          "type": "object",
-          "required": true,
-          "description": "The Ledger object when `include` names `ledger`; otherwise `null`.",
-          "children": [
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Display name of the ledger."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the ledger was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            }
-          ]
-        },
-        {
-          "name": "balance",
-          "type": "object",
-          "required": true,
-          "description": "The Balance object when `include` names `balance`; otherwise `null`.",
-          "children": [
-            {
-              "name": "balance",
-              "type": "integer",
-              "required": true,
-              "description": "Net settled amount in minor units: `credit_balance - debit_balance`. Can be negative."
-            },
-            {
-              "name": "version",
-              "type": "integer",
-              "required": true,
-              "description": "Optimistic-lock version. Starts at 1 and increases on every change to the balance."
-            },
-            {
-              "name": "inflight_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Net amount held by inflight transactions: `inflight_credit_balance - inflight_debit_balance`."
-            },
-            {
-              "name": "credit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of all applied credits, in minor units."
-            },
-            {
-              "name": "inflight_credit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of inflight (held, not yet committed) credits, in minor units."
-            },
-            {
-              "name": "debit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of all applied debits, in minor units."
-            },
-            {
-              "name": "inflight_debit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of inflight (held, not yet committed) debits, in minor units."
-            },
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
-            },
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-            },
-            {
-              "name": "balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique balance id, prefixed `bln_`."
-            },
-            {
-              "name": "indicator",
-              "type": "string",
-              "required": false,
-              "description": "Human-readable alias such as `@Settlement` for General Ledger balances. Omitted when the balance has none."
-            },
-            {
-              "name": "currency",
-              "type": "string",
-              "required": true,
-              "description": "Currency or asset code, for example `USD`. Never changes after creation."
-            },
-            {
-              "name": "precision",
-              "type": "integer",
-              "required": false,
-              "description": "Scale factor between an amount and its minor units, for example `100` for cents. Omitted until it is fixed, either at creation or by the first transaction that touches the balance."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the balance was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "inflight_expires_at",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            },
-            {
-              "name": "track_fund_lineage",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-            },
-            {
-              "name": "allocation_strategy",
-              "type": "string",
-              "required": false,
-              "enum": [
-                "FIFO",
-                "LIFO",
-                "PROPORTIONAL"
-              ],
-              "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-            },
-            {
-              "name": "shard_count",
-              "type": "integer",
-              "required": false,
-              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
-            }
-          ]
-        },
-        {
-          "name": "identity",
-          "type": "object",
-          "required": true,
-          "description": "The Identity object when `include` names `identity`; otherwise `null`.",
-          "children": [
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique identity id, prefixed `idt_`."
-            },
-            {
-              "name": "identity_type",
-              "type": "string",
-              "required": true,
-              "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-            },
-            {
-              "name": "organization_name",
-              "type": "string",
-              "required": true,
-              "description": "Organization name, for business identities. `\"\"` when unset."
-            },
-            {
-              "name": "category",
-              "type": "string",
-              "required": true,
-              "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-            },
-            {
-              "name": "first_name",
-              "type": "string",
-              "required": true,
-              "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "last_name",
-              "type": "string",
-              "required": true,
-              "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "other_names",
-              "type": "string",
-              "required": true,
-              "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "gender",
-              "type": "string",
-              "required": true,
-              "description": "Gender. `\"\"` when unset."
-            },
-            {
-              "name": "email_address",
-              "type": "string",
-              "required": true,
-              "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "phone_number",
-              "type": "string",
-              "required": true,
-              "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "nationality",
-              "type": "string",
-              "required": true,
-              "description": "Nationality. `\"\"` when unset."
-            },
-            {
-              "name": "street",
-              "type": "string",
-              "required": true,
-              "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "country",
-              "type": "string",
-              "required": true,
-              "description": "Country. `\"\"` when unset."
-            },
-            {
-              "name": "state",
-              "type": "string",
-              "required": true,
-              "description": "State, region or county. `\"\"` when unset."
-            },
-            {
-              "name": "post_code",
-              "type": "string",
-              "required": true,
-              "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "city",
-              "type": "string",
-              "required": true,
-              "description": "City. `\"\"` when unset."
-            },
-            {
-              "name": "dob",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Date of birth at midnight UTC. Omitted when unset."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the identity was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-            }
-          ]
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the account was created (RFC 3339, UTC)."
-        },
-        {
-          "name": "meta_data",
-          "type": "object",
-          "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/accounts",
-        "query": "",
-        "body": {
-          "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-          "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-          "currency": "GBP",
-          "bank_name": "Barclays",
-          "number": "4015750000",
-          "meta_data": {
-            "purpose": "GBP payouts"
-          }
-        }
-      },
-      "responses": [
-        {
-          "status": 201,
-          "body": {
-            "account_id": "acc_01a25d8f-b1ce-7726-99b5-633b08d2582f",
-            "name": "Jane Doe",
-            "number": "4015750000",
-            "bank_name": "Barclays",
-            "currency": "GBP",
-            "balance_id": "bln_01a25d8f-b1cd-7838-8eb8-c0b5e6eb63dd",
-            "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-            "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-            "ledger": null,
-            "balance": null,
-            "identity": null,
-            "created_at": "2026-12-10T01:27:07.980712Z",
-            "meta_data": {
-              "purpose": "GBP payouts"
-            }
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "errors": {
-              "currency": "either Currency or BalanceId must be provided, not both",
-              "ledger_id": "either LedgerId or BalanceId must be provided, not both"
-            },
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "currency: either Currency or BalanceId must be provided, not both; ledger_id: either LedgerId or BalanceId must be provided, not both.",
-              "details": {
-                "currency": "either Currency or BalanceId must be provided, not both",
-                "ledger_id": "either LedgerId or BalanceId must be provided, not both"
-              }
-            }
-          }
-        },
-        {
-          "status": 409,
-          "body": {
-            "error": "an account with this number already exists",
-            "error_detail": {
-              "code": "ACC_DUPLICATE",
-              "message": "an account with this number already exists",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "Without `balance_id`: `ledger_id`, `identity_id` or `currency` missing. With it: `ledger_id` or `currency` also sent. Field messages are in `errors`. Also returned when the linked balance has no identity and none was sent, or when `number`/`bank_name` are missing and generation is disabled."
-      },
-      {
-        "status": 404,
-        "code": "BAL_NOT_FOUND",
-        "when": "`balance_id` does not exist in your tenant."
-      },
-      {
-        "status": 404,
-        "code": "LGR_NOT_FOUND",
-        "when": "`ledger_id` does not exist in your tenant."
-      },
-      {
-        "status": 404,
-        "code": "IDT_NOT_FOUND",
-        "when": "The identity does not exist in your tenant."
-      },
-      {
-        "status": 409,
-        "code": "ACC_DUPLICATE",
-        "when": "An account with this `number` already exists in your tenant."
-      },
-      {
-        "status": 500,
-        "code": "ACC_GENERATION_FAILED",
-        "when": "Account-number generation is enabled but the generator failed; nothing was stored."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `accounts:write` or one of the extra scopes listed below."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "API keys need more than `accounts:write`: `balances:write` when no `balance_id` is sent (a balance is created); `balances:read` for a linked `balance_id`; `ledgers:read` for a linked `ledger_id`; `identities:read` for a linked `identity_id`, and also when `name` is omitted (it is read from the identity). A `:write` scope also satisfies a `:read` requirement. The master key needs none of these."
-      },
-      {
-        "type": "note",
-        "text": "When you call with an API key, Jblink adds `JBLINK_GENERATED_BY` with the key id to `meta_data`."
-      }
-    ],
-    "related": [
-      "get-account",
-      "create-balance",
-      "create-identity",
-      "get-mocked-account",
-      "create-api-key"
-    ]
-  },
-  {
-    "group": "Accounts",
-    "slug": "get-account",
-    "title": "Get account",
-    "method": "GET",
-    "path": "/accounts/{id}",
-    "summary": "Retrieve an account, optionally with its balance, identity and ledger.",
-    "description": "Returns one account. Use `include` to embed the linked Balance, Identity and/or Ledger objects in the same response.",
-    "auth": "tenant",
-    "scope": "accounts:read",
-    "path_params": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true,
-        "description": "The account id (`acc_...`)."
-      }
-    ],
-    "query_params": [
-      {
-        "name": "include",
-        "type": "string",
-        "required": false,
-        "description": "Related objects to embed: any of `balance`, `identity`, `ledger`, comma-separated (`include=balance,identity`), repeated, or as `include[]=`. Case-insensitive; unknown names are ignored."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns the Account object.",
-      "fields": [
-        {
-          "name": "account_id",
-          "type": "string",
-          "required": true,
-          "description": "Unique account id, prefixed `acc_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Account holder name."
-        },
-        {
-          "name": "number",
-          "type": "string",
-          "required": true,
-          "description": "Bank account number. Unique within the tenant."
-        },
-        {
-          "name": "bank_name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the bank that holds the account."
-        },
-        {
-          "name": "currency",
-          "type": "string",
-          "required": true,
-          "description": "Currency of the linked balance."
-        },
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "Balance the account is linked to."
-        },
-        {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity that owns the account."
-        },
-        {
-          "name": "ledger_id",
-          "type": "string",
-          "required": true,
-          "description": "Ledger of the linked balance."
-        },
-        {
-          "name": "ledger",
-          "type": "object",
-          "required": true,
-          "description": "The Ledger object when `include` names `ledger`; otherwise `null`.",
-          "children": [
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Display name of the ledger."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the ledger was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            }
-          ]
-        },
-        {
-          "name": "balance",
-          "type": "object",
-          "required": true,
-          "description": "The Balance object when `include` names `balance`; otherwise `null`.",
-          "children": [
-            {
-              "name": "balance",
-              "type": "integer",
-              "required": true,
-              "description": "Net settled amount in minor units: `credit_balance - debit_balance`. Can be negative."
-            },
-            {
-              "name": "version",
-              "type": "integer",
-              "required": true,
-              "description": "Optimistic-lock version. Starts at 1 and increases on every change to the balance."
-            },
-            {
-              "name": "inflight_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Net amount held by inflight transactions: `inflight_credit_balance - inflight_debit_balance`."
-            },
-            {
-              "name": "credit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of all applied credits, in minor units."
-            },
-            {
-              "name": "inflight_credit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of inflight (held, not yet committed) credits, in minor units."
-            },
-            {
-              "name": "debit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of all applied debits, in minor units."
-            },
-            {
-              "name": "inflight_debit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of inflight (held, not yet committed) debits, in minor units."
-            },
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
-            },
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-            },
-            {
-              "name": "balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique balance id, prefixed `bln_`."
-            },
-            {
-              "name": "indicator",
-              "type": "string",
-              "required": false,
-              "description": "Human-readable alias such as `@Settlement` for General Ledger balances. Omitted when the balance has none."
-            },
-            {
-              "name": "currency",
-              "type": "string",
-              "required": true,
-              "description": "Currency or asset code, for example `USD`. Never changes after creation."
-            },
-            {
-              "name": "precision",
-              "type": "integer",
-              "required": false,
-              "description": "Scale factor between an amount and its minor units, for example `100` for cents. Omitted until it is fixed, either at creation or by the first transaction that touches the balance."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the balance was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "inflight_expires_at",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            },
-            {
-              "name": "track_fund_lineage",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-            },
-            {
-              "name": "allocation_strategy",
-              "type": "string",
-              "required": false,
-              "enum": [
-                "FIFO",
-                "LIFO",
-                "PROPORTIONAL"
-              ],
-              "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-            },
-            {
-              "name": "shard_count",
-              "type": "integer",
-              "required": false,
-              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
-            }
-          ]
-        },
-        {
-          "name": "identity",
-          "type": "object",
-          "required": true,
-          "description": "The Identity object when `include` names `identity`; otherwise `null`.",
-          "children": [
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique identity id, prefixed `idt_`."
-            },
-            {
-              "name": "identity_type",
-              "type": "string",
-              "required": true,
-              "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-            },
-            {
-              "name": "organization_name",
-              "type": "string",
-              "required": true,
-              "description": "Organization name, for business identities. `\"\"` when unset."
-            },
-            {
-              "name": "category",
-              "type": "string",
-              "required": true,
-              "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-            },
-            {
-              "name": "first_name",
-              "type": "string",
-              "required": true,
-              "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "last_name",
-              "type": "string",
-              "required": true,
-              "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "other_names",
-              "type": "string",
-              "required": true,
-              "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "gender",
-              "type": "string",
-              "required": true,
-              "description": "Gender. `\"\"` when unset."
-            },
-            {
-              "name": "email_address",
-              "type": "string",
-              "required": true,
-              "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "phone_number",
-              "type": "string",
-              "required": true,
-              "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "nationality",
-              "type": "string",
-              "required": true,
-              "description": "Nationality. `\"\"` when unset."
-            },
-            {
-              "name": "street",
-              "type": "string",
-              "required": true,
-              "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "country",
-              "type": "string",
-              "required": true,
-              "description": "Country. `\"\"` when unset."
-            },
-            {
-              "name": "state",
-              "type": "string",
-              "required": true,
-              "description": "State, region or county. `\"\"` when unset."
-            },
-            {
-              "name": "post_code",
-              "type": "string",
-              "required": true,
-              "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "city",
-              "type": "string",
-              "required": true,
-              "description": "City. `\"\"` when unset."
-            },
-            {
-              "name": "dob",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Date of birth at midnight UTC. Omitted when unset."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the identity was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-            }
-          ]
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the account was created (RFC 3339, UTC)."
-        },
-        {
-          "name": "meta_data",
-          "type": "object",
-          "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/accounts/acc_01a25d8f-b1ce-7726-99b5-633b08d2582f",
-        "query": "?include=balance,identity,ledger",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "account_id": "acc_01a25d8f-b1ce-7726-99b5-633b08d2582f",
-            "name": "Jane Doe",
-            "number": "4015750000",
-            "bank_name": "Barclays",
-            "currency": "GBP",
-            "balance_id": "bln_01a25d8f-b1cd-7838-8eb8-c0b5e6eb63dd",
-            "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-            "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-            "ledger": {
-              "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-              "name": "Customer wallets EU (docs-a)",
-              "created_at": "2026-12-10T01:25:38.159456Z",
-              "meta_data": {
-                "team": "payments",
-                "region": "EU"
-              }
-            },
-            "balance": {
-              "balance": 0,
-              "version": 1,
-              "inflight_balance": 0,
-              "credit_balance": 0,
-              "inflight_credit_balance": 0,
-              "debit_balance": 0,
-              "inflight_debit_balance": 0,
-              "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-              "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-              "balance_id": "bln_01a25d8f-b1cd-7838-8eb8-c0b5e6eb63dd",
-              "currency": "GBP",
-              "created_at": "2026-12-10T01:27:07.980712Z",
-              "meta_data": {},
-              "track_fund_lineage": false,
-              "allocation_strategy": "FIFO"
-            },
-            "identity": {
-              "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-              "identity_type": "individual",
-              "organization_name": "",
-              "category": "retail",
-              "first_name": "Jane",
-              "last_name": "Doe",
-              "other_names": "Amara",
-              "gender": "female",
-              "email_address": "jane.doe@example.com",
-              "phone_number": "+447700900456",
-              "nationality": "GB",
-              "street": "221B Baker Street",
-              "country": "United Kingdom",
-              "state": "Greater London",
-              "post_code": "NW1 6XE",
-              "city": "Manchester",
-              "dob": "1990-04-17T00:00:00Z",
-              "created_at": "2026-12-10T01:25:47.595927Z",
-              "meta_data": {
-                "source": "docs-a",
-                "kyc_level": "2",
-                "customer_ref": "CUS-10492"
-              }
-            },
-            "created_at": "2026-12-10T01:27:07.980712Z",
-            "meta_data": {
-              "purpose": "GBP payouts"
-            }
-          }
-        },
-        {
-          "status": 404,
-          "body": {
-            "error": "Account not found",
-            "error_detail": {
-              "code": "ACC_NOT_FOUND",
-              "message": "Account not found",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 404,
-        "code": "ACC_NOT_FOUND",
-        "when": "No account with this id exists in your tenant."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `accounts:read`, or the read scope of an included resource."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "warning",
-        "text": "Each `include` needs its own scope on an API key: `balances:read` for `balance`, `identities:read` for `identity`, `ledgers:read` for `ledger` (`:write` also works)."
-      }
-    ],
-    "related": [
-      "create-account",
-      "list-accounts",
-      "get-balance"
-    ]
-  },
-  {
-    "group": "Accounts",
-    "slug": "list-accounts",
-    "title": "List accounts",
-    "method": "GET",
-    "path": "/accounts",
-    "summary": "List accounts, newest first, with optional filters.",
-    "description": "Returns a page of accounts sorted by `created_at` descending, without embedded objects. Filter with `<field>_<op>=value`, for example `identity_id_eq=idt_...` or `bank_name_eq=Barclays`. For sorting or a total count, use `POST /accounts/filter`.",
-    "auth": "tenant",
-    "scope": "accounts:read",
-    "path_params": [],
-    "query_params": [
-      {
-        "name": "limit",
-        "type": "integer",
-        "required": false,
-        "default": "20",
-        "description": "Number of items to return, 1 to 100. Any other value is rejected."
-      },
-      {
-        "name": "offset",
-        "type": "integer",
-        "required": false,
-        "default": "0",
-        "description": "Number of items to skip. Must be 0 or more."
-      },
-      {
-        "name": "logical_operator",
-        "type": "string",
-        "required": false,
-        "default": "and",
-        "enum": [
-          "and",
-          "or"
-        ],
-        "description": "How multiple filters combine."
-      },
-      {
-        "name": "<field>_<op>",
-        "type": "string",
-        "required": false,
-        "description": "A filter, for example `currency_eq=USD` or `created_at_gte=2026-12-01`. Filterable fields: `account_id`, `name`, `number`, `bank_name`, `currency`, `ledger_id`, `identity_id`, `balance_id` (text); `created_at` (timestamp); `meta_data.<key>`. Operators: `eq`, `ne` (alias `neq`), `gt`, `gte` (`gteq`), `lt`, `lte` (`lteq`), `in` (comma-separated, at most 100 values), `between` (two values separated by `|`, e.g. `10|20`), `like` and `ilike` (text fields only, `%` wildcard), `isnull` and `isnotnull` (value ignored). At most 20 filters; each value at most 1000 characters. Unknown fields or operators are rejected, never ignored."
-      }
-    ],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns an array of Account objects (possibly empty); `ledger`, `balance` and `identity` are `null`.",
-      "fields": [
-        {
-          "name": "account_id",
-          "type": "string",
-          "required": true,
-          "description": "Unique account id, prefixed `acc_`."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true,
-          "description": "Account holder name."
-        },
-        {
-          "name": "number",
-          "type": "string",
-          "required": true,
-          "description": "Bank account number. Unique within the tenant."
-        },
-        {
-          "name": "bank_name",
-          "type": "string",
-          "required": true,
-          "description": "Name of the bank that holds the account."
-        },
-        {
-          "name": "currency",
-          "type": "string",
-          "required": true,
-          "description": "Currency of the linked balance."
-        },
-        {
-          "name": "balance_id",
-          "type": "string",
-          "required": true,
-          "description": "Balance the account is linked to."
-        },
-        {
-          "name": "identity_id",
-          "type": "string",
-          "required": true,
-          "description": "Identity that owns the account."
-        },
-        {
-          "name": "ledger_id",
-          "type": "string",
-          "required": true,
-          "description": "Ledger of the linked balance."
-        },
-        {
-          "name": "ledger",
-          "type": "object",
-          "required": true,
-          "description": "The Ledger object when `include` names `ledger`; otherwise `null`.",
-          "children": [
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Display name of the ledger."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the ledger was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            }
-          ]
-        },
-        {
-          "name": "balance",
-          "type": "object",
-          "required": true,
-          "description": "The Balance object when `include` names `balance`; otherwise `null`.",
-          "children": [
-            {
-              "name": "balance",
-              "type": "integer",
-              "required": true,
-              "description": "Net settled amount in minor units: `credit_balance - debit_balance`. Can be negative."
-            },
-            {
-              "name": "version",
-              "type": "integer",
-              "required": true,
-              "description": "Optimistic-lock version. Starts at 1 and increases on every change to the balance."
-            },
-            {
-              "name": "inflight_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Net amount held by inflight transactions: `inflight_credit_balance - inflight_debit_balance`."
-            },
-            {
-              "name": "credit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of all applied credits, in minor units."
-            },
-            {
-              "name": "inflight_credit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of inflight (held, not yet committed) credits, in minor units."
-            },
-            {
-              "name": "debit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of all applied debits, in minor units."
-            },
-            {
-              "name": "inflight_debit_balance",
-              "type": "integer",
-              "required": true,
-              "description": "Total of inflight (held, not yet committed) debits, in minor units."
-            },
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
-            },
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-            },
-            {
-              "name": "balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique balance id, prefixed `bln_`."
-            },
-            {
-              "name": "indicator",
-              "type": "string",
-              "required": false,
-              "description": "Human-readable alias such as `@Settlement` for General Ledger balances. Omitted when the balance has none."
-            },
-            {
-              "name": "currency",
-              "type": "string",
-              "required": true,
-              "description": "Currency or asset code, for example `USD`. Never changes after creation."
-            },
-            {
-              "name": "precision",
-              "type": "integer",
-              "required": false,
-              "description": "Scale factor between an amount and its minor units, for example `100` for cents. Omitted until it is fixed, either at creation or by the first transaction that touches the balance."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the balance was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "inflight_expires_at",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            },
-            {
-              "name": "track_fund_lineage",
-              "type": "boolean",
-              "required": true,
-              "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-            },
-            {
-              "name": "allocation_strategy",
-              "type": "string",
-              "required": false,
-              "enum": [
-                "FIFO",
-                "LIFO",
-                "PROPORTIONAL"
-              ],
-              "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-            },
-            {
-              "name": "shard_count",
-              "type": "integer",
-              "required": false,
-              "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
-            }
-          ]
-        },
-        {
-          "name": "identity",
-          "type": "object",
-          "required": true,
-          "description": "The Identity object when `include` names `identity`; otherwise `null`.",
-          "children": [
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique identity id, prefixed `idt_`."
-            },
-            {
-              "name": "identity_type",
-              "type": "string",
-              "required": true,
-              "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-            },
-            {
-              "name": "organization_name",
-              "type": "string",
-              "required": true,
-              "description": "Organization name, for business identities. `\"\"` when unset."
-            },
-            {
-              "name": "category",
-              "type": "string",
-              "required": true,
-              "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-            },
-            {
-              "name": "first_name",
-              "type": "string",
-              "required": true,
-              "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "last_name",
-              "type": "string",
-              "required": true,
-              "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "other_names",
-              "type": "string",
-              "required": true,
-              "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "gender",
-              "type": "string",
-              "required": true,
-              "description": "Gender. `\"\"` when unset."
-            },
-            {
-              "name": "email_address",
-              "type": "string",
-              "required": true,
-              "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "phone_number",
-              "type": "string",
-              "required": true,
-              "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "nationality",
-              "type": "string",
-              "required": true,
-              "description": "Nationality. `\"\"` when unset."
-            },
-            {
-              "name": "street",
-              "type": "string",
-              "required": true,
-              "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "country",
-              "type": "string",
-              "required": true,
-              "description": "Country. `\"\"` when unset."
-            },
-            {
-              "name": "state",
-              "type": "string",
-              "required": true,
-              "description": "State, region or county. `\"\"` when unset."
-            },
-            {
-              "name": "post_code",
-              "type": "string",
-              "required": true,
-              "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-            },
-            {
-              "name": "city",
-              "type": "string",
-              "required": true,
-              "description": "City. `\"\"` when unset."
-            },
-            {
-              "name": "dob",
-              "type": "string (date-time)",
-              "required": false,
-              "description": "Date of birth at midnight UTC. Omitted when unset."
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the identity was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-            }
-          ]
-        },
-        {
-          "name": "created_at",
-          "type": "string (date-time)",
-          "required": true,
-          "description": "When the account was created (RFC 3339, UTC)."
-        },
-        {
-          "name": "meta_data",
-          "type": "object",
-          "required": true,
-          "description": "Your custom key-value data. `{}` when none was set."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/accounts",
-        "query": "?ledger_id_eq=ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab&currency_eq=GBP&limit=5",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": [
-            {
-              "account_id": "acc_01a25d8f-b1ce-7726-99b5-633b08d2582f",
-              "name": "Jane Doe",
-              "number": "4015750000",
-              "bank_name": "Barclays",
-              "currency": "GBP",
-              "balance_id": "bln_01a25d8f-b1cd-7838-8eb8-c0b5e6eb63dd",
-              "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-              "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-              "ledger": null,
-              "balance": null,
-              "identity": null,
-              "created_at": "2026-12-10T01:27:07.980712Z",
-              "meta_data": {
-                "purpose": "GBP payouts"
-              }
-            }
-          ]
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "Invalid limit value",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "Invalid limit value",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`limit` is not an integer from 1 to 100, `offset` is negative or not an integer, or a filter parameter is malformed (unknown field or operator, bad value, more than 20 filters). Filter problems are listed in `errors` and `error_detail.details` as `{param, message}` items."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `accounts:read`."
-      }
-    ],
-    "callouts": [],
-    "related": [
-      "filter-accounts",
-      "pagination",
-      "get-account"
-    ]
-  },
-  {
-    "group": "Accounts",
-    "slug": "filter-accounts",
-    "title": "Filter accounts",
-    "method": "POST",
-    "path": "/accounts/filter",
-    "summary": "Query accounts with structured filters, sorting and an optional total count.",
-    "description": "Runs a structured query over your accounts, for example every account of an identity at a set of banks. Set `include_count` to get the total number of matches.",
-    "auth": "tenant",
-    "scope": "accounts:read",
-    "path_params": [],
-    "query_params": [],
-    "body": [
-      {
-        "name": "filters",
-        "type": "array<object>",
-        "required": false,
-        "description": "Conditions to apply. At most 20. Omit or send `[]` for none.",
-        "children": [
-          {
-            "name": "field",
-            "type": "string",
-            "required": true,
-            "description": "Field to filter on: `account_id`, `name`, `number`, `bank_name`, `currency`, `ledger_id`, `identity_id`, `balance_id` (text); `created_at` (timestamp); `meta_data.<key>`. For `meta_data.<key>` the key must match `^[a-zA-Z][a-zA-Z0-9_]*$`."
-          },
-          {
-            "name": "operator",
-            "type": "string",
-            "required": true,
-            "enum": [
-              "eq",
-              "ne",
-              "gt",
-              "gte",
-              "lt",
-              "lte",
-              "in",
-              "between",
-              "like",
-              "ilike",
-              "isnull",
-              "isnotnull"
-            ],
-            "description": "Comparison operator (case-insensitive; `neq`, `gteq`, `lteq` are accepted aliases). `like`/`ilike` work on text fields only; `meta_data` itself supports only `isnull`/`isnotnull`."
-          },
-          {
-            "name": "value",
-            "type": "string | number | boolean",
-            "required": false,
-            "description": "Operand for single-value operators. Timestamps accept a date (`2026-12-01`) or an RFC 3339 timestamp; `eq` on a timestamp matches the whole unit of the precision given (a date matches the whole day)."
-          },
-          {
-            "name": "values",
-            "type": "array<string>",
-            "required": false,
-            "description": "Operands for `in` (1 to 100 values) and `between` (exactly 2 values: low, high)."
-          }
-        ]
-      },
-      {
-        "name": "logical_operator",
-        "type": "string",
-        "required": false,
-        "default": "and",
-        "enum": [
-          "and",
-          "or"
-        ],
-        "description": "How the filters combine."
-      },
-      {
-        "name": "limit",
-        "type": "integer",
-        "required": false,
-        "default": "20",
-        "description": "Number of items to return, 1 to 100. `0` or absent means 20."
-      },
-      {
-        "name": "offset",
-        "type": "integer",
-        "required": false,
-        "default": "0",
-        "description": "Number of items to skip. A negative value is treated as 0."
-      },
-      {
-        "name": "sort_by",
-        "type": "string",
-        "required": false,
-        "default": "created_at",
-        "description": "Field to sort by: any filterable field except `meta_data`. Ties are broken by insertion order."
-      },
-      {
-        "name": "sort_order",
-        "type": "string",
-        "required": false,
-        "default": "desc",
-        "enum": [
-          "asc",
-          "desc"
-        ],
-        "description": "Sort direction. Any other value is treated as `desc`."
-      },
-      {
-        "name": "include_count",
-        "type": "boolean",
-        "required": false,
-        "default": "false",
-        "description": "When `true`, the response is `{data, total_count}` instead of a bare array."
-      }
-    ],
-    "response": {
-      "status": 200,
-      "description": "Returns a bare array of Account objects, or, when `include_count` is `true`, an object with `data` and `total_count`.",
-      "fields": [
-        {
-          "name": "data",
-          "type": "array<object>",
-          "required": true,
-          "description": "The matching Account objects. When `include_count` is false the response body is this array itself.",
-          "children": [
-            {
-              "name": "account_id",
-              "type": "string",
-              "required": true,
-              "description": "Unique account id, prefixed `acc_`."
-            },
-            {
-              "name": "name",
-              "type": "string",
-              "required": true,
-              "description": "Account holder name."
-            },
-            {
-              "name": "number",
-              "type": "string",
-              "required": true,
-              "description": "Bank account number. Unique within the tenant."
-            },
-            {
-              "name": "bank_name",
-              "type": "string",
-              "required": true,
-              "description": "Name of the bank that holds the account."
-            },
-            {
-              "name": "currency",
-              "type": "string",
-              "required": true,
-              "description": "Currency of the linked balance."
-            },
-            {
-              "name": "balance_id",
-              "type": "string",
-              "required": true,
-              "description": "Balance the account is linked to."
-            },
-            {
-              "name": "identity_id",
-              "type": "string",
-              "required": true,
-              "description": "Identity that owns the account."
-            },
-            {
-              "name": "ledger_id",
-              "type": "string",
-              "required": true,
-              "description": "Ledger of the linked balance."
-            },
-            {
-              "name": "ledger",
-              "type": "object",
-              "required": true,
-              "description": "The Ledger object when `include` names `ledger`; otherwise `null`.",
-              "children": [
-                {
-                  "name": "ledger_id",
-                  "type": "string",
-                  "required": true,
-                  "description": "Unique ledger id, prefixed `ldg_`. The tenant's General Ledger always has the fixed id `general_ledger_id`."
-                },
-                {
-                  "name": "name",
-                  "type": "string",
-                  "required": true,
-                  "description": "Display name of the ledger."
-                },
-                {
-                  "name": "created_at",
-                  "type": "string (date-time)",
-                  "required": true,
-                  "description": "When the ledger was created (RFC 3339, UTC)."
-                },
-                {
-                  "name": "meta_data",
-                  "type": "object",
-                  "required": true,
-                  "description": "Your custom key-value data. `{}` when none was set."
-                }
-              ]
-            },
-            {
-              "name": "balance",
-              "type": "object",
-              "required": true,
-              "description": "The Balance object when `include` names `balance`; otherwise `null`.",
-              "children": [
-                {
-                  "name": "balance",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Net settled amount in minor units: `credit_balance - debit_balance`. Can be negative."
-                },
-                {
-                  "name": "version",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Optimistic-lock version. Starts at 1 and increases on every change to the balance."
-                },
-                {
-                  "name": "inflight_balance",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Net amount held by inflight transactions: `inflight_credit_balance - inflight_debit_balance`."
-                },
-                {
-                  "name": "credit_balance",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Total of all applied credits, in minor units."
-                },
-                {
-                  "name": "inflight_credit_balance",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Total of inflight (held, not yet committed) credits, in minor units."
-                },
-                {
-                  "name": "debit_balance",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Total of all applied debits, in minor units."
-                },
-                {
-                  "name": "inflight_debit_balance",
-                  "type": "integer",
-                  "required": true,
-                  "description": "Total of inflight (held, not yet committed) debits, in minor units."
-                },
-                {
-                  "name": "ledger_id",
-                  "type": "string",
-                  "required": true,
-                  "description": "Ledger the balance belongs to (`general_ledger_id` for indicator balances)."
-                },
-                {
-                  "name": "identity_id",
-                  "type": "string",
-                  "required": true,
-                  "description": "Identity the balance belongs to. Always present; `\"\"` when no identity is linked."
-                },
-                {
-                  "name": "balance_id",
-                  "type": "string",
-                  "required": true,
-                  "description": "Unique balance id, prefixed `bln_`."
-                },
-                {
-                  "name": "indicator",
-                  "type": "string",
-                  "required": false,
-                  "description": "Human-readable alias such as `@Settlement` for General Ledger balances. Omitted when the balance has none."
-                },
-                {
-                  "name": "currency",
-                  "type": "string",
-                  "required": true,
-                  "description": "Currency or asset code, for example `USD`. Never changes after creation."
-                },
-                {
-                  "name": "precision",
-                  "type": "integer",
-                  "required": false,
-                  "description": "Scale factor between an amount and its minor units, for example `100` for cents. Omitted until it is fixed, either at creation or by the first transaction that touches the balance."
-                },
-                {
-                  "name": "created_at",
-                  "type": "string (date-time)",
-                  "required": true,
-                  "description": "When the balance was created (RFC 3339, UTC)."
-                },
-                {
-                  "name": "inflight_expires_at",
-                  "type": "string (date-time)",
-                  "required": false,
-                  "description": "Expiry of the balance's inflight hold, when one is set. Omitted when unset."
-                },
-                {
-                  "name": "meta_data",
-                  "type": "object",
-                  "required": true,
-                  "description": "Your custom key-value data. `{}` when none was set."
-                },
-                {
-                  "name": "track_fund_lineage",
-                  "type": "boolean",
-                  "required": true,
-                  "description": "Whether fund lineage (which funding provider's money is in the balance) is tracked."
-                },
-                {
-                  "name": "allocation_strategy",
-                  "type": "string",
-                  "required": false,
-                  "enum": [
-                    "FIFO",
-                    "LIFO",
-                    "PROPORTIONAL"
-                  ],
-                  "description": "How debits are allocated across funding providers when lineage is tracked. Omitted when empty."
-                },
-                {
-                  "name": "shard_count",
-                  "type": "integer",
-                  "required": false,
-                  "description": "Hot balances only: how many hidden shards the amounts are spread over (8, 16, 32 or 64). The amounts shown are always the total across shards. Omitted for an ordinary balance."
-                }
-              ]
-            },
-            {
-              "name": "identity",
-              "type": "object",
-              "required": true,
-              "description": "The Identity object when `include` names `identity`; otherwise `null`.",
-              "children": [
-                {
-                  "name": "identity_id",
-                  "type": "string",
-                  "required": true,
-                  "description": "Unique identity id, prefixed `idt_`."
-                },
-                {
-                  "name": "identity_type",
-                  "type": "string",
-                  "required": true,
-                  "description": "Free-form type, for example `individual` or `organization`. `\"\"` when unset."
-                },
-                {
-                  "name": "organization_name",
-                  "type": "string",
-                  "required": true,
-                  "description": "Organization name, for business identities. `\"\"` when unset."
-                },
-                {
-                  "name": "category",
-                  "type": "string",
-                  "required": true,
-                  "description": "Free-form category, for example `retail` or `merchant`. `\"\"` when unset."
-                },
-                {
-                  "name": "first_name",
-                  "type": "string",
-                  "required": true,
-                  "description": "First name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "last_name",
-                  "type": "string",
-                  "required": true,
-                  "description": "Last name. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "other_names",
-                  "type": "string",
-                  "required": true,
-                  "description": "Middle or other names. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "gender",
-                  "type": "string",
-                  "required": true,
-                  "description": "Gender. `\"\"` when unset."
-                },
-                {
-                  "name": "email_address",
-                  "type": "string",
-                  "required": true,
-                  "description": "Email address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "phone_number",
-                  "type": "string",
-                  "required": true,
-                  "description": "Phone number. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "nationality",
-                  "type": "string",
-                  "required": true,
-                  "description": "Nationality. `\"\"` when unset."
-                },
-                {
-                  "name": "street",
-                  "type": "string",
-                  "required": true,
-                  "description": "Street address. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "country",
-                  "type": "string",
-                  "required": true,
-                  "description": "Country. `\"\"` when unset."
-                },
-                {
-                  "name": "state",
-                  "type": "string",
-                  "required": true,
-                  "description": "State, region or county. `\"\"` when unset."
-                },
-                {
-                  "name": "post_code",
-                  "type": "string",
-                  "required": true,
-                  "description": "Postal code. `\"\"` when unset. Shows the token instead of the value once the field is tokenized."
-                },
-                {
-                  "name": "city",
-                  "type": "string",
-                  "required": true,
-                  "description": "City. `\"\"` when unset."
-                },
-                {
-                  "name": "dob",
-                  "type": "string (date-time)",
-                  "required": false,
-                  "description": "Date of birth at midnight UTC. Omitted when unset."
-                },
-                {
-                  "name": "created_at",
-                  "type": "string (date-time)",
-                  "required": true,
-                  "description": "When the identity was created (RFC 3339, UTC)."
-                },
-                {
-                  "name": "meta_data",
-                  "type": "object",
-                  "required": true,
-                  "description": "Your custom key-value data. Once any field is tokenized it also contains the server-owned `tokenized_fields` map, for example `{\"email_address\": true}`."
-                }
-              ]
-            },
-            {
-              "name": "created_at",
-              "type": "string (date-time)",
-              "required": true,
-              "description": "When the account was created (RFC 3339, UTC)."
-            },
-            {
-              "name": "meta_data",
-              "type": "object",
-              "required": true,
-              "description": "Your custom key-value data. `{}` when none was set."
-            }
-          ]
-        },
-        {
-          "name": "total_count",
-          "type": "integer",
-          "required": false,
-          "description": "Total number of matches, ignoring `limit` and `offset`. Present only when `include_count` is `true`."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/accounts/filter",
-        "query": "",
-        "body": {
-          "filters": [
-            {
-              "field": "ledger_id",
-              "operator": "eq",
-              "value": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab"
-            },
-            {
-              "field": "bank_name",
-              "operator": "in",
-              "values": [
-                "Barclays",
-                "Chase"
-              ]
-            }
-          ],
-          "limit": 1,
-          "include_count": true
-        }
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "data": [
-              {
-                "account_id": "acc_01a25d8f-b217-7286-a958-d55e279e09c6",
-                "name": "Jane Doe - USD wallet",
-                "number": "4015750007",
-                "bank_name": "Chase",
-                "currency": "USD",
-                "balance_id": "bln_01a25d8e-8993-72f8-9375-67f73865db09",
-                "identity_id": "idt_01a25d8e-77cc-7865-a67e-ec71154f74d7",
-                "ledger_id": "ldg_01a25d8e-52ef-7228-be47-dfd4cfdc11ab",
-                "ledger": null,
-                "balance": null,
-                "identity": null,
-                "created_at": "2026-12-10T01:27:08.055834Z",
-                "meta_data": {}
-              }
-            ],
-            "total_count": 2
-          }
-        },
-        {
-          "status": 400,
-          "body": {
-            "error": "limit must be between 1 and 100",
-            "error_detail": {
-              "code": "GEN_VALIDATION_ERROR",
-              "message": "limit must be between 1 and 100",
-              "details": null
-            }
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 400,
-        "code": "GEN_VALIDATION_ERROR",
-        "when": "`limit` is outside 1 to 100, `logical_operator` is not `and`/`or`, a filter names an unknown field or operator, has the wrong number of values, a value of the wrong type, or `sort_by` is not sortable. Filter problems are listed in `errors` and `error_detail.details` as `{param, message}` items."
-      },
-      {
-        "status": 400,
-        "code": "GEN_MALFORMED_REQUEST",
-        "when": "The body is not valid JSON."
-      },
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `accounts:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "note",
-        "text": "This is a read-only query sent as POST. An API key with either the `:read` or the `:write` scope of the resource may call it."
-      }
-    ],
-    "related": [
-      "list-accounts",
-      "pagination"
-    ]
-  },
-  {
-    "group": "Accounts",
-    "slug": "get-mocked-account",
-    "title": "Generate mock account number",
-    "method": "GET",
-    "path": "/mocked-account",
-    "summary": "Get a random test bank name and account number.",
-    "description": "Returns a random 10-digit account number with the bank name `Jblink Bank`, for use in tests and sandboxes. Nothing is stored, and the number is not checked for uniqueness against your accounts.",
-    "auth": "tenant",
-    "scope": "accounts:read",
-    "path_params": [],
-    "query_params": [],
-    "body": [],
-    "response": {
-      "status": 200,
-      "description": "Returns a generated bank name and number.",
-      "fields": [
-        {
-          "name": "bank_name",
-          "type": "string",
-          "required": true,
-          "description": "Always `Jblink Bank`."
-        },
-        {
-          "name": "account_number",
-          "type": "string",
-          "required": true,
-          "description": "A random 10-digit number."
-        }
-      ]
-    },
-    "examples": {
-      "request": {
-        "path": "/mocked-account",
-        "query": "",
-        "body": null
-      },
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "bank_name": "Jblink Bank",
-            "account_number": "1287867863"
-          }
-        }
-      ]
-    },
-    "errors": [
-      {
-        "status": 403,
-        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The API key lacks `accounts:read`."
-      }
-    ],
-    "callouts": [
-      {
-        "type": "tip",
-        "text": "Pass the values as `bank_name` and `number` to `POST /accounts` when prototyping."
-      }
-    ],
-    "related": [
-      "create-account"
-    ]
-  },
-  {
     "group": "Metadata",
     "slug": "update-metadata",
     "title": "Update metadata",
@@ -7916,7 +5551,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic`, the queued-parent marker and the lineage keys; on identities `tokenized_fields`."
+        "text": "Some keys are owned by Jblink and silently dropped from your patch: on transactions `allow_overdraft`, `overdraft_limit`, `inflight`, `atomic` and the queued-parent marker; on identities `tokenized_fields`."
       },
       {
         "type": "note",
@@ -7931,7 +5566,470 @@
       "update-ledger",
       "update-identity",
       "get-transaction",
-      "webhooks"
+      "webhooks",
+      "ledger-metadata-history"
+    ]
+  },
+  {
+    "group": "Metadata",
+    "slug": "ledger-metadata-history",
+    "title": "List ledger metadata history",
+    "method": "GET",
+    "path": "/ledgers/{id}/metadata/history",
+    "summary": "Every change to a ledger's `meta_data`, oldest first.",
+    "description": "Each change of the ledger's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
+    "auth": "tenant",
+    "scope": "ledgers:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the ledger."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Entries per page, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Entries to skip."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of history entries, oldest first; `[]` when the metadata never changed.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true,
+          "description": "Entry ID; entries are listed in this order."
+        },
+        {
+          "name": "entity_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ledger",
+            "balance",
+            "transaction"
+          ],
+          "description": "Kind of record."
+        },
+        {
+          "name": "entity_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the record."
+        },
+        {
+          "name": "changed_by",
+          "type": "string",
+          "required": true,
+          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+        },
+        {
+          "name": "changed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the change was made."
+        },
+        {
+          "name": "old_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` before the change."
+        },
+        {
+          "name": "new_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` after the change."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/ledgers/ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203/metadata/history",
+        "query": "?limit=20&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 41,
+              "entity_type": "ledger",
+              "entity_id": "ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203",
+              "changed_by": "master_key",
+              "changed_at": "2026-12-11T06:10:02.114208Z",
+              "old_value": {
+                "owner": "alice"
+              },
+              "new_value": {
+                "owner": "alice",
+                "tier": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "ledger ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203 not found",
+            "error_detail": {
+              "code": "LGR_NOT_FOUND",
+              "message": "ledger ldg_01a25d8d-1f2e-7a3b-8c4d-5e6f70819203 not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is not 1 to 100, or `offset` is negative or not a number."
+      },
+      {
+        "status": 404,
+        "code": "LGR_NOT_FOUND",
+        "when": "No ledger with this ID exists for your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The API key lacks `ledgers:read`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "History is kept for ledgers, balances and transactions. Setting a key to the value it already has records nothing."
+      }
+    ],
+    "related": [
+      "update-metadata"
+    ]
+  },
+  {
+    "group": "Metadata",
+    "slug": "balance-metadata-history",
+    "title": "List balance metadata history",
+    "method": "GET",
+    "path": "/balances/{id}/metadata/history",
+    "summary": "Every change to a balance's `meta_data`, oldest first.",
+    "description": "Each change of the balance's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
+    "auth": "tenant",
+    "scope": "balances:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the balance."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Entries per page, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Entries to skip."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of history entries, oldest first; `[]` when the metadata never changed.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true,
+          "description": "Entry ID; entries are listed in this order."
+        },
+        {
+          "name": "entity_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ledger",
+            "balance",
+            "transaction"
+          ],
+          "description": "Kind of record."
+        },
+        {
+          "name": "entity_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the record."
+        },
+        {
+          "name": "changed_by",
+          "type": "string",
+          "required": true,
+          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+        },
+        {
+          "name": "changed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the change was made."
+        },
+        {
+          "name": "old_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` before the change."
+        },
+        {
+          "name": "new_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` after the change."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/balances/bln_01a25d8e-3496-72ec-8608-451a3a49772d/metadata/history",
+        "query": "?limit=20&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 41,
+              "entity_type": "balance",
+              "entity_id": "bln_01a25d8e-3496-72ec-8608-451a3a49772d",
+              "changed_by": "master_key",
+              "changed_at": "2026-12-11T06:10:02.114208Z",
+              "old_value": {
+                "owner": "alice"
+              },
+              "new_value": {
+                "owner": "alice",
+                "tier": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "balance bln_01a25d8e-3496-72ec-8608-451a3a49772d not found",
+            "error_detail": {
+              "code": "BAL_NOT_FOUND",
+              "message": "balance bln_01a25d8e-3496-72ec-8608-451a3a49772d not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is not 1 to 100, or `offset` is negative or not a number."
+      },
+      {
+        "status": 404,
+        "code": "BAL_NOT_FOUND",
+        "when": "No balance with this ID exists for your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The API key lacks `balances:read`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "History is kept for ledgers, balances and transactions. Setting a key to the value it already has records nothing."
+      }
+    ],
+    "related": [
+      "update-metadata"
+    ]
+  },
+  {
+    "group": "Metadata",
+    "slug": "transaction-metadata-history",
+    "title": "List transaction metadata history",
+    "method": "GET",
+    "path": "/transactions/{id}/metadata/history",
+    "summary": "Every change to a transaction's `meta_data`, oldest first.",
+    "description": "Each change of the transaction's `meta_data` is recorded, by whatever call made it, and can never be edited or deleted. An entry says who made the change, when, and the value before and after it. Paged with `limit` and `offset`.",
+    "auth": "tenant",
+    "scope": "transactions:read",
+    "path_params": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true,
+        "description": "ID of the transaction."
+      }
+    ],
+    "query_params": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "default": "20",
+        "description": "Entries per page, 1 to 100."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "default": "0",
+        "description": "Entries to skip."
+      }
+    ],
+    "body": [],
+    "response": {
+      "status": 200,
+      "description": "Returns an array of history entries, oldest first; `[]` when the metadata never changed.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true,
+          "description": "Entry ID; entries are listed in this order."
+        },
+        {
+          "name": "entity_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ledger",
+            "balance",
+            "transaction"
+          ],
+          "description": "Kind of record."
+        },
+        {
+          "name": "entity_id",
+          "type": "string",
+          "required": true,
+          "description": "ID of the record."
+        },
+        {
+          "name": "changed_by",
+          "type": "string",
+          "required": true,
+          "description": "Who made the change: the API key ID, the JWT subject, or `master_key`. Changes made by background work show the service's database role."
+        },
+        {
+          "name": "changed_at",
+          "type": "string (date-time)",
+          "required": true,
+          "description": "When the change was made."
+        },
+        {
+          "name": "old_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` before the change."
+        },
+        {
+          "name": "new_value",
+          "type": "object",
+          "required": false,
+          "description": "`meta_data` after the change."
+        }
+      ]
+    },
+    "examples": {
+      "request": {
+        "path": "/transactions/txn_01a25d8e-77be-79ba-905e-75a99bfe0418/metadata/history",
+        "query": "?limit=20&offset=0",
+        "body": null
+      },
+      "responses": [
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 41,
+              "entity_type": "transaction",
+              "entity_id": "txn_01a25d8e-77be-79ba-905e-75a99bfe0418",
+              "changed_by": "master_key",
+              "changed_at": "2026-12-11T06:10:02.114208Z",
+              "old_value": {
+                "owner": "alice"
+              },
+              "new_value": {
+                "owner": "alice",
+                "tier": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "status": 404,
+          "body": {
+            "error": "transaction txn_01a25d8e-77be-79ba-905e-75a99bfe0418 not found",
+            "error_detail": {
+              "code": "TXN_NOT_FOUND",
+              "message": "transaction txn_01a25d8e-77be-79ba-905e-75a99bfe0418 not found",
+              "details": null
+            }
+          }
+        }
+      ]
+    },
+    "errors": [
+      {
+        "status": 400,
+        "code": "GEN_VALIDATION_ERROR",
+        "when": "`limit` is not 1 to 100, or `offset` is negative or not a number."
+      },
+      {
+        "status": 404,
+        "code": "TXN_NOT_FOUND",
+        "when": "No transaction with this ID exists for your tenant."
+      },
+      {
+        "status": 403,
+        "code": "AUTH_INSUFFICIENT_PERMISSIONS",
+        "when": "The API key lacks `transactions:read`."
+      }
+    ],
+    "callouts": [
+      {
+        "type": "note",
+        "text": "History is kept for ledgers, balances and transactions. Setting a key to the value it already has records nothing."
+      }
+    ],
+    "related": [
+      "update-metadata"
     ]
   }
 ]

@@ -66,10 +66,6 @@
       "value": ""
     },
     {
-      "key": "bal_lineage",
-      "value": ""
-    },
-    {
       "key": "bal_cash",
       "value": ""
     },
@@ -102,19 +98,7 @@
       "value": ""
     },
     {
-      "key": "txn_lineage_out",
-      "value": ""
-    },
-    {
       "key": "monitor_id",
-      "value": ""
-    },
-    {
-      "key": "acct_no",
-      "value": ""
-    },
-    {
-      "key": "account_id",
       "value": ""
     },
     {
@@ -504,6 +488,30 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/no-such-route"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND removed accounts route",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/accounts"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND removed mocked-account route",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/mocked-account"
+          }
+        },
+        {
+          "name": "NEG 404 GEN_NOT_FOUND removed search route",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/search/transactions"
           }
         },
         {
@@ -1361,45 +1369,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"meta_data\": {\n    \"owner\": \"bob\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Create balance: lineage-tracked",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('bal_lineage', pm.response.json().balance_id);",
-                  "{",
-                  "  const b = pm.response.json();",
-                  "  pm.test('lineage on, FIFO', () => { pm.expect(b.track_fund_lineage).to.eql(true); pm.expect(b.allocation_strategy).to.eql('FIFO'); });",
-                  "  pm.test('linked identity', () => pm.expect(b.identity_id).to.eql(pm.collectionVariables.get('identity_id')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/balances",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"currency\": \"USD\",\n  \"precision\": 100,\n  \"identity_id\": \"{{identity_id}}\",\n  \"track_fund_lineage\": true,\n  \"allocation_strategy\": \"FIFO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3013,14 +2982,9 @@
               }
             }
           }
-        }
-      ]
-    },
-    {
-      "name": "09 Fund lineage",
-      "item": [
+        },
         {
-          "name": "Credit lineage balance (provider stripe)",
+          "name": "Reversible payment @World -> Bob",
           "event": [
             {
               "listen": "test",
@@ -3028,9 +2992,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "{",
-                  "  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
-                  "}"
+                  "pm.collectionVariables.set('txn_reversible', pm.response.json().transaction_id);"
                 ]
               }
             }
@@ -3046,7 +3008,7 @@
             "url": "{{base_url}}/transactions",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 300.0,\n  \"reference\": \"seed-lineage-in-{{run}}\",\n  \"description\": \"Stripe payout\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_lineage}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true,\n  \"meta_data\": {\n    \"JBLINK_LINEAGE_PROVIDER\": \"stripe\"\n  }\n}",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 12.5,\n  \"reference\": \"seed-reversible-{{run}}\",\n  \"description\": \"Posted by mistake\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3056,7 +3018,7 @@
           }
         },
         {
-          "name": "Debit lineage balance",
+          "name": "Reverse it (linked reversal)",
           "event": [
             {
               "listen": "test",
@@ -3064,7 +3026,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('txn_lineage_out', pm.response.json().transaction_id);"
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('txn_reversal', b.transaction_id);",
+                  "pm.test('APPLIED, linked to the original', () => { pm.expect(b.status).to.eql('APPLIED'); pm.expect(b.parent_transaction).to.eql(pm.collectionVariables.get('txn_reversible')); pm.expect(b.meta_data.reversal_of).to.eql(pm.collectionVariables.get('txn_reversible')); pm.expect(b.reference).to.eql(pm.collectionVariables.get('txn_reversible') + '_reversal'); });",
+                  "pm.test('opposite legs, same amount', () => { pm.expect(b.source).to.eql(pm.collectionVariables.get('bal_bob')); pm.expect(b.precise_amount).to.eql(1250); pm.expect(b.currency).to.eql('USD'); });"
                 ]
               }
             }
@@ -3077,76 +3042,73 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 120.0,\n  \"reference\": \"seed-lineage-out-{{run}}\",\n  \"description\": \"Spend\",\n  \"source\": \"{{bal_lineage}}\",\n  \"destination\": \"{{bal_bob}}\",\n  \"skip_queue\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "url": "{{base_url}}/transactions/{{txn_reversible}}/reverse"
           }
         },
         {
-          "name": "Balance lineage",
+          "name": "NEG 409 TXN_ALREADY_REVERSED reverse again is refused",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('stripe provider: 30000 in, 12000 spent, 18000 left', () => { const b = pm.response.json(); const p = b.providers.find(x => x.provider === 'stripe'); pm.expect(p.amount).to.eql(30000); pm.expect(p.spent).to.eql(12000); pm.expect(p.available).to.eql(18000); pm.expect(b.total_with_lineage).to.eql(18000); });",
-                  "}"
-                ]
+                "exec": []
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances/{{bal_lineage}}/lineage"
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/{{txn_reversible}}/reverse"
           }
         },
         {
-          "name": "Transaction lineage",
+          "name": "NEG 400 TXN_INVALID_STATUS_ACTION reversing a reversal is refused",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('allocated to stripe', () => { const b = pm.response.json(); pm.expect(b.transaction_id).to.eql(pm.collectionVariables.get('txn_lineage_out')); pm.expect(b.fund_allocation).to.deep.include({ amount: 12000, provider: 'stripe' }); });",
-                  "}"
-                ]
+                "exec": []
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/transactions/{{txn_lineage_out}}/lineage"
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/{{txn_reversal}}/reverse"
           }
         },
         {
-          "name": "NEG 404 BAL_NOT_FOUND lineage of unknown balance",
+          "name": "NEG 404 TXN_NOT_FOUND reverse unknown transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/balances/bln_{{unknown}}/lineage"
-          }
-        },
-        {
-          "name": "NEG 404 TXN_NOT_FOUND lineage of unknown transaction",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/transactions/txn_{{unknown}}/lineage"
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions/txn_{{unknown}}/reverse"
           }
         }
       ]
@@ -3517,262 +3479,6 @@
       ]
     },
     {
-      "name": "12 Accounts",
-      "item": [
-        {
-          "name": "Mocked account number",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('acct_no', pm.response.json().account_number);",
-                  "{",
-                  "  pm.test('10-digit account number', () => pm.expect(pm.response.json().account_number).to.match(/^\\d{10}$/));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/mocked-account"
-          }
-        },
-        {
-          "name": "Create account (new balance)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('account_id', pm.response.json().account_id);",
-                  "{",
-                  "  pm.test('acc_ id with a new balance', () => { const b = pm.response.json(); pm.expect(b.account_id).to.match(/^acc_/); pm.expect(b.balance_id).to.match(/^bln_/); pm.expect(b.number).to.eql(pm.collectionVariables.get('acct_no')); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/accounts",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"{{identity_id}}\",\n  \"currency\": \"USD\",\n  \"bank_name\": \"Jblink Bank\",\n  \"number\": \"{{acct_no}}\",\n  \"meta_data\": {\n    \"purpose\": \"savings\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Create account (existing balance)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "{",
-                  "  pm.test('reuses Bob\\'s balance', () => pm.expect(pm.response.json().balance_id).to.eql(pm.collectionVariables.get('bal_bob')));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/accounts",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"balance_id\": \"{{bal_bob}}\",\n  \"identity_id\": \"{{identity_org_id}}\",\n  \"name\": \"Bob operating\",\n  \"bank_name\": \"Jblink Bank\",\n  \"number\": \"9{{run}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Get account (include all)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('balance embedded', () => pm.expect(pm.response.json().balance).to.be.an('object'));",
-                  "{",
-                  "  pm.test('identity and ledger embedded', () => { const b = pm.response.json(); pm.expect(b.identity).to.be.an('object'); pm.expect(b.ledger).to.be.an('object'); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/accounts/{{account_id}}?include=balance,identity,ledger"
-          }
-        },
-        {
-          "name": "List accounts",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('limit honoured', () => pm.expect(pm.response.json().length).to.be.at.most(10));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/accounts?limit=10"
-          }
-        },
-        {
-          "name": "Filter accounts",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('every row in seed ledger', () => { const b = pm.response.json(); pm.expect(b.total_count).to.be.at.least(2); b.data.forEach(a => pm.expect(a.ledger_id).to.eql(pm.collectionVariables.get('ledger_id'))); });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/accounts/filter",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"ledger_id\",\n      \"operator\": \"eq\",\n      \"value\": \"{{ledger_id}}\"\n    }\n  ],\n  \"include_count\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR create account with empty body",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/accounts",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 IDT_NOT_FOUND create account for unknown identity",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/accounts",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"ledger_id\": \"{{ledger_id}}\",\n  \"identity_id\": \"idt_{{unknown}}\",\n  \"currency\": \"USD\",\n  \"number\": \"1{{run}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "NEG 404 ACC_NOT_FOUND get unknown account",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/accounts/acc_{{unknown}}"
-          }
-        },
-        {
-          "name": "NEG 400 GEN_VALIDATION_ERROR filter on unknown field",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/accounts/filter",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"filters\": [\n    {\n      \"field\": \"no_such_field\",\n      \"operator\": \"eq\",\n      \"value\": \"x\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "13 Metadata",
       "item": [
         {
@@ -3984,6 +3690,101 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Metadata history of balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const h = pm.response.json();",
+                  "pm.test('oldest first, the merge is recorded', () => { pm.expect(h).to.be.an('array').that.is.not.empty; const last = h[h.length - 1]; pm.expect(last.entity_type).to.eql('balance'); pm.expect(last.new_value).to.include({ tier: 'gold' }); pm.expect(last.changed_by).to.be.a('string'); pm.expect(last).to.have.property('old_value'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/{{bal_alice}}/metadata/history?limit=20&offset=0"
+          }
+        },
+        {
+          "name": "Metadata history of transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('the merge is recorded', () => pm.expect(pm.response.json().some((e) => e.new_value && e.new_value.note === 'seeded')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/transactions/{{txn_fund}}/metadata/history"
+          }
+        },
+        {
+          "name": "Metadata history of ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('entries are ledger changes', () => pm.response.json().forEach((e) => pm.expect(e.entity_type).to.eql('ledger')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers/{{ledger_id}}/metadata/history"
+          }
+        },
+        {
+          "name": "NEG 404 BAL_NOT_FOUND metadata history of unknown balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/balances/bln_{{unknown}}/metadata/history"
+          }
+        },
+        {
+          "name": "NEG 400 GEN_VALIDATION_ERROR metadata history limit over 100",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ledgers/{{ledger_id}}/metadata/history?limit=101"
           }
         }
       ]
@@ -4918,260 +4719,6 @@
       ]
     },
     {
-      "name": "17 Search (optional: --profile search)",
-      "item": [
-        {
-          "name": "Search transactions",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
-                  "if (pm.response.code === 503) {",
-                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
-                  "  return;",
-                  "}",
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('hits array', () => pm.expect(pm.response.json().hits).to.be.an('array'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/search/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"q\": \"seed\",\n  \"query_by\": \"reference,description\",\n  \"per_page\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Multi-search",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
-                  "if (pm.response.code === 503) {",
-                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
-                  "  return;",
-                  "}",
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('one result per search', () => pm.expect(pm.response.json().results).to.have.length(2));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/multi-search",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"searches\": [\n    {\n      \"collection\": \"balances\",\n      \"q\": \"*\",\n      \"query_by\": \"currency\"\n    },\n    {\n      \"collection\": \"ledgers\",\n      \"q\": \"Seed\",\n      \"query_by\": \"name\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Start reindex",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
-                  "if (pm.response.code === 503) {",
-                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
-                  "  return;",
-                  "}",
-                  "pm.test('202 started or 409 already running', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/search/reindex",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"batch_size\": 500\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Reindex progress",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Typesense runs only with `docker compose --profile search`; without it every call is 503.",
-                  "if (pm.response.code === 503) {",
-                  "  pm.test('search disabled: SRCH_FAILED', () => pm.expect(pm.response.json().error_detail.code).to.eql('SRCH_FAILED'));",
-                  "  return;",
-                  "}",
-                  "pm.test('200 progress or 404 never run', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/search/reindex"
-          }
-        },
-        {
-          "name": "Search unknown collection is rejected",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.",
-                  "const code = pm.response.json().error_detail.code;",
-                  "if (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));",
-                  "else pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/search/no_such_collection",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"q\": \"x\",\n  \"query_by\": \"name\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Search without query_by is rejected",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.",
-                  "const code = pm.response.json().error_detail.code;",
-                  "if (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));",
-                  "else pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/search/transactions",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"q\": \"seed\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Multi-search with no searches is rejected",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Strict either way: 503 SRCH_FAILED without Typesense, 400 SRCH_QUERY_INVALID with it.",
-                  "const code = pm.response.json().error_detail.code;",
-                  "if (pm.response.code === 503) pm.test('search disabled: SRCH_FAILED', () => pm.expect(code).to.eql('SRCH_FAILED'));",
-                  "else pm.test('400 SRCH_QUERY_INVALID', () => { pm.response.to.have.status(400); pm.expect(code).to.eql('SRCH_QUERY_INVALID'); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/multi-search",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"searches\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ],
-      "description": "Returns 503 SRCH_FAILED unless Typesense runs and JBLINK_TYPESENSE_DNS is set."
-    },
-    {
       "name": "18 Platform admin",
       "item": [
         {
@@ -5394,66 +4941,6 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/admin/tenants"
-          }
-        },
-        {
-          "name": "Backup to disk",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/backup",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Backup to S3 (MinIO)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "{",
-                  "  pm.test('backup successful', () => pm.expect(pm.response.json()).to.eql('backup successful'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-Platform-Key",
-                "value": "{{platform_key}}"
-              }
-            ],
-            "url": "{{base_url}}/backup-s3",
-            "auth": {
-              "type": "noauth"
-            }
           }
         },
         {

@@ -155,8 +155,7 @@ class BalanceServiceIT {
 
   private static NewBalance balance(
       String ledgerId, String currency, @Nullable String indicator, @Nullable Long precision) {
-    return new NewBalance(
-        ledgerId, currency, null, precision, indicator, false, "FIFO", Map.of("k", "v"));
+    return new NewBalance(ledgerId, currency, null, precision, indicator, Map.of("k", "v"));
   }
 
   private static <T> T as(String tenant, Supplier<T> work) {

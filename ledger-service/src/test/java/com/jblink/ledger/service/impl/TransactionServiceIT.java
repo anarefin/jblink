@@ -334,8 +334,7 @@ class TransactionServiceIT {
 
   private String balance(String currency, @Nullable Long precision) {
     return as(() ->
-            balances.create(
-                new NewBalance(ledger, currency, null, precision, null, false, "FIFO", Map.of())))
+            balances.create(new NewBalance(ledger, currency, null, precision, null, Map.of())))
         .balanceId();
   }
 

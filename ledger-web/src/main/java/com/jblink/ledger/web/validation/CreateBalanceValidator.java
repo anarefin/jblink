@@ -6,8 +6,6 @@ import com.jblink.ledger.web.dto.request.CreateBalanceRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import java.math.BigDecimal;
-import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -22,7 +20,8 @@ public class CreateBalanceValidator
   /** The general ledger's public id (02 §2.2). */
   public static final String GENERAL_LEDGER_ID = "general_ledger_id";
 
-  public static final Set<String> ALLOCATION_STRATEGIES = Set.of("FIFO", "LIFO", "PROPORTIONAL");
+  /** The message for a removed balance field (D-16, D-102.2). */
+  static final String UNKNOWN_PARAMETER = "unknown parameter: fund lineage was removed";
 
   /** The documented 400 for a bad {@code hot.shard_count} (D-114). */
   public static final String SHARD_COUNT_MESSAGE = "hot.shard_count must be one of 8, 16, 32, 64";
@@ -62,25 +61,17 @@ public class CreateBalanceValidator
       }
     }
 
-    String strategy = normalizeStrategy(request.allocationStrategy());
-    if (strategy != null && !ALLOCATION_STRATEGIES.contains(strategy)) {
-      valid =
-          reject(
-              context,
-              "allocationStrategy",
-              "allocation_strategy must be one of: FIFO, LIFO, PROPORTIONAL");
+    // D-102.2: fund lineage is removed, so its fields are unknown parameters (D-16).
+    if (request.trackFundLineage() != null) {
+      valid = reject(context, "trackFundLineage", UNKNOWN_PARAMETER);
+    }
+    if (request.allocationStrategy() != null) {
+      valid = reject(context, "allocationStrategy", UNKNOWN_PARAMETER);
     }
 
     CreateBalanceRequest.Hot hot = request.hot();
     if (hot != null && hot.shardCount() != null && shardCount(hot.shardCount()) == null) {
       valid = reject(context, "hot", SHARD_COUNT_MESSAGE);
-    }
-
-    if (Boolean.TRUE.equals(request.trackFundLineage())
-        && trimToNull(request.identityId()) == null) {
-      valid =
-          reject(
-              context, "identityId", "identity_id is required when track_fund_lineage is enabled");
     }
     return valid;
   }
@@ -100,12 +91,6 @@ public class CreateBalanceValidator
       }
     }
     return null;
-  }
-
-  /** Trimmed and uppercased, or {@code null} when absent or blank (then FIFO applies). */
-  public static @Nullable String normalizeStrategy(@Nullable String strategy) {
-    String trimmed = trimToNull(strategy);
-    return trimmed == null ? null : trimmed.toUpperCase(Locale.ROOT);
   }
 
   public static @Nullable String trimToNull(@Nullable String value) {

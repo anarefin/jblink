@@ -20,8 +20,8 @@ import org.springframework.web.util.UriUtils;
  * tenant credential is denied, which the entry point turns into 401 for anonymous requests.
  *
  * <p>The table is evaluated on the percent-decoded path within the application, the path Spring MVC
- * dispatches on, never on the raw URI: {@code /search/re%69ndex} is judged as {@code
- * /search/reindex}. A path that cannot be decoded unambiguously (malformed escapes, an encoded
+ * dispatches on, never on the raw URI: {@code /ledgers/f%69lter} is judged as {@code
+ * /ledgers/filter}. A path that cannot be decoded unambiguously (malformed escapes, an encoded
  * {@code /}, backslash or {@code %}, or a context-path mismatch) is refused, as is any decoded path
  * {@link ScopeMatrix} does not accept as canonical.
  */

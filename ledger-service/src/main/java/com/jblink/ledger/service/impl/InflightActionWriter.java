@@ -62,7 +62,6 @@ public class InflightActionWriter {
   private final OutboxProperties outboxProperties;
   private final IdGenerator ids;
   private final Clock clock;
-  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
   private final HotBalanceWriter hotBalances;
 
@@ -75,7 +74,6 @@ public class InflightActionWriter {
       OutboxProperties outboxProperties,
       IdGenerator ids,
       Clock clock,
-      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents,
       HotBalanceWriter hotBalances) {
     this.hotBalances = hotBalances;
@@ -88,7 +86,6 @@ public class InflightActionWriter {
     this.outboxProperties = outboxProperties;
     this.ids = ids;
     this.clock = clock;
-    this.searchIndex = searchIndex;
   }
 
   /** 03 §1: a commit is stored APPLIED, a void VOID. */
@@ -181,7 +178,6 @@ public class InflightActionWriter {
       throw e;
     }
     events(child, action);
-    searchIndex.transactionWritten(child.transactionId(), child.source(), child.destination());
     // Ticket 28: each balance's monitors are evaluated as of this write (version bumped by update).
     ledgerEvents.monitorEvaluations(
         child.transactionId(),
@@ -192,15 +188,6 @@ public class InflightActionWriter {
             .toList());
     // Ticket 27: the commit's or void's POST_TRANSACTION hook rows commit with it.
     ledgerEvents.postTransactionHooks(List.of(child));
-    // Ticket 38: the leg's lineage shadows follow this commit or void (08 §6).
-    ledgerEvents.shadowWork(
-        leg,
-        child,
-        action == InflightAction.COMMIT,
-        x,
-        action == InflightAction.VOID || remaining.subtract(x).signum() <= 0,
-        source,
-        destination);
     return new Settled(TransactionRows.toModel(saved, skipQueue), false);
   }
 

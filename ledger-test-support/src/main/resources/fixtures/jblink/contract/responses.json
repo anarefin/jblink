@@ -30,8 +30,7 @@
       "currency": "USD",
       "precision": 100,
       "created_at": "2026-01-02T03:04:05Z",
-      "meta_data": {},
-      "track_fund_lineage": false
+      "meta_data": {}
     }
   },
   {

@@ -65,7 +65,7 @@ export const CREDENTIAL_INFO: Record<Credential, { label: string; short: string;
   platform: {
     label: 'Platform admin key',
     short: 'Platform key',
-    help: 'Sent as X-Platform-Key. Needed for /admin/** (tenants, hash chain) and backups. Tenant keys are refused there.',
+    help: 'Sent as X-Platform-Key. Needed for /admin/** (tenants, hash chain). Tenant keys are refused there.',
   },
   metrics: {
     label: 'Metrics bearer token',

@@ -11,7 +11,7 @@ export type Credential =
   | 'master' // X-Jblink-Key: tenant master key (full access)
   | 'apikey' // X-Jblink-Key: an API key you created (limited by its scopes)
   | 'invalid' // X-Jblink-Key: a deliberately wrong master key → 401
-  | 'platform' // X-Platform-Key: platform admin key (/admin/**, /backup)
+  | 'platform' // X-Platform-Key: platform admin key (/admin/**)
   | 'metrics' // Authorization: Bearer <metrics token> (/metrics)
   | 'none'; // no credential at all → 401 on protected routes
 

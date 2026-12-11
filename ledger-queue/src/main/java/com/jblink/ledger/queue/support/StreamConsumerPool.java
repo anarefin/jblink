@@ -20,7 +20,7 @@ import org.springframework.context.SmartLifecycle;
 
 /**
  * A pool of consumers of one Redis stream in one consumer group, on virtual threads (the webhook,
- * hook and search-index queues). Each consumer loops: create the group if needed, claim entries
+ * hook queues). Each consumer loops: create the group if needed, claim entries
  * idle past the visibility timeout ({@code XAUTOCLAIM}, at most once a second), otherwise read new
  * ones ({@code XREADGROUP}, blocking up to the poll timeout), and hand them to {@link #handle}. A
  * failure is logged by kind, the group is recreated after {@code NOGROUP} (Redis lost the stream),

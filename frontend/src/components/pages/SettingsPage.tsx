@@ -20,8 +20,6 @@ export function SettingsPage() {
           <dd className="font-mono">{b?.apiUrl ?? '…'}</dd>
           <dt className="text-muted-foreground">Default tenant</dt>
           <dd className="font-mono">{b?.tenantId ?? b?.error ?? '…'}</dd>
-          <dt className="text-muted-foreground">Search (Typesense)</dt>
-          <dd>{b?.searchEnabled ? 'enabled' : 'disabled — start with docker compose --profile search and set JBLINK_TYPESENSE_DNS'}</dd>
         </dl>
         <p className="text-xs text-muted-foreground">
           The browser calls <code className="font-mono">/api/jblink/…</code> on this console; the console&apos;s server adds the real key and forwards to

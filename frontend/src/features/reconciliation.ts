@@ -89,7 +89,7 @@ There are two ways to run. **Upload then start**: upload a CSV statement to get 
 4. GET  /reconciliation/{recon_…}             → status, matched / unmatched counts`,
   concepts: ['reconciliation', 'matching-rule', 'transaction', 'reference', 'amount', 'dry-run', 'meta-data'],
   folders: ['16'],
-  related: ['transactions', 'search'],
+  related: ['transactions'],
   endpoints: [
     {
       id: 'create-rule',

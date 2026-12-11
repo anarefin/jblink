@@ -5,7 +5,7 @@
 | Status | Draft v1.0 |
 | Date | 2026-11-27 |
 | Reference implementation | Blnk (Go), the upstream open-source ledger. Its source is the behavioural source of truth unless a [deviation](#4-deviations-from-blnk) says otherwise |
-| Target stack | Java 25, Spring Boot 4.1.3, PostgreSQL 18.7, Redis 8.12 (Redisson 4.8), Typesense 30.2 |
+| Target stack | Java 25, Spring Boot 4.1.3, PostgreSQL 18.7, Redis 8.12 (Redisson 4.8). Typesense was removed by jledger ticket 04 (D-104.1) |
 
 ## 1. Purpose
 
@@ -29,8 +29,8 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | 05 | [05-api-contract.md](05-api-contract.md) | Every HTTP endpoint, with request and response shapes, filters and pagination |
 | 06 | [06-errors.md](06-errors.md) | Error envelope, error codes, exception hierarchy |
 | 07 | [07-security-and-tenancy.md](07-security-and-tenancy.md) | Multi-tenancy (RLS), JWT, API keys, scopes, PII tokenization, rate limiting |
-| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, fund lineage, account generator |
-| 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, backup, deployment |
+| 08 | [08-integrations.md](08-integrations.md) | Webhooks, hooks, balance monitors, Typesense search, reconciliation, account generator (fund lineage removed, D-102.2) |
+| 09 | [09-non-functional.md](09-non-functional.md) | Configuration, observability, performance, deployment |
 | 10 | [10-project-structure-and-testing.md](10-project-structure-and-testing.md) | Code layout, conventions, testing strategy, delivery phases |
 | 11 | [11-integration-profile.md](11-integration-profile.md) | Guidance for API consumers: choosing sync or async per flow, hold-then-commit, retries and idempotency, hot accounts, reconciliation |
 
@@ -44,7 +44,7 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | A-4 | Async and locking | Redis 8 through **Redisson** (open source): distributed locks, **Redis Streams** partition queues, a ZSET delay scheduler, the cache and atomic-batch state. `RReliableQueue` is Redisson PRO only (ADR 0001) | Equivalent to Blnk's asynq plus Redis lock |
 | A-5 | Tenancy | Shared schema with a `tenant_id` column on every table, enforced by PostgreSQL Row-Level Security | Scales to many tenants and keeps migrations simple |
 | A-6 | AuthN | OAuth2/JWT resource server **and** tenant-scoped API keys (`X-Jblink-Key`) | Humans and services use JWT; machines use API keys, as in Blnk |
-| A-7 | Search | Typesense, fed through the transactional outbox | Parity with Blnk |
+| A-7 | Search | ~~Typesense, fed through the transactional outbox~~ **Superseded by D-104.1** (search removed); use the `/filter` endpoints | Parity with Blnk |
 | A-8 | Data access | **Spring Data JPA** entities and repositories. The transaction hot path (version-checked balance updates, queued-debit aggregates, coalescing batches, outbox claim, history replay) uses **native SQL** through `@Query(nativeQuery = true)` or `EntityManager`. Balances are not updated by Hibernate dirty checking. No jOOQ | Stakeholder choice; native SQL keeps the ledger SQL explicit |
 | A-9 | Migrations | Flyway | Spring Boot native |
 | A-10 | Concurrency model | Virtual threads (`spring.threads.virtual.enabled=true`) | I/O-bound workload |
@@ -63,7 +63,7 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | D-4 | Queue partitions have no ordering guarantee, because several workers can pull from the same partition (`cmd/workers.go:358-374`) | **Strict FIFO per partition**: each partition has exactly one consumer, guaranteed by a lease | 04 §4 |
 | D-5 | Hooks are stored in Redis (`internal/hooks/manager.go:34`) | Hooks are stored in PostgreSQL (`hooks` table) and cached in Redis. **Superseded by jledger ticket 2** (hooks removed) | 02, 08 |
 | D-6 | Coalescing cannot be disabled (`config/config.go:440`), and the hot-pair TTL is multiplied twice (`:497`) | Both settings honour their configured values. Durations use Spring `Duration` | 09 |
-| D-7 | Account creation looks up a balance even when `balance_id` is empty (`account.go:136`) | Looks up the balance only when `balance_id` is given. **Superseded by jledger ticket 5** (accounts removed) | 08 §8 |
+| D-7 | Account creation looks up a balance even when `balance_id` is empty (`account.go:136`) | Looks up the balance only when `balance_id` is given. **Superseded by jledger ticket 5** (accounts removed, D-104.2) | 08 §8 |
 | D-8 | Single tenant, with one global master key | Multi-tenant. The master key is **per tenant**, and a platform-admin role manages tenants | 07 |
 | D-9 | Execution flags (`inflight`, `atomic`, `allow_overdraft`, `overdraft_limit`) live only in `meta_data` | Stored as real columns **and** mirrored into `meta_data` for API compatibility | 02 |
 | D-10 | Unique constraint `UNIQUE(indicator, currency)` is global | `UNIQUE(tenant_id, indicator, currency)`. Every uniqueness constraint is scoped to the tenant | 02 |
@@ -80,7 +80,13 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | D-21 | `bulk_…` IDs on `POST /:id/metadata` are treated as transactions (`metadata.go:75`) | **Kept drift (Q2).** Only `txn`, `ldg`, `bln` and `idt` IDs are accepted; `bulk_…` returns 400 `META_UNSUPPORTED_ENTITY` | 05 |
 | D-22 | `GET …/detokenize/{field}` needs `identities:read` | **Kept drift (Q2) while identities exist:** both detokenize routes need `identities:write`. **Superseded by jledger ticket 4** (identities and tokenization removed), after which the drift is gone | 07 |
 | D-23 | An unset date is sent as Go's zero time `0001-01-01T00:00:00Z` (`model/transaction.go:82-84`) | **jledger Q17.** An unset date is left out of every response (balance `inflight_expires_at`, transaction `scheduled_for` / `inflight_expiry_date` / `inflight_commit_date`, API key `last_used_at`, reconciliation `started_at` / `completed_at`, identity `dob` and the rest). A set date is written unchanged, as RFC 3339 UTC | 05 |
+| D-106 | A committed transaction can only be undone by a refund (`POST /refund-transaction/{id}`); the app role may delete rows | **jledger Q4.** Money rows are append-only, enforced by PostgreSQL: the transaction trigger names any change to `amount`, `precise_amount`, `precision`, `currency`, `source`, `destination` or `status`; balance identity columns never change and `credit_balance` / `debit_balance` never shrink; balances, transactions and the journal cannot be deleted or truncated, and `DELETE`/`TRUNCATE` are revoked from `ledger_app` and `ledger_admin` (V106.1). The correction is a **linked reversal**: `POST /transactions/{id}/reverse` (an endpoint, not a flag) posts the opposite of an APPLIED transaction at once (reference `<id>_reversal`, `parent_transaction` = original, `meta_data.reversal_of` = original id, `allow_overdraft` as for a refund). A transaction is corrected once, by a reversal or a refund, under the refund lock: 409 `TXN_ALREADY_REVERSED`; not APPLIED, a reversal itself or a split/bulk parent: 400 `TXN_INVALID_STATUS_ACTION`; unknown: 404 `TXN_NOT_FOUND` | 02, 03 §8, 05, 06 |
+| D-106b | `meta_data` updates overwrite in place; the old value is lost | **jledger Q4.** Every `meta_data` change of a ledger, balance or transaction is written by a trigger to the append-only, RLS-scoped `metadata_history` table (who = `app.actor`: API key id, JWT subject or `master_key`, else the DB role; when; old; new) (V106.2). Read with `GET /{ledgers\|balances\|transactions}/{id}/metadata/history`, oldest first, `limit` 1–100 (default 20) and `offset`, under the entity's read scope; unknown entity 404 `LGR_NOT_FOUND` / `BAL_NOT_FOUND` / `TXN_NOT_FOUND` | 02, 05 |
 | D-107 | Funds, overdraft and once-only delivery are enforced only in application code guarded by Redis locks | **Postgres is the final guard** (jledger Q7): (1) every balance write is version-checked (`WHERE version = ?`) and zero rows is a retryable `GEN_CONFLICT`; (2) trigger `balances_guard_floor` (V107.1) refuses any update that lowers available (`balance - inflight_debit_balance`) below its floor: 0, or `-overdraft_limit`, or none, as declared per balance in the transaction-local setting `jblink.balance_floors`; a refusal maps to `TXN_INSUFFICIENT_FUNDS`; (3) `uq_txn_reference (tenant_id, reference)` (V8.1) backs duplicate reference and idempotent replay; (4) the stream worker records the QUEUED parent id in `processed_messages` in the posting's own DB transaction, and a redelivered message finds it and is acknowledged as already processed; (5) the hash chain job verifies every tenant's chain each `ledger.transaction.hashchain.verify-interval` (default 1h), sets gauge `ledger.chain.verify_status` (1 OK, 0 mismatch) and logs a mismatch at ERROR with ids only | jledger spec Phase 2 items 3, 6 |
+| D-104.1 | Typesense search: `POST /search/:collection`, `POST /multi-search`, reindex, and search indexing after every write | **jledger Q14/15, ticket 04: removed.** The routes answer 404 `GEN_NOT_FOUND`. No `INDEX` outbox events are written and pending ones are deleted (V104.1); `--ledger.command=reindex` is refused at start-up; compose has no `typesense` service; the `search` API-key scope and the `SRCH_*` codes are gone. Use the `/filter` endpoints | 05 §10, 08 §4 |
+| D-104.2 | Accounts (`/accounts`, `/accounts/:id`, `/accounts/filter`) and the account-number generator (`GET /mocked-account`, `account_number_generation`) | **jledger Q14/15, ticket 04: removed.** The routes answer 404 `GEN_NOT_FOUND`. V104.1 drops the `accounts` table with its foreign keys; the `accounts` API-key scope, the `ACC_*` codes and `ledger.account-number-generation.*` are gone. Keep bank details in balance `meta_data` | 02 §2.5, 05 §8, 08 §8 |
+| D-102.1 | `GET /backup` and `GET /backup-s3` run `pg_dump` for the server admin, to disk or to S3 (`api/admin.go`, `internal/pg-backups`) | **Removed (jledger Q14/15, ticket 02).** Both routes answer 404 `GEN_NOT_FOUND`; `ADMIN_BACKUP_FAILED`, the nested error envelope, the `backup` scope resource and the `JBLINK_BACKUP_DIR` / `JBLINK_S3_*` / `JBLINK_AWS_*` mappings are gone. V102.1 revokes V39.1's read grant. Back up with the database platform (managed PostgreSQL PITR or an operator-run `pg_dump`). MinIO stays in compose for the bulk export (Q11) | 08 §9 |
+| D-102.2 | Fund lineage: `track_fund_lineage` / `allocation_strategy` on balances, shadow balances fed by `JBLINK_LINEAGE_PROVIDER`, `GET /balances/{id}/lineage`, `GET /transactions/{id}/lineage` (`lineage*.go`) | **Removed (jledger Q14/15, ticket 02).** Both routes answer 404 `GEN_NOT_FOUND`. `POST /balances` treats `track_fund_lineage` and `allocation_strategy` as unknown parameters (400 `BAL_VALIDATION_ERROR`, in line with D-16), and balance responses no longer carry them. V102.1 drops `lineage_mappings`, both balance columns and pending `LINEAGE` outbox events; existing shadow and aggregate balances stay as ordinary balances. Split distribution is unchanged | 08 §6 |
 | D-114 | Every posting locks the one balance row, so a hot balance (fee pool, merchant, settlement) serializes all its postings | **Hot balances** (jledger Q12): `POST /balances` accepts `hot: {shard_count}` (8, 16, 32 or 64; `hot: {}` = 32; anything else 400 `BAL_VALIDATION_ERROR` under `errors.hot`); `shard_count` is shown in the response and immutable (trigger, V114.1). Amounts live in `balance_shards`: a credit goes to shard `hash(txn_id) % n`, a debit tries `h`, then `h+1`, then locks all shards in shard order and drains them. Every read returns the aggregate in one statement; shards are never exposed. Funds and overdraft are checked on the aggregate, and trigger `balance_shards_guard_floor` keeps the sum of negative shard parts above the ticket 07 floor. Redis lock keys are per shard (`…:lock:balance:{id}:shard:{h}`). See `docs/hot-balances.md` | jledger spec Phase 4 items 1-3, 7 |
 
 ## 5. Glossary
@@ -99,7 +105,6 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | **Snapshot** | A daily copy of a balance's state, used to speed up balance-at-time queries |
 | **Monitor** | A threshold rule on a balance field that fires a webhook |
 | **Hook** | A tenant-registered HTTP callback that runs before or after a transaction |
-| **Lineage** | Tracking of which funding provider's money sits in a balance, through shadow balances |
 | **Tenant** | An isolated customer of the platform. Every row belongs to exactly one tenant |
 
 ## 6. Version matrix
@@ -115,7 +120,6 @@ Verified on 2026-11-28 against Maven Central, Docker Hub and GitHub releases. Pi
 | Flyway | Boot-managed (`flyway-database-postgresql`) | |
 | Redis | 8.12.0 | AOF everysec locally |
 | Redisson | 4.8.0 (`redisson-spring-boot-starter`) | Open-source edition |
-| Typesense | 30.2 server, `typesense-java` 2.1.0 | |
 | Bucket4j | 8.x (`bucket4j_jdk17-redisson`) | |
 | ShedLock | 7.x (`shedlock-provider-redis-spring`) | |
 | springdoc-openapi | newest 3.x compatible with Boot 4.1 | |
@@ -123,4 +127,4 @@ Verified on 2026-11-28 against Maven Central, Docker Hub and GitHub releases. Pi
 | Testcontainers | 2.x | |
 | JUnit, AssertJ | Boot-managed | |
 | ArchUnit, jqwik | 1.5.x, 1.10.x | |
-| AWS SDK v2 (S3) | latest | Backups (MinIO locally) |
+| AWS SDK v2 (S3) | latest | Kept for the planned bulk export (MinIO locally); the backup API is removed (D-102.1) |

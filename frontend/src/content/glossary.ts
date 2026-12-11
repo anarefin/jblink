@@ -60,8 +60,8 @@ export const GLOSSARY: Term[] = [
   {
     id: 'identity',
     term: 'Identity',
-    short: 'A person or organisation that balances and accounts can belong to.',
-    long: 'Identities hold contact and KYC-style fields (`first_name`, `email_address`, `dob`, `organization_name`, …) with `identity_type` `individual` or `organization`. Ids start with `idt_`. An identity that a balance or account still uses cannot be deleted (409 `GEN_CONFLICT`).',
+    short: 'A person or organisation that balances can belong to.',
+    long: 'Identities hold contact and KYC-style fields (`first_name`, `email_address`, `dob`, `organization_name`, …) with `identity_type` `individual` or `organization`. Ids start with `idt_`. An identity that a balance still uses cannot be deleted (409 `GEN_CONFLICT`).',
     example: '{ "identity_type": "individual", "first_name": "Jane", "last_name": "Doe", "email_address": "jane@example.com", "dob": "1990-05-01" }',
   },
   {
@@ -69,13 +69,6 @@ export const GLOSSARY: Term[] = [
     term: 'Tokenization',
     short: 'Replacing a personal field (like email_address) with an encrypted token, which can be turned back into plain text later.',
     long: 'Call `POST /identities/{id}/tokenize/{field}` (mode `standard` or `format_preserving`) to tokenize, and `/detokenize` to read the plain text again. Detokenizing returns PII, so an API key needs `identities:write` even for the GET. It needs a key configured on the server. Without one, every tokenize call answers 403 `IDT_TOKENIZATION_DISABLED`, which is normal on a default local stack.',
-  },
-  {
-    id: 'account',
-    term: 'Account',
-    short: 'An external bank-account record (bank name and number) linked to one balance.',
-    long: 'An account is not another word for a balance: it describes where the money sits in the real world. Creating one either makes a new balance (`ledger_id` + `currency`) or reuses an existing `balance_id`. Ids start with `acc_`, and `GET /mocked-account` gives a random test account number.',
-    example: '{ "ledger_id": "ldg_…", "identity_id": "idt_…", "currency": "USD", "bank_name": "Jblink Bank", "number": "0123456789" }',
   },
 
   // ── Money ──────────────────────────────────────────────────────────────────────────────
@@ -185,6 +178,20 @@ export const GLOSSARY: Term[] = [
     long: '`POST /refund-transaction/{id}` works on APPLIED (or VOID) transactions and creates a refund with reference `<id>_refund`. A transaction can be refunded only once: a second try is 409 `TXN_ALREADY_REFUNDED`. The original is never changed.',
   },
   {
+    id: 'reversal',
+    term: 'Reversal',
+    short: 'The one way to correct money that is already posted: a new, linked transaction that moves the same amount back.',
+    long: 'Posted money is append-only: Jblink (and its database) never edits or deletes a transaction. `POST /transactions/{id}/reverse` posts the opposite of an APPLIED transaction at once, with reference `<id>_reversal`, `parent_transaction` = the original and `meta_data.reversal_of` = the original id. A transaction is corrected once: a second reversal, or a reversal after a refund, is 409 `TXN_ALREADY_REVERSED`; reversing a reversal or a non-APPLIED transaction is 400 `TXN_INVALID_STATUS_ACTION`.',
+    example: 'POST /transactions/txn_123/reverse',
+  },
+  {
+    id: 'metadata-history',
+    term: 'Metadata history',
+    short: 'Every change to a record\'s meta_data, kept forever: who changed it, when, and the value before and after.',
+    long: 'The database records one entry per change of a ledger, balance or transaction `meta_data`. Read it with `GET /{ledgers|balances|transactions}/{id}/metadata/history`, oldest first, paged with `limit` (1–100, default 20) and `offset`. `changed_by` is the API key id, the JWT subject or `master_key`.',
+    example: 'GET /balances/bln_123/metadata/history?limit=20&offset=0',
+  },
+  {
     id: 'overdraft',
     term: 'Overdraft',
     short: 'Letting a source balance go below zero.',
@@ -248,22 +255,6 @@ export const GLOSSARY: Term[] = [
     example: '"effective_date": "2024-01-31T23:59:59Z"',
   },
 
-  // ── Fund lineage ───────────────────────────────────────────────────────────────────────
-  {
-    id: 'lineage',
-    term: 'Fund lineage',
-    short: 'Tracking which funding provider\'s money sits in a balance, e.g. "180.00 still from Stripe".',
-    long: 'Create the balance with `track_fund_lineage: true` (this needs an `identity_id`). Credits name their provider in `meta_data.JBLINK_LINEAGE_PROVIDER`. Each debit is then allocated across the providers by the balance\'s allocation strategy. Read the results with `GET /balances/{id}/lineage` and `GET /transactions/{id}/lineage`.',
-    example: '"meta_data": { "JBLINK_LINEAGE_PROVIDER": "stripe" }',
-  },
-  {
-    id: 'allocation-strategy',
-    term: 'Allocation strategy',
-    short: 'How a debit from a lineage-tracked balance is split across its funding providers: FIFO, LIFO or PROPORTIONAL.',
-    long: '`FIFO` (the default) spends the oldest provider\'s money first. `LIFO` spends the newest first. `PROPORTIONAL` takes from each provider in proportion to what it has left, and the rounding remainder goes to the last one. No provider is ever drawn below zero.',
-    example: '{ "track_fund_lineage": true, "allocation_strategy": "FIFO", "identity_id": "idt_…", … }',
-  },
-
   // ── Observation ────────────────────────────────────────────────────────────────────────
   {
     id: 'balance-history',
@@ -305,20 +296,13 @@ export const GLOSSARY: Term[] = [
     long: 'Each criterion has a `field` (amount, date, description, reference, currency) and an `operator` (equals, greater_than, less_than, contains). An optional `allowable_drift` sets the tolerance: a fraction 0–1 for amount (0.01 = 1%), seconds for date, and a similarity percentage 0–100 for contains. Ids start with `rule_`.',
     example: '{ "name": "Amount + reference", "criteria": [ { "field": "amount", "operator": "equals", "allowable_drift": 0.01 }, { "field": "reference", "operator": "equals" } ] }',
   },
-  {
-    id: 'search',
-    term: 'Search',
-    short: 'Full-text search over ledgers, balances, transactions and more, powered by Typesense.',
-    long: '`POST /search/{collection}` takes `q` and `query_by` (required). `POST /multi-search` runs several searches at once. Search is optional: it runs only with `docker compose --profile search`, and without it the endpoints answer 503 `SRCH_FAILED`. `POST /search/reindex` rebuilds the index from the database.',
-    example: '{ "q": "seed", "query_by": "reference,description", "per_page": 5 }',
-  },
 
   // ── Data & querying ────────────────────────────────────────────────────────────────────
   {
     id: 'meta-data',
     term: 'meta_data',
     short: 'A free-form JSON object you can attach to ledgers, balances, transactions and identities.',
-    long: 'Use it for your own labels (`order_id`, `channel`, …). It is returned as stored, can be filtered on (`meta_data.channel`), and can be merged later with `POST /{id}/metadata`, where new keys are added and existing keys are overwritten. A few `JBLINK_*` keys have meaning, e.g. `JBLINK_LINEAGE_PROVIDER`.',
+    long: 'Use it for your own labels (`order_id`, `channel`, …). It is returned as stored, can be filtered on (`meta_data.channel`), and can be merged later with `POST /{id}/metadata`, where new keys are added and existing keys are overwritten.',
     example: '"meta_data": { "channel": "web", "order_id": "42" }',
   },
   {
@@ -341,7 +325,7 @@ export const GLOSSARY: Term[] = [
     id: 'master-key',
     term: 'Master key',
     short: 'The tenant\'s all-powerful key, sent as `X-Jblink-Key`; it may call every tenant endpoint.',
-    long: 'Its format is `mk_<tenant_id>_<secret>`. It is shown only once, when the tenant is created or its key is rotated (`POST /admin/tenants/{id}/rotate-master-key`). Scopes do not limit it, but it cannot call platform routes such as /admin or /backup (403).',
+    long: 'Its format is `mk_<tenant_id>_<secret>`. It is shown only once, when the tenant is created or its key is rotated (`POST /admin/tenants/{id}/rotate-master-key`). Scopes do not limit it, but it cannot call platform routes such as /admin (403).',
     example: 'X-Jblink-Key: mk_tnt_01a2…_s3cr3t',
   },
   {
@@ -355,14 +339,14 @@ export const GLOSSARY: Term[] = [
     id: 'scope',
     term: 'Scope',
     short: 'One permission of an API key, written `resource:action`, e.g. `transactions:write`.',
-    long: 'Resources: ledgers, balances, accounts, identities, transactions, balance-monitors, hooks, api-keys, search, reconciliation, metadata, backup. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter and multi-search only need read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
+    long: 'Resources: ledgers, balances, identities, transactions, balance-monitors, hooks, api-keys, reconciliation, metadata. Actions: read (GET), write (POST/PUT/PATCH), delete (DELETE). `*` is a wildcard for either part (`*:*` = everything). POST …/filter only needs read. Detokenizing needs `identities:write`, and hooks need `hooks:*`.',
     example: '["ledgers:read", "transactions:*"]',
   },
   {
     id: 'platform-key',
     term: 'Platform key',
     short: 'The operator\'s key for the platform admin API, sent as `X-Platform-Key`.',
-    long: 'It manages tenants (`/admin/tenants`: create, list, suspend, rotate master key), verifies hash chains (`/admin/verify-chain`) and runs backups (`/backup`, `/backup-s3`). It belongs to no tenant, so tenant routes such as /ledgers answer 401 `AUTH_MISSING_PRINCIPAL` with it.',
+    long: 'It manages tenants (`/admin/tenants`: create, list, suspend, rotate master key), and verifies hash chains (`/admin/verify-chain`). It belongs to no tenant, so tenant routes such as /ledgers answer 401 `AUTH_MISSING_PRINCIPAL` with it.',
     example: 'X-Platform-Key: <platform secret>',
   },
   {
@@ -382,16 +366,10 @@ export const GLOSSARY: Term[] = [
     example: '{ "verified": true, "tenants": [ { "tenant_id": "tnt_…", "verified": true, "last_seq": 0, "broken_seq": null } ] }',
   },
   {
-    id: 'backup',
-    term: 'Backup',
-    short: 'A database dump the platform admin can trigger, to local disk or to S3-compatible storage.',
-    long: '`GET /backup` writes a pg_dump to disk, and `GET /backup-s3` uploads it (MinIO locally). Both need the platform key, and a failure is 500 `ADMIN_BACKUP_FAILED` in the nested error envelope.',
-  },
-  {
     id: 'error-envelope',
     term: 'Error envelope',
     short: 'The JSON shape of every error; always branch on `error_detail.code`, never on the message.',
-    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are four shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances, accounts); bare `{code, message, details, error_detail}` (hooks); and nested `{"error": {code, message, details}, error_detail}` (backups). A 500 `GEN_INTERNAL` always says just "internal server error".',
+    long: 'Every error has `error_detail: {code, message, details}`. On top of that there are three shapes: standard `{"error": "<msg>", error_detail}`; legacy validation `{"errors": {field: msg}, error_detail}` (transactions, ledgers, balances); and bare `{code, message, details, error_detail}` (hooks). A 500 `GEN_INTERNAL` always says just "internal server error".',
     example: '{ "error": "transaction not found", "error_detail": { "code": "TXN_NOT_FOUND", "message": "transaction not found", "details": null } }',
   },
   {

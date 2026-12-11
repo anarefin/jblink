@@ -53,24 +53,6 @@
         "200": "string"
       }
     },
-    "GET /accounts": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "array<#AccountResponse>"
-      }
-    },
-    "GET /accounts/{id}": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "#AccountResponse"
-      }
-    },
     "GET /admin/tenants": {
       "success": [
         "200"
@@ -108,24 +90,6 @@
       "auth": true,
       "responses": {
         "200": "array<#ApiKeyResponse>"
-      }
-    },
-    "GET /backup": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "string"
-      }
-    },
-    "GET /backup-s3": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "string"
       }
     },
     "GET /balance-monitors": {
@@ -191,13 +155,13 @@
         "200": "#BalanceAtTimeResponse"
       }
     },
-    "GET /balances/{id}/lineage": {
+    "GET /balances/{id}/metadata/history": {
       "success": [
         "200"
       ],
       "auth": true,
       "responses": {
-        "200": "#BalanceLineageResponse"
+        "200": "array<#MetadataChangeResponse>"
       }
     },
     "GET /health": {
@@ -280,13 +244,13 @@
         "200": "#LedgerResponse"
       }
     },
-    "GET /mocked-account": {
+    "GET /ledgers/{id}/metadata/history": {
       "success": [
         "200"
       ],
       "auth": true,
       "responses": {
-        "200": "map<string>"
+        "200": "array<#MetadataChangeResponse>"
       }
     },
     "GET /reconciliation/{id}": {
@@ -296,15 +260,6 @@
       "auth": true,
       "responses": {
         "200": "#ReconciliationResponse"
-      }
-    },
-    "GET /search/reindex": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "responses": {
-        "200": "object"
       }
     },
     "GET /transactions": {
@@ -334,13 +289,13 @@
         "200": "#TransactionResponse"
       }
     },
-    "GET /transactions/{id}/lineage": {
+    "GET /transactions/{id}/metadata/history": {
       "success": [
         "200"
       ],
       "auth": true,
       "responses": {
-        "200": "#TransactionLineageResponse"
+        "200": "array<#MetadataChangeResponse>"
       }
     },
     "PATCH /admin/tenants/{id}": {
@@ -352,26 +307,6 @@
       "request": "#UpdateTenantRequest",
       "responses": {
         "200": "#TenantResponse"
-      }
-    },
-    "POST /accounts": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "#CreateAccountRequest",
-      "responses": {
-        "201": "#AccountResponse"
-      }
-    },
-    "POST /accounts/filter": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "#FilterRequest",
-      "responses": {
-        "200": "object"
       }
     },
     "POST /admin/tenants": {
@@ -523,16 +458,6 @@
         "200": "object"
       }
     },
-    "POST /multi-search": {
-      "success": [
-        "200"
-      ],
-      "auth": true,
-      "request": "string",
-      "responses": {
-        "200": "object"
-      }
-    },
     "POST /reconciliation/matching-rules": {
       "success": [
         "201"
@@ -583,26 +508,6 @@
       "responses": {
         "200": "#TransactionPreviewResponse",
         "201": "#TransactionResponse"
-      }
-    },
-    "POST /search/reindex": {
-      "success": [
-        "202"
-      ],
-      "auth": true,
-      "request": "string",
-      "responses": {
-        "202": "object"
-      }
-    },
-    "POST /search/{collection}": {
-      "success": [
-        "201"
-      ],
-      "auth": true,
-      "request": "string",
-      "responses": {
-        "201": "object"
       }
     },
     "POST /transactions": {
@@ -668,6 +573,15 @@
       "auth": true,
       "responses": {
         "200": "#RecoverResponse"
+      }
+    },
+    "POST /transactions/{id}/reverse": {
+      "success": [
+        "201"
+      ],
+      "auth": true,
+      "responses": {
+        "201": "#TransactionResponse"
       }
     },
     "POST /{entityId}/metadata": {
@@ -752,38 +666,6 @@
     }
   },
   "schemas": {
-    "AccountResponse": {
-      "properties": {
-        "account_id": "string",
-        "balance": "#BalanceResponse",
-        "balance_id": "string",
-        "bank_name": "string",
-        "created_at": "string:date-time",
-        "currency": "string",
-        "identity": "#IdentityResponse",
-        "identity_id": "string",
-        "ledger": "#LedgerResponse",
-        "ledger_id": "string",
-        "meta_data": "map<any>",
-        "name": "string",
-        "number": "string"
-      },
-      "required": [
-        "account_id",
-        "balance",
-        "balance_id",
-        "bank_name",
-        "created_at",
-        "currency",
-        "identity",
-        "identity_id",
-        "ledger",
-        "ledger_id",
-        "meta_data",
-        "name",
-        "number"
-      ]
-    },
     "Amounts": {
       "properties": {
         "balance": "integer",
@@ -873,20 +755,6 @@
         "timestamp"
       ]
     },
-    "BalanceLineageResponse": {
-      "properties": {
-        "aggregate_balance_id": "string",
-        "balance_id": "string",
-        "providers": "array<#Provider>",
-        "total_with_lineage": "integer"
-      },
-      "required": [
-        "aggregate_balance_id",
-        "balance_id",
-        "providers",
-        "total_with_lineage"
-      ]
-    },
     "BalanceMonitorResponse": {
       "properties": {
         "balance_id": "string",
@@ -907,7 +775,6 @@
     },
     "BalanceResponse": {
       "properties": {
-        "allocation_strategy": "string",
         "balance": "integer",
         "balance_id": "string",
         "created_at": "string:date-time",
@@ -926,7 +793,6 @@
         "precision": "integer:int64",
         "queued_credit_balance": "integer",
         "queued_debit_balance": "integer",
-        "track_fund_lineage": "boolean",
         "version": "integer:int64"
       },
       "required": [
@@ -942,7 +808,6 @@
         "inflight_debit_balance",
         "ledger_id",
         "meta_data",
-        "track_fund_lineage",
         "version"
       ]
     },
@@ -1062,19 +927,6 @@
       },
       "required": []
     },
-    "CreateAccountRequest": {
-      "properties": {
-        "balance_id": "string",
-        "bank_name": "string",
-        "currency": "string",
-        "identity_id": "string",
-        "ledger_id": "string",
-        "meta_data": "map<any>",
-        "name": "string",
-        "number": "string"
-      },
-      "required": []
-    },
     "CreateApiKeyRequest": {
       "properties": {
         "expires_at": "string:date-time",
@@ -1100,14 +952,12 @@
     },
     "CreateBalanceRequest": {
       "properties": {
-        "allocation_strategy": "string",
         "currency": "string",
         "identity_id": "string",
         "indicator": "string",
         "ledger_id": "string",
         "meta_data": "map<any>",
-        "precision": "number",
-        "track_fund_lineage": "boolean"
+        "precision": "number"
       },
       "required": [
         "currency",
@@ -1446,20 +1296,24 @@
         "updated_at"
       ]
     },
-    "Provider": {
+    "MetadataChangeResponse": {
       "properties": {
-        "amount": "integer",
-        "available": "integer",
-        "provider": "string",
-        "shadow_balance_id": "string",
-        "spent": "integer"
+        "changed_at": "string:date-time",
+        "changed_by": "string",
+        "entity_id": "string",
+        "entity_type": "string",
+        "id": "integer:int64",
+        "new_value": "object",
+        "old_value": "object"
       },
       "required": [
-        "amount",
-        "available",
-        "provider",
-        "shadow_balance_id",
-        "spent"
+        "changed_at",
+        "changed_by",
+        "entity_id",
+        "entity_type",
+        "id",
+        "new_value",
+        "old_value"
       ]
     },
     "QueuedInflightResponse": {
@@ -1635,17 +1489,6 @@
         "webhook_headers",
         "webhook_secret_set",
         "webhook_url"
-      ]
-    },
-    "TransactionLineageResponse": {
-      "properties": {
-        "fund_allocation": "array<map<any>>",
-        "shadow_transactions": "array<#TransactionResponse>",
-        "transaction_id": "string"
-      },
-      "required": [
-        "shadow_transactions",
-        "transaction_id"
       ]
     },
     "TransactionPreviewResponse": {

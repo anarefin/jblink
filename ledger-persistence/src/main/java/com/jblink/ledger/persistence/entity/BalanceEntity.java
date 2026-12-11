@@ -111,12 +111,6 @@ public class BalanceEntity {
   @Column(name = "shard_count", updatable = false)
   private @Nullable Integer shardCount;
 
-  @Column(name = "track_fund_lineage", nullable = false)
-  private boolean trackFundLineage;
-
-  @Column(name = "allocation_strategy", nullable = false)
-  private String allocationStrategy = "FIFO";
-
   @Column(name = "inflight_expires_at", updatable = false)
   private @Nullable Instant inflightExpiresAt;
 
@@ -225,22 +219,6 @@ public class BalanceEntity {
   /** Only before insert: the count is immutable afterwards (D-114). */
   public void setShardCount(@Nullable Integer shardCount) {
     this.shardCount = shardCount;
-  }
-
-  public boolean isTrackFundLineage() {
-    return trackFundLineage;
-  }
-
-  public void setTrackFundLineage(boolean trackFundLineage) {
-    this.trackFundLineage = trackFundLineage;
-  }
-
-  public String getAllocationStrategy() {
-    return allocationStrategy;
-  }
-
-  public void setAllocationStrategy(String allocationStrategy) {
-    this.allocationStrategy = allocationStrategy;
   }
 
   public @Nullable Instant getInflightExpiresAt() {

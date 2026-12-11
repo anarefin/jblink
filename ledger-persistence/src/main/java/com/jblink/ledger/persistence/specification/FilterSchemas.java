@@ -1,7 +1,7 @@
 package com.jblink.ledger.persistence.specification;
 
 /**
- * The registered entity whitelists (05 §13.2). Identities and accounts add theirs here with their
+ * The registered entity whitelists (05 §13.2). Identities add theirs here with their
  * tickets.
  */
 public final class FilterSchemas {
@@ -97,26 +97,6 @@ public final class FilterSchemas {
           .column("identity_type", ColumnType.TEXT)
           .column("post_code", ColumnType.TEXT)
           .column("city", ColumnType.TEXT)
-          .column("created_at", ColumnType.TIMESTAMP)
-          .metaData("meta_data")
-          .defaultSort("created_at")
-          .tieBreaker("id")
-          .build();
-
-  /**
-   * {@code ledger.accounts} (05 §13.2, Jblink {@code validation.go:70}); {@code ledger_id} compares
-   * against the stored id, so the service translates {@code general_ledger_id} first.
-   */
-  public static final FilterSchema ACCOUNTS =
-      FilterSchema.builder("accounts")
-          .column("account_id", ColumnType.TEXT)
-          .column("name", ColumnType.TEXT)
-          .column("number", ColumnType.TEXT)
-          .column("bank_name", ColumnType.TEXT)
-          .column("currency", ColumnType.TEXT)
-          .column("ledger_id", ColumnType.TEXT)
-          .column("identity_id", ColumnType.TEXT)
-          .column("balance_id", ColumnType.TEXT)
           .column("created_at", ColumnType.TIMESTAMP)
           .metaData("meta_data")
           .defaultSort("created_at")

@@ -115,7 +115,6 @@ public class QueuedBatchWriter {
   private final IdGenerator ids;
   private final ApplicationEventPublisher events;
   private final InflightTimerRecorder inflightTimers;
-  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
   private final BalanceWriteRepository balanceWrites;
   private final ProcessedMessageRepository processedMessages;
@@ -131,7 +130,6 @@ public class QueuedBatchWriter {
       IdGenerator ids,
       ApplicationEventPublisher events,
       InflightTimerRecorder inflightTimers,
-      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents,
       BalanceWriteRepository balanceWrites,
       ProcessedMessageRepository processedMessages,
@@ -149,7 +147,6 @@ public class QueuedBatchWriter {
     this.ids = ids;
     this.events = events;
     this.inflightTimers = inflightTimers;
-    this.searchIndex = searchIndex;
   }
 
   /**
@@ -266,20 +263,11 @@ public class QueuedBatchWriter {
     // Ticket 21: every INFLIGHT copy's auto-void / auto-commit timers commit with the batch.
     inflightTimers.record(leaderCopy);
     appliedCopies.forEach(inflightTimers::record);
-    // Ticket 33: every copy and its balances are re-indexed once the batch commits.
-    for (TransactionEntity row : saved) {
-      searchIndex.transactionWritten(row.getTransactionId(), row.getSource(), row.getDestination());
-    }
     // Ticket 26: transaction.applied / .inflight of every copy the batch applied.
     List<PreparedTransaction> appliedRows = new ArrayList<>();
     appliedRows.add(leaderCopy);
     appliedRows.addAll(appliedCopies);
     ledgerEvents.transactions(appliedRows);
-    // Ticket 37: the lineage work of every applied copy that touches a tracked balance (08 §6).
-    for (PreparedTransaction row : appliedRows) {
-      ledgerEvents.lineage(
-          row, balances.balance(row.source()), balances.balance(row.destination()));
-    }
     // Ticket 28: one monitor evaluation per balance the batch wrote, as of the batch's write.
     ledgerEvents.monitorEvaluations(
         null,

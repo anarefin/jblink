@@ -55,7 +55,7 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestAuthMiddleware_ReadScopedKeysCanPOSTQueryRoutes` | `ScopeMatrixTest.readScopedKeysCanPostQueryRoutes`, `ScopeMatrixApiTest.readOnlyPostQueriesNeedOnlyRead` | Ported |
 | `Valid API key with read permission`, `Insufficient permissions`, `Comprehensive key for …` | `ScopeMatrixApiTest.eachResourceAndActionNeedsItsOwnScope` (every resource × method) | Ported |
 | `Comprehensive key for POST /hooks` | `ScopeMatrixApiTest.hooksNeedTheMasterKeyOrAHooksWildcardScope` | Changed: hooks need the master key or `hooks:*` (07 §5), so per-action hook scopes get `AUTH_MASTER_KEY_REQUIRED` |
-| `Comprehensive key for POST /refund-transaction`, `GET /multi-search` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
+| `Comprehensive key for POST /refund-transaction` | `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
 | `Unknown resource type` | `ScopeMatrixApiTest.anUnknownResourceIsRefused`, `ApiKeysIT.badKeysGetJblinkStyleAuthErrors` | Ported |
 | `metadata:write scoped key allows POST /:id/metadata` and the wildcard variants | `ScopeMatrixTest.metadataWritersMayPostEntityMetadata`, `ScopeMatrixApiTest.specialSegmentsMapToTheirResource` | Ported |
 | `scoped key without metadata:write gets insufficient permissions not unknown resource` | `ScopeMatrixTest.scopedKeyWithoutMetadataWriteGetsInsufficientPermissionsNotUnknownResource` | Ported |
@@ -177,11 +177,11 @@ are new Java tests, not one-to-one ports. The API-key scenarios of `auth_test.go
 | `TestUpdateBalancesWithTransaction`, `TestUpdateBalance*`, `TestUpdateBalances*` | `TransactionSchemaIT.aBalanceWriteWithAStaleVersionAffectsNoRow`, `TransactionServiceIT.aBalanceChangedUnderItsVersionCheckIsAConflictAndRollsBack` | Ported (ticket 08) |
 | `TestGetBalanceByIDLite_*`, `TestGetBalancesByIDsLite_*`, `TestGetSourceDestination_*` | `TransactionServiceIT.anUnknownBalanceIsNotFound`, `anUnknownIndicatorIsCreatedWithTheTransactionsCurrencyAndPrecision`, `TransactionsIT.anotherTenantsBalanceIsNotFound` | Ported (ticket 08); the batch read arrives with the tickets that use it |
 | api `TestUpdateBalanceIdentity` (valid update, missing `identity_id`, invalid JSON, unknown identity, unknown balance) | `BalancesIT.putIdentityLinksTheBalanceToAnIdentity`, `putIdentityIsTenantScopedAndNeedsIdentitiesRead` | Ported (26–40 final fix pass). Deviations: a missing or blank `identity_id` is 400 `GEN_VALIDATION_ERROR` (Jblink's Gin binding answers `GEN_MALFORMED_REQUEST`); an API key also needs `identities:read` (security over parity, as item 15) |
-| Snapshot, at-time and lineage tests | Tickets 31, 37, 38 (below) | See their sections; `include[]=identity` is not built |
+| Snapshot and at-time tests | Ticket 31 (below); lineage (tickets 37, 38) is removed, D-102.2 | See their sections; `include[]=identity` is not built |
 | `TestContains_*`, `TestIsAlreadyExists`, `*_QueryError`, `*_BeginTxError`, `*_CommitError` | Not applicable: Go helpers and sqlmock driver failures | — |
 | (new) omitempty rules (API-5) and exact JSON numbers (API-4) | `BalancesIT.theResponseOmitsOnlyJblinksOmitemptyFields`, `amountsAreExactJsonNumbers` | New (10 §4) |
 | (new) fixed precision (D-15) | `BalancesIT.aPositiveIntegerPrecisionIsFixedAndZeroOrOmittedLeavesItUnset`, `BalanceSchemaIT.precisionMustBePositiveAndOnceFixedNeverChanges` | New |
-| (new) allocation strategy and lineage rules (01 §3.2) | `BalancesIT.allocationStrategyIsUppercasedAndLineageNeedsAnIdentity`, `BalanceSchemaIT.allocationStrategyIsOneOfTheThree` | New |
+| (jledger 02) the removed lineage fields are unknown parameters; lineage and backup routes are 404 | `LineageBackupRemovedIT`, `LineageBackupDropIT` (V102.1) | New (D-102.1, D-102.2) |
 | (new) BAL-1..3 CHECK constraints | `BalanceSchemaIT.theDatabaseRejectsEveryWriteThatBreaksTheBalanceEquations` | New |
 | (new) immutable currency, created metric | `BalanceSchemaIT.currencyNeverChangesAfterCreation`, `BalancesIT.currencyIsNotAnUpdatableField`, `everyCreatedBalanceIsCounted` | New (01 §3.2, 09 §2) |
 | Tenant isolation (RLS) | `BalanceSchemaIT.tenantsCannotSeeOrChangeEachOthersBalances` | New (10 §6) |
@@ -509,6 +509,8 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `internal/search/*_test.go`, `index_task_test.go`, `index_batch_ordering_test.go`, `api/search_api_test.go` (ticket 33)
 
+> **Removed by jledger ticket 04 (D-104.1).** Search is gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that no `INDEX` events are written.
+
 | Go scenario | Java test | Status |
 |---|---|---|
 | `TestIsMemoryBackpressure` (all cases) | `TypesenseExceptionTest` | Ported; a 503 is backpressure too (08 §4) |
@@ -675,6 +677,8 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `account_test.go`, `api/accounts_test.go`, `database/account_test.go`, `api/model` `TestValidateCreateAccount` (ticket 30)
 
+> **Removed by jledger ticket 04 (D-104.2).** Accounts are gone and these tests were deleted; `SearchAndAccountsRemovedIT` checks that the routes answer 404 `GEN_NOT_FOUND` and that the table is dropped.
+
 | Go scenario | Java test | Status |
 |---|---|---|
 | `TestCreateAccount` (core), `TestCreateAccount_Success` (database) | `AccountServiceIT.anAccountOnAnExistingBalanceTakesTheBalancesLedgerIdentityAndCurrency`, `AccountsIT.anAccountOnAnExistingBalanceAnswers201InJblinksShapeAndEmbedsOnRequest` | Ported; the balance's ledger, identity and currency override the request |
@@ -694,35 +698,9 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 | (new) an account blocks the deletion of its identity (08 §7) | `AccountSchemaIT.anAccountBlocksTheDeletionOfItsIdentity`, `AccountServiceIT.aBalanceWithoutAnIdentityKeepsTheRequestsIdentity`, `AccountsIT.anAccountBlocksTheDeletionOfItsIdentity` | New (409 `GEN_CONFLICT`) |
 | (new) the scopes of every resource an account request touches (07 §5) | `AccountsIT.includeNeedsTheReadScopeOfEachEmbeddedResource`, `creatingTheBalanceNeedsBalancesWriteAndDefaultingTheNameNeedsIdentitiesRead` | Deliberate deviation (user ruling 2026-11-28, security over parity): Jblink asks only `accounts:write`; here creating a balance needs `balances:write`, defaulting the name `identities:read`, linking an existing `balance_id`/`ledger_id`/`identity_id` its read scope (item 15), each `include` its read scope |
 
-## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (ticket 37)
+## `lineage_test.go`, `lineage_integration_test.go`, `database/lineage_outbox_test.go` (tickets 37, 38)
 
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestSequentialAllocation_FIFO`, `TestCalculateAllocation`, `TestProportionalAllocation` | `LineageAllocationTest` (Jblink literals), plus `allocationsSumToTheDebitCappedAtAvailableAndNeverExceedASource` (jqwik) | Ported; a PROPORTIONAL remainder the last provider cannot hold spills to earlier providers instead of being lost |
-| (new) PROPORTIONAL rounding remainder on the last provider | `LineageAllocationTest.proportionalRoundingRemainderLandsOnTheLastProvider`, `LineageIT.proportionalRoundingRemainderLandsOnTheLastProvider` | New (ticket 37) |
-| `TestLineageFullFlow`, `TestLineageIntegration_MultiProvider_FIFO`, `TestLineageE2E_DebitFlow_FIFO_ToNonLineageBalance`, `TestLineageIntegration_FundAllocationMetadata` | `LineageIT.fifoSpendsTheOldestProviderFirst`, `aCreditIsMirroredIntoTheProvidersShadowAndTheAggregate` | Ported through the public API (the lineage endpoints are ticket 38) |
-| `TestLineageAllocationStrategies`, `TestLineageIntegration_MultiProvider_LIFO`, `_PROPORTIONAL` | `LineageIT.lifoSpendsTheNewestProviderFirst`, `proportionalSpendsProRata` | Ported |
-| `TestLineageToLineageTransfer`, `TestLineageE2E_DebitFlow_ToLineageEnabledBalance` | `LineageIT.aTrackedDestinationReceivesTheAllocatedProviders` | Ported |
-| `TestValidateLineageProvider` | `LineageIT.aProviderTheTrackedSourceDoesNotHoldIsIgnored`, `aTrackedToTrackedTransferCreditsTheDestinationOnce` | Changed: a tracked source passes provenance only through its allocation; Jblink also credits a provider the source holds, counting the money twice |
-| (new) provider names `[A-Za-z0-9][A-Za-z0-9_-]{0,63}` | `LineageTest.providerNamesAreShortAndPlain`, `LineageIT.aProviderNameOutsideTheAllowedCharsetIsRefused` | New (400 `TXN_VALIDATION_ERROR`) |
-| (new) lineage metadata is server-owned | `LineageTest.aClientsCreateLosesTheLineageKeys`, `aClientsMetadataUpdateLosesTheLineageKeysOnTransactionsOnly`, `LineageIT.lineageMetadataIsServerOwned` | New (`JBLINK_FUND_ALLOCATION`, `_shadow_for`, `_provider`, `_lineage*`, ...) |
-| (new) a client row under a lineage reference is not a lineage step | `LineageIT.aClientTransactionUnderALineageReferenceFailsTheEventLoudly` | New: the event fails (`_shadow_for` must name the original) |
-| `TestPrepareLineageOutbox`, `TestInsertLineageOutboxInTx_RealDB` | `LineageIT.aCreditIsMirroredIntoTheProvidersShadowAndTheAggregate` (event payload), `queuedTransactionsGetLineageWhenTheWorkerAppliesThem` | Ported; the generic outbox (ticket 13) replaces `lineage_outbox` |
-| `TestRemainingDebitAmount`, `TestProcessLineageFromOutbox`, `TestLineageOutboxProcessor` | `LineageIT.aRedeliveredLineageEventPostsNothingTwice` | Ported; the outbox relay is the processor (1 s, 100, 30 s lease, 5 attempts) |
-| `TestClaimPendingOutboxEntries_*` | `OutboxRelayIT` (ticket 13) | Covered by the generic relay |
-| (new) split legs | `LineageIT.eachSplitLegIntoATrackedBalanceGetsItsOwnLineage` | New (03 §5) |
-| (new) RLS isolation of `lineage_mappings` (10 §6) | `LineageSchemaIT` | New |
-| `TestGetIdentityIdentifier` | Not applicable: indicators use the identity id, never the person's name | Changed (PII) |
-| `TestGetLineageProvider` | `LineageIT` (provider in `meta_data.JBLINK_LINEAGE_PROVIDER`) | Ported |
-| `TestSplitShadowCommit` | `ShadowCommitSplitTest` (Jblink literals) | Ported (ticket 38) |
-| `TestLineageInflightHold`, `TestLineageInflightCommit`, `TestLineageInflightVoid` | `LineageInflightIT.shadowsFollowAnInflightHoldThroughPartialCommitCommitAndVoid`, `aPartlyCommittedDebitHoldSpendsByTheStrategyAndAVoidReleasesTheRest` | Ported (ticket 38); shadow work always goes through the outbox (`shadow_commit`/`shadow_void` `LINEAGE` events written with the commit), never synchronously first |
-| `TestShadowCommitAmounts`, `TestCommitShadowAmounts`, `TestShadowCommitReference`, `TestProcessLineageFromOutbox_shadowCommitAmounts` | `LineageInflightIT.aRedeliveredShadowCommitAppliesOnce` | Ported; work id `<parent>_<commitId>_<type>` is the dedup key, child references `<commitId>_<shadowId>` matched on `parent_transaction`, shares computed without this commit's own children. Jblink's `owedShadowCommits` is not needed: a parent's lineage events are delivered in order |
-| `TestShadowCommitAmounts_queuedCommits`, `TestQueueShadowWork_eligibilityAndParentID` | `LineageInflightIT.aShadowCommitBeforeTheShadowExistsIsRetried` | Ported; the event fails (retried) while the parent's own lineage event is undelivered |
-| `TestInflightTransactionNeedsShadowWork` | `LineageInflightIT` (untracked holds write no shadow event; shadows never get nested shadow work) | Ported |
-| (new) an inflight release reserves shadow funds | `LineageInflightIT.shadowsFollowAnInflightHoldThroughPartialCommitCommitAndVoid` | New: allocation subtracts the shadow's `inflight_credit_balance`, so two holds never allocate the same funds |
-| `TestLineageE2E_GetBalanceLineage_API`, `api.TestGetBalanceLineage` | `LineageInflightIT.balanceLineageMatchesTheJblinkContract`, `unknownIdsAreNotFoundAndAnUntrackedBalanceIsABadRequest` | Ported (fixture `fixtures/jblink/lineage/balance-lineage-response.json`; untracked balance 400 `GEN_BAD_REQUEST`, unknown 404 `BAL_NOT_FOUND`) |
-| `TestLineageE2E_GetTransactionLineage_API`, `api.TestGetTransactionLineage` | `LineageInflightIT.transactionLineageMatchesTheJblinkContract`, `unknownIdsAreNotFoundAndAnUntrackedBalanceIsABadRequest` | Ported (fixture `transaction-lineage-response.json`; unknown 404 `TXN_NOT_FOUND`) |
-| (new) lineage endpoints: read scope per resource, tenant isolation (07 §5) | `LineageInflightIT.theEndpointsNeedReadScopeAndShowOnlyTheCallersTenant` | New |
+Not ported any more. Removed by jledger ticket 02 (Q14/15, D-102.2): fund lineage and fund allocation are no longer part of Jblink. Its tests were deleted with it; `LineageBackupRemovedIT` and `LineageBackupDropIT` cover the removal.
 
 ## `internal/hooks/*_test.go`, `api/hooks_test.go` (ticket 27)
 
@@ -780,17 +758,4 @@ Jblink's `transaction_inflight*_test.go` has no expiry or auto-commit scenarios;
 
 ## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)
 
-| Go scenario | Java test | Status |
-|---|---|---|
-| `TestBackupToDisk_Success` | `PgDumpBackupServiceTest.aDiskBackupWritesTheDumpUnderTheDayDirectory`, `BackupIT.aPlatformAdminBackupWritesANonEmptyDumpFile` | Ported; files are `<UTC day>/<db>-<HHmmss>.sql` |
-| `TestBackupToDisk_PgDumpFails`, `TestBackupToDisk_UnreachableDatabase`, `TestBackupManager_BackupToDisk_UnreachableDB` | `PgDumpBackupServiceTest.aNonZeroExitIsAdminBackupFailedAndLeavesNoFile`, `BackupIT.aFailingPgDumpIsAdminBackupFailedAndLeavesNoFile` | Ported; 500 `ADMIN_BACKUP_FAILED`, no partial file |
-| `TestBackupToDisk_NoFileProduced` | `PgDumpBackupServiceTest.anEmptyDumpIsAdminBackupFailed` | Ported |
-| `TestBackupManager_BackupToDisk_InvalidDSN` | `PgDumpBackupServiceTest.aNonPostgresUrlIsRefusedWithoutEchoingIt` | Changed: refused at start-up (the admin JDBC URL) |
-| `TestBackupManager_BackupToS3_FailsOnBackup` | `BackupIT.aFailingS3BackupAbortsTheMultipartUpload`, `S3StreamUploaderIT.aFailureBeforeCompletionAbortsTheUpload` | Ported; the multipart upload is aborted |
-| `TestBackupManager_Struct`, `TestBackupManager_BackupToDisk_ContextCancellation` | n/a | Not applicable (Go struct shape; a dump is bounded by `ledger.backup.timeout` instead) |
-| (new) `/backup-s3` restores into a fresh database with matching row counts | `BackupIT.anS3BackupRestoresIntoAFreshDatabaseWithMatchingRowCounts` | New (ticket 39) |
-| (new) streamed in parts, no staging; missing bucket created on request | `S3StreamUploaderIT.aDumpLargerThanAPartArrivesIntactInAFreshlyCreatedBucket`, `aMissingBucketIsAFailureWhenNotAskedToCreateIt` | New (08 §9) |
-| (new) tenant master key, API keys (`*:*`, `backup:*`) and tenant JWTs get 403; no dump runs | `BackupIT.tenantCallersAreRefusedWith403AndNoDumpRuns` | New (05 §12, 07 §1) |
-| (new) the password only in the child's environment; audit per attempt | `PgDumpBackupServiceTest.theConnectionReachesPgDumpThroughItsEnvironmentAndNeverItsArguments`, `aSuccessfulBackupIsAudited` | New (07 §11) |
-| (new) the image's `pg_dump` 18 and the compose wiring, end to end | Manual smoke test of the 26–40 final fix pass: `docker build .` (its `pg_dump --version` check passes), `docker compose up ledger`, then `GET /backup` and `GET /backup-s3` with the platform key both answer 200 `"backup successful"`; the dump is `<day>/ledger-<HHmmss>.sql` (mode 600, owner `ledger`) and MinIO's `ledger-backups` bucket is created on first use; without a key the endpoints answer 401 | Verified 2026-11-28 (not automated: needs image builds) |
-| (review) `V39.1__backup_read_grants.sql` least privilege | — | Reviewed: V1's default privileges already give `ledger_admin` SELECT on every table and sequence `ledger_owner` creates, so V39.1 adds only SELECT on `flyway_schema_history` (created before V1), which `pg_dump` must read. No narrower grant is possible while backups run as `ledger_admin`; the file is kept as merged |
+Not ported any more. Removed by jledger ticket 02 (Q14/15, D-102.1): the backup API is gone. Use the database platform's own backups (managed PostgreSQL point-in-time recovery, or `pg_dump` run by the operator). Its tests were deleted with it; `LineageBackupRemovedIT` and `LineageBackupDropIT` cover the removal.

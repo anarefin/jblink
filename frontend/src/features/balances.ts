@@ -3,7 +3,7 @@ import type { FeatureSpec, FieldSpec } from './types';
 /**
  * Balances: where money actually sits.
  * Source of truth: ledger-web/.../controller/BalanceController.java, BalanceHistoryController.java,
- * LineageController.java (balance half only), dto/request/CreateBalanceRequest.java,
+ * dto/request/CreateBalanceRequest.java,
  * UpdateBalanceIdentityRequest.java, validation/CreateBalanceValidator.java; filterable fields from
  * FilterSchemas.BALANCES.
  */
@@ -31,7 +31,7 @@ Each balance tracks several numbers. \`credit_balance\` is everything received, 
 
 Special system balances such as \`@World\` (money entering or leaving Jblink) are called **indicators**. They live in the general ledger (\`general_ledger_id\`) and you can refer to them by name instead of by id.
 
-You can also ask what a balance was at any past moment (**history**), take **snapshots** to make those questions fast, and, on balances that track **fund lineage**, see which provider the money came from.`,
+You can also ask what a balance was at any past moment (**history**), and take **snapshots** to make those questions fast.`,
   diagram: `Ledger "Customer wallets"
  ├─ Balance  Alice  USD  balance = credits − debits
  └─ Balance  Bob    USD
@@ -51,14 +51,12 @@ General ledger (general_ledger_id)
     'identity',
     'balance-history',
     'snapshot',
-    'lineage',
-    'allocation-strategy',
     'hot-balance',
     'meta-data',
     'filter',
   ],
-  folders: ['04', '10', '09'],
-  related: ['ledgers', 'identities', 'transactions', 'accounts', 'monitors', 'metadata'],
+  folders: ['04', '10'],
+  related: ['ledgers', 'identities', 'transactions', 'monitors', 'metadata'],
   endpoints: [
     {
       id: 'create',
@@ -72,7 +70,7 @@ General ledger (general_ledger_id)
       tips: [
         'Currency is upper-cased for you, so "usd" becomes "USD".',
         'Indicator is only allowed when the ledger is general_ledger_id, and must start with @ (e.g. @cash).',
-        'Track fund lineage needs an Identity, otherwise 400 BAL_VALIDATION_ERROR.',
+        'Fund lineage is removed: sending track_fund_lineage or allocation_strategy answers 400 BAL_VALIDATION_ERROR.',
         'An unknown ledger id answers 400 GEN_BAD_REQUEST.',
         'Hot with a shard_count other than 8, 16, 32 or 64 answers 400 BAL_VALIDATION_ERROR; a hot balance shows shard_count in the answer.',
       ],
@@ -127,7 +125,7 @@ General ledger (general_ledger_id)
           in: 'body',
           kind: 'ref',
           ref: 'identity',
-          help: 'The person or business who owns this balance. Optional, but required when Track fund lineage is on.',
+          help: 'The person or business who owns this balance. Optional.',
           advanced: true,
         },
         {
@@ -137,27 +135,6 @@ General ledger (general_ledger_id)
           kind: 'text',
           help: 'A readable name like @cash that you can use instead of the id in transactions. Only for balances in general_ledger_id.',
           placeholder: '@cash_{{run}}',
-          advanced: true,
-        },
-        {
-          name: 'track_fund_lineage',
-          label: 'Track fund lineage',
-          in: 'body',
-          kind: 'boolean',
-          help: 'Remember which provider (for example Stripe or a bank) each part of the money came from, so you can see it in **Balance lineage**.',
-          advanced: true,
-        },
-        {
-          name: 'allocation_strategy',
-          label: 'Allocation strategy',
-          in: 'body',
-          kind: 'select',
-          help: 'With lineage on, decides which incoming money is used first when the balance spends.',
-          options: [
-            { value: 'FIFO', label: 'FIFO — oldest money first (default)', help: 'FIFO: the oldest money received is spent first. This is the default.' },
-            { value: 'LIFO', label: 'LIFO — newest money first', help: 'LIFO: the most recently received money is spent first.' },
-            { value: 'PROPORTIONAL', label: 'PROPORTIONAL — spread across sources', help: 'PROPORTIONAL: each spend takes from every source in proportion to what it holds.' },
-          ],
           advanced: true,
         },
       ],
@@ -391,21 +368,6 @@ General ledger (general_ledger_id)
           example: 500,
         },
       ],
-    },
-    {
-      id: 'lineage',
-      title: 'Balance lineage',
-      method: 'GET',
-      path: '/balances/{id}/lineage',
-      summary: 'Shows how much of this balance came from each funding provider (for example Stripe or a bank).',
-      details:
-        'Returns `total_with_lineage` (minor units still traceable) and a `providers` list. Each provider shows `amount` received, `spent` and `available`. Providers are named by the `JBLINK_LINEAGE_PROVIDER` metadata key on incoming transactions. The transaction-level view is on the **Transactions** page.',
-      successStatus: 200,
-      tips: [
-        'Only works on a balance created with Track fund lineage on; any other balance answers 400 GEN_BAD_REQUEST.',
-        'An unknown balance answers 404 BAL_NOT_FOUND.',
-      ],
-      fields: [{ ...balanceField, example: '{{bal_lineage}}', help: 'A balance created with track_fund_lineage = true (starts with bln_).' }],
     },
   ],
   browse: {

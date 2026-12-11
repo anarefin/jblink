@@ -159,7 +159,6 @@ SELECT
   END AS inflight_debit_balance,
   CASE WHEN b.shard_count IS NULL THEN b.version
        ELSE b.version + ledger.shard_sum(b.balance_id, 7)::bigint END AS version,
-  b.track_fund_lineage, b.allocation_strategy, b.inflight_expires_at, b.created_at, b.meta_data,
-  b.shard_count
+  b.inflight_expires_at, b.created_at, b.meta_data, b.shard_count
 FROM ledger.balances b;
 GRANT SELECT ON ledger.balances_aggregate TO ledger_app;

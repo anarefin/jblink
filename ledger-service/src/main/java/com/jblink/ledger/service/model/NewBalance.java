@@ -11,7 +11,6 @@ import org.jspecify.annotations.Nullable;
  *
  * @param ledgerId as the client sent it ({@code general_ledger_id} for the general ledger)
  * @param precision the fixed precision (D-15), or {@code null} to leave it to the first transaction
- * @param allocationStrategy {@code FIFO}, {@code LIFO} or {@code PROPORTIONAL}
  * @param shardCount a hot balance's shard count, one of {@link #SHARD_COUNTS} (jledger 14, D-114),
  *     or {@code null} for an ordinary balance
  */
@@ -21,8 +20,6 @@ public record NewBalance(
     @Nullable String identityId,
     @Nullable Long precision,
     @Nullable String indicator,
-    boolean trackFundLineage,
-    String allocationStrategy,
     Map<String, Object> metaData,
     @Nullable Integer shardCount) {
 
@@ -49,32 +46,12 @@ public record NewBalance(
       @Nullable String identityId,
       @Nullable Long precision,
       @Nullable String indicator,
-      boolean trackFundLineage,
-      String allocationStrategy,
       Map<String, Object> metaData) {
-    this(
-        ledgerId,
-        currency,
-        identityId,
-        precision,
-        indicator,
-        trackFundLineage,
-        allocationStrategy,
-        metaData,
-        null);
+    this(ledgerId, currency, identityId, precision, indicator, metaData, null);
   }
 
   /** This balance as a hot one with {@code count} shards. */
   public NewBalance hot(int count) {
-    return new NewBalance(
-        ledgerId,
-        currency,
-        identityId,
-        precision,
-        indicator,
-        trackFundLineage,
-        allocationStrategy,
-        metaData,
-        count);
+    return new NewBalance(ledgerId, currency, identityId, precision, indicator, metaData, count);
   }
 }

@@ -316,9 +316,7 @@ class QueueRecoveryIT {
   }
 
   private String newBalance(String ledgerId) {
-    return balances
-        .create(new NewBalance(ledgerId, "USD", null, 100L, null, false, "FIFO", Map.of()))
-        .balanceId();
+    return balances.create(new NewBalance(ledgerId, "USD", null, 100L, null, Map.of())).balanceId();
   }
 
   private <T> T as(Supplier<T> work) {

@@ -52,7 +52,6 @@ public class BalanceServiceImpl implements BalanceService {
   private final LedgerService ledgers;
   private final IdGenerator ids;
   private final MeterRegistry meters;
-  private final SearchIndexEvents searchIndex;
   private final LedgerEvents ledgerEvents;
   private final BalanceWriteRepository balanceWrites;
 
@@ -64,7 +63,6 @@ public class BalanceServiceImpl implements BalanceService {
       LedgerService ledgers,
       IdGenerator ids,
       ObjectProvider<MeterRegistry> meters,
-      SearchIndexEvents searchIndex,
       LedgerEvents ledgerEvents,
       BalanceWriteRepository balanceWrites) {
     this.ledgerEvents = ledgerEvents;
@@ -76,7 +74,6 @@ public class BalanceServiceImpl implements BalanceService {
     this.ledgers = ledgers;
     this.ids = ids;
     this.meters = meters.getIfAvailable(() -> Metrics.globalRegistry);
-    this.searchIndex = searchIndex;
   }
 
   @Override
@@ -102,8 +99,6 @@ public class BalanceServiceImpl implements BalanceService {
     entity.setIdentityId(balance.identityId());
     entity.setIndicator(balance.indicator());
     entity.setPrecision(balance.precision());
-    entity.setTrackFundLineage(balance.trackFundLineage());
-    entity.setAllocationStrategy(balance.allocationStrategy());
     entity.setMetaData(balance.metaData());
     // Jledger 14 (D-114): the V114.1 trigger creates the shard rows with the balance.
     entity.setShardCount(balance.shardCount());
@@ -122,7 +117,6 @@ public class BalanceServiceImpl implements BalanceService {
       throw e;
     }
     LedgerMetrics.counter(meters, CREATED_METRIC).increment();
-    searchIndex.balanceChanged(saved.getBalanceId());
     ledgerEvents.balanceCreated(saved.getBalanceId());
     AuditLog.event("balance_created")
         .with("tenant_id", tenant)
@@ -173,7 +167,6 @@ public class BalanceServiceImpl implements BalanceService {
           ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId));
     }
     // The balance document carries identity_id (ticket 33).
-    searchIndex.balanceChanged(balanceId);
     AuditLog.event("balance_identity_updated")
         .with("balance_id", balanceId)
         .with("identity_id", identityId)
@@ -205,8 +198,6 @@ public class BalanceServiceImpl implements BalanceService {
         e.getInflightCreditBalance(),
         e.getInflightDebitBalance(),
         e.getVersion(),
-        e.isTrackFundLineage(),
-        e.getAllocationStrategy(),
         e.getInflightExpiresAt(),
         Objects.requireNonNull(e.getCreatedAt(), "created_at"),
         e.getMetaData(),

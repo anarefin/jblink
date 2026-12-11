@@ -324,15 +324,6 @@ class JblinkEnvironmentPostProcessorTest {
     assertThat(env.getProperty("management.tracing.export.otlp.enabled")).isEqualTo("true");
   }
 
-  @Test
-  void mapsTheTypesenseAddress() {
-    StandardEnvironment env = environment(Map.of("JBLINK_TYPESENSE_DNS", "http://typesense:8108"));
-
-    processor.postProcessEnvironment(env, new SpringApplication());
-
-    assertThat(env.getProperty("ledger.search.typesense.url")).isEqualTo("http://typesense:8108");
-  }
-
   // Ruling 7, 09 §1.1: the local key provider's 32-byte secret, kept byte for byte.
   @Test
   void mapsTheTokenizationSecret() {
@@ -343,42 +334,6 @@ class JblinkEnvironmentPostProcessorTest {
 
     assertThat(env.getProperty("ledger.tokenization.local-secret"))
         .isEqualTo("12345678901234567890123456789012");
-  }
-
-  // 09 §1.1, ticket 39: JBLINK_BACKUP_DIR, JBLINK_S3_* and JBLINK_AWS_* onto ledger.backup.*.
-  @Test
-  void mapsTheBackupDirectoryAndS3Variables() {
-    StandardEnvironment env =
-        environment(
-            Map.of(
-                "JBLINK_BACKUP_DIR", " /srv/backups ",
-                "JBLINK_S3_ENDPOINT", "http://minio:9000",
-                "JBLINK_S3_BUCKET_NAME", "ledger-backups",
-                "JBLINK_S3_REGION", "eu-west-1",
-                "JBLINK_AWS_ACCESS_KEY_ID", "AKIAEXAMPLE",
-                "JBLINK_AWS_SECRET_ACCESS_KEY", "secret/with+chars"));
-
-    processor.postProcessEnvironment(env, new SpringApplication());
-
-    assertThat(env.getProperty("ledger.backup.dir")).isEqualTo("/srv/backups");
-    assertThat(env.getProperty("ledger.backup.s3.endpoint")).isEqualTo("http://minio:9000");
-    // Jblink always addresses S3-compatible endpoints path-style.
-    assertThat(env.getProperty("ledger.backup.s3.path-style")).isEqualTo("true");
-    assertThat(env.getProperty("ledger.backup.s3.bucket")).isEqualTo("ledger-backups");
-    assertThat(env.getProperty("ledger.backup.s3.region")).isEqualTo("eu-west-1");
-    assertThat(env.getProperty("ledger.backup.s3.access-key-id")).isEqualTo("AKIAEXAMPLE");
-    assertThat(env.getProperty("ledger.backup.s3.secret-access-key"))
-        .isEqualTo("secret/with+chars");
-  }
-
-  @Test
-  void anS3BucketWithoutAnEndpointKeepsVirtualHostedAddressing() {
-    StandardEnvironment env = environment(Map.of("JBLINK_S3_BUCKET_NAME", "ledger-backups"));
-
-    processor.postProcessEnvironment(env, new SpringApplication());
-
-    assertThat(env.getProperty("ledger.backup.s3.bucket")).isEqualTo("ledger-backups");
-    assertThat(env.getProperty("ledger.backup.s3.path-style")).isNull();
   }
 
   @Test

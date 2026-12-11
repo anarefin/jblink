@@ -306,7 +306,7 @@ class HotBalanceIT {
   }
 
   private NewBalance newBalance() {
-    return new NewBalance(ledger, "USD", null, 100L, null, false, "FIFO", Map.of());
+    return new NewBalance(ledger, "USD", null, 100L, null, Map.of());
   }
 
   private Transaction record(NewTransaction t) {
