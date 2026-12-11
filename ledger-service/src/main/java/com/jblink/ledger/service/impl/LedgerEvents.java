@@ -1,7 +1,9 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.service.domain.BalanceSnapshot;
+import com.jblink.ledger.service.model.Balance;
 import com.jblink.ledger.service.model.BalanceMonitor;
+import com.jblink.ledger.service.model.Ledger;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -46,14 +48,19 @@ public class LedgerEvents {
     transactions.transactions(rows);
   }
 
-  /** {@code balance.created}, including an indicator balance created on the fly. */
-  public void balanceCreated(String balanceId) {
-    transactions.balanceCreated(balanceId);
+  /** {@code transaction.rejected} of a rejected queue copy, with the copy as committed. */
+  public void transactionRejected(PreparedTransaction copy) {
+    transactions.rejected(copy);
   }
 
-  /** {@code ledger.created}. */
-  public void ledgerCreated(String ledgerId) {
-    transactions.ledgerCreated(ledgerId);
+  /** {@code balance.created}, with the balance as created (jledger 11). */
+  public void balanceCreated(Balance balance) {
+    transactions.balanceCreated(balance);
+  }
+
+  /** {@code ledger.created}, with the ledger as created (jledger 11). */
+  public void ledgerCreated(Ledger ledger) {
+    transactions.ledgerCreated(ledger);
   }
 
   /** See {@link MonitorEvents#evaluations}. */
