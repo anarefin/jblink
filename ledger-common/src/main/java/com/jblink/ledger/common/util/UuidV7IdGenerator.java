@@ -23,6 +23,11 @@ public final class UuidV7IdGenerator implements IdGenerator {
     return prefix + "_" + uuid();
   }
 
+  @Override
+  public UUID nextUuid() {
+    return uuid();
+  }
+
   UUID uuid() {
     long millis = clock.millis();
     long randA = random.nextInt(1 << 12);
