@@ -18,7 +18,7 @@ export const config = {
   // Where the ledger answers: always through Envoy, the mTLS front door. Inside compose it is the
   // `envoy` service; from the laptop https://localhost:8443.
   baseUrl: str('BASE_URL', 'https://localhost:8443'),
-  // The client certificate k6 presents (spiffe://jblink.local/k6, roles poster and reader; made by
+  // The client certificate k6 presents (spiffe://jblink.local/k6, roles poster, reader and admin; made by
   // scripts/dev-certs.sh). Envoy's server certificate is checked against the CA in SSL_CERT_FILE.
   clientCert: str('CLIENT_CERT', '/certs/k6.pem'),
   clientKey: str('CLIENT_KEY', '/certs/k6-key.pem'),

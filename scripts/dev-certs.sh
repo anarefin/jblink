@@ -19,7 +19,7 @@
 #                                     admin    spiffe://jblink.local/admin    admin
 #                                     recon    spiffe://jblink.local/recon    ops_recon
 #                                     console  spiffe://jblink.local/console  admin, poster, reader, ops_recon
-#                                     k6       spiffe://jblink.local/k6       poster, reader
+#                                     k6       spiffe://jblink.local/k6       poster, reader, admin
 #   <name>.p12                      the same client certificate, key and CA in one PKCS#12 file for
 #                                   importing into a browser or a Java keystore.
 #                                   Password: changeit

@@ -192,8 +192,8 @@ docker compose up -d</pre>
 <h2 id="quickstart">Quickstart: move your first money</h2>
 <p>These five calls create a ledger and two USD wallets, fund one from the outside world, transfer between them and read the result. They use <code>jq</code> to keep the returned IDs.</p>
 <ol class="steps">
-<li><h3>Create a ledger</h3><p>A ledger groups related balances, for example all customer wallets.</p>
-<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers \
+<li><h3>Create a ledger</h3><p>A ledger groups related balances, for example all customer wallets. Creating one is an operator task, so this call uses the <code>admin</code> certificate.</p>
+<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s --cert dev-certs/admin.pem --key dev-certs/admin-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers \
   -H "Content-Type: application/json" \
   -d '{"name": "Customer wallets", "meta_data": {"team": "payments"}}' | jq -r .ledger_id)</pre></li>
 <li><h3>Create two balances</h3><p><code>precision: 100</code> means amounts are stored in cents. A balance's precision is fixed once set.</p>
@@ -242,10 +242,10 @@ BOB=$(curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cac
 <div class="tbl"><table>
 <thead><tr><th>Role</th><th>May call</th></tr></thead>
 <tbody>
-<tr><td><code>poster</code></td><td>Create, commit, void, refund and reverse transactions, including inflight holds and bulk requests. Also creating and updating ledgers, balances and balance monitors, and metadata updates.</td></tr>
+<tr><td><code>poster</code></td><td>Create, commit, void, refund and reverse transactions, including inflight holds and bulk requests. Also creating balances, taking balance snapshots, and metadata updates.</td></tr>
 <tr><td><code>reader</code></td><td>Every <code>GET</code> endpoint and every read-only query sent as <code>POST</code>, such as <code>POST /transactions/filter</code>. This includes <code>GET /events</code> and metadata history.</td></tr>
 <tr><td><code>ops_recon</code></td><td>Reconciliation: uploads, matching rules and reconciliation runs.</td></tr>
-<tr><td><code>admin</code></td><td>Everything, including the <a href="#verify-chain">administration endpoints</a> under <code>/admin</code>: chain verification, exports and self-reconciliation.</td></tr>
+<tr><td><code>admin</code></td><td>Everything: creating and updating ledgers and balance monitors, and the <a href="#verify-chain">administration endpoints</a> under <code>/admin</code>: chain verification, exports and self-reconciliation.</td></tr>
 </tbody></table></div>
 <h2 id="dev-identities">Development identities</h2>
 <p><code>scripts/dev-certs.sh</code> creates one certificate per identity below. File names follow the identity name: <code>dev-certs/gateway.pem</code> is the certificate and <code>dev-certs/gateway-key.pem</code> its private key.</p>
@@ -253,10 +253,10 @@ BOB=$(curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cac
 <thead><tr><th>SPIFFE ID</th><th>Roles</th><th>Used by</th></tr></thead>
 <tbody>
 <tr><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Your product's backend. Most examples in this reference use it.</td></tr>
-<tr><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td>Operators calling <code>/admin</code> endpoints.</td></tr>
+<tr><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td>Operators: creating ledgers and balance monitors, and <code>/admin</code> endpoints.</td></tr>
 <tr><td><code>spiffe://jblink.local/recon</code></td><td><code>ops_recon</code></td><td>Reconciliation jobs.</td></tr>
 <tr><td><code>spiffe://jblink.local/console</code></td><td>all roles</td><td>The test console.</td></tr>
-<tr><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>Load tests.</td></tr>
+<tr><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code>, <code>admin</code></td><td>Load tests.</td></tr>
 </tbody></table></div>
 <p>A call with the gateway certificate:</p>
 <pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers</pre>

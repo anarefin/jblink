@@ -8,7 +8,7 @@
     "summary": "Create a ledger to group related balances.",
     "description": "Creates a named ledger. Ledgers are containers that group balances, for example one ledger per product line. Jblink also has a built-in General Ledger with id `general_ledger_id`, which holds indicator balances; you do not create it.",
     "auth": "mtls",
-    "role": "poster",
+    "role": "admin",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -111,7 +111,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
@@ -237,7 +237,7 @@
     "summary": "Rename a ledger.",
     "description": "Changes the ledger's name. The name is the only field that can change: any other field in the body is ignored. To change `meta_data`, use the metadata endpoint.",
     "auth": "mtls",
-    "role": "poster",
+    "role": "admin",
     "path_params": [
       {
         "name": "id",
@@ -333,7 +333,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
@@ -2354,7 +2354,7 @@
     "summary": "Get notified when a balance crosses a threshold.",
     "description": "Creates a rule that compares one field of a balance with a threshold after every change to that balance. When it fires, the monitor records its condition state (`condition_state`). Jblink no longer sends webhooks (jledger ticket 03).",
     "auth": "mtls",
-    "role": "poster",
+    "role": "admin",
     "path_params": [],
     "query_params": [],
     "body": [
@@ -2622,7 +2622,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
@@ -3170,7 +3170,7 @@
     "summary": "Change part of a balance monitor.",
     "description": "Partially updates a monitor: only the fields you send change, and `null` counts as not sent. The merged monitor is validated as a whole. Changing `balance_id` moves the monitor to another balance, which must exist.",
     "auth": "mtls",
-    "role": "poster",
+    "role": "admin",
     "path_params": [
       {
         "name": "id",
@@ -3328,7 +3328,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [
@@ -3351,7 +3351,7 @@
     "summary": "Delete a balance monitor.",
     "description": "Permanently deletes the monitor. It stops firing immediately.",
     "auth": "mtls",
-    "role": "poster",
+    "role": "admin",
     "path_params": [
       {
         "name": "id",
@@ -3409,7 +3409,7 @@
       {
         "status": 403,
         "code": "AUTH_INSUFFICIENT_PERMISSIONS",
-        "when": "The caller's SPIFFE ID is not mapped to the `poster` role (or `admin`)."
+        "when": "The caller's SPIFFE ID is not mapped to the `admin` role."
       }
     ],
     "callouts": [],

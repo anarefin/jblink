@@ -286,7 +286,7 @@ until curl -s "${GW[@]}" $BASE/health | grep -q UP; do sleep 2; done</code></pre
   http://localhost:9090/targets shows job <code>ledger</code> UP; http://localhost:9090/alerts lists 12 rules, all inactive.</li>
   <li><strong>Post traffic</strong> as the gateway identity:
 <pre><code>H=("${GW[@]}" -H 'Content-Type: application/json')
-LEDGER=$(curl -s $BASE/ledgers "${H[@]}" -d '{"name":"demo"}' | jq -r .ledger_id)
+LEDGER=$(curl -s $BASE/ledgers "${ADMIN[@]}" -H 'Content-Type: application/json' -d '{"name":"demo"}' | jq -r .ledger_id)
 A=$(curl -s $BASE/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
 B=$(curl -s $BASE/balances "${H[@]}" -d "{\"ledger_id\":\"$LEDGER\",\"currency\":\"USD\"}" | jq -r .balance_id)
 for i in $(seq 1 200); do
@@ -374,21 +374,21 @@ before starting the local jar.</p></div>
 <code>ledger.security.callers</code> list gives that ID its roles.</p>
 <div class="tablewrap"><table>
   <tr><th>Files</th><th>SPIFFE ID</th><th>Roles</th><th>Use it for</th></tr>
-  <tr><td><code>dev-certs/gateway.pem</code> / <code>gateway-key.pem</code></td><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Normal calls: create and read ledgers, balances, transactions, monitors, metadata, events</td></tr>
-  <tr><td><code>dev-certs/admin.pem</code> / <code>admin-key.pem</code></td><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td><code>/admin/**</code>: verify-chain, exports, self-recon run</td></tr>
+  <tr><td><code>dev-certs/gateway.pem</code> / <code>gateway-key.pem</code></td><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Normal calls: create balances, transactions and metadata; read everything, events included</td></tr>
+  <tr><td><code>dev-certs/admin.pem</code> / <code>admin-key.pem</code></td><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td>Create ledgers and balance monitors; <code>/admin/**</code>: verify-chain, exports, self-recon run</td></tr>
   <tr><td><code>dev-certs/recon.pem</code> / <code>recon-key.pem</code></td><td><code>spiffe://jblink.local/recon</code></td><td><code>ops_recon</code></td><td>Reconciliation and matching rules</td></tr>
   <tr><td><code>dev-certs/console.pem</code> / <code>console-key.pem</code></td><td><code>spiffe://jblink.local/console</code></td><td>all roles</td><td>The test console and Postman, so one certificate can run everything</td></tr>
-  <tr><td><code>dev-certs/k6.pem</code> / <code>k6-key.pem</code></td><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>The k6 load tests</td></tr>
+  <tr><td><code>dev-certs/k6.pem</code> / <code>k6-key.pem</code></td><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code>, <code>admin</code></td><td>The k6 load tests</td></tr>
   <tr><td><code>dev-certs/ca.pem</code></td><td>(the dev CA)</td><td>none</td><td>Pass it as <code>--cacert</code> so curl trusts Envoy</td></tr>
 </table></div>
 <div class="tablewrap"><table>
   <tr><th>Role</th><th>What it allows</th></tr>
-  <tr><td><code>poster</code></td><td>Create, commit and void transactions, including inflight, bulk, refunds and reversals</td></tr>
+  <tr><td><code>poster</code></td><td>Create, commit and void transactions, including inflight, bulk, refunds and reversals; create balances; merge metadata</td></tr>
   <tr><td><code>reader</code></td><td>Every GET and read-only query: lists, <code>…/filter</code>, <code>/events</code>, metadata history</td></tr>
   <tr><td><code>ops_recon</code></td><td>Reconciliation runs, uploads and matching rules</td></tr>
-  <tr><td><code>admin</code></td><td>Everything, including <code>/admin/**</code> (verify-chain, exports, self-recon run)</td></tr>
+  <tr><td><code>admin</code></td><td>Everything, including creating and updating ledgers and balance monitors, and <code>/admin/**</code> (verify-chain, exports, self-recon run)</td></tr>
 </table></div>
-<p>Creating ledgers, balances and monitors and merging metadata are writes; the gateway identity does them in this guide.
+<p>In this guide the gateway identity creates balances and merges metadata, and the admin identity creates ledgers and monitors.
 The exact route table is the <code>ledger.security</code> configuration. The only other secret is the <code>/metrics</code>
 scrape token (<code>JBLINK_METRICS_BEARER_TOKEN</code>, compose default <code>ledger_metrics_dev_token</code>), which Prometheus sends.</p>
 
@@ -428,10 +428,10 @@ scrape token (<code>JBLINK_METRICS_BEARER_TOKEN</code>, compose default <code>le
 <h3 id="load-tests">Load tests (k6, jledger 19)</h3>
 <p>A k6 suite puts load on the compose stack and records how fast the ledger is on your machine. It also compares each hot-account scenario unsharded and sharded, and runs the same <code>InvariantChecker</code> against the database after every run. Docker needs at least 8 CPUs and 16 GB: every container, k6 included, is capped to fit that budget (<code>docker-compose.loadtest.yaml</code>). The full suite takes about 45 minutes.</p>
 <pre><code>load-tests/run-suite.sh                                   # all 10 runs
-ONLY=fee-unsharded,fee-sharded load-tests/run-suite.sh    # a subset
+ONLY=p2p,fee-sharded load-tests/run-suite.sh    # a subset
 SUITE=smoke DURATION=20 RATE=100 BURST_RATE=200 USERS=200 load-tests/run-suite.sh   # a quick smoke</code></pre>
 <p>k6 calls the ledger through Envoy with the <code>k6</code> certificate (<code>spiffe://jblink.local/k6</code>, roles
-<code>poster</code> and <code>reader</code>), the same way a real caller would. After each run the suite waits for the queue to
+<code>poster</code>, <code>reader</code> and <code>admin</code>, the last one only to create the test ledgers), the same way a real caller would. After each run the suite waits for the queue to
 drain, then runs the <code>loadTestInvariants</code> Gradle task in <code>ledger-test-support</code> against the database.</p>
 <p>Results: <code>load-tests/out/&lt;suite&gt;-&lt;run&gt;/</code> (raw, git-ignored) and <code>load-tests/results/&lt;suite&gt;/summary.md</code> (tables). The recorded laptop baseline and its findings are in <a href="perf-baseline.md">docs/perf-baseline.md</a>. Every knob is explained in <a href="../load-tests/README.md">load-tests/README.md</a>.</p>
 
@@ -461,7 +461,7 @@ same database. It sends no credential header: Postman presents your client certi
         <li><em>Client certificates → Add certificate</em>: Host <code>localhost</code>, port <code>8443</code>,
           CRT file <code>dev-certs/console.pem</code>, KEY file <code>dev-certs/console-key.pem</code>. The console identity has
           every role, so the whole collection passes. With <code>gateway.pem</code> / <code>gateway-key.pem</code> instead, the
-          reconciliation and admin folders answer 403, which is a good way to see roles at work.</li>
+          reconciliation and admin folders, and writes to ledgers and balance monitors, answer 403, which is a good way to see roles at work.</li>
       </ul>
       Postman picks the certificate by host and port, so every request in the run uses the same identity.</li>
     <li>Allow the CSV upload: go to <em>Settings → General → Working directory</em>, set it to <code>docs/postman</code> and enable
@@ -607,7 +607,7 @@ curl command.</p>
           <summary><span class="m post">POST</span><code class="p">/ledgers</code>
             <span class="n">Create ledger</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>ldg_ id</span></p><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/ledgers&quot; \
-  &quot;${GW[@]}&quot; \
+  &quot;${ADMIN[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -632,7 +632,7 @@ export LEDGER_ID=$(echo &quot;$RESP&quot; | jq -r .ledger_id)</code></pre></div>
           <summary><span class="m put">PUT</span><code class="p">/ledgers/{{ledger_id}}</code>
             <span class="n">Rename ledger</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><p class="checks">Checks: <span>renamed</span></p><pre><code>curl -s -X PUT &quot;${BASE}/ledgers/${LEDGER_ID}&quot; \
-  &quot;${GW[@]}&quot; \
+  &quot;${ADMIN[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1342,7 +1342,7 @@ JSON</code></pre></div>
           <summary><span class="m post">POST</span><code class="p">/balance-monitors</code>
             <span class="n">Create monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
           <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/balance-monitors&quot; \
-  &quot;${GW[@]}&quot; \
+  &quot;${ADMIN[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON
 {
@@ -1384,7 +1384,7 @@ export MONITOR_ID=$(echo &quot;$RESP&quot; | jq -r .monitor_id)</code></pre></di
           <summary><span class="m put">PUT</span><code class="p">/balance-monitors/{{monitor_id}}</code>
             <span class="n">Update monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X PUT &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
-  &quot;${GW[@]}&quot; \
+  &quot;${ADMIN[@]}&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d @- &lt;&lt;JSON | jq .
 {
@@ -1659,7 +1659,7 @@ export RECON_INSTANT_ID=$(echo &quot;$RESP&quot; | jq -r .reconciliation_id)</co
           <summary><span class="m del">DELETE</span><code class="p">/balance-monitors/{{monitor_id}}</code>
             <span class="n">Delete monitor</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">200</span></span></summary>
           <div class="epb"><pre><code>curl -s -X DELETE &quot;${BASE}/balance-monitors/${MONITOR_ID}&quot; \
-  &quot;${GW[@]}&quot; | jq .</code></pre></div>
+  &quot;${ADMIN[@]}&quot; | jq .</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m del">DELETE</span><code class="p">/reconciliation/matching-rules/{{rule_id}}</code>

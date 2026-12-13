@@ -37,17 +37,17 @@ Development identities:
 | `spiffe://jblink.local/admin` | `admin` | Operator tooling |
 | `spiffe://jblink.local/recon` | `ops_recon` | Reconciliation jobs |
 | `spiffe://jblink.local/console` | all roles | The test console |
-| `spiffe://jblink.local/k6` | `poster`, `reader` | The k6 load tests |
+| `spiffe://jblink.local/k6` | `poster`, `reader`, `admin` | The k6 load tests (`admin` only because their setup creates ledgers) |
 
 Production identities are configured per deployment in the same property.
 
 ## 4. Roles and what each may call
 | Role | May call |
 |---|---|
-| `poster` | Create, commit and void transactions, including inflight and bulk (`POST /transactions`, `POST /transactions/bulk`, `PUT /transactions/inflight/{id}`, `POST /transactions/inflight/bulk/commit` and `/void`), refunds and reversals (`POST /refund-transaction/{id}`), `POST /transactions/recover`. The other writes (create or update ledgers, balances, balance monitors, `POST /balances-snapshots`, `POST /{id}/metadata`) are also `poster` (see `ledger.security` route table) |
+| `poster` | Create, commit and void transactions, including inflight and bulk (`POST /transactions`, `POST /transactions/bulk`, `PUT /transactions/inflight/{id}`, `POST /transactions/inflight/bulk/commit` and `/void`), refunds and reversals (`POST /refund-transaction/{id}`), `POST /transactions/recover`. Also creating balances, `POST /balances-snapshots` and `POST /{id}/metadata`. Not creating or updating ledgers or balance monitors: those are `admin` (see `Role` and `ScopeMatrix`) |
 | `reader` | Every `GET` route and the read-query routes (`POST /*/filter`), including `GET /events` and metadata history |
 | `ops_recon` | `/reconciliation/**`: uploads, matching rules, runs and results |
-| `admin` | Everything, including `/admin/**` (`verify-chain`, exports, self-recon run) |
+| `admin` | Everything, including creating and updating ledgers and balance monitors, and `/admin/**` (`verify-chain`, exports, self-recon run) |
 
 - One central route table decides the role for each route; do not scatter `@PreAuthorize` annotations.
 - **Removed routes** (jledger tickets 02 to 05): `/backup`, `/backup-s3`, `/hooks/**`, `/search/**`, `/multi-search`, `/accounts/**`, `/mocked-account`, `/identities/**`, `/balances/{id}/lineage`, `/transactions/{id}/lineage` and `/balances/{id}/identity` answer 404 `GEN_NOT_FOUND` to every authenticated caller, before any role check.

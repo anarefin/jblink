@@ -56,11 +56,11 @@ certificates are for your laptop only. Each caller gets `<name>.pem` (the certif
 
 | Certificate | SPIFFE ID | Roles | Use it for |
 |---|---|---|---|
-| `gateway` | `spiffe://jblink.local/gateway` | `poster`, `reader` | everyday calls: create and read ledgers, balances, transactions |
-| `admin` | `spiffe://jblink.local/admin` | `admin` | `/admin/**`: verify-chain, exports, self-recon |
+| `gateway` | `spiffe://jblink.local/gateway` | `poster`, `reader` | everyday calls: create balances and transactions, read everything |
+| `admin` | `spiffe://jblink.local/admin` | `admin` | create ledgers and balance monitors; `/admin/**`: verify-chain, exports, self-recon |
 | `recon` | `spiffe://jblink.local/recon` | `ops_recon` | reconciliation and matching rules |
 | `console` | `spiffe://jblink.local/console` | all roles | the test console UI (below) |
-| `k6` | `spiffe://jblink.local/k6` | `poster`, `reader` | the load tests |
+| `k6` | `spiffe://jblink.local/k6` | `poster`, `reader`, `admin` | the load tests |
 
 What the roles allow: `poster` creates, commits and voids transactions (inflight and bulk
 included); `reader` calls every GET and read query; `ops_recon` runs reconciliation and edits
@@ -83,14 +83,15 @@ The first build takes a few minutes. Leave it running and open a second terminal
 curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem \
   https://localhost:8443/health          # {"status":"UP"}
 
-curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem \
+curl --cert dev-certs/admin.pem --key dev-certs/admin-key.pem --cacert dev-certs/ca.pem \
   -H 'Content-Type: application/json' -d '{"name":"wallets"}' \
   https://localhost:8443/ledgers         # creates a ledger and returns its ledger_id
 ```
 
 What each part means: `--cert` and `--key` are *your* certificate and key (who you are);
-`--cacert` is the CA that signed the *server's* certificate, so curl can trust it. Swap `gateway`
-for `admin` to call `/admin/**`, or for `recon` to call reconciliation.
+`--cacert` is the CA that signed the *server's* certificate, so curl can trust it. The second call uses `admin`
+because only that role may create ledgers; `gateway` creates balances and transactions, `recon` calls
+reconciliation.
 
 ### Step 4: understand the errors
 

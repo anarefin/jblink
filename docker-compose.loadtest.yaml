@@ -18,7 +18,7 @@
 #
 # It also adds the `k6` service (profile `loadtest`) and lets Prometheus accept k6's remote-write.
 # k6 calls the ledger the way every caller does: through Envoy, with the `k6` client certificate
-# (spiffe://jblink.local/k6, roles poster and reader). Run scripts/dev-certs.sh first.
+# (spiffe://jblink.local/k6, roles poster, reader and admin). Run scripts/dev-certs.sh first.
 
 services:
   ledger:

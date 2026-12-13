@@ -139,8 +139,8 @@ k6 is no exception, so the load tests measure the real path:
 k6 ──mTLS──► envoy:8443 ──HTTP + X-Forwarded-Client-Cert──► ledger:5001
 ```
 
-- k6 presents `dev-certs/k6.pem` (SPIFFE ID `spiffe://jblink.local/k6`, roles `poster` and
-  `reader` in [ops/ledger/callers.yml](../ops/ledger/callers.yml)) through k6's `tlsAuth` option
+- k6 presents `dev-certs/k6.pem` (SPIFFE ID `spiffe://jblink.local/k6`, roles `poster`,
+  `reader` and, because the setup creates ledgers, `admin` in [ops/ledger/callers.yml](../ops/ledger/callers.yml)) through k6's `tlsAuth` option
   ([lib/config.js](lib/config.js)). There is no key or credential header.
 - k6 trusts Envoy's dev server certificate because `SSL_CERT_FILE` points at `dev-certs/ca.pem`
   (docker-compose.loadtest.yaml).

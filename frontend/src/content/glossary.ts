@@ -333,7 +333,7 @@ export const GLOSSARY: Term[] = [
     id: 'role',
     term: 'Role',
     short: 'What a caller is allowed to do. The ledger gives each SPIFFE ID a set of roles: poster, reader, admin, ops_recon.',
-    long: '`poster` may move money (create transactions, holds, refunds, balances). `reader` may read and filter. `admin` may call `/admin/**` (hash-chain verification, self-reconciliation, exports) and other operator actions such as making a balance hot. `ops_recon` runs reconciliation (rules, uploads, matching). A caller whose roles do not cover a request gets 403 `AUTH_INSUFFICIENT_PERMISSIONS`. The console (`spiffe://jblink.local/console`) has all four.',
+    long: '`poster` may move money (create transactions, holds, refunds, balances). `reader` may read and filter. `admin` may call `/admin/**` (hash-chain verification, self-reconciliation, exports) and do other operator actions such as creating ledgers and balance monitors or making a balance hot. `ops_recon` runs reconciliation (rules, uploads, matching). A caller whose roles do not cover a request gets 403 `AUTH_INSUFFICIENT_PERMISSIONS`. The console (`spiffe://jblink.local/console`) has all four.',
     example: 'spiffe://jblink.local/console → admin, poster, reader, ops_recon',
   },
   {
