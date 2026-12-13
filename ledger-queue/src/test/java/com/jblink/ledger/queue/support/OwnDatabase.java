@@ -4,6 +4,7 @@ import com.jblink.ledger.testsupport.LedgerContainers;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.test.context.DynamicPropertyRegistrar;
@@ -43,5 +44,28 @@ public final class OwnDatabase {
   public static Connection superuser(String name) throws SQLException {
     var postgres = LedgerContainers.postgres();
     return DriverManager.getConnection(url(name), postgres.getUsername(), postgres.getPassword());
+  }
+
+  /**
+   * Runs {@code deletes} and empties the event log of database {@code name}, past the append-only
+   * guards, in one transaction. It holds the event counter meanwhile, so the background event
+   * sequencer (ADR 0006) cannot move an earlier test's event from the inbox to the log between two
+   * of the deletes: that event would survive, and its key would drop the next test's event as a
+   * replay.
+   */
+  public static void reset(String name, String... deletes) throws SQLException {
+    try (Connection c = superuser(name);
+        Statement st = c.createStatement()) {
+      c.setAutoCommit(false);
+      st.execute("SET LOCAL session_replication_role = replica");
+      st.execute("LOCK TABLE ledger.ledger_event_counters IN EXCLUSIVE MODE");
+      for (String delete : deletes) {
+        st.execute(delete);
+      }
+      st.execute("DELETE FROM ledger.ledger_events");
+      st.execute("DELETE FROM ledger.ledger_event_keys");
+      st.execute("DELETE FROM ledger.ledger_event_inbox");
+      c.commit();
+    }
   }
 }

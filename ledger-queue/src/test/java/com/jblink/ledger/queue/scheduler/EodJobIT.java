@@ -103,15 +103,8 @@ class EodJobIT {
   @BeforeEach
   void noDateClosed() throws SQLException {
     redisson.getKeys().delete("ledger:lock:shedlock:" + BalanceSnapshotJob.LOCK_NAME);
-    try (Connection c = OwnDatabase.superuser(DATABASE);
-        var st = c.createStatement()) {
-      st.execute("SET session_replication_role = replica");
-      st.execute("DELETE FROM ledger.eod_runs");
-      st.execute("DELETE FROM ledger.balance_snapshots");
-      st.execute("DELETE FROM ledger.ledger_events");
-      st.execute("DELETE FROM ledger.ledger_event_keys");
-      st.execute("DELETE FROM ledger.ledger_event_inbox"); // events not yet sequenced (ADR 0006)
-    }
+    OwnDatabase.reset(
+        DATABASE, "DELETE FROM ledger.eod_runs", "DELETE FROM ledger.balance_snapshots");
   }
 
   // Just after Tokyo midnight the business day just ended is closed and passes.

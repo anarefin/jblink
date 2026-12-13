@@ -9,9 +9,7 @@ import com.jblink.ledger.service.LedgerEventService;
 import com.jblink.ledger.service.SelfReconciliationService;
 import com.jblink.ledger.service.domain.LedgerEventNames;
 import com.jblink.ledger.service.model.LedgerEvent;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -72,14 +70,7 @@ class SelfReconJobIT {
   @BeforeEach
   void noRunYet() throws SQLException {
     redisson.getKeys().deleteByPattern("ledger:lock:shedlock:" + SelfReconJob.LOCK_PREFIX + "*");
-    try (Connection c = OwnDatabase.superuser(DATABASE);
-        Statement st = c.createStatement()) {
-      st.execute("SET session_replication_role = replica");
-      st.execute("DELETE FROM ledger.self_recon_last_fire");
-      st.execute("DELETE FROM ledger.ledger_events");
-      st.execute("DELETE FROM ledger.ledger_event_keys");
-      st.execute("DELETE FROM ledger.ledger_event_inbox"); // events not yet sequenced (ADR 0006)
-    }
+    OwnDatabase.reset(DATABASE, "DELETE FROM ledger.self_recon_last_fire");
   }
 
   @Test

@@ -95,11 +95,19 @@ class OutboxRelayIT {
   /** Prefixes this test's aggregates and dedup keys: the outbox table is shared by every test. */
   private final String run = UUID.randomUUID().toString().substring(0, 8) + "|";
 
+  /**
+   * Completes what earlier tests left undelivered: a poll claims only the oldest {@code batch-size}
+   * due events, so enough leftovers would keep it from reaching this test's.
+   */
   @BeforeEach
   void setUp() {
     dispatcher.failWhen = e -> false;
     dispatcher.deferWhen = e -> false;
     dispatcher.deliveredKeys.clear();
+    superuser(
+        "UPDATE ledger.outbox_events SET status = 'completed', processed_at = now(),"
+            + " locked_until = NULL WHERE id > ? AND status IN ('pending', 'processing')",
+        0);
   }
 
   @Test
