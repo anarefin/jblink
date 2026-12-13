@@ -43,8 +43,8 @@ import org.jspecify.annotations.Nullable;
  *       and key are in the PKCS#12 file {@code CLIENT_P12} (password {@code CLIENT_P12_PASSWORD},
  *       default {@code changeit}; it needs the admin role), trusting the PEM CA {@code CA_CERT}.
  *       Unset, the chain invariant is skipped.
- *   <li>{@code DRAIN_TIMEOUT_SECONDS}: how long to wait for queued transactions to be processed
- *       before checking (default 300).
+ *   <li>{@code DRAIN_TIMEOUT_SECONDS}: how long to wait for queued transactions to be processed,
+ *       and for the event sequencer to empty its inbox (ADR 0006), before checking (default 300).
  * </ul>
  *
  * <p>Exits 0 when every invariant holds, 1 with the violations otherwise, 2 on an error.
@@ -69,7 +69,10 @@ public final class LoadTestInvariantMain {
     long pending = awaitDrained(source, Duration.ofSeconds(drainTimeout));
     System.out.println("queued transactions still unprocessed: " + pending);
 
-    InvariantChecker checker = InvariantChecker.forLedger().connection(source);
+    long unsequenced = awaitSequenced(source, Duration.ofSeconds(drainTimeout));
+    System.out.println("events still waiting for their seq: " + unsequenced);
+
+    InvariantChecker checker = InvariantChecker.forLedger().connection(source).eventFeed();
     String unlimited = env("UNLIMITED_BALANCES", "");
     for (String id : java.util.regex.Pattern.compile(",").splitAsStream(unlimited).toList()) {
       if (!id.isBlank()) {
@@ -91,13 +94,16 @@ public final class LoadTestInvariantMain {
     }
 
     List<String> violations = checker.violations();
+    if (unsequenced > 0) {
+      violations.add(unsequenced + " events did not get their seq within " + drainTimeout + "s");
+    }
     if (pending > 0) {
       violations.add(
           pending + " queued transactions were not processed within " + drainTimeout + "s");
     }
     if (violations.isEmpty()) {
       System.out.println(
-          "INVARIANTS HOLD: sum = 0, no floor breach, stored = recomputed"
+          "INVARIANTS HOLD: sum = 0, no floor breach, stored = recomputed, event seqs gap-free"
               + (chainUrl == null ? "" : ", chain verified"));
       return true;
     }
@@ -117,6 +123,20 @@ public final class LoadTestInvariantMain {
       }
       System.out.println("waiting for " + pending + " queued transactions to be processed...");
       Thread.sleep(2000);
+    }
+  }
+
+  /** Waits until the event sequencer has emptied its inbox; returns how many events still wait. */
+  static long awaitSequenced(InvariantChecker.ConnectionSource source, Duration timeout)
+      throws SQLException, InterruptedException {
+    Instant deadline = Instant.now().plus(timeout);
+    while (true) {
+      long waiting = count(source, "SELECT count(*) FROM ledger.ledger_event_inbox");
+      if (waiting == 0 || Instant.now().isAfter(deadline)) {
+        return waiting;
+      }
+      System.out.println("waiting for " + waiting + " events to get their seq...");
+      Thread.sleep(1000);
     }
   }
 

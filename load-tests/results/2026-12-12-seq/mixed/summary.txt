@@ -1,0 +1,7 @@
+run 2026-12-12-seq-mixed: mixed, shards=32, offered 3000/s (burst 6000/s), 120s
+  ledger            ldg_01a2692a-2bd8-75ef-bd17-bb5b3a15c758
+  postings          137332  (1144.4 TPS average over the 120s load window)
+  error rate        0.461 %  (423: 636, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     256229  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 297.8  p95 1923.2  p99 2896.6  max 3650
+  queued accept ms  p50 75.1  p95 202.2  p99 319.6

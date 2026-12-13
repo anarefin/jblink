@@ -1,0 +1,30 @@
+{
+  "run_id": "2026-12-12-seq-p2p",
+  "scenario": "p2p",
+  "shards": 0,
+  "offered_rate": 3000,
+  "burst_rate": 6000,
+  "duration_s": 120,
+  "wall_s": 131.6,
+  "ledger_id": "ldg_01a26920-597b-7290-adfc-6dec05a7c2b0",
+  "unlimited_balances": [
+    "bln_01a26920-597f-7897-8337-c18e00285ded"
+  ],
+  "hot_balances": {},
+  "postings": 191972,
+  "tps": 1599.8,
+  "requests": 191973,
+  "error_rate": 0.001,
+  "lock_timeouts_423": 1,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 202216,
+  "sync_ms": {
+      "p50": 293,
+      "p95": 780.1,
+      "p99": 1145.5,
+      "max": 3046.6
+    },
+  "queued_accept_ms": null
+}

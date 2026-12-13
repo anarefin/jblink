@@ -1,0 +1,7 @@
+run 2026-12-12-fresh-fee-unsharded: fee-hot, shards=0, offered 3000/s (burst 6000/s), 120s
+  ledger            ldg_01a2688f-1ceb-7454-ad5d-e061e370b35a
+  postings          21920  (182.7 TPS average over the 120s load window)
+  error rate        27.496 %  (423: 8313, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     363950  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 2457.5  p95 3003.5  p99 3009  max 3364.2
+  queued accept ms  (no queued postings in this scenario)

@@ -197,15 +197,15 @@
     },
     {
       "id": "01",
-      "name": "Bootstrap: console identity",
-      "fullName": "01 Bootstrap: console identity",
+      "name": "Smoke: certificate and unknown routes",
+      "fullName": "01 Smoke: certificate and unknown routes",
       "deps": [],
       "requests": [
         {
           "id": "01.01",
           "folder": "01",
-          "name": "Console identity works",
-          "title": "Console identity works",
+          "name": "Client certificate works",
+          "title": "Client certificate works",
           "kind": "happy",
           "method": "GET",
           "path": "/ledgers?limit=1",
@@ -226,7 +226,7 @@
         {
           "id": "01.02",
           "folder": "01",
-          "name": "NEG 404 GEN_NOT_FOUND unknown route",
+          "name": "NEG 403 AUTH_UNKNOWN_RESOURCE unknown route",
           "title": "unknown route",
           "kind": "unhappy",
           "method": "GET",
@@ -235,9 +235,9 @@
           "headers": {},
           "expect": {
             "status": [
-              404
+              403
             ],
-            "code": "GEN_NOT_FOUND"
+            "code": "AUTH_UNKNOWN_RESOURCE"
           },
           "captures": [],
           "checks": []
@@ -407,12 +407,12 @@
           "captures": [
             "ledger_id"
           ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('ldg_ id', () => pm.expect(pm.response.json().ledger_id).to.match(/^ldg_/));\npm.collectionVariables.set('ledger_id', pm.response.json().ledger_id);\n{\n  const b = pm.response.json();\n  pm.test('echoes name', () => pm.expect(b.name).to.eql('Seed Ledger ' + pm.collectionVariables.get('run')));\n  pm.test('echoes meta_data', () => pm.expect(b.meta_data).to.eql({ env: 'local', seed: true }));\n  pm.test('created_at is RFC 3339', () => pm.expect(new Date(b.created_at).toString()).to.not.eql('Invalid Date'));\n}",
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('ldg_ id', () => pm.expect(pm.response.json().ledger_id).to.match(/^ldg_/));\npm.collectionVariables.set('ledger_id', pm.response.json().ledger_id);\n{\n  const b = pm.response.json();\n  pm.test('echoes name', () => pm.expect(b.name).to.eql('Seed Ledger ' + pm.collectionVariables.get('run')));\n  pm.test('echoes meta_data plus the caller stamp', () => pm.expect(b.meta_data).to.eql({ env: 'local', seed: true, JBLINK_GENERATED_BY: 'spiffe://jblink.local/console' }));\n  pm.test('created_at is RFC 3339', () => pm.expect(new Date(b.created_at).toString()).to.not.eql('Invalid Date'));\n}",
           "checks": [
             "status is 201",
             "ldg_ id",
             "echoes name",
-            "echoes meta_data",
+            "echoes meta_data plus the caller stamp",
             "created_at is RFC 3339"
           ]
         },
@@ -4182,7 +4182,7 @@
             ]
           },
           "captures": [],
-          "prerequest": "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.\n// The proxy presents the console certificate for these calls too.\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 9; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json' },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
+          "prerequest": "// 9 credits sent at once (pm.sendRequest runs them in parallel), plus this request: 10 x 5.00.\n// Postman sends the client certificate from Settings > Certificates with these calls too.\n// Each lands on shard hash(txn_id) % 8, so they do not queue on one balance row.\npm.collectionVariables.set('hot_parallel_ok', '0');\nfor (let i = 0; i < 9; i++) {\n  pm.sendRequest({\n    url: pm.variables.replaceIn('{{base_url}}/transactions'),\n    method: 'POST',\n    header: { 'Content-Type': 'application/json' },\n    body: { mode: 'raw', raw: JSON.stringify({ amount: 5, precision: 100, currency: 'USD',\n      reference: `ref_hot_${i}_${pm.variables.get('run')}`, description: 'fee credit',\n      source: '@World', destination: pm.variables.get('hot_fees'), allow_overdraft: true, skip_queue: true }) }\n  }, (err, res) => {\n    if (!err && res.code === 201) {\n      pm.collectionVariables.set('hot_parallel_ok', String(Number(pm.collectionVariables.get('hot_parallel_ok')) + 1));\n    }\n  });\n}",
           "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('all 9 parallel credits were applied', () => pm.expect(Number(pm.collectionVariables.get('hot_parallel_ok'))).to.eql(9));",
           "checks": [
             "status is 201",
@@ -5028,7 +5028,7 @@
           "captures": [
             "export_id"
           ],
-          "prerequest": "// The export range is in the ledger's business dates (JBLINK_TIMEZONE, default UTC).\n// Yesterday..tomorrow in UTC covers 'today' whatever that timezone is.\nconst day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);\npm.collectionVariables.set('export_from', day(-1));\npm.collectionVariables.set('export_to', day(1));",
+          "prerequest": "// The export range is in the ledger's business dates (JBLINK_TIMEZONE, default UTC).\n// Yesterday..tomorrow in UTC covers 'today' in any business timezone.\nconst day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);\npm.collectionVariables.set('export_from', day(-1));\npm.collectionVariables.set('export_to', day(1));",
           "test": "// 202 Accepted: the export runs in the background. Keep export_id to poll it.\npm.test('status is 202', () => pm.response.to.have.status(202));\nconst b = pm.response.json();\npm.test('export id and pending/running state', () => { pm.expect(b.export_id).to.match(/^exp_/); pm.expect(['pending', 'running', 'done']).to.include(b.status); });\npm.test('started by the API', () => pm.expect(b.trigger).to.eql('API'));\npm.collectionVariables.set('export_id', b.export_id);\npm.collectionVariables.set('poll_count', '0');",
           "checks": [
             "status is 202",

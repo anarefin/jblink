@@ -1,0 +1,32 @@
+{
+  "run_id": "smoke-fresh-salary-sharded",
+  "scenario": "salary-batch",
+  "shards": 32,
+  "offered_rate": 5,
+  "burst_rate": 10,
+  "duration_s": 20,
+  "wall_s": 21.4,
+  "ledger_id": "ldg_01a26887-76c9-7cec-afc4-35e3b391f145",
+  "unlimited_balances": [
+    "bln_01a26887-76cf-7087-a58d-7a3ac762856c"
+  ],
+  "hot_balances": {
+    "clearing": "bln_01a26887-781f-7011-9f3c-7803f4534249"
+  },
+  "postings": 2478,
+  "tps": 123.9,
+  "requests": 236,
+  "error_rate": 0,
+  "lock_timeouts_423": 0,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 0,
+  "sync_ms": {
+    "p50": 50.4,
+    "p95": 110.1,
+    "p99": 122.5,
+    "max": 155.1
+  },
+  "queued_accept_ms": null
+}

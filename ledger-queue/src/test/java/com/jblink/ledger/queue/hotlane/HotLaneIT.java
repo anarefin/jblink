@@ -2,6 +2,7 @@ package com.jblink.ledger.queue.hotlane;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doThrow;
 
 import com.jblink.ledger.QueueTestApplication;
 import com.jblink.ledger.common.enums.TransactionStatus;
@@ -9,25 +10,42 @@ import com.jblink.ledger.queue.config.HotLaneProperties;
 import com.jblink.ledger.queue.config.QueueProperties;
 import com.jblink.ledger.queue.consumer.FailurePolicy;
 import com.jblink.ledger.queue.consumer.LockContentionListener;
+import com.jblink.ledger.queue.consumer.PartitionWorker;
 import com.jblink.ledger.queue.lease.PartitionLeases;
+import com.jblink.ledger.queue.producer.TransactionEnqueueDispatcher;
+import com.jblink.ledger.queue.scheduler.DelayedQueue;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.LedgerService;
+import com.jblink.ledger.service.MetadataService;
+import com.jblink.ledger.service.QueuedPairService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
+import com.jblink.ledger.service.SplitTransactionService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.domain.Partitions;
+import com.jblink.ledger.service.domain.QueueLane;
+import com.jblink.ledger.service.domain.ServerOwnedFlags;
+import com.jblink.ledger.service.model.Distribution;
 import com.jblink.ledger.service.model.NewBalance;
 import com.jblink.ledger.service.model.NewLedger;
+import com.jblink.ledger.service.model.NewSplitTransaction;
 import com.jblink.ledger.service.model.NewTransaction;
+import com.jblink.ledger.service.model.SplitTransaction;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
+import com.jblink.ledger.service.outbox.OutboxEvent;
+import com.jblink.ledger.service.outbox.OutboxEventType;
 import com.jblink.ledger.testsupport.LedgerContainersConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +62,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * The hot-pair lane (04 §3.6, ticket 19) against {@code postgres:18} and {@code redis:8}. Ports
@@ -70,7 +89,12 @@ class HotLaneIT {
    */
   static final int PARTITIONS = 9;
 
-  @Autowired HotPairs pairs;
+  @MockitoSpyBean HotPairs pairs;
+  @Autowired QueuedPairService pending;
+  @Autowired SplitTransactionService splits;
+  @Autowired MetadataService metadata;
+  @Autowired TransactionEnqueueDispatcher dispatcher;
+  @Autowired DelayedQueue scheduledTransactionQueue;
   @Autowired LockContentionListener contention;
   @Autowired HotLaneProperties hotLane;
   @Autowired QueueProperties queue;
@@ -185,12 +209,10 @@ class HotLaneIT {
 
     assertThat(processor.process(taskOn(first)).acknowledge()).isTrue();
     assertThat(processor.process(taskOn(second)).acknowledge()).isTrue();
-    double routed = routedHot();
 
     Transaction third = queue(src, dst);
     assertThat(laneOf(third)).isEqualTo(hotLane.queueName()).isEqualTo("ledger:q:txn:hot");
     assertThat(pairs.state(pair)).isEqualTo(HotPairs.State.HOT);
-    assertThat(routedHot()).isEqualTo(routed + 1);
 
     // While hot (contention recent), every new transaction of the pair takes the hot lane.
     Transaction fourth = queue(src, dst);
@@ -253,6 +275,335 @@ class HotLaneIT {
     }
   }
 
+  // ---- Spec §8 "Choosing the lane for a new transaction": one test per state-table row. The lane
+  // is chosen at accept, before the parent's INSERT, and saved as meta_data.queue_lane. "Pending"
+  // counts only the QUEUED rows of the pair saved with the lane the row checks.
+
+  // Row 1: normal -> normal, normal lane.
+  @Test
+  void rowNormalStaysNormalOnTheNormalLane() {
+    Pair p = pair();
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("normal");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.NORMAL);
+    assertThat(laneOf(t)).isEqualTo(p.partition());
+  }
+
+  // Row 2: promoting with normal jobs pending -> promoting, normal lane.
+  @Test
+  void rowPromotingWithNormalPendingStaysPromotingOnTheNormalLane() {
+    Pair p = pair();
+    queue(p.src, p.dst); // a pending normal job
+    setState(p.key, "promoting");
+    assertThat(pending.pendingOnPair(p.pair(), QueueLane.NORMAL)).isEqualTo(1);
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("normal");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.PROMOTING);
+    assertThat(laneOf(t)).isEqualTo(p.partition());
+  }
+
+  // Row 3: promoting with no normal job pending -> hot (activity set), hot lane. A pending hot job
+  // of the pair does not hold the promotion back: only the normal lane is checked.
+  @Test
+  void rowPromotingWithNoNormalPendingBecomesHotOnTheHotLane() {
+    Pair p = pair();
+    pairs.activateHot(p.key);
+    queue(p.src, p.dst); // a pending hot job
+    pairs.setNormal(p.key);
+    setState(p.key, "promoting");
+    assertThat(pending.pendingOnPair(p.pair(), QueueLane.HOT)).isEqualTo(1);
+    assertThat(pending.pendingOnPair(p.pair(), QueueLane.NORMAL)).isZero();
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("hot");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.HOT);
+    assertThat(pairs.hasRecentContention(p.key)).isTrue();
+    assertThat(laneOf(t)).isEqualTo(hotLane.queueName());
+  }
+
+  // Row 4: hot with the activity key -> hot, hot lane.
+  @Test
+  void rowHotWithActivityStaysHotOnTheHotLane() {
+    Pair p = pair();
+    pairs.activateHot(p.key);
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("hot");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.HOT);
+    assertThat(laneOf(t)).isEqualTo(hotLane.queueName());
+  }
+
+  // Row 5: hot, no activity, hot jobs pending -> cooling_down, hot lane.
+  @Test
+  void rowHotWithoutActivityAndHotPendingCoolsDownOnTheHotLane() {
+    Pair p = pair();
+    pairs.activateHot(p.key);
+    queue(p.src, p.dst); // a pending hot job
+    redisson.getKeys().delete(HotPairs.activityKey(p.key));
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("hot");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.COOLING_DOWN);
+    assertThat(laneOf(t)).isEqualTo(hotLane.queueName());
+  }
+
+  // Row 6: hot, no activity, no hot job pending -> normal (all three keys deleted), normal lane.
+  // A pending normal job does not count: only the hot lane is checked.
+  @Test
+  void rowHotWithoutActivityAndNoHotPendingReturnsToNormal() {
+    Pair p = pair();
+    queue(p.src, p.dst); // a pending normal job
+    pairs.activateHot(p.key);
+    pairs.recordContention(p.key);
+    redisson.getKeys().delete(HotPairs.activityKey(p.key));
+    assertThat(pending.pendingOnPair(p.pair(), QueueLane.NORMAL)).isEqualTo(1);
+    assertThat(pending.pendingOnPair(p.pair(), QueueLane.HOT)).isZero();
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("normal");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.NORMAL);
+    assertThat(
+            redisson
+                .getKeys()
+                .countExists(
+                    HotPairs.stateKey(p.key),
+                    HotPairs.activityKey(p.key),
+                    HotPairs.contentionKey(p.key)))
+        .isZero();
+    assertThat(laneOf(t)).isEqualTo(p.partition());
+  }
+
+  // Row 7: cooling_down with hot jobs pending -> cooling_down, hot lane.
+  @Test
+  void rowCoolingDownWithHotPendingStaysOnTheHotLane() {
+    Pair p = pair();
+    pairs.activateHot(p.key);
+    queue(p.src, p.dst); // a pending hot job
+    pairs.startCoolingDown(p.key);
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("hot");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.COOLING_DOWN);
+    assertThat(laneOf(t)).isEqualTo(hotLane.queueName());
+  }
+
+  // Row 8: cooling_down with no hot job pending -> normal, normal lane; a pending normal job does
+  // not count.
+  @Test
+  void rowCoolingDownWithNoHotPendingReturnsToNormal() {
+    Pair p = pair();
+    queue(p.src, p.dst); // a pending normal job
+    setState(p.key, "cooling_down");
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(laneSaved(t)).isEqualTo("normal");
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.NORMAL);
+    assertThat(laneOf(t)).isEqualTo(p.partition());
+  }
+
+  // Spec §8: if Redis fails while choosing the lane, the normal lane is used and the transaction
+  // is still accepted.
+  @Test
+  void aRedisFailureWhileChoosingTheLaneUsesTheNormalLaneAndStillAccepts() {
+    Pair p = pair();
+    doThrow(new org.redisson.client.RedisException("redis down")).when(pairs).state(p.key);
+
+    Transaction t = queue(p.src, p.dst);
+
+    assertThat(t.status()).isEqualTo(TransactionStatus.QUEUED);
+    assertThat(laneSaved(t)).isEqualTo("normal");
+    assertThat(laneOf(t)).isEqualTo(p.partition());
+  }
+
+  // The lane is saved on every leg of a queued split, each chosen for its own pair.
+  @Test
+  void theLaneIsSavedOnEverySplitLeg() {
+    String src = source();
+    String a = balance();
+    String b = balance();
+    pairs.activateHot(HotPairs.pairKey(src, a, "USD"));
+
+    SplitTransaction split =
+        as(() ->
+            splits.record(
+                new NewSplitTransaction(
+                    request(src, "", Map.of()),
+                    List.of(),
+                    List.of(
+                        new Distribution(a, "50%", "", ""), new Distribution(b, "left", "", "")))));
+
+    Transaction legA = queries.get(split.destinations().getFirst().transactionId());
+    Transaction legB = queries.get(split.destinations().get(1).transactionId());
+    assertThat(laneSaved(legA)).isEqualTo("hot");
+    assertThat(laneSaved(legB)).isEqualTo("normal");
+    assertThat(laneOf(legA)).isEqualTo(hotLane.queueName());
+    assertThat(laneOf(legB)).isEqualTo(Partitions.stream(Partitions.of(src, PARTITIONS)));
+  }
+
+  // queue_lane is server-owned: a caller's value is dropped at create and on a metadata update.
+  @Test
+  void aCallerSuppliedQueueLaneIsStripped() {
+    Pair p = pair();
+
+    Transaction t =
+        as(() -> transactions.record(request(p.src, p.dst, Map.of("queue_lane", "hot", "k", "v"))));
+
+    assertThat(laneSaved(t)).isEqualTo("normal");
+    assertThat(t.metaData()).containsEntry("k", "v");
+    assertThat(laneOf(t)).isEqualTo(p.partition());
+
+    metadata.update(t.transactionId(), Map.of(ServerOwnedFlags.QUEUE_LANE, "hot", "x", "y"));
+
+    Transaction updated = queries.get(t.transactionId());
+    assertThat(updated.metaData())
+        .containsEntry(ServerOwnedFlags.QUEUE_LANE, "normal")
+        .containsEntry("x", "y");
+  }
+
+  // The dispatcher routes on the lane saved in the ENQUEUE payload, never deciding again; an event
+  // written before the lane was saved (no queue_lane) goes to its partition.
+  @Test
+  void theDispatcherRoutesOnTheSavedLaneAndAnOldEventWithoutOneGoesToItsPartition() {
+    Pair p = pair();
+    pairs.activateHot(p.key); // the pair is hot now, but the saved lane decides
+    String normalId = "txn_" + UUID.randomUUID();
+    String oldId = "txn_" + UUID.randomUUID();
+    String hotId = "txn_" + UUID.randomUUID();
+
+    dispatcher.dispatch(event(normalId, p, "normal"));
+    dispatcher.dispatch(event(oldId, p, null));
+    pairs.setNormal(p.key); // and normal now, but this one was saved hot
+    dispatcher.dispatch(event(hotId, p, "hot"));
+
+    assertThat(entry(p.partition(), normalId)).isPresent();
+    assertThat(entry(p.partition(), oldId)).isPresent();
+    assertThat(entry(hotLane.queueName(), hotId)).isPresent();
+    assertThat(pairs.state(p.key)).isEqualTo(HotPairs.State.NORMAL);
+  }
+
+  // ledger.hotpairs.lane.routed.total counts tasks put on a stream, not lane choices: choosing a
+  // lane for a request that is then refused counts nothing.
+  @Test
+  void onlyATaskPutOnItsStreamCountsAsRouted() {
+    Pair p = pair();
+    MeterRegistry own = new SimpleMeterRegistry();
+    HotPairRouter router = new HotPairRouter(pairs, pending, hotLane, own);
+    TransactionEnqueueDispatcher counted =
+        new TransactionEnqueueDispatcher(
+            redisson, PARTITIONS, own, scheduledTransactionQueue, router);
+
+    assertThat(router.resolve(p.src, "bln_unknown", "USD")).isEqualTo(QueueLane.NORMAL);
+    pairs.activateHot(p.key);
+    assertThat(router.resolve(p.src, p.dst, "USD")).isEqualTo(QueueLane.HOT);
+    assertThat(routed(own, "normal")).isZero();
+    assertThat(routed(own, "hot")).isZero();
+
+    counted.dispatch(event("txn_" + UUID.randomUUID(), p, "normal"));
+    assertThat(routed(own, "normal")).isEqualTo(1);
+    assertThat(routed(own, "hot")).isZero();
+
+    counted.dispatch(event("txn_" + UUID.randomUUID(), p, "hot"));
+    assertThat(routed(own, "normal")).isEqualTo(1);
+    assertThat(routed(own, "hot")).isEqualTo(1);
+  }
+
+  // ADR 0008: a pair may have tasks on both lanes at once. Which of two competing debits wins is
+  // then open, but with funds for one only one is applied and the other is rejected.
+  @Test
+  void aPairOnBothLanesNeverSpendsMoreThanItsFunds() {
+    Pair p = pair();
+    as(() -> transactions.record(request(balance(), p.src, true, true))); // funds for one
+    Transaction normal = as(() -> transactions.record(request(p.src, p.dst, false, false)));
+    pairs.activateHot(p.key);
+    Transaction hot = as(() -> transactions.record(request(p.src, p.dst, false, false)));
+    assertThat(laneOf(normal)).isEqualTo(p.partition());
+    assertThat(laneOf(hot)).isEqualTo(hotLane.queueName());
+
+    PartitionWorker partitions =
+        new PartitionWorker(
+            redisson,
+            processor,
+            failures,
+            queue,
+            "both-lanes",
+            Clock.systemUTC(),
+            new SimpleMeterRegistry(),
+            ObservationRegistry.NOOP);
+    HotLaneWorker lane = worker("both-lanes-hot");
+    try {
+      partitions.start();
+      lane.start();
+
+      await()
+          .atMost(Duration.ofSeconds(30))
+          .until(() -> copyStatus(normal) != null && copyStatus(hot) != null);
+    } finally {
+      lane.stop();
+      partitions.stop();
+    }
+
+    assertThat(List.of(copyStatus(normal), copyStatus(hot)))
+        .containsExactlyInAnyOrder(TransactionStatus.APPLIED, TransactionStatus.REJECTED);
+    assertThat(balances.get(p.src, false).balance()).isEqualTo(BigInteger.ZERO);
+    assertThat(balances.get(p.dst, false).balance()).isEqualTo(BigInteger.valueOf(100));
+  }
+
+  private static double routed(MeterRegistry registry, String lane) {
+    var counter = registry.find(HotPairRouter.ROUTED_METRIC).tag("lane", lane).counter();
+    return counter == null ? 0 : counter.count();
+  }
+
+  private OutboxEvent event(String parentId, Pair p, @Nullable String lane) {
+    Map<String, Object> payload =
+        new LinkedHashMap<>(
+            new TransactionTask("txn_" + UUID.randomUUID(), parentId, Instant.now(), 0, null)
+                .toFields());
+    payload.put(TransactionTask.ATTEMPT, 0);
+    payload.put("source_balance_id", p.src);
+    payload.put("destination_balance_id", p.dst);
+    payload.put("currency", "USD");
+    if (lane != null) {
+      payload.put("queue_lane", lane);
+    }
+    return new OutboxEvent(
+        1L, OutboxEventType.ENQUEUE, "balance", p.src, parentId, payload, 0, 5, Instant.now());
+  }
+
+  private record Pair(String src, String dst, String key) {
+    QueuedPairService.Pair pair() {
+      return new QueuedPairService.Pair(src, dst, "USD");
+    }
+
+    String partition() {
+      return Partitions.stream(Partitions.of(src, PARTITIONS));
+    }
+  }
+
+  private Pair pair() {
+    String src = source();
+    String dst = balance();
+    return new Pair(src, dst, HotPairs.pairKey(src, dst, "USD"));
+  }
+
+  private void setState(String pairKey, String state) {
+    redisson.getBucket(HotPairs.stateKey(pairKey), StringCodec.INSTANCE).set(state);
+  }
+
+  /** {@code meta_data.queue_lane} as stored. */
+  private @Nullable Object laneSaved(Transaction t) {
+    return queries.get(t.transactionId()).metaData().get(ServerOwnedFlags.QUEUE_LANE);
+  }
+
   private HotLaneWorker worker(String instance) {
     return new HotLaneWorker(
         redisson,
@@ -263,11 +614,6 @@ class HotLaneIT {
         instance,
         new SimpleMeterRegistry(),
         ObservationRegistry.NOOP);
-  }
-
-  private double routedHot() {
-    var counter = meters.find(HotPairRouter.ROUTED_METRIC).counter();
-    return counter == null ? 0 : counter.count();
   }
 
   private double contentionCount() {
@@ -320,27 +666,43 @@ class HotLaneIT {
   }
 
   private Transaction queue(String src, String dst) {
-    return as(() ->
-        transactions.record(
-            new NewTransaction(
-                new BigDecimal("1"),
-                null,
-                100,
-                "ref_" + UUID.randomUUID(),
-                "hot",
-                "USD",
-                src,
-                dst,
-                true,
-                BigDecimal.ZERO,
-                false,
-                false,
-                false,
-                null,
-                null,
-                null,
-                null,
-                Map.of())));
+    return as(() -> transactions.record(request(src, dst, Map.of())));
+  }
+
+  private static NewTransaction request(String src, String dst, Map<String, Object> metaData) {
+    return request(src, dst, true, false, metaData);
+  }
+
+  private static NewTransaction request(
+      String src, String dst, boolean allowOverdraft, boolean skipQueue) {
+    return request(src, dst, allowOverdraft, skipQueue, Map.of());
+  }
+
+  private static NewTransaction request(
+      String src,
+      String dst,
+      boolean allowOverdraft,
+      boolean skipQueue,
+      Map<String, Object> metaData) {
+    return new NewTransaction(
+        new BigDecimal("1"),
+        null,
+        100,
+        "ref_" + UUID.randomUUID(),
+        "hot",
+        "USD",
+        src,
+        dst,
+        allowOverdraft,
+        BigDecimal.ZERO,
+        false,
+        false,
+        skipQueue,
+        null,
+        null,
+        null,
+        null,
+        metaData);
   }
 
   /** A balance whose partition no other test context consumes. */

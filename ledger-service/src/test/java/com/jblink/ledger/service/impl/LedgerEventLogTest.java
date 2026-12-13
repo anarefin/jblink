@@ -2,13 +2,10 @@ package com.jblink.ledger.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.jblink.ledger.persistence.repository.LedgerEventRepository;
 import java.util.List;
@@ -37,7 +34,6 @@ class LedgerEventLogTest {
   @BeforeEach
   void startSynchronization() {
     TransactionSynchronizationManager.initSynchronization();
-    when(repository.claimKey(anyString(), anyLong())).thenReturn(true);
   }
 
   @AfterEach
@@ -63,8 +59,8 @@ class LedgerEventLogTest {
 
     commit();
 
-    verify(repository).insert(any(), eq(1L), eq("a"), eq("agg"), eq("1"), any());
-    verify(repository).insert(any(), eq(1L), eq("b"), eq("agg"), eq("2"), any());
+    verify(repository).insertPending(any(), eq("k1"), eq("a"), eq("agg"), eq("1"), any());
+    verify(repository).insertPending(any(), eq("k2"), eq("b"), eq("agg"), eq("2"), any());
   }
 
   @Test
@@ -75,7 +71,7 @@ class LedgerEventLogTest {
     assertThatThrownBy(() -> log.emit("late", "agg", "3", "k3", Map.of()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("late");
-    verify(repository, never()).insert(any(), anyLong(), eq("late"), any(), any(), any());
+    verify(repository, never()).insertPending(any(), any(), eq("late"), any(), any(), any());
   }
 
   @Test
@@ -83,7 +79,7 @@ class LedgerEventLogTest {
     log.emit("a", "agg", "1", "k1", Map.of());
     commit();
 
-    verify(repository).insert(eq(new UUID(0, 1)), eq(1L), eq("a"), any(), any(), any());
+    verify(repository).insertPending(eq(new UUID(0, 1)), eq("k1"), eq("a"), any(), any(), any());
   }
 
   /** Runs the commit callbacks in order, as the transaction manager does. */

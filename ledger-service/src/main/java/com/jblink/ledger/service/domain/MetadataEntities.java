@@ -37,7 +37,8 @@ public final class MetadataEntities {
           ServerOwnedFlags.OVERDRAFT_LIMIT,
           ServerOwnedFlags.INFLIGHT,
           ServerOwnedFlags.ATOMIC,
-          ServerOwnedFlags.QUEUED_PARENT_TRANSACTION);
+          ServerOwnedFlags.QUEUED_PARENT_TRANSACTION,
+          ServerOwnedFlags.QUEUE_LANE);
 
   private MetadataEntities() {}
 

@@ -2,8 +2,11 @@
 # Jledger 19: runs the whole k6 load suite against the capped compose stack and checks the ledger
 # invariants after every run. Read load-tests/README.md first.
 #
-#   load-tests/run-suite.sh                 # all 9 runs, about 40 minutes
-#   ONLY=p2p,fee-unsharded load-tests/run-suite.sh   # just these runs
+#   load-tests/run-suite.sh                 # all 6 runs, about 30 minutes
+#   ONLY=p2p,fee-sharded load-tests/run-suite.sh     # just these runs
+#
+# Hot-balance scenarios run sharded only (SHARDS shards per hot balance): the unsharded variants
+# measured the Redis balance lock, not the ledger, and are no longer part of the suite.
 #   DURATION=30 RATE=500 BURST_RATE=1000 load-tests/run-suite.sh   # a quick smoke of everything
 #
 # Output: load-tests/out/<SUITE>-<run>/ per run, then load-tests/results/<SUITE>/ (the curated,
@@ -127,7 +130,15 @@ run_one() {
 
   local window=$((end - start))
   local unlimited
-  unlimited=$(python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["unlimited_balances"]))' "$dir/result.json")
+  # Single tenant: the check covers the whole database, so exempt the funding balance of every run
+  # still in it (this suite's earlier runs and warmups, earlier suites), not only this run's.
+  # Ids from runs against an older database are not found and change nothing.
+  unlimited=$(python3 -c 'import glob,json
+ids=set()
+for f in glob.glob("load-tests/out/*/result.json"):
+    try: ids.update(json.load(open(f)).get("unlimited_balances", []))
+    except (OSError, ValueError): pass
+print(",".join(sorted(ids)))')
 
   log "invariants of the ledger (queue drain, sum = 0, floors, recompute$([[ $chain == true ]] && echo ', hash chain'))"
   local chain_url=""
@@ -173,12 +184,9 @@ SALARY_BURST=$(( BURST_RATE / CHUNK_SIZE > 0 ? BURST_RATE / CHUNK_SIZE : 1 ))
 if [[ -z "$ONLY" || "$ONLY" != "mixed-chain" ]]; then
   start_stack false
   run_one p2p p2p 0 false
-  run_one fee-unsharded fee-hot 0 false
   run_one fee-sharded fee-hot "$SHARDS" false
-  run_one cashin-unsharded cash-in 0 false
   run_one cashin-sharded cash-in "$SHARDS" false
   # Salary: RATE counts chunks of CHUNK_SIZE employees, so offer the same postings per second.
-  run_one salary-unsharded salary-batch 0 false "RATE=$SALARY_RATE" "BURST_RATE=$SALARY_BURST"
   run_one salary-sharded salary-batch "$SHARDS" false "RATE=$SALARY_RATE" "BURST_RATE=$SALARY_BURST"
   run_one mixed mixed "$SHARDS" false
 fi

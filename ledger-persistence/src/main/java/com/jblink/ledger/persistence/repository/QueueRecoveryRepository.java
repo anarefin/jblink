@@ -14,24 +14,21 @@ import tools.jackson.databind.json.JsonMapper;
  * Queued work Redis may have lost (04 §5, §6, §7; 07 §3):
  *
  * <ul>
- *   <li>stuck QUEUED parents with no child, oldest first (port of Jblink {@code
+ *   <li>stuck QUEUED parents not yet processed, oldest first (port of Jblink {@code
  *       database/transaction_recovery.go GetStuckQueuedTransactions});
- *   <li>overdue SCHEDULED parents with no child, for the sweeper;
- *   <li>the QUEUED rows with no child, counted up to a cap (the enqueue quota);
+ *   <li>overdue SCHEDULED parents not yet processed, for the sweeper;
+ *   <li>the QUEUED rows not yet processed, counted up to a cap (the enqueue quota);
  *   <li>a metadata-only merge on one row, which the immutability trigger allows (TXN-1).
  * </ul>
  *
- * Cut-offs come from the caller's clock (10 §3), not the database's.
+ * "Not yet processed" is the one rule of {@link ProcessedPredicate}: no terminal child. A parent
+ * whose only child is not terminal (a refund still queued behind it) is still recovered. Cut-offs
+ * come from the caller's clock (10 §3), not the database's.
  */
 @Repository
 public class QueueRecoveryRepository {
 
-  private static final String NO_CHILD =
-      """
-      NOT EXISTS (
-          SELECT 1 FROM ledger.transactions child
-          WHERE child.parent_transaction = t.transaction_id)\
-      """;
+  private static final String NOT_PROCESSED = ProcessedPredicate.NOT_PROCESSED_SQL;
 
   static final String STUCK_QUEUED =
       """
@@ -39,7 +36,7 @@ public class QueueRecoveryRepository {
       WHERE t.status = 'QUEUED' AND t.created_at < :cutoff AND %s
       ORDER BY t.created_at, t.id LIMIT :limit\
       """
-          .formatted(NO_CHILD);
+          .formatted(NOT_PROCESSED);
 
   /**
    * The partition key is the aggregate of the row's last ENQUEUE event (a refund is enqueued behind
@@ -57,14 +54,14 @@ public class QueueRecoveryRepository {
       WHERE t.status = 'SCHEDULED' AND t.scheduled_for < :cutoff AND t.source IS NOT NULL AND %s
       ORDER BY t.scheduled_for, t.id LIMIT :limit\
       """
-          .formatted(NO_CHILD);
+          .formatted(NOT_PROCESSED);
 
   static final String PENDING_QUEUED =
       """
       SELECT count(*) FROM (
           SELECT 1 FROM ledger.transactions t WHERE t.status = 'QUEUED' AND %s LIMIT :cap) p\
       """
-          .formatted(NO_CHILD);
+          .formatted(NOT_PROCESSED);
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -74,14 +71,16 @@ public class QueueRecoveryRepository {
     this.entityManager = entityManager;
   }
 
-  /** Up to {@code limit} QUEUED rows created before {@code cutoff} with no child, oldest first. */
+  /**
+   * Up to {@code limit} QUEUED rows created before {@code cutoff} not yet processed, oldest first.
+   */
   public List<TransactionEntity> findStuckQueued(Instant cutoff, int limit) {
     return rows(STUCK_QUEUED, cutoff, limit);
   }
 
   /**
    * Up to {@code limit} SCHEDULED rows whose {@code scheduled_for} is before {@code cutoff} and
-   * that have no child, earliest first, each as {@code [transaction_id, partition_key]}.
+   * that are not yet processed, earliest first, each as {@code [transaction_id, partition_key]}.
    */
   @SuppressWarnings("unchecked")
   public List<Object[]> findOverdueScheduled(Instant cutoff, int limit) {
@@ -92,7 +91,7 @@ public class QueueRecoveryRepository {
         .getResultList();
   }
 
-  /** The QUEUED rows with no child, counting no further than {@code cap}. */
+  /** The QUEUED rows not yet processed, counting no further than {@code cap}. */
   public long countPendingQueued(int cap) {
     return ((Number)
             entityManager

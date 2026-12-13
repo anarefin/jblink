@@ -16,7 +16,7 @@ export const events: FeatureSpec = {
 
 Jblink does not push events to you (there are no webhooks). **You pull them**: call \`GET /events?after=<cursor>\` and Jblink answers with the events that came after your cursor, oldest first, plus a \`next_cursor\`.
 
-Every event has a **seq**: 1, 2, 3, … for the whole ledger, with no gaps and no duplicates. Your cursor is simply the last seq you handled. Start at 0. Save \`next_cursor\` after you process a page, and pass it as \`after\` next time. When a page comes back empty, nothing new has happened: wait a little and ask again with the same cursor. Deduplicate on \`event_id\` if your consumer can process a page twice.
+Every event has a **seq**: 1, 2, 3, … for the whole ledger, with no gaps and no duplicates, in the order the changes were committed. Jblink gives the seq a moment after the change commits, so postings never wait for each other to number their events, and \`GET /events\` always includes every change committed before your request. Your cursor is simply the last seq you handled. Start at 0. Save \`next_cursor\` after you process a page, and pass it as \`after\` next time. When a page comes back empty, nothing new has happened: wait a little and ask again with the same cursor. Deduplicate on \`event_id\` if your consumer can process a page twice.
 
 Use the **Cursor polling** tab to try it step by step. It needs the \`reader\` role, which the console has.`,
   diagram: `your app                         Jblink

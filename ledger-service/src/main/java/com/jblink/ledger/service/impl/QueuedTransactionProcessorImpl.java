@@ -61,10 +61,15 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
 
   @Override
   public TaskOutcome process(TransactionTask task) {
-    return processBound(task);
+    return processBound(task, false);
   }
 
-  private TaskOutcome processBound(TransactionTask task) {
+  @Override
+  public TaskOutcome process(TransactionTask task, boolean hotLane) {
+    return processBound(task, hotLane);
+  }
+
+  private TaskOutcome processBound(TransactionTask task, boolean hotLane) {
     MDC.put(TransactionServiceImpl.MDC_TRANSACTION_ID, task.transactionId());
     try {
       Optional<QueuedTaskReader.QueuedWork> work = reader.load(task.parentTransactionId());
@@ -96,8 +101,9 @@ public class QueuedTransactionProcessorImpl implements QueuedTransactionProcesso
       if (waiting.isPresent()) {
         return TaskOutcome.failed(waiting.get());
       }
-      // 04 §3.5 (ticket 19): with its siblings when it can; else, or on any batch failure, alone.
-      Optional<TaskOutcome> batched = batches.tryApply(task, work.get().parent());
+      // 04 §3.5 (ticket 19): with its siblings when it can; else, or on any batch failure but a
+      // lock timeout (thrown as the single path's lock contention; quirk 5), alone.
+      Optional<TaskOutcome> batched = batches.tryApply(task, work.get().parent(), hotLane);
       if (batched.isPresent()) {
         if (batched.get().kind() == TaskOutcome.Kind.APPLIED) {
           LedgerMetrics.counter(

@@ -6,6 +6,7 @@ import com.jblink.ledger.TestCallers;
 import com.jblink.ledger.testsupport.LedgerContainers;
 import io.restassured.path.json.JsonPath;
 import io.restassured.specification.RequestSpecification;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -132,7 +133,15 @@ abstract class CdcItSupport {
             .filter(e -> !consumer.processed().containsKey(e.eventId()))
             .map(FeedEvent::seq)
             .toList();
-    throw new AssertionError("events missing on Kafka after " + timeout + ": seqs " + missing);
+    // The container keeps its log across a kill and a restart.
+    Path evidence = CdcDiagnostics.write(stack, CdcStack.TOPIC, stack.debezium.getLogs());
+    throw new AssertionError(
+        "events missing on Kafka after "
+            + timeout
+            + ": seqs "
+            + missing
+            + "; Debezium log, topic dump and event rows are in "
+            + evidence);
   }
 
   RequestSpecification as() {

@@ -32,7 +32,12 @@ class CdcOutboxIT extends CdcItSupport {
     for (int i = 0; i < 3; i++) {
       before.add(pay());
     }
+    // Events reach ledger_events, the table Debezium reads, only when they get their seq (ADR
+    // 0006). No worker runs here, so this read does it: without it the snapshot would be empty.
+    assertThat(feed()).hasSize(3 + 3);
     stack.startDebezium(); // the snapshot carries the events written so far
+    // A new partition can lose its first batch with more than one (docs/cdc.md).
+    assertThat(stack.debezium.getLogs()).contains("max.in.flight.requests.per.connection = 1\n");
     for (int i = 0; i < 5; i++) {
       pay();
     }

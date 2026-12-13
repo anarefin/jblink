@@ -201,6 +201,7 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
           {"JBLINK_QUEUE_MAX_RETRY_ATTEMPTS", "ledger.queue.max-retry-attempts"},
           {"JBLINK_QUEUE_DELAYED_BATCH_SIZE", "ledger.queue.delayed.batch-size"},
           {"JBLINK_QUEUE_MONITOR_CONCURRENCY", "ledger.queue.monitor.concurrency"},
+          {"JBLINK_QUEUE_MAX_CONCURRENT_SAVES", "ledger.queue.max-concurrent-saves"},
           {"JBLINK_OUTBOX_BATCH_SIZE", "ledger.outbox.batch-size"},
           {"JBLINK_RECONCILIATION_WORKERS", "ledger.reconciliation.workers"}
         }) {
@@ -222,6 +223,8 @@ public final class JblinkEnvironmentPostProcessor implements EnvironmentPostProc
         mapped,
         "JBLINK_QUEUE_WORKER_VISIBILITY_TIMEOUT",
         "ledger.queue.worker.visibility-timeout");
+    putDuration(
+        environment, mapped, "JBLINK_QUEUE_SAVE_WAIT_TIMEOUT", "ledger.queue.save-wait-timeout");
   }
 
   /** D-109.2: one WARN naming the dropped variables that are set; values are never logged. */

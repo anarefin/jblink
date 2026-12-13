@@ -270,6 +270,8 @@ a bare number is seconds); a malformed value fails start-up naming the variable:
 | `JBLINK_REDIS_MIN_IDLE_CONNS` | `ledger.redis.pool.min-idle` | Redisson's (24) |
 | `JBLINK_REDIS_CONN_MAX_IDLE_TIME` | `ledger.redis.pool.idle-timeout` (keep below any proxy idle timeout) | Redisson's (10s) |
 | `JBLINK_QUEUE_NUMBER_OF_QUEUES` | `ledger.queue.number-of-queues` (drain the queues before changing it) | 20 |
+| `JBLINK_QUEUE_MAX_CONCURRENT_SAVES` | `ledger.queue.max-concurrent-saves` (queued saves running at once per process) | 20 |
+| `JBLINK_QUEUE_SAVE_WAIT_TIMEOUT` | `ledger.queue.save-wait-timeout` (wait for a save slot, then 503 `QUEUE_BACKPRESSURE`) | 2s |
 | `JBLINK_QUEUE_TRANSACTION_WORKER_CONCURRENCY` | `ledger.queue.inflight-workers` | 4 |
 | `JBLINK_QUEUE_MAX_RETRY_ATTEMPTS` | `ledger.queue.max-retry-attempts` | 5 |
 | `JBLINK_QUEUE_INSUFFICIENT_FUND_RETRIES` | `ledger.queue.insufficient-fund-retries` | false |

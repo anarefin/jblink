@@ -1,0 +1,7 @@
+run smoke-fresh-fee-sharded: fee-hot, shards=32, offered 100/s (burst 200/s), 20s
+  ledger            ldg_01a26884-be8f-70d7-b0fe-fab73862ed16
+  postings          2364  (118.2 TPS average over the 20s load window)
+  error rate        0 %  (423: 0, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     0  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 4.3  p95 6.7  p99 9.6  max 29.7
+  queued accept ms  (no queued postings in this scenario)

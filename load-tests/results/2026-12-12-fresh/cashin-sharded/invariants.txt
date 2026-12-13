@@ -1,0 +1,3 @@
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS HOLD: sum = 0, no floor breach, stored = recomputed

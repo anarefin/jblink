@@ -76,6 +76,38 @@ _Avoid_: Capture, cancel, release
 A transaction that reverses an earlier one by swapping its source and destination.
 _Avoid_: Reversal, chargeback
 
+## Queued processing
+
+See `docs/hot-accounts.md` for how these fit together.
+
+**Partition**:
+One of the Redis streams `ledger:q:txn:{1..N}` that queued transactions wait in, chosen by hashing the source balance ID; each has exactly one consumer in the cluster.
+_Avoid_: Queue number, shard
+
+**Pair**:
+One source balance, one destination balance and one currency, the unit the hot lane tracks.
+_Avoid_: Route, corridor
+
+**Queue lane**:
+Where a queued transaction waits: `normal` (its partition) or `hot` (the hot lane), chosen when it is accepted and saved in `meta_data.queue_lane`.
+_Avoid_: Priority, queue type
+
+**Hot lane**:
+The single stream `ledger:q:txn:hot`, with one consumer in the cluster, that a pair moves to while it keeps failing to get its balance locks; off by default.
+_Avoid_: Fast lane, priority queue, hot balance (that is sharding)
+
+**Coalescing**:
+Applying a leader and its waiting siblings under one lock and one database commit; the group is a batch.
+_Avoid_: Bulk (that is `POST /transactions/bulk`), merging
+
+**Leader**:
+The queued transaction a worker picked up, which may bring its siblings into a batch.
+_Avoid_: Master, head
+
+**Sibling**:
+Another waiting queued transaction, with the leader's pair, source or destination and currency, that is applied in the leader's batch.
+_Avoid_: Child, peer
+
 ## Observation
 
 **Snapshot**:

@@ -1,0 +1,7 @@
+average active backends: 1.6
+share waiting on the ledger_event_counters row lock (D-110.2): 0.0%
+
+ 50.0%  IO/WalSync                   COMMIT
+ 25.0%  LWLock/WALWrite              COMMIT
+ 12.5%  Timeout/VacuumDelay          autovacuum: VACUUM ANALYZE ledger.ledger_event_keys
+ 12.5%  cpu/running                  select be1_0.id,CASE WHEN shard_count IS NULL THEN be1_0.balance ELSE 

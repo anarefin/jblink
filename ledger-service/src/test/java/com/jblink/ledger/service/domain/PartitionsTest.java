@@ -23,6 +23,18 @@ class PartitionsTest {
     assertThat(Partitions.of("anything", 1)).isEqualTo(1);
   }
 
+  /** The hash table of the hot-accounts spec §3 ("Choosing the queue"), with 20 queues. */
+  @Test
+  void theSpecHashExamplesGiveTheirQueues() {
+    assertThat(Partitions.fnv1a32("bln_source")).isEqualTo(2508076805L);
+    assertThat(Partitions.fnv1a32("bln_merchant_001")).isEqualTo(1955644932L);
+    assertThat(Partitions.fnv1a32("bln_payroll")).isEqualTo(3021785537L);
+
+    assertThat(Partitions.of("bln_source", 20)).isEqualTo(6);
+    assertThat(Partitions.of("bln_merchant_001", 20)).isEqualTo(13);
+    assertThat(Partitions.of("bln_payroll", 20)).isEqualTo(18);
+  }
+
   @Test
   void theStreamIsNamedByPartition() {
     assertThat(Partitions.stream(7)).isEqualTo("ledger:q:txn:7");

@@ -1,0 +1,7 @@
+run 2026-12-12-seq-salary-sharded: salary-batch, shards=32, offered 150/s (burst 300/s), 120s
+  ledger            ldg_01a26927-b20d-7b3f-adf6-48b23038f6bb
+  postings          12469  (103.9 TPS average over the 120s load window)
+  error rate        53.395 %  (423: 4549, 4xx: 0, 5xx: 0, transport: 3881)
+  dropped iters     11010  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 3002.3  p95 10001.4  p99 10003.3  max 10076.8
+  queued accept ms  (no queued postings in this scenario)

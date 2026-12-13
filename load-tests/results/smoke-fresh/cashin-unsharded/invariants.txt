@@ -1,0 +1,21 @@
+queued transactions still unprocessed: 0
+hash chain: not checked (chain off for this run)
+INVARIANTS VIOLATED:
+  balance bln_01a26883-618b-784f-a9e1-9b4998d03078 available -20000000000 is below its floor 0
+  balance bln_01a26882-da46-7f50-80b7-122de98e9b3c available -20000000000 is below its floor 0
+  balance bln_01a26884-1130-7858-ba3f-5889014f35e2 available -20000000000 is below its floor 0
+  balance bln_01a26884-be93-746e-8aeb-ca6a5621746e available -20000000000 is below its floor 0
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':ledger-test-support:loadTestInvariants' (registered in build file 'ledger-test-support/build.gradle.kts').
+> Process 'command '/Users/ahmadnaqibularefin/.sdkman/candidates/java/25-oracle/bin/java'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 959ms

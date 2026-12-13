@@ -1,0 +1,6 @@
+average active backends: 1.2
+share waiting on the ledger_event_counters row lock (D-110.2): 0.0%
+
+ 71.4%  IO/WalSync                   COMMIT
+ 14.3%  cpu/running                  INSERT INTO ledger.outbox_events (event_type, aggregate_type, aggregat
+ 14.3%  cpu/running                  WITH candidates AS ( SELECT id, aggregate_type, aggregate_id FROM ledg

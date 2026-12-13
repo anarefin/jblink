@@ -13,14 +13,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class QueuedAmountsRepository {
 
-  private static final String NO_TERMINAL_CHILD =
-      """
-      NOT EXISTS (
-          SELECT 1 FROM ledger.transactions child
-          WHERE child.parent_transaction = t.transaction_id
-            AND child.status IN ('APPLIED', 'REJECTED', 'VOID', 'INFLIGHT'))\
-      """;
-
   static final String QUEUED_DEBIT =
       """
       (SELECT COALESCE(SUM(t.precise_amount), 0) FROM ledger.transactions t
@@ -28,7 +20,7 @@ public class QueuedAmountsRepository {
          AND t.transaction_id <> :excluded
          AND %s)\
       """
-          .formatted(NO_TERMINAL_CHILD);
+          .formatted(ProcessedPredicate.NOT_PROCESSED_SQL);
 
   static final String QUEUED_CREDIT =
       """
@@ -36,7 +28,7 @@ public class QueuedAmountsRepository {
        WHERE t.destination = :balanceId AND t.source <> :balanceId AND t.status = 'QUEUED'
          AND %s)\
       """
-          .formatted(NO_TERMINAL_CHILD);
+          .formatted(ProcessedPredicate.NOT_PROCESSED_SQL);
 
   static final String SUMS =
       "SELECT CAST(" + QUEUED_DEBIT + " AS text), CAST(" + QUEUED_CREDIT + " AS text)";

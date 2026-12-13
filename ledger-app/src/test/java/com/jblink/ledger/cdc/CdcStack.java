@@ -57,7 +57,14 @@ final class CdcStack implements AutoCloseable {
                   "JBLINK_CDC_PASSWORD",
                   CDC_PASSWORD))
           // As the compose postgres service.
-          .withCommand("postgres", "-c", "wal_level=logical", "-c", "max_connections=200")
+          .withCommand(
+              "postgres",
+              "-c",
+              "wal_level=logical",
+              "-c",
+              "max_connections=200",
+              "-c",
+              "track_commit_timestamp=on")
           .withCopyFileToContainer(
               MountableFile.forHostPath(OPS.resolve("postgres/init")),
               "/docker-entrypoint-initdb.d")

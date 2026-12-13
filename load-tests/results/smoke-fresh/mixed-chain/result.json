@@ -1,0 +1,37 @@
+{
+  "run_id": "smoke-fresh-mixed-chain",
+  "scenario": "mixed",
+  "shards": 32,
+  "offered_rate": 100,
+  "burst_rate": 200,
+  "duration_s": 20,
+  "wall_s": 25.1,
+  "ledger_id": "ldg_01a26889-90e4-7caa-8b43-3e0180f36591",
+  "unlimited_balances": [
+    "bln_01a26889-90f5-7cc1-b754-fb14c1568607"
+  ],
+  "hot_balances": {
+    "fee": "bln_01a26889-92fe-737a-816e-48511a0bda50",
+    "float": "bln_01a26889-92fa-7f20-bbde-3a6be0e2699b"
+  },
+  "postings": 2364,
+  "tps": 118.2,
+  "requests": 2364,
+  "error_rate": 0,
+  "lock_timeouts_423": 0,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 0,
+  "sync_ms": {
+    "p50": 4.8,
+    "p95": 45.8,
+    "p99": 358.8,
+    "max": 675.4
+  },
+  "queued_accept_ms": {
+    "p50": 3.4,
+    "p95": 9.3,
+    "p99": 267.2
+  }
+}

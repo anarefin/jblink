@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
+import com.jblink.ledger.queue.consumer.PartitionWorker;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.time.Duration;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -40,6 +42,7 @@ import org.springframework.context.annotation.Import;
 class BulkTransactionsIT {
 
   @LocalServerPort int port;
+  @Autowired PartitionWorker worker;
 
   String ledger;
   String funding;
@@ -267,9 +270,16 @@ class BulkTransactionsIT {
     Map<String, Object> second = item(src, dst, 500);
     Map<String, Object> third = item(src, dst, 10);
 
-    bulk(Map.of("atomic", true, "transactions", List.of(first, second, third)))
-        .statusCode(201)
-        .body("status", equalTo("applied"));
+    // The worker is held until the whole batch is accepted: if it rejected the second item while
+    // the request was still running, the request itself would rightly answer 400 (BK-4).
+    worker.stop();
+    try {
+      bulk(Map.of("atomic", true, "transactions", List.of(first, second, third)))
+          .statusCode(201)
+          .body("status", equalTo("applied"));
+    } finally {
+      worker.start();
+    }
 
     await()
         .atMost(Duration.ofSeconds(30))

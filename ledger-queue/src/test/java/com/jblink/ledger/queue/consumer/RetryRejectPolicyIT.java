@@ -157,6 +157,38 @@ class RetryRejectPolicyIT {
     assertThat(as(() -> balances.get(blocked, false)).balance()).isEqualTo(BigInteger.valueOf(100));
   }
 
+  // Spec §12, quirk 5: with the balance lock held throughout, each transfer runs 1 + max-retry-
+  // attempts (5) times, each run one lock wait and one contention, then gets a REJECTED copy;
+  // no balance moves. The two transfers share a pair, so the first runs the batch path.
+  @Test
+  void aLockHeldThroughoutRunsSixTimesThenIsRejectedAndNoBalanceMoves() throws Exception {
+    start(retrySettings(5));
+    String src = balance();
+    String dst = balance();
+    BalanceLocker.Held held =
+        locker.tryAcquire(
+            BalanceLockKeys.of(List.of(dst)), Duration.ofSeconds(1), Duration.ofMinutes(1));
+    assertThat(held).isNotNull();
+    try {
+      Transaction first = queue(src, dst, "1");
+      Transaction second = queue(src, dst, "2");
+
+      for (Transaction parent : List.of(first, second)) {
+        await()
+            .atMost(Duration.ofSeconds(30))
+            .until(() -> statusOfCopy(parent.transactionId()).equals(List.of("REJECTED")));
+        assertThat(contended.stream().filter(parent.transactionId()::equals).count()).isEqualTo(6);
+      }
+      for (String id : List.of(src, dst)) {
+        var b = as(() -> balances.get(id, false));
+        assertThat(b.balance()).isZero();
+        assertThat(b.version()).isEqualTo(1);
+      }
+    } finally {
+      held.close();
+    }
+  }
+
   // TestProcessTransaction_InsufficientFundsRejects on the worker: rejected at once with the
   // REJECTED copy and its reason, and neither balance moves.
   @Test

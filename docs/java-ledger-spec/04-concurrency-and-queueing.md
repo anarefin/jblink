@@ -7,14 +7,14 @@
 | CG-1 | **No double spend.** Every balance write happens under a distributed lock on all involved balances **and** an optimistic `version` check in the same DB transaction. Either one alone is enough for correctness. Together they give defence in depth (Jblink uses both: `transaction_execution.go:160,652`, `database/balance.go:876`) |
 | CG-2 | **Exactly-once effect per reference.** Insert uniqueness on `reference` is the final idempotency guard, so a replayed task with the same reference is a no-op. At the API, the same key gives clients a safe retry: a repeated `POST /transactions` with a matching fingerprint replays the stored row (D-13, 03 §3.1) |
 | CG-3 | **At-least-once delivery** for queued transactions (webhooks and hooks were removed by jledger ticket 03, indexing by ticket 04). These go through the outbox and the reliable queue (D-2) |
-| CG-4 | **Per-partition FIFO (D-4).** Queued transactions with the same source balance are applied in acceptance order. A later `skip_queue` debit cannot spend funds that earlier queued debits on that source are waiting for (D-14, 03 §6), so sync traffic never makes an accepted queued debit fail |
+| CG-4 | **Per-partition FIFO (D-4).** Queued transactions with the same source balance are applied in acceptance order, with two exceptions: a retried transaction (ADR 0002), and any source with a hot pair while the hot-pair lane is enabled (§3.6, ADR 0008). A later `skip_queue` debit cannot spend funds that earlier queued debits on that source are waiting for (D-14, 03 §6), so sync traffic never makes an accepted queued debit fail |
 | CG-5 | **Durability first.** A QUEUED row is committed before any queue publish. Recovery (§6) re-drives anything that was lost |
 
 ## 2. Distributed locking (Redisson)
 Port of `internal/lock/lock.go`.
 
 - **Lock key:** `ledger:lock:balance:{balanceId}`. Redis keys carry no tenant segment, because Jblink is single-tenant (ADR 0005).
-- **Multi-lock:** deduplicate the keys, **sort them lexicographically** to avoid deadlock, then acquire them all or none. Use `RedissonMultiLock` built from `RLock`s in sorted order (not `RedissonRedLock`, which Redisson deprecates).
+- **Multi-lock:** deduplicate the keys, **sort them lexicographically** to avoid deadlock, then acquire them all or none. Each attempt is one Lua script that runs `SET key token NX PX lease` on every key in order and gives back the keys it took when one is held; attempts back off with jitter (5ms·2^n, capped at 100ms) until the wait ends. Release is a compare-and-delete on the token. Implemented by `RedisBalanceLocker`; see ADR 0007 (it replaced `RedissonMultiLock`, which held keys while waiting for others).
 - **Wait:** `tryLock(waitTime = ledger.transaction.lock-wait-timeout (3s), leaseTime = ledger.transaction.lock-duration (5m))`. Redisson's watchdog is **disabled** because an explicit lease is given; this matches Jblink's fixed TTL.
 - If the lock cannot be acquired in time → `ResourceLockedException` → 423 `GEN_RESOURCE_LOCKED`. In a worker this triggers a retry, or a rejection when `reject-lock-contention-immediately=true`.
 - **Sync path under contention:** a `skip_queue` request waits at most `lock-wait-timeout` for its locks, then answers 423. It MUST NOT hold an HTTP request longer than `lock-wait-timeout` plus its own processing time. The 423 response MUST carry `Retry-After: 1` (seconds). This header is additive, so Jblink clients are unaffected. Nothing was persisted, so the client retries with the same body and reference (03 §3.1, 11 §5).
@@ -94,6 +94,7 @@ Port of `internal/hotpairs/`. Each (source, destination) pair has a Redis state 
 - **Keys:** `ledger:hot:{state|activity|contention}:{pair}`. Activity and contention keys use `hot-pair-ttl` (default 5 m); the state key uses 4× that.
 - **Promotion** happens after `hot-pair-lock-contention-threshold` (3) lock failures.
 - **Routing:** HOT pairs go to `ledger:q:txn:hot`, which has concurrency 1 and is therefore serialized.
+- **Order (ADR 0008):** there is no order between the hot lane and the partitions, so CG-4 does not hold for a source with a hot pair. The lane is off by default and logs a warning at start-up when enabled.
 - **Fix (D-6):** the TTL is a `Duration`. It is not multiplied by a unit.
 
 ## 4. Strict partition ordering (D-4)

@@ -1,0 +1,6 @@
+average active backends: 1.0
+share waiting on the ledger_event_counters row lock (D-110.2): 0.0%
+
+ 50.0%  cpu/running                  WITH candidates AS ( SELECT id, aggregate_type, aggregate_id FROM ledg
+ 25.0%  cpu/running                  insert into ledger.transactions (allow_overdraft,amount,atomic,created
+ 25.0%  IO/WalSync                   COMMIT

@@ -2,8 +2,8 @@ package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
+import com.jblink.ledger.persistence.repository.ProcessedPredicate;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
-import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -18,13 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class QueuedTaskReader {
 
-  /** A child in one of these means the parent is done (03 §9, CG-2). */
-  static final Set<TransactionStatus> TERMINAL =
-      EnumSet.of(
-          TransactionStatus.APPLIED,
-          TransactionStatus.INFLIGHT,
-          TransactionStatus.REJECTED,
-          TransactionStatus.VOID);
+  /**
+   * A child in one of these means the parent is done (03 §9, CG-2): the one rule of {@link
+   * ProcessedPredicate}, shared with coalescing, the hot-pair lane and recovery.
+   */
+  static final Set<TransactionStatus> TERMINAL = ProcessedPredicate.TERMINAL_CHILD_STATUSES;
 
   /**
    * The parent as stored, and whether it is already processed.

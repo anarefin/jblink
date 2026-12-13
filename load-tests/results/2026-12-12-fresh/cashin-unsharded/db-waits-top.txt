@@ -1,0 +1,11 @@
+average active backends: 2.4
+share waiting on the ledger_event_counters row lock (D-110.2): 2.9%
+
+ 31.7%  IO/WalSync                   COMMIT
+ 25.9%  LWLock/WALWrite              COMMIT
+ 16.5%  cpu/running                  WITH candidates AS ( SELECT id, aggregate_type, aggregate_id FROM ledg
+ 12.2%  cpu/running                  SELECT event_type, count(*) AS n FROM ledger.outbox_events WHERE statu
+  2.9%  Lock/transactionid           INSERT INTO ledger.ledger_event_counters (id, last_seq) VALUES (TRUE, 
+  1.4%  Timeout/VacuumDelay          autovacuum: VACUUM ANALYZE ledger.outbox_events
+  0.7%  Client/ClientRead            insert into ledger.balances (balance,balance_id,credit_balance,currenc
+  0.7%  Client/ClientRead            COMMIT

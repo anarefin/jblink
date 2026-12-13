@@ -31,7 +31,7 @@ public final class LedgerContainers {
   private static final PostgreSQLContainer POSTGRES =
       new PostgreSQLContainer("postgres:18")
           .withDatabaseName(DATABASE)
-          .withCommand("postgres", "-c", "max_connections=300");
+          .withCommand("postgres", "-c", "max_connections=300", "-c", "track_commit_timestamp=on");
 
   private static final GenericContainer<?> REDIS =
       new GenericContainer<>("redis:8").withExposedPorts(6379);

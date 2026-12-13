@@ -33,6 +33,9 @@ import org.jspecify.annotations.Nullable;
  *       and VOID children.
  *   <li>The hash chain verifies, through the check given to {@link #chain} (the chain service lives
  *       above this module).
+ *   <li>With {@link #eventFeed}: the event feed's seqs are exactly 1..max, each once, and every
+ *       event has its key row with the same seq (ADR 0006: seqs are given after commit, still
+ *       gap-free). Off by default, since some tests write or delete events directly.
  * </ol>
  *
  * <p>Run it once the system has settled (queues drained, nothing in flight).
@@ -44,6 +47,7 @@ public final class InvariantChecker {
   private @Nullable Supplier<Optional<String>> chain;
   private ConnectionSource connections = LedgerContainers::superuserConnection;
   private @Nullable Set<String> scope;
+  private boolean eventFeed;
 
   private InvariantChecker() {}
 
@@ -81,6 +85,12 @@ public final class InvariantChecker {
     return this;
   }
 
+  /** Also checks that the event feed's seqs are gap-free and match their keys (ADR 0006). */
+  public InvariantChecker eventFeed() {
+    this.eventFeed = true;
+    return this;
+  }
+
   /**
    * Reads the ledger through {@code source} instead of the shared test container, e.g. the compose
    * database for the load suite (jledger 19).
@@ -108,11 +118,15 @@ public final class InvariantChecker {
   public List<String> violations() {
     List<Row> balances;
     List<Txn> txns;
+    List<String> events = List.of();
     try (Connection c = connections.open()) {
       c.setAutoCommit(false);
       c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
       balances = balances(c);
       txns = transactions(c);
+      if (eventFeed) {
+        events = events(c);
+      }
       c.commit();
     } catch (SQLException e) {
       throw new IllegalStateException("could not read the ledger", e);
@@ -121,6 +135,7 @@ public final class InvariantChecker {
     sums(balances, violations);
     floors(balances, violations);
     recomputation(balances, txns, violations);
+    violations.addAll(events);
     if (chain != null) {
       chain.get().ifPresent(reason -> violations.add("hash chain does not verify: " + reason));
     }
@@ -222,6 +237,38 @@ public final class InvariantChecker {
           "balance %s %s is %s but its transactions give %s"
               .formatted(id, column, stored, recomputed));
     }
+  }
+
+  /** The event feed's violations: seqs not exactly 1..max, or events without a matching key. */
+  private static List<String> events(Connection c) throws SQLException {
+    List<String> out = new ArrayList<>();
+    try (PreparedStatement ps =
+            c.prepareStatement(
+                "SELECT count(*), count(DISTINCT seq), coalesce(max(seq), 0)"
+                    + " FROM ledger.ledger_events");
+        ResultSet rs = ps.executeQuery()) {
+      rs.next();
+      long rows = rs.getLong(1);
+      long distinct = rs.getLong(2);
+      long max = rs.getLong(3);
+      if (rows != distinct) {
+        out.add("event feed: " + (rows - distinct) + " seqs are used more than once");
+      }
+      if (distinct != max) {
+        out.add("event feed: seqs 1.." + max + " have " + (max - distinct) + " gaps");
+      }
+    }
+    try (PreparedStatement ps =
+            c.prepareStatement(
+                "SELECT count(*) FROM ledger.ledger_events e WHERE NOT EXISTS (SELECT 1"
+                    + " FROM ledger.ledger_event_keys k WHERE k.seq = e.seq)");
+        ResultSet rs = ps.executeQuery()) {
+      rs.next();
+      if (rs.getLong(1) > 0) {
+        out.add("event feed: " + rs.getLong(1) + " events have no key row with their seq");
+      }
+    }
+    return out;
   }
 
   /** Each balance's aggregate: its own row plus, for a hot balance, its shards (ticket 14). */

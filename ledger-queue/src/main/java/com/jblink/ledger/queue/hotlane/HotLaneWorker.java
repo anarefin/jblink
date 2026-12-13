@@ -154,7 +154,8 @@ public class HotLaneWorker implements SmartLifecycle {
                 settings.consumerGroup(),
                 instanceId),
             leases,
-            processor,
+            // Spec §6: a hot-lane job batches with its siblings even with coalescing off.
+            task -> processor.process(task, true),
             failures,
             settings.visibilityTimeout(),
             settings.pollTimeout(),

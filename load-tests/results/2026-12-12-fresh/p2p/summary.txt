@@ -1,0 +1,7 @@
+run 2026-12-12-fresh-p2p: p2p, shards=0, offered 3000/s (burst 6000/s), 120s
+  ledger            ldg_01a2688c-9d40-73f3-a3c7-edff8c61e64a
+  postings          49908  (415.9 TPS average over the 120s load window)
+  error rate        0.345 %  (423: 173, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     344119  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 1242.4  p95 2714.4  p99 3608.1  max 6014.7
+  queued accept ms  (no queued postings in this scenario)

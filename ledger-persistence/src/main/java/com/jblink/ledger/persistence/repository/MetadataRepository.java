@@ -32,7 +32,7 @@ public class MetadataRepository {
       "("
           + PATCH
           + " - 'allow_overdraft' - 'overdraft_limit' - 'inflight' - 'atomic'"
-          + " - 'QUEUED_PARENT_TRANSACTION')";
+          + " - 'QUEUED_PARENT_TRANSACTION' - 'queue_lane')";
 
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 

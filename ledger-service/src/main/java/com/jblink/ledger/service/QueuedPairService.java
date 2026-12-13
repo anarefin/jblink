@@ -1,5 +1,6 @@
 package com.jblink.ledger.service;
 
+import com.jblink.ledger.service.domain.QueueLane;
 import java.util.Optional;
 
 /**
@@ -15,8 +16,9 @@ public interface QueuedPairService {
   Optional<Pair> pairOf(String transactionId);
 
   /**
-   * Pending queued transactions of {@code pair} (no queue copy yet) other than {@code
-   * excludedTransactionId}: what a lane change must wait for, so the pair is not reordered.
+   * Pending queued transactions of {@code pair} (not yet processed) saved with {@code lane}: what a
+   * lane change waits for (hot-accounts spec §8). A row another request has not committed yet is
+   * not counted, so the wait makes reordering rare, not impossible (ADR 0008).
    */
-  long pendingOnPair(Pair pair, String excludedTransactionId);
+  long pendingOnPair(Pair pair, QueueLane lane);
 }

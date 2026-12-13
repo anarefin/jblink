@@ -766,7 +766,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 16,
+        "w": 8,
         "x": 0,
         "y": 32
       },
@@ -812,6 +812,75 @@
           "refId": "A",
           "expr": "max(ledger_cdc_slot_lag_bytes)",
           "legendFormat": "slot lag"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Event sequencer",
+      "description": "Events get their seq after commit (ADR 0006). Worst delay from commit to seq (ledger_events_sequencer_lag_seconds_max) and committed events still waiting for a seq (ledger_events_inbox_depth). GET /events catches up before it reads, so readers never see this delay.",
+      "id": 20,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max(ledger_events_sequencer_lag_seconds_max)",
+          "legendFormat": "commit to seq (s), worst"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "max(ledger_events_inbox_depth)",
+          "legendFormat": "waiting for a seq"
         }
       ]
     },

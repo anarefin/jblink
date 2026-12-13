@@ -8,6 +8,7 @@ import com.jblink.ledger.queue.support.OwnDatabase;
 import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.EodService;
 import com.jblink.ledger.service.HashChainService;
+import com.jblink.ledger.service.LedgerEventSequencer;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.TransactionService;
 import com.jblink.ledger.service.model.EodRun;
@@ -96,6 +97,7 @@ class EodJobIT {
   @Autowired RedissonClient redisson;
   @Autowired Clock clock;
   @Autowired MeterRegistry meters;
+  @Autowired LedgerEventSequencer sequencer;
 
   /** No business date closed yet: the EOD rows and events of earlier tests go (superuser). */
   @BeforeEach
@@ -108,6 +110,7 @@ class EodJobIT {
       st.execute("DELETE FROM ledger.balance_snapshots");
       st.execute("DELETE FROM ledger.ledger_events");
       st.execute("DELETE FROM ledger.ledger_event_keys");
+      st.execute("DELETE FROM ledger.ledger_event_inbox"); // events not yet sequenced (ADR 0006)
     }
   }
 
@@ -405,7 +408,8 @@ class EodJobIT {
         .sum();
   }
 
-  private static List<String> events() {
+  private List<String> events() {
+    sequencer.drain(); // events get their seqs after commit (ADR 0006)
     return strings(
         "SELECT type || ',' || (payload->>'business_date') || ',' || (payload->>'passed')"
             + " FROM ledger.ledger_events WHERE type LIKE 'ledger.eod.%' ORDER BY seq");

@@ -14,14 +14,10 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -373,7 +369,7 @@ class TransactionsIT {
 
   // 04 §2: a held balance lock gives 423 with Retry-After within the wait, and persists nothing.
   @Test
-  void aBalanceLockedElsewhereIs423WithRetryAfterAndNothingIsPersisted() throws Exception {
+  void aBalanceLockedElsewhereIs423WithRetryAfterAndNothingIsPersisted() {
     String src = balance("USD");
     String dst = balance("USD");
     String reference = "ref_" + UUID.randomUUID();
@@ -381,11 +377,13 @@ class TransactionsIT {
     body.put("amount", 1);
     body.put("allow_overdraft", true);
 
-    RLock held =
-        redisson.getLock(
-            com.jblink.ledger.service.domain.BalanceLockKeys.of(java.util.List.of(dst)).getFirst());
-    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
-      CompletableFuture.runAsync(() -> held.lock(1, TimeUnit.MINUTES), pool).get();
+    // ADR 0007: a balance lock is a string key holding its owner's token.
+    var held =
+        redisson.<String>getBucket(
+            com.jblink.ledger.service.domain.BalanceLockKeys.of(java.util.List.of(dst)).getFirst(),
+            org.redisson.client.codec.StringCodec.INSTANCE);
+    held.set("held-elsewhere", Duration.ofMinutes(1));
+    try {
       long started = System.nanoTime();
       as().body(body)
           .post("/transactions")
@@ -394,7 +392,8 @@ class TransactionsIT {
           .header("Retry-After", "1")
           .body("error_detail.code", equalTo("GEN_RESOURCE_LOCKED"));
       assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(3));
-      held.forceUnlock();
+    } finally {
+      held.delete();
     }
     balanceOf(src).body("version", equalTo(1));
     // The same request now succeeds: the reference was never stored.

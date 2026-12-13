@@ -1,0 +1,32 @@
+{
+  "run_id": "2026-12-12-fresh-cashin-unsharded",
+  "scenario": "cash-in",
+  "shards": 0,
+  "offered_rate": 3000,
+  "burst_rate": 6000,
+  "duration_s": 120,
+  "wall_s": 126.9,
+  "ledger_id": "ldg_01a26893-f7b7-738f-80f9-c304de0c71e8",
+  "unlimited_balances": [
+    "bln_01a26893-f7be-7561-928a-077f75d30db9"
+  ],
+  "hot_balances": {
+    "float": "bln_01a26894-031a-79f9-9829-47641ec9001c"
+  },
+  "postings": 24393,
+  "tps": 203.3,
+  "requests": 32316,
+  "error_rate": 24.517,
+  "lock_timeouts_423": 7923,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 361877,
+  "sync_ms": {
+    "p50": 2120.1,
+    "p95": 3003.1,
+    "p99": 3011.7,
+    "max": 3666.2
+  },
+  "queued_accept_ms": null
+}

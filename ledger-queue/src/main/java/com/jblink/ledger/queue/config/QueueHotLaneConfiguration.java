@@ -9,7 +9,6 @@ import com.jblink.ledger.queue.hotlane.HotLaneWorker;
 import com.jblink.ledger.queue.hotlane.HotPairContention;
 import com.jblink.ledger.queue.hotlane.HotPairRouter;
 import com.jblink.ledger.queue.hotlane.HotPairs;
-import com.jblink.ledger.queue.producer.QueueLaneRouter;
 import com.jblink.ledger.service.QueuedPairService;
 import com.jblink.ledger.service.QueuedTransactionProcessor;
 import com.jblink.ledger.service.SiblingFailurePolicy;
@@ -17,6 +16,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.observation.ObservationRegistry;
 import org.redisson.api.RedissonClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -30,14 +31,17 @@ import org.springframework.context.annotation.Primary;
  * <ul>
  *   <li>the coalesced batch's {@link SiblingFailurePolicy}: ticket 15's first-try decision;
  *   <li>with {@code ledger.queue.hot-lane.enabled=true} (ruling 8): the pair state machine, the
- *       enqueue router, the lock-contention counter (replacing ticket 15's no-op listener) and, on
- *       workers, the hot lane's consumer. Off, none of them exists and every task goes to its
- *       partition (D-6).
+ *       accept-time lane resolver and dispatch-time router ({@link HotPairRouter}, both), the
+ *       lock-contention counter (replacing ticket 15's no-op listener) and, on workers, the hot
+ *       lane's consumer. Off, none of them exists: every transaction is saved on the normal lane
+ *       and every task goes to its partition, even one saved {@code hot} before (D-6).
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(HotLaneProperties.class)
 public class QueueHotLaneConfiguration {
+
+  private static final Logger log = LoggerFactory.getLogger(QueueHotLaneConfiguration.class);
 
   @Bean
   SiblingFailurePolicy queueSiblingFailurePolicy(QueueRetryProperties retry) {
@@ -54,11 +58,14 @@ public class QueueHotLaneConfiguration {
 
   @Bean
   @ConditionalOnProperty(name = "ledger.queue.hot-lane.enabled", havingValue = "true")
-  QueueLaneRouter hotPairRouter(
+  HotPairRouter hotPairRouter(
       HotPairs pairs,
       QueuedPairService queued,
       HotLaneProperties properties,
       ObjectProvider<MeterRegistry> meters) {
+    log.warn(
+        "the hot lane is enabled (ledger.queue.hot-lane.enabled): queued transactions of one source"
+            + " are no longer applied strictly in acceptance order; see ADR 0008");
     return new HotPairRouter(
         pairs, queued, properties, meters.getIfAvailable(() -> Metrics.globalRegistry));
   }

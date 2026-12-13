@@ -1,0 +1,5 @@
+envoy     avg 0.07 cores, peak 0.09 cores, peak mem 0.08 GB
+k6        avg 0.10 cores, peak 0.28 cores, peak mem 0.56 GB
+ledger    avg 0.71 cores, peak 1.02 cores, peak mem 1.27 GB
+postgres  avg 1.17 cores, peak 1.79 cores, peak mem 1.32 GB
+redis     avg 0.08 cores, peak 0.20 cores, peak mem 0.01 GB

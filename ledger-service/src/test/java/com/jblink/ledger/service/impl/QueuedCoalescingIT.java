@@ -280,6 +280,120 @@ class QueuedCoalescingIT extends CoalescingSupport {
     assertThat(process(tooBig).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
   }
 
+  // Hot-accounts spec §10 "An account that receives": three customers each pay 1,000 to a merchant
+  // at 0. Job 1 finds no sibling on its pair or source, then jobs 2 and 3 by destination: one
+  // lock, one commit, 3,000. Jobs 2 and 3 then find their children and finish.
+  @Test
+  void specReceiverExampleCreditsTheMerchantThreeThousandInOneBatch() {
+    String merchant = balance();
+    Transaction job1 = queue(txn("10", funded("10"), merchant));
+    Transaction job2 = queue(txn("10", funded("10"), merchant));
+    Transaction job3 = queue(txn("10", funded("10"), merchant));
+    double batches = batches("success");
+
+    assertThat(process(job1).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+
+    assertThat(balanceOf(merchant)).isEqualTo(BigInteger.valueOf(3000));
+    assertThat(get(merchant).version()).isEqualTo(2); // one write of the merchant
+    assertThat(batches("success")).isEqualTo(batches + 1);
+    assertThat(process(job2).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(process(job3).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(balanceOf(merchant)).isEqualTo(BigInteger.valueOf(3000));
+  }
+
+  // Hot-accounts spec §10 "An account that pays out": payroll at 10,000 pays 1,000 to each of
+  // three employees. Job 1 finds jobs 2 and 3 by source; funds are checked in order (10,000, 9,000,
+  // 8,000): 7,000. Jobs 2 and 3 find their children and finish.
+  @Test
+  void specPayerExampleLeavesPayrollAtSevenThousand() {
+    String payroll = funded("100");
+    Transaction job1 = queue(txn("10", payroll, balance()));
+    Transaction job2 = queue(txn("10", payroll, balance()));
+    Transaction job3 = queue(txn("10", payroll, balance()));
+    double batches = batches("success");
+
+    assertThat(process(job1).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+
+    assertThat(balanceOf(payroll)).isEqualTo(BigInteger.valueOf(7000));
+    assertThat(batches("success")).isEqualTo(batches + 1);
+    assertThat(process(job2).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(process(job3).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(balanceOf(payroll)).isEqualTo(BigInteger.valueOf(7000));
+  }
+
+  // Hot-accounts spec §10 "A payout without enough funds", with Jblink's result (a kept deviation:
+  // a failing sibling is rejected alone, not used to roll back the batch). Payroll at 10,000 pays
+  // 3,000, 9,000 and 2,000: only the 9,000 is rejected, the 3,000 and the 2,000 apply, 5,000.
+  @Test
+  void specInsufficientFundsPayoutRejectsOnlyTheNineThousand() {
+    String payroll = funded("100");
+    Transaction job1 = queue(txn("30", payroll, balance()));
+    Transaction job2 = queue(txn("90", payroll, balance()));
+    Transaction job3 = queue(txn("20", payroll, balance()));
+
+    assertThat(process(job1).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+
+    assertThat(copyStatus(job1)).isEqualTo(TransactionStatus.APPLIED);
+    Transaction rejected = byReference(job2.reference() + "_q");
+    assertThat(rejected.status()).isEqualTo(TransactionStatus.REJECTED);
+    assertThat(rejected.metaData())
+        .containsEntry(QueueCopies.REJECTION_REASON, "insufficient funds in source balance");
+    assertThat(copyStatus(job3)).isEqualTo(TransactionStatus.APPLIED);
+    assertThat(balanceOf(payroll)).isEqualTo(BigInteger.valueOf(5000));
+    assertThat(process(job2).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(process(job3).kind()).isEqualTo(TaskOutcome.Kind.ALREADY_PROCESSED);
+    assertThat(balanceOf(payroll)).isEqualTo(BigInteger.valueOf(5000));
+  }
+
+  // Hot-accounts spec §14: a sibling with an overdraft limit, loaded from the database, still
+  // enforces its limit (a lost limit with allow_overdraft would mean unlimited). The source starts
+  // at 0; each row allows overdraft down to -5,000.
+  @Test
+  void aSiblingLoadedFromTheDatabaseStillEnforcesItsOverdraftLimit() {
+    String src = balance();
+    Transaction leader = queue(limited("10", src, balance(), "50"));
+    Transaction overLimit = queue(limited("60", src, balance(), "50"));
+    Transaction within = queue(limited("30", src, balance(), "50"));
+    TransactionEntity stored = rows.findByTransactionId(overLimit.transactionId()).orElseThrow();
+    assertThat(stored.isAllowOverdraft()).isTrue();
+    assertThat(stored.getOverdraftLimit()).isEqualByComparingTo("50");
+    assertThat(stored.getMetaData()).containsKey("overdraft_limit");
+
+    assertThat(process(leader).kind()).isEqualTo(TaskOutcome.Kind.APPLIED);
+
+    assertThat(copyStatus(overLimit)).isEqualTo(TransactionStatus.REJECTED);
+    assertThat(copyStatus(within)).isEqualTo(TransactionStatus.APPLIED);
+    assertThat(balanceOf(src)).isEqualTo(BigInteger.valueOf(-4000));
+  }
+
+  /** A queued transfer allowing overdraft down to {@code -limit} (precision 100). */
+  private static com.jblink.ledger.service.model.NewTransaction limited(
+      String amount, String source, String destination, String limit) {
+    return new com.jblink.ledger.service.model.NewTransaction(
+        new java.math.BigDecimal(amount),
+        null,
+        100,
+        "ref_" + java.util.UUID.randomUUID(),
+        "coalesce",
+        "USD",
+        source,
+        destination,
+        true,
+        new java.math.BigDecimal(limit),
+        false,
+        false,
+        false,
+        null,
+        null,
+        null,
+        null,
+        java.util.Map.of());
+  }
+
+  private Transaction queue(com.jblink.ledger.service.model.NewTransaction request) {
+    return transactions.record(request);
+  }
+
   // Ticket 15 / D-4: a failure the policy would retry leaves that sibling queued, and the later
   // siblings of its source wait behind it; each then meets its own outcome in order.
   @Test

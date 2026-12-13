@@ -78,6 +78,7 @@ class SelfReconJobIT {
       st.execute("DELETE FROM ledger.self_recon_last_fire");
       st.execute("DELETE FROM ledger.ledger_events");
       st.execute("DELETE FROM ledger.ledger_event_keys");
+      st.execute("DELETE FROM ledger.ledger_event_inbox"); // events not yet sequenced (ADR 0006)
     }
   }
 

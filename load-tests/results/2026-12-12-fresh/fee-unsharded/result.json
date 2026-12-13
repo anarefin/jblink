@@ -1,0 +1,32 @@
+{
+  "run_id": "2026-12-12-fresh-fee-unsharded",
+  "scenario": "fee-hot",
+  "shards": 0,
+  "offered_rate": 3000,
+  "burst_rate": 6000,
+  "duration_s": 120,
+  "wall_s": 134.7,
+  "ledger_id": "ldg_01a2688f-1ceb-7454-ad5d-e061e370b35a",
+  "unlimited_balances": [
+    "bln_01a2688f-1d9f-780b-beb7-f51d01650558"
+  ],
+  "hot_balances": {
+    "fee": "bln_01a2688f-2a30-7b83-9051-6a34117808d3"
+  },
+  "postings": 21920,
+  "tps": 182.7,
+  "requests": 30233,
+  "error_rate": 27.496,
+  "lock_timeouts_423": 8313,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 363950,
+  "sync_ms": {
+    "p50": 2457.5,
+    "p95": 3003.5,
+    "p99": 3009,
+    "max": 3364.2
+  },
+  "queued_accept_ms": null
+}

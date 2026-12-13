@@ -1,0 +1,40 @@
+queued transactions still unprocessed: 0
+waiting for 4011 rows to be sealed into the hash chain...
+waiting for 3403 rows to be sealed into the hash chain...
+waiting for 2668 rows to be sealed into the hash chain...
+waiting for 2100 rows to be sealed into the hash chain...
+waiting for 1496 rows to be sealed into the hash chain...
+waiting for 733 rows to be sealed into the hash chain...
+waiting for 1 rows to be sealed into the hash chain...
+waiting for 1 rows to be sealed into the hash chain...
+waiting for 1 rows to be sealed into the hash chain...
+waiting for 1 rows to be sealed into the hash chain...
+waiting for 1 rows to be sealed into the hash chain...
+waiting for 1 rows to be sealed into the hash chain...
+rows not yet sealed into the hash chain: 0
+hash chain: verifying through https://localhost:8443/admin/verify-chain
+INVARIANTS VIOLATED:
+  balance bln_01a26883-618b-784f-a9e1-9b4998d03078 available -20000000000 is below its floor 0
+  balance bln_01a26882-da46-7f50-80b7-122de98e9b3c available -20000000000 is below its floor 0
+  balance bln_01a26884-1130-7858-ba3f-5889014f35e2 available -20000000000 is below its floor 0
+  balance bln_01a26884-be93-746e-8aeb-ca6a5621746e available -20000000000 is below its floor 0
+  balance bln_01a26885-6c6a-725f-80be-6eeb50f1c2a4 available -10000000000 is below its floor 0
+  balance bln_01a26886-ce1e-7a45-b7b2-0b083d5fab40 available -100000000000 is below its floor 0
+  balance bln_01a26887-76cf-7087-a58d-7a3ac762856c available -100000000000 is below its floor 0
+  balance bln_01a26886-1ce1-7af0-acf6-f0ec603b5340 available -10000000000 is below its floor 0
+  balance bln_01a26888-20ef-74f9-be0a-1131e2a11e47 available -30000000000 is below its floor 0
+  balance bln_01a26889-0387-7bca-b57c-cafd95bec788 available -20000000000 is below its floor 0
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':ledger-test-support:loadTestInvariants' (registered in build file 'ledger-test-support/build.gradle.kts').
+> Process 'command '/Users/ahmadnaqibularefin/.sdkman/candidates/java/25-oracle/bin/java'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 1s

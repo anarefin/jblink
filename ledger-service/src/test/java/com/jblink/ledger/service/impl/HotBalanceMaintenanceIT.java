@@ -15,6 +15,7 @@ import com.jblink.ledger.service.BalanceService;
 import com.jblink.ledger.service.ChainVerificationService;
 import com.jblink.ledger.service.HashChainService;
 import com.jblink.ledger.service.HotBalanceService;
+import com.jblink.ledger.service.LedgerEventSequencer;
 import com.jblink.ledger.service.LedgerService;
 import com.jblink.ledger.service.TransactionQueryService;
 import com.jblink.ledger.service.TransactionService;
@@ -73,6 +74,7 @@ class HotBalanceMaintenanceIT {
   @Autowired LedgerService ledgers;
   @Autowired HashChainService chain;
   @Autowired ChainVerificationService verification;
+  @Autowired LedgerEventSequencer sequencer;
 
   /** The service test context has no registry; the metrics fall back to the global one. */
   static final SimpleMeterRegistry METERS = new SimpleMeterRegistry();
@@ -255,7 +257,8 @@ class HotBalanceMaintenanceIT {
                 rebalanceId))
         .isOne();
     assertThat(verification.verify().verified()).isTrue();
-    // ...and in the ledger_events log (ticket 10).
+    // ...and in the ledger_events log (ticket 10), once sequenced (ADR 0006).
+    sequencer.drain();
     assertThat(
             count(
                 "SELECT count(*)::text FROM ledger.ledger_events WHERE aggregate_id = ?",

@@ -151,9 +151,11 @@ def main():
             f"| {num(res['tps'])} | {num(prom.get('peak_tps_15s') if isinstance(prom, dict) else None)} "
             f"| {num(res['sync_ms']['p50'])} | {num(res['sync_ms']['p95'])} | {num(res['sync_ms']['p99'])} "
             f"| {queued} | {num(res['error_rate'], 2)} | {res['lock_timeouts_423']} | {inv} | {r['counter_share']:.0%} |")
-    md += ["", "## Sharded vs unsharded (Phase 4 gate: ≥ 5×)", "",
-           "| scenario | unsharded TPS | sharded TPS | ratio (avg) | ratio (peak) | gate |",
-           "|---|---|---|---|---|---|"]
+    # Suites since 2026-12-12 run sharded only (run-suite.sh); the table is kept for older suites.
+    if any(f"{key}-unsharded" in rows for key, _ in PAIRS):
+        md += ["", "## Sharded vs unsharded (Phase 4 gate: ≥ 5×)", "",
+               "| scenario | unsharded TPS | sharded TPS | ratio (avg) | ratio (peak) | gate |",
+               "|---|---|---|---|---|---|"]
     for key, label in PAIRS:
         u, s = rows.get(f"{key}-unsharded"), rows.get(f"{key}-sharded")
         if not u or not s:
@@ -164,9 +166,9 @@ def main():
         ratio = st / ut if ut else float("inf")
         pratio = sp / up if up else float("inf")
         md.append(f"| {label} | {num(ut)} | {num(st)} | {ratio:.2f}× | {pratio:.2f}× | {'MET' if ratio >= 5 else 'not met'} |")
-    md += ["", "## Container CPU (cores; the caps are ledger 3.0, postgres 2.5, redis 0.5, k6 1.5)", "",
-           "| run | ledger avg / peak | postgres avg / peak | redis avg / peak | k6 avg / peak |",
-           "|---|---|---|---|---|"]
+    md += ["", "## Container CPU (cores; the caps are ledger 3.0, envoy 0.5, postgres 2.5, redis 0.5, k6 1.0)", "",
+           "| run | " + " | ".join(f"{c} avg / peak" for c in CONTAINERS) + " |",
+           "|---|" + "---|" * len(CONTAINERS)]
     for name, r in rows.items():
         cells = []
         for c in CONTAINERS:

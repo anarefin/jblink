@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param queueName the hot lane's stream ({@code JBLINK_QUEUE_HOT_QUEUE_NAME})
  * @param concurrency consumers of the hot lane cluster-wide ({@code
  *     JBLINK_QUEUE_HOT_QUEUE_CONCURRENCY}); only 1 is accepted, since a second consumer would
- *     reorder a pair's transactions (D-4)
+ *     reorder the hot lane's own transactions. Across lanes there is no order (ADR 0008)
  * @param pairTtl how long a pair's activity and contention count live, and a quarter of how long
  *     its state lives ({@code JBLINK_QUEUE_HOT_PAIR_TTL}); a {@code Duration}, never multiplied by
  *     a unit (D-6)

@@ -1,0 +1,7 @@
+run smoke-fresh-salary-unsharded: salary-batch, shards=0, offered 5/s (burst 10/s), 20s
+  ledger            ldg_01a26886-ce1a-7c33-ab65-db3273ca490f
+  postings          2478  (123.9 TPS average over the 20s load window)
+  error rate        0 %  (423: 0, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     0  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 71.5  p95 234.9  p99 1173  max 1607
+  queued accept ms  (no queued postings in this scenario)

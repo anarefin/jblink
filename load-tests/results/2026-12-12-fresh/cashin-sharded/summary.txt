@@ -1,0 +1,7 @@
+run 2026-12-12-fresh-cashin-sharded: cash-in, shards=32, offered 3000/s (burst 6000/s), 120s
+  ledger            ldg_01a26896-48c0-72be-b889-489c2a6bae67
+  postings          37502  (312.5 TPS average over the 120s load window)
+  error rate        10.464 %  (423: 4383, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     352309  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 1670.8  p95 3002.3  p99 3120.1  max 5191
+  queued accept ms  (no queued postings in this scenario)

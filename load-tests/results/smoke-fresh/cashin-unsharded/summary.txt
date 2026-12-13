@@ -1,0 +1,7 @@
+run smoke-fresh-cashin-unsharded: cash-in, shards=0, offered 100/s (burst 200/s), 20s
+  ledger            ldg_01a26885-6c65-7d4e-819a-f92b32eda183
+  postings          2364  (118.2 TPS average over the 20s load window)
+  error rate        0 %  (423: 0, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     0  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 4.2  p95 7.9  p99 14.9  max 25.4
+  queued accept ms  (no queued postings in this scenario)

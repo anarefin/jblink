@@ -45,6 +45,8 @@ services:
       - -c
       - wal_level=logical
       - -c
+      - track_commit_timestamp=on
+      - -c
       - max_connections=200
       - -c
       - shared_buffers=1GB

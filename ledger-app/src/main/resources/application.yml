@@ -84,6 +84,7 @@ ledger:
     # 04 §3.6 hot-pair lane (ruling 8; JBLINK_QUEUE_*HOT*): a pair with lock-contention-threshold
     # lock failures within pair-ttl is promoted, once its partition backlog drained, to the one
     # serialized consumer of queue-name. Keys ledger:hot:{state|activity|contention}:{pair}.
+    # Experimental: while on, a source's queued transactions lose strict acceptance order (ADR 0008).
     hot-lane:
       enabled: false
       queue-name: "ledger:q:txn:hot"
@@ -93,6 +94,13 @@ ledger:
     # 04 §3.1 partitions ledger:q:txn:{1..N} (JBLINK_QUEUE_NUMBER_OF_QUEUES); a transfer goes to
     # (fnv1a32(source) mod N) + 1. Drain the queues before changing it.
     number-of-queues: 20
+    # 04 §9 (Jblink transaction.go:44): at most max-concurrent-saves queued saves run at once in
+    # this process (JBLINK_QUEUE_MAX_CONCURRENT_SAVES; a split's legs count as one save). A request
+    # that gets no slot within save-wait-timeout (JBLINK_QUEUE_SAVE_WAIT_TIMEOUT) is refused with
+    # 503 QUEUE_BACKPRESSURE, saves nothing, and is counted in
+    # ledger.queue.backpressure.rejected.total{reason=save_slots}. The client may retry.
+    max-concurrent-saves: 20
+    save-wait-timeout: 2s
     # 04 §3.4, §4, ADR 0002 retry and reject. Business failures are rejected at once (a REJECTED
     # <ref>_q copy plus a transaction.rejected event); insufficient funds too unless
     # insufficient-fund-retries is on. Retryable
@@ -175,6 +183,19 @@ ledger:
     scheduled-grace: 2m
     sweep-batch-size: 100
     reenqueue-cooldown: 10m
+  # ADR 0006: events get their seqs after commit. A posting writes its events to
+  # ledger_event_inbox without taking any shared lock; the event sequencer (leader-elected on worker
+  # instances, ledger:lock:job:event-sequencer) moves them to ledger_events in commit order with
+  # gap-free seqs, every interval, batch-size events per transaction, at most max-batches per run.
+  # catch-up-on-read runs it before every GET /events too, so a reader sees every committed event.
+  # Needs track_commit_timestamp=on in Postgres for commit order (else xid order, with a warning).
+  events:
+    sequencer:
+      enabled: true
+      interval: 50ms
+      batch-size: 5000
+      max-batches: 20
+      catch-up-on-read: true
   # Jledger 15 (D-115.2): the shard rebalancer, leader-elected on worker instances
   # (ledger:lock:job:shard-rebalancer). Every interval it levels each hot balance whose shard skew
   # ((max - min) / mean of the shards' funds) is at least skew-threshold, with one zero-sum

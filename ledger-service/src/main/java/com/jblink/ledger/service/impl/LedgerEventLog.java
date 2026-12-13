@@ -14,18 +14,18 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * The {@link LedgerEventSink}: every event goes to {@code ledger_events} (jledger 10, Q13, D-110.1)
- * in the database transaction of the change it reports.
+ * The {@link LedgerEventSink}: every event goes to the event log (jledger 10, Q13, D-110.1) in the
+ * database transaction of the change it reports.
  *
  * <p>Events emitted in a transaction are kept in emission order and written just before it commits
- * ({@link TransactionSynchronization#beforeCommit}). Only then is the counter row locked, so it is
- * the last lock a posting takes and is held only through the commit: no lock-order cycle with
- * balance rows, and seq order is commit order. An event takes the next seq only if its dedup key is
- * new, so a replayed write is recorded once and seqs stay gap-free. A rollback discards the buffer,
- * the counter update and the rows together. An event emitted after the buffer was written is never
- * dropped: from a later {@code beforeCommit} it is written at once, in the same transaction; after
- * that ({@code afterCommit}, {@code afterCompletion}) the emit fails with an {@link
- * IllegalStateException}. Event ids come from the {@link IdGenerator}.
+ * ({@link TransactionSynchronization#beforeCommit}) to {@code ledger_event_inbox}, without a seq
+ * and without any shared lock (ADR 0006). The {@link LedgerEventSequencer} gives them their
+ * gap-free seqs after the commit, in commit order, and moves them to {@code ledger_events}. An
+ * event whose dedup key was recorded before is skipped, so a replayed write is recorded once. A
+ * rollback discards the buffer and the inbox rows together. An event emitted after the buffer was
+ * written is never dropped: from a later {@code beforeCommit} it is written at once, in the same
+ * transaction; after that ({@code afterCommit}, {@code afterCompletion}) the emit fails with an
+ * {@link IllegalStateException}. Event ids come from the {@link IdGenerator}.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -78,23 +78,11 @@ class LedgerEventLog implements LedgerEventSink {
     return b;
   }
 
-  /** Appends {@code pending} with the next seqs. */
+  /** Writes {@code pending} to the inbox, in emission order; the sequencer gives the seqs. */
   void write(List<Pending> pending) {
-    if (pending.isEmpty()) {
-      return;
-    }
-    long first = events.lockCounter();
-    long seq = first;
     for (Pending p : pending) {
-      if (!events.claimKey(p.dedupKey(), seq + 1)) {
-        continue; // already recorded by an earlier write of the same event
-      }
-      seq++;
-      events.insert(
-          ids.nextUuid(), seq, p.event(), p.aggregateType(), p.aggregateId(), p.payload());
-    }
-    if (seq != first) {
-      events.saveCounter(seq);
+      events.insertPending(
+          ids.nextUuid(), p.dedupKey(), p.event(), p.aggregateType(), p.aggregateId(), p.payload());
     }
   }
 

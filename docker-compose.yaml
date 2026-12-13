@@ -65,8 +65,9 @@ services:
       # The Debezium replication role (ops/postgres/init/02-jblink-cdc.sh, D-113.1).
       JBLINK_CDC_PASSWORD: ${JBLINK_CDC_PASSWORD:-jblink_cdc_dev}
     # Logical decoding for the cdc profile (D-113.2). Without a replication slot it only adds a
-    # little WAL, so the default stack behaves and starts as before.
-    command: ["postgres", "-c", "wal_level=logical"]
+    # little WAL, so the default stack behaves and starts as before. Commit timestamps give the event
+    # sequencer commit order (ADR 0006).
+    command: ["postgres", "-c", "wal_level=logical", "-c", "track_commit_timestamp=on"]
     volumes:
       # postgres:18 keeps its data under /var/lib/postgresql/18/docker: mount the parent.
       - postgres-data:/var/lib/postgresql

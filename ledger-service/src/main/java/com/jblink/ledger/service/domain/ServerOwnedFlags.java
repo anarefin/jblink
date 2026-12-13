@@ -23,6 +23,13 @@ public final class ServerOwnedFlags {
    */
   public static final String QUEUED_PARENT_TRANSACTION = "QUEUED_PARENT_TRANSACTION";
 
+  /**
+   * The lane a queued transaction was accepted on, {@code normal} or {@code hot} (hot-accounts spec
+   * §3, §8; {@link QueueLane}). Server-owned: only the queued writer sets it, so a client value is
+   * dropped at create and on metadata updates.
+   */
+  public static final String QUEUE_LANE = "queue_lane";
+
   private ServerOwnedFlags() {}
 
   /** A copy of {@code metaData} with the flags written over it. */
@@ -34,6 +41,7 @@ public final class ServerOwnedFlags {
       BigDecimal overdraftLimit) {
     Map<String, Object> result = new LinkedHashMap<>(metaData);
     result.remove(QUEUED_PARENT_TRANSACTION);
+    result.remove(QUEUE_LANE);
     flag(result, INFLIGHT, inflight);
     flag(result, ATOMIC, atomic);
     flag(result, ALLOW_OVERDRAFT, allowOverdraft);

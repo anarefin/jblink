@@ -3,6 +3,7 @@ package com.jblink.ledger.service.impl;
 import com.jblink.ledger.persistence.repository.CoalescingRepository;
 import com.jblink.ledger.persistence.repository.TransactionRepository;
 import com.jblink.ledger.service.QueuedPairService;
+import com.jblink.ledger.service.domain.QueueLane;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,8 +36,8 @@ public class QueuedPairServiceImpl implements QueuedPairService {
   }
 
   @Override
-  public long pendingOnPair(Pair pair, String excludedTransactionId) {
+  public long pendingOnPair(Pair pair, QueueLane lane) {
     return coalescing.pendingOnPair(
-        pair.source(), pair.destination(), pair.currency(), excludedTransactionId);
+        pair.source(), pair.destination(), pair.currency(), lane.stored());
   }
 }

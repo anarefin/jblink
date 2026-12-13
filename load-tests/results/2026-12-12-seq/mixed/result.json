@@ -1,0 +1,37 @@
+{
+  "run_id": "2026-12-12-seq-mixed",
+  "scenario": "mixed",
+  "shards": 32,
+  "offered_rate": 3000,
+  "burst_rate": 6000,
+  "duration_s": 120,
+  "wall_s": 132.6,
+  "ledger_id": "ldg_01a2692a-2bd8-75ef-bd17-bb5b3a15c758",
+  "unlimited_balances": [
+    "bln_01a2692a-2be4-758e-b540-e25ae8d738aa"
+  ],
+  "hot_balances": {
+    "fee": "bln_01a2692a-3292-76b3-b8d0-b17424b21ffb",
+    "float": "bln_01a2692a-328d-774f-a8cb-837d080f8b1b"
+  },
+  "postings": 137332,
+  "tps": 1144.4,
+  "requests": 137968,
+  "error_rate": 0.461,
+  "lock_timeouts_423": 636,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 0,
+  "dropped_iterations": 256229,
+  "sync_ms": {
+    "p50": 297.8,
+    "p95": 1923.2,
+    "p99": 2896.6,
+    "max": 3650
+  },
+  "queued_accept_ms": {
+    "p50": 75.1,
+    "p95": 202.2,
+    "p99": 319.6
+  }
+}

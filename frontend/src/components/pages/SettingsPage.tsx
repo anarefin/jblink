@@ -16,15 +16,15 @@ export function SettingsPage() {
       </header>
       <section className="space-y-2">
         <h2 className="font-semibold">Connection</h2>
-        <dl className="grid grid-cols-[180px_1fr] gap-y-1 text-sm">
+        <dl className="grid grid-cols-1 gap-y-1 text-sm sm:grid-cols-[180px_1fr]">
           <dt className="text-muted-foreground">Backend (through Envoy)</dt>
-          <dd className="font-mono">{b?.apiUrl ?? '…'}</dd>
+          <dd className="min-w-0 break-all font-mono">{b?.apiUrl ?? '…'}</dd>
           <dt className="text-muted-foreground">Console identity</dt>
-          <dd className="font-mono">spiffe://jblink.local/console</dd>
+          <dd className="min-w-0 break-all font-mono">spiffe://jblink.local/console</dd>
           <dt className="text-muted-foreground">Roles</dt>
-          <dd className="font-mono">admin, poster, reader, ops_recon</dd>
+          <dd className="min-w-0 break-all font-mono">admin, poster, reader, ops_recon</dd>
           <dt className="text-muted-foreground">Status</dt>
-          <dd className="font-mono">{!b ? '…' : b.error ?? (b.ready ? 'connected' : 'starting')}</dd>
+          <dd className="min-w-0 break-all font-mono">{!b ? '…' : b.error ?? (b.ready ? 'connected' : 'starting')}</dd>
         </dl>
         <p className="text-xs text-muted-foreground">
           The browser calls <code className="font-mono">/api/jblink/…</code> on this console; the console&apos;s server opens an mTLS connection to

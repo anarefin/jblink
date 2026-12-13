@@ -1,0 +1,5 @@
+average active backends: 1.0
+share waiting on the ledger_event_counters row lock (D-110.2): 0.0%
+
+ 83.3%  IO/WalSync                   COMMIT
+ 16.7%  Timeout/VacuumDelay          autovacuum: VACUUM ANALYZE ledger.outbox_events

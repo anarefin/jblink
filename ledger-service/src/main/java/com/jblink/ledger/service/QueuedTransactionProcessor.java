@@ -18,4 +18,13 @@ public interface QueuedTransactionProcessor {
    * com.jblink.ledger.service.model.TaskOutcome.Kind#FAILED} with nothing committed.
    */
   TaskOutcome process(TransactionTask task);
+
+  /**
+   * {@link #process(TransactionTask)} for a job taken from the hot-pair lane (04 §3.6): when {@code
+   * hotLane} is set it batches with its queued siblings even if coalescing is off (spec §6). A
+   * parent whose {@code meta_data.queue_lane} is {@code hot} batches either way.
+   */
+  default TaskOutcome process(TransactionTask task, boolean hotLane) {
+    return process(task);
+  }
 }

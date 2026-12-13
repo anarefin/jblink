@@ -1,0 +1,5 @@
+average active backends: 1.2
+share waiting on the ledger_event_counters row lock (D-110.2): 0.0%
+
+ 80.0%  IO/WalSync                   COMMIT
+ 20.0%  LWLock/WALWrite              COMMIT

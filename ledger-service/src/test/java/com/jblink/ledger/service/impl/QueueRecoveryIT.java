@@ -72,6 +72,7 @@ class QueueRecoveryIT {
   @Autowired BalanceService balances;
   @Autowired LedgerService ledgers;
   @Autowired MutableClock clock;
+  @Autowired com.jblink.ledger.service.RefundService refunds;
 
   String ledger;
 
@@ -108,6 +109,27 @@ class QueueRecoveryIT {
         .containsKey("recovery_last_attempt");
     assertThat(balances.get(dst, false).balance()).isEqualTo(BigInteger.valueOf(5000));
     assertThat(recovery.recover(Duration.ofMinutes(5)).examined()).isZero();
+  }
+
+  // One "processed" rule (a terminal child exists): a stuck parent whose only child is not
+  // terminal, here a refund still QUEUED behind it (ticket 22), is still recovered.
+  @Test
+  void aStuckParentWithOnlyANonTerminalChildIsStillRecovered() {
+    String src = balance();
+    String dst = balance();
+    Transaction parent = transactions.record(queued("50", src, dst, true, null));
+    Transaction refund =
+        refunds.refund(com.jblink.ledger.service.model.RefundRequest.of(parent.transactionId()));
+    assertThat(refund.status()).isEqualTo(TransactionStatus.QUEUED);
+    assertThat(refund.parentTransaction()).isEqualTo(parent.transactionId());
+    clock.advance(Duration.ofMinutes(10));
+
+    RecoveryRun run = recovery.recover(Duration.ofMinutes(5));
+
+    assertThat(run.recovered()).isGreaterThanOrEqualTo(1);
+    Transaction copy = queries.getByReference(parent.reference() + "_q");
+    assertThat(copy.status()).isEqualTo(TransactionStatus.APPLIED);
+    assertThat(copy.parentTransaction()).isEqualTo(parent.transactionId());
   }
 
   // TestRecoverZeroAmountQueuedTransactionWritesRejectedChild

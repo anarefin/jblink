@@ -34,8 +34,8 @@ It:
 1. builds the ledger image and starts the stack under the caps, with Prometheus and Grafana (the
    `monitoring` profile) and k6 (the `loadtest` profile);
 2. warms up the JVM with a short unrecorded run;
-3. runs the 9 runs below, each on a **fresh ledger** (`POST /ledgers`), and after each one:
-   - waits until every queued transaction has been processed,
+3. runs the 6 runs below, each on a **fresh ledger** (`POST /ledgers`), and after each one:
+   - waits until every queued transaction has been processed and every event has its seq,
    - runs the invariant check (`./gradlew :ledger-test-support:loadTestInvariants`),
    - reads the queued end-to-end latency and the peak TPS from Prometheus,
    - keeps samples of what Postgres was waiting on and of each container's CPU and memory;
@@ -47,14 +47,17 @@ committed.
 | run | scenario file | what it does |
 |---|---|---|
 | `p2p` | `scenarios/p2p.js` | Transfers between random users, applied before the answer ("sync"). No hot account. |
-| `fee-unsharded` / `fee-sharded` | `scenarios/fee-hot.js` | Many payers pay one fee balance: every posting **credits** the same balance. |
-| `cashin-unsharded` / `cashin-sharded` | `scenarios/cash-in.js` | One prefunded float pays many users: every posting **debits** the same balance. |
-| `salary-unsharded` / `salary-sharded` | `scenarios/salary-batch.js` | [Clearing-batch pattern](../docs/clearing-batch-pattern.md): per chunk, one employer → clearing transfer, then one bulk request paying `CHUNK_SIZE` employees **from the clearing balance** (the hot one). |
+| `fee-sharded` | `scenarios/fee-hot.js` | Many payers pay one fee balance: every posting **credits** the same balance. |
+| `cashin-sharded` | `scenarios/cash-in.js` | One prefunded float pays many users: every posting **debits** the same balance. |
+| `salary-sharded` | `scenarios/salary-batch.js` | [Clearing-batch pattern](../docs/clearing-batch-pattern.md): per chunk, one employer → clearing transfer, then one bulk request paying `CHUNK_SIZE` employees **from the clearing balance** (the hot one). |
 | `mixed` | `scenarios/mixed.js` | 40 % P2P, 15 % P2P through the queue, 25 % cash-in, 20 % fee; hot balances sharded. |
 | `mixed-chain` | `scenarios/mixed.js` | The same with the hash chain on (the ledger restarts for it); the invariant check then also verifies the chain. |
 
-"Unsharded" means an ordinary balance (`SHARDS=0`). "Sharded" means
-`POST /balances {"hot": {"shard_count": 32}}`; see [docs/hot-balances.md](../docs/hot-balances.md).
+"Sharded" means the hot balance is created with `POST /balances {"hot": {"shard_count": 32}}`; see
+[docs/hot-balances.md](../docs/hot-balances.md). The suite runs hot balances sharded only, as
+production would: an ordinary (unsharded) hot balance only measures the Redis balance lock, which
+answers `423` long before the ledger is busy. Suites before 2026-12-12 also ran the unsharded
+variants; their results stay in `load-tests/results/`.
 
 ### Knobs (environment variables)
 
@@ -66,7 +69,7 @@ committed.
 | `USERS` | 2000 | User balances per run. |
 | `SHARDS` | 32 | Shards of the hot balance in the "sharded" runs (8, 16, 32 or 64). |
 | `CHUNK_SIZE` | 20 | Salary: employees per chunk. The salary runs offer `RATE / CHUNK_SIZE` chunks per second. |
-| `ONLY` | (all) | Comma-separated run names, e.g. `ONLY=fee-unsharded,fee-sharded`. |
+| `ONLY` | (all) | Comma-separated run names, e.g. `ONLY=p2p,fee-sharded`. |
 | `SUITE` | date-time | Names the output folders. |
 | `SKIP_BUILD` | false | `true` reuses the ledger image already built. |
 

@@ -1,5 +1,6 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.persistence.repository.ProcessedPredicate;
 import com.jblink.ledger.persistence.repository.QueueRecoveryRepository;
 import com.jblink.ledger.service.OverdueScheduledTransactions;
 import com.jblink.ledger.service.model.OverdueScheduled;
@@ -14,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Postgres side of recovery, the sweeper and the pending quota (04 §5, §6; 07 §3), each call in
- * its own transaction.
+ * its own transaction. "Not yet processed" is the one rule of {@link ProcessedPredicate}: no
+ * terminal child (APPLIED, INFLIGHT, REJECTED or VOID).
  */
 @Service
 @Transactional(readOnly = true)
@@ -46,7 +48,7 @@ public class QueueRecoveryStore implements OverdueScheduledTransactions {
     this.repository = repository;
   }
 
-  /** QUEUED parents created before {@code cutoff} with no child, oldest first. */
+  /** QUEUED parents created before {@code cutoff} not yet processed, oldest first. */
   public List<StuckTransaction> findStuck(Instant cutoff, int limit) {
     return repository.findStuckQueued(cutoff, limit).stream()
         .map(t ->
@@ -62,7 +64,7 @@ public class QueueRecoveryStore implements OverdueScheduledTransactions {
         .toList();
   }
 
-  /** Whether there are at least {@code limit} QUEUED rows with no child. */
+  /** Whether there are at least {@code limit} QUEUED rows not yet processed. */
   public boolean pendingReaches(int limit) {
     return repository.countPendingQueued(limit) >= limit;
   }

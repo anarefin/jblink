@@ -1,0 +1,7 @@
+run smoke-fresh-mixed: mixed, shards=32, offered 100/s (burst 200/s), 20s
+  ledger            ldg_01a26888-20ea-7964-8828-c647af7435f9
+  postings          2365  (118.3 TPS average over the 20s load window)
+  error rate        0 %  (423: 0, 4xx: 0, 5xx: 0, transport: 0)
+  dropped iters     0  (offered load k6 could not start: all VUs busy)
+  sync latency ms   p50 4.9  p95 14.6  p99 115.2  max 227.8
+  queued accept ms  p50 3.6  p95 9.2  p99 53.3

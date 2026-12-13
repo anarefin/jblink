@@ -407,7 +407,7 @@
           }
         },
         {
-          "name": "NEG 404 GEN_NOT_FOUND unknown route",
+          "name": "NEG 403 AUTH_UNKNOWN_RESOURCE unknown route",
           "request": {
             "method": "GET",
             "header": [],
@@ -498,7 +498,7 @@
                   "{",
                   "  const b = pm.response.json();",
                   "  pm.test('echoes name', () => pm.expect(b.name).to.eql('Seed Ledger ' + pm.collectionVariables.get('run')));",
-                  "  pm.test('echoes meta_data', () => pm.expect(b.meta_data).to.eql({ env: 'local', seed: true }));",
+                  "  pm.test('echoes meta_data plus the caller stamp', () => pm.expect(b.meta_data).to.eql({ env: 'local', seed: true, JBLINK_GENERATED_BY: 'spiffe://jblink.local/console' }));",
                   "  pm.test('created_at is RFC 3339', () => pm.expect(new Date(b.created_at).toString()).to.not.eql('Invalid Date'));",
                   "}"
                 ]
@@ -1206,6 +1206,7 @@
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "pm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));",
+                  "pm.test('queue lane saved by the server: normal (meta_data.queue_lane; hot only once a pair is moved to the hot lane)', () => pm.expect(pm.response.json().meta_data.queue_lane).to.eql('normal'));",
                   "pm.collectionVariables.set('txn_queued', pm.response.json().transaction_id);",
                   "{",
                   "  pm.test('amount in minor units', () => pm.expect(pm.response.json().precise_amount).to.eql(10000));",

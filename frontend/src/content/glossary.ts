@@ -175,7 +175,7 @@ export const GLOSSARY: Term[] = [
     id: 'event-log',
     term: 'Event log',
     short: 'Every change Jblink makes, recorded once, in order, forever: the pull-based replacement for webhooks.',
-    long: 'Each change (for example `transaction.applied`, `ledger.created`, `balance.created`) writes one event in the same database transaction as the change, so a rolled-back change leaves no event. Events are numbered by `seq` (1, 2, 3, … with no gaps), never change and are never deleted. `payload` is a snapshot at that moment; for a transaction event `payload.data` is the transaction as saved. Read the log with `GET /events?after=<cursor>` (role `reader`).',
+    long: 'Each change (for example `transaction.applied`, `ledger.created`, `balance.created`) writes one event in the same database transaction as the change, so a rolled-back change leaves no event. Events are numbered by `seq` (1, 2, 3, … with no gaps, in commit order; the number is given a moment after the commit, and `GET /events` always includes every committed change), never change and are never deleted. `payload` is a snapshot at that moment; for a transaction event `payload.data` is the transaction as saved. Read the log with `GET /events?after=<cursor>` (role `reader`).',
     example: 'GET /events?after=0&limit=20&type=transaction.applied',
   },
   {
@@ -219,6 +219,13 @@ export const GLOSSARY: Term[] = [
     short: 'A balance that takes thousands of postings at once, such as a fee pool or a merchant, because its amounts are split over 8, 16, 32 or 64 hidden shards.',
     long: 'Create it with `POST /balances` and `"hot": {"shard_count": 32}` (or `"hot": {}` for 32). A credit goes to shard `hash(transaction id) % shard_count`; a debit tries that shard, then the next one, and if neither holds enough it locks every shard in order and takes the money from all of them. So two postings to different shards never wait for each other. You never see the shards: every read (get, list, filter, history, snapshots) shows one total, and insufficient funds or an overdraft limit is checked against that total. `shard_count` is fixed once set; any other value is refused with 400 `BAL_VALIDATION_ERROR`. An existing balance can be made hot later with `POST /balances/{id}/shard` (admin role only, and only with nothing on hold). A background job, the rebalancer, keeps the shards level by moving money between them with internal transfers (reference `internal.rebalance.…`, from the balance to itself): the total never changes, and the transaction list hides them unless you filter with `reference_like=internal.rebalance.%`. See `docs/hot-balances.md` and Postman folder 21.',
     example: '{ "ledger_id": "ldg_…", "currency": "USD", "hot": { "shard_count": 32 } }',
+  },
+  {
+    id: 'hot-lane',
+    term: 'Hot lane (queue_lane)',
+    short: 'A separate queue that a busy pair (one source, one destination, one currency) moves to while its transfers keep waiting for the same balance locks.',
+    long: 'Off by default (`JBLINK_QUEUE_ENABLE_HOT_LANE`). A queued transfer normally waits in its source\'s partition queue. When one pair fails to get its locks 3 times within 5 minutes, its new transfers go to the hot lane instead, where one worker applies them in big batches. When the pair calms down and its backlog is done, it moves back. Jblink decides the lane when it accepts the transfer and saves it in `meta_data.queue_lane` as `normal` or `hot`; you cannot set it yourself (a value you send is dropped). The balances and the result are the same in either lane, only the speed differs. Not the same as a hot balance, which splits one balance into shards. See `docs/hot-accounts.md`.',
+    example: '"meta_data": { "queue_lane": "normal" }',
   },
   {
     id: 'fx-paired-legs',

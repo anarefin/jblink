@@ -1,0 +1,11 @@
+average active backends: 42.3
+share waiting on the ledger_event_counters row lock (D-110.2): 86.5%
+
+ 85.0%  Lock/transactionid           INSERT INTO ledger.ledger_event_counters (id, last_seq) VALUES (TRUE, 
+  9.2%  LWLock/LockManager           INSERT INTO ledger.ledger_event_counters (id, last_seq) VALUES (TRUE, 
+  1.9%  IO/WalSync                   COMMIT
+  1.5%  Lock/tuple                   INSERT INTO ledger.ledger_event_counters (id, last_seq) VALUES (TRUE, 
+  0.8%  cpu/running                  INSERT INTO ledger.ledger_event_counters (id, last_seq) VALUES (TRUE, 
+  0.4%  LWLock/WALWrite              COMMIT
+  0.3%  cpu/running                  WITH candidates AS ( SELECT id, aggregate_type, aggregate_id FROM ledg
+  0.1%  Client/ClientRead            COMMIT

@@ -84,6 +84,30 @@ class LedgerEventsSchemaIT {
   }
 
   @Test
+  void theInboxHoldsEachKeyOnceWithItsWriterXid() throws SQLException {
+    // ADR 0006: a posting writes its events here without a seq; the sequencer reads and deletes.
+    String key = "inbox_" + UUID.randomUUID();
+    String insert =
+        "INSERT INTO ledger.ledger_event_inbox (event_id, dedup_key, type, aggregate_type,"
+            + " aggregate_id, payload) VALUES (gen_random_uuid(), '"
+            + key
+            + "', 'transaction.applied', 'transaction', 'txn_1', '{}')";
+    app(insert);
+    assertThatThrownBy(() -> app(insert)).hasMessageContaining("ledger_event_inbox_dedup_key");
+    assertThat(
+            appQuery(
+                "SELECT (xid IS NOT NULL AND xid <= pg_current_xact_id())::text"
+                    + " FROM ledger.ledger_event_inbox WHERE dedup_key = '"
+                    + key
+                    + "'"))
+        .containsExactly("true");
+    assertThat(query("SELECT current_setting('track_commit_timestamp')")).containsExactly("on");
+    app("DELETE FROM ledger.ledger_event_inbox WHERE dedup_key = '" + key + "'");
+    assertThatThrownBy(() -> app("UPDATE ledger.ledger_event_inbox SET type = 'x'"))
+        .hasMessageContaining("permission denied");
+  }
+
+  @Test
   void theLogIsPartitionedByMonthAheadOfTime() throws SQLException {
     assertThat(
             query(

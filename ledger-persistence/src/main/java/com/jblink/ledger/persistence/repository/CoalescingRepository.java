@@ -17,8 +17,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * The native SQL of coalescing (04 §3.5, A-8; Jblink {@code database/transaction_coalescing.go})
- * and of the hot-pair lane's backlog count (04 §3.6). A QUEUED row is pending until it has a child
- * in APPLIED, INFLIGHT, REJECTED or VOID (its queue copy), as in {@link QueuedAmountsRepository}.
+ * and of the hot-pair lane's backlog count (04 §3.6). A QUEUED row is pending until it is
+ * processed, by the one rule of {@link ProcessedPredicate}: a terminal child exists.
  */
 @Repository
 public class CoalescingRepository {
@@ -27,13 +27,7 @@ public class CoalescingRepository {
   public static final int UPDATE_CHUNK = 1000;
 
   private static final String PENDING =
-      """
-      t.status = 'QUEUED'
-        AND NOT EXISTS (
-          SELECT 1 FROM ledger.transactions child
-          WHERE child.parent_transaction = t.transaction_id
-            AND child.status IN ('APPLIED', 'REJECTED', 'VOID', 'INFLIGHT'))\
-      """;
+      "t.status = 'QUEUED' AND " + ProcessedPredicate.NOT_PROCESSED_SQL;
 
   /**
    * Siblings a batch may admit: pending, not a split leg or refund ({@code parent_transaction} is
@@ -181,22 +175,22 @@ public class CoalescingRepository {
   }
 
   /**
-   * The pending rows of the pair other than {@code excludedTransactionId}: the hot-pair lane's
-   * backlog (04 §3.6).
+   * The pending rows of the pair saved with {@code lane} ({@code meta_data.queue_lane}, a row
+   * without one being {@code normal}): the hot-pair lane's backlog (hot-accounts spec §8). The lane
+   * of a new row is chosen before it is inserted, so it never counts itself.
    */
-  public long pendingOnPair(
-      String source, String destination, String currency, String excludedTransactionId) {
+  public long pendingOnPair(String source, String destination, String currency, String lane) {
     Object count =
         entityManager
             .createNativeQuery(
                 "SELECT COUNT(*) FROM ledger.transactions t WHERE t.source = :source AND"
                     + " t.destination = :destination AND t.currency = :currency AND"
-                    + " t.transaction_id <> :excluded AND "
+                    + " COALESCE(t.meta_data->>'queue_lane', 'normal') = :lane AND "
                     + PENDING)
             .setParameter("source", source)
             .setParameter("destination", destination)
             .setParameter("currency", currency)
-            .setParameter("excluded", excludedTransactionId)
+            .setParameter("lane", lane)
             .getSingleResult();
     return ((Number) count).longValue();
   }

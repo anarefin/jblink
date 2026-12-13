@@ -1,0 +1,32 @@
+{
+  "run_id": "2026-12-12-fresh-salary-unsharded",
+  "scenario": "salary-batch",
+  "shards": 0,
+  "offered_rate": 150,
+  "burst_rate": 300,
+  "duration_s": 120,
+  "wall_s": 141.2,
+  "ledger_id": "ldg_01a26898-9b58-7a5b-8044-ffc68c48b223",
+  "unlimited_balances": [
+    "bln_01a26898-9b5d-7e38-a733-b218470ded45"
+  ],
+  "hot_balances": {
+    "clearing": "bln_01a26898-bb03-7772-90ff-bad24955daf6"
+  },
+  "postings": 6925,
+  "tps": 57.7,
+  "requests": 15765,
+  "error_rate": 59.569,
+  "lock_timeouts_423": 6882,
+  "business_rejects_4xx": 0,
+  "server_errors_5xx": 0,
+  "transport_errors": 2509,
+  "dropped_iterations": 10289,
+  "sync_ms": {
+    "p50": 3002.3,
+    "p95": 10001.2,
+    "p99": 10002.7,
+    "max": 10071.6
+  },
+  "queued_accept_ms": null
+}

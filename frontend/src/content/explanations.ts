@@ -25,8 +25,8 @@ export const SCENARIO_WHY: Record<string, string> = {
   // ── 01 Bootstrap ─────────────────────────────────────────────────────────────────────────
   'Console identity works':
     'A first real call as the console. The proxy presents the console\'s client certificate to Envoy, Envoy tells the ledger the caller is spiffe://jblink.local/console, and that identity has the reader role, so the answer is 200 with an array.',
-  'NEG 404 GEN_NOT_FOUND unknown route':
-    'No controller handles /no-such-route, so the backend answers 404 GEN_NOT_FOUND in the standard error envelope instead of an HTML error page.',
+  'NEG 403 AUTH_UNKNOWN_RESOURCE unknown route':
+    'No resource type matches /no-such-route, so the scope check refuses it before any controller runs: 403 AUTH_UNKNOWN_RESOURCE in the standard error envelope (fail closed), not an HTML error page.',
   'NEG 404 GEN_NOT_FOUND removed accounts route':
     'Accounts were removed from Jblink (D-104.2), so /accounts is now an unknown route and answers 404 GEN_NOT_FOUND like any other.',
   'NEG 404 GEN_NOT_FOUND removed mocked-account route':

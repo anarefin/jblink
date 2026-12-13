@@ -1,28 +1,23 @@
 package com.jblink.ledger.service.impl;
 
+import com.jblink.ledger.common.enums.TransactionStatus;
 import com.jblink.ledger.common.exception.ConflictException;
-import com.jblink.ledger.common.exception.ErrorCode;
 import com.jblink.ledger.common.exception.NotFoundException;
-import com.jblink.ledger.persistence.entity.BalanceEntity;
-import com.jblink.ledger.persistence.entity.TransactionEntity;
-import com.jblink.ledger.persistence.repository.BalanceRepository;
-import com.jblink.ledger.persistence.repository.OutboxEventRepository;
-import com.jblink.ledger.persistence.repository.TransactionRepository;
-import com.jblink.ledger.service.config.OutboxProperties;
+import com.jblink.ledger.service.QueueLaneResolver;
+import com.jblink.ledger.service.domain.QueueLane;
+import com.jblink.ledger.service.domain.ServerOwnedFlags;
 import com.jblink.ledger.service.model.Transaction;
 import com.jblink.ledger.service.model.TransactionTask;
-import com.jblink.ledger.service.outbox.OutboxEventType;
-import com.jblink.ledger.service.outbox.OutboxEventsWritten;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The queued path's database transaction (03 §3 step 6, TE-1, CG-5): checks both balances exist and
@@ -30,10 +25,18 @@ import org.springframework.transaction.annotation.Transactional;
  * its {@code ENQUEUE} outbox event together. Either both commit or neither does, and the event is
  * published for delivery only after the commit (04 §3.2). No balance is locked or written; the
  * worker (ticket 14) applies the transfer.
+ *
+ * <p>Before that transaction starts, the lane of each new QUEUED row is chosen by the {@link
+ * QueueLaneResolver} (hot-accounts spec §3, §8), so the row never counts itself as pending and a
+ * failed lane lookup can never abort the insert. The lane is saved as {@code meta_data.queue_lane}
+ * on the parent (and on every split leg) and in the ENQUEUE payload, which the dispatcher routes on
+ * without deciding again. SCHEDULED rows and refunds queued behind another transaction are always
+ * {@code normal}: neither is ever hot-lane routed.
  */
 @Service
-@Transactional
 public class QueuedTransactionWriter {
+
+  private static final Logger log = LoggerFactory.getLogger(QueuedTransactionWriter.class);
 
   /** ENQUEUE events are ordered per source balance, the partition key (D-4). */
   static final String AGGREGATE_TYPE = "balance";
@@ -43,26 +46,13 @@ public class QueuedTransactionWriter {
   /** Set on the ENQUEUE payload of a SCHEDULED task: when the task becomes due. */
   public static final String SCHEDULED_FOR = "scheduled_for";
 
-  private final TransactionRepository transactions;
-  private final BalanceRepository balances;
-  private final OutboxEventRepository outbox;
-  private final OutboxProperties outboxProperties;
-  private final ApplicationEventPublisher events;
-  private final LedgerEvents ledgerEvents;
+  private final QueuedTransactionInserter inserter;
+  private final QueueLaneResolver lanes;
 
   public QueuedTransactionWriter(
-      TransactionRepository transactions,
-      BalanceRepository balances,
-      OutboxEventRepository outbox,
-      OutboxProperties outboxProperties,
-      ApplicationEventPublisher events,
-      LedgerEvents ledgerEvents) {
-    this.ledgerEvents = ledgerEvents;
-    this.transactions = transactions;
-    this.balances = balances;
-    this.outbox = outbox;
-    this.outboxProperties = outboxProperties;
-    this.events = events;
+      QueuedTransactionInserter inserter, ObjectProvider<QueueLaneResolver> lanes) {
+    this.inserter = inserter;
+    this.lanes = lanes.getIfAvailable(() -> QueueLaneResolver.NORMAL_ONLY);
   }
 
   /**
@@ -74,9 +64,8 @@ public class QueuedTransactionWriter {
    * @throws ConflictException {@code TXN_DUPLICATE_REFERENCE} when the reference won a race
    */
   public Transaction persist(PreparedTransaction parent, byte[] fingerprint, TransactionTask task) {
-    Written written = insert(parent, fingerprint, task, parent.source());
-    events.publishEvent(new OutboxEventsWritten(List.of(written.eventId())));
-    return written.row();
+    PreparedTransaction laned = withLane(parent, laneOf(parent));
+    return inserter.insertOne(laned, fingerprint, task, laned.source());
   }
 
   /**
@@ -86,9 +75,8 @@ public class QueuedTransactionWriter {
    */
   public Transaction persistBehind(
       PreparedTransaction parent, TransactionTask task, String partitionBalanceId) {
-    Written written = insert(parent, null, task, partitionBalanceId);
-    events.publishEvent(new OutboxEventsWritten(List.of(written.eventId())));
-    return written.row();
+    PreparedTransaction laned = withLane(parent, QueueLane.NORMAL);
+    return inserter.insertOne(laned, null, task, partitionBalanceId);
   }
 
   /**
@@ -103,62 +91,58 @@ public class QueuedTransactionWriter {
     if (legs.size() != tasks.size()) {
       throw new IllegalArgumentException("one task per leg");
     }
-    List<Transaction> rows = new ArrayList<>();
-    List<Long> eventIds = new ArrayList<>();
-    for (int i = 0; i < legs.size(); i++) {
-      Written written = insert(legs.get(i), null, tasks.get(i), legs.get(i).source());
-      rows.add(written.row());
-      eventIds.add(written.eventId());
+    // Every leg's lane is chosen before any leg is inserted: none counts another as pending.
+    List<PreparedTransaction> laned = new ArrayList<>(legs.size());
+    for (PreparedTransaction leg : legs) {
+      laned.add(withLane(leg, laneOf(leg)));
     }
-    events.publishEvent(new OutboxEventsWritten(eventIds));
-    return rows;
+    return inserter.insertLegs(laned, tasks);
   }
 
-  private record Written(Transaction row, long eventId) {}
-
-  private Written insert(
-      PreparedTransaction parent,
-      byte @Nullable [] fingerprint,
-      TransactionTask task,
-      String partitionBalanceId) {
-    TransactionWriter.checkCurrencyAndPrecision(parent, load(parent.source()));
-    TransactionWriter.checkCurrencyAndPrecision(parent, load(parent.destination()));
-
-    TransactionEntity row = TransactionRows.toEntity(parent);
-    row.setRequestFingerprint(fingerprint);
-    TransactionEntity saved;
+  /**
+   * The lane of a new row (hot-accounts spec §8): a QUEUED transfer asks the resolver, anything
+   * else (SCHEDULED) is normal. Never fails: an error of the resolver gives the normal lane.
+   */
+  private QueueLane laneOf(PreparedTransaction row) {
+    if (row.status() != TransactionStatus.QUEUED) {
+      return QueueLane.NORMAL;
+    }
     try {
-      saved = transactions.saveAndFlush(row);
-    } catch (DataIntegrityViolationException e) {
-      if (Constraints.violates(e, TransactionWriter.UQ_TXN_REFERENCE)) {
-        throw new ConflictException(
-            ErrorCode.TXN_DUPLICATE_REFERENCE,
-            "reference %s has already been used".formatted(parent.reference()),
-            null,
-            e);
-      }
-      throw e;
+      return lanes.resolve(row.source(), row.destination(), row.currency());
+    } catch (RuntimeException e) {
+      log.warn("queue lane lookup failed, using the normal lane: {}", e.getClass().getSimpleName());
+      return QueueLane.NORMAL;
     }
-
-    long eventId =
-        outbox.insert(
-            OutboxEventType.ENQUEUE.name(),
-            AGGREGATE_TYPE,
-            partitionBalanceId,
-            task.transactionId(),
-            withPair(payload(task, partitionBalanceId, parent.scheduledFor()), parent),
-            outboxProperties.maxAttempts());
-    // Ticket 26: transaction.queued / .scheduled, after the ENQUEUE event of the same commit.
-    ledgerEvents.transaction(parent);
-    return new Written(TransactionRows.toModel(saved, false), eventId);
   }
 
-  private BalanceEntity load(String balanceId) {
-    return balances
-        .findByBalanceId(balanceId)
-        .orElseThrow(() ->
-            new NotFoundException(
-                ErrorCode.BAL_NOT_FOUND, "Balance with ID '%s' not found".formatted(balanceId)));
+  /** {@code row} with {@code meta_data.queue_lane = lane}. */
+  static PreparedTransaction withLane(PreparedTransaction row, QueueLane lane) {
+    Map<String, Object> metaData = new LinkedHashMap<>(row.metaData());
+    metaData.put(ServerOwnedFlags.QUEUE_LANE, lane.stored());
+    return new PreparedTransaction(
+        row.transactionId(),
+        row.parentTransaction(),
+        row.reference(),
+        row.amount(),
+        row.preciseAmount(),
+        row.precision(),
+        row.currency(),
+        row.description(),
+        row.source(),
+        row.destination(),
+        row.allowOverdraft(),
+        row.overdraftLimit(),
+        row.inflight(),
+        row.atomic(),
+        row.skipQueue(),
+        row.status(),
+        row.hash(),
+        row.createdAt(),
+        row.effectiveDate(),
+        row.scheduledFor(),
+        row.inflightExpiryDate(),
+        row.inflightCommitDate(),
+        metaData);
   }
 
   /** Set on the ENQUEUE payload: the rest of the pair the hot-pair lane routes by (ticket 19). */
@@ -166,15 +150,8 @@ public class QueuedTransactionWriter {
 
   public static final String CURRENCY = "currency";
 
-  private static Map<String, Object> withPair(
-      Map<String, Object> payload, PreparedTransaction parent) {
-    if (!parent.source().equals(payload.get(SOURCE_BALANCE_ID))) {
-      return payload; // partitioned by another balance (a refund): never hot-lane routed
-    }
-    payload.put(DESTINATION_BALANCE_ID, parent.destination());
-    payload.put(CURRENCY, parent.currency());
-    return payload;
-  }
+  /** Set on every ENQUEUE payload: the lane saved on the row, {@code normal} or {@code hot}. */
+  public static final String QUEUE_LANE = ServerOwnedFlags.QUEUE_LANE;
 
   /** The task's fields, typed for JSON, plus the partition key. */
   static Map<String, Object> payload(TransactionTask task, String sourceBalanceId) {

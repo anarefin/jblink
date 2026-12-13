@@ -52,6 +52,10 @@ class JblinkEnvironmentSizingMappingTest {
     "JBLINK_QUEUE_WORKER_VISIBILITY_TIMEOUT, 1m, ledger.queue.worker.visibility-timeout, 60000ms",
     "JBLINK_QUEUE_DELAYED_BATCH_SIZE, 250, ledger.queue.delayed.batch-size, 250",
     "JBLINK_QUEUE_MONITOR_CONCURRENCY, 64, ledger.queue.monitor.concurrency, 64",
+    // 04 §9: the queued save slots per process and the wait for one.
+    "JBLINK_QUEUE_MAX_CONCURRENT_SAVES, 40, ledger.queue.max-concurrent-saves, 40",
+    "JBLINK_QUEUE_SAVE_WAIT_TIMEOUT, 500ms, ledger.queue.save-wait-timeout, 500ms",
+    "JBLINK_QUEUE_SAVE_WAIT_TIMEOUT, 2, ledger.queue.save-wait-timeout, 2000ms",
     "JBLINK_OUTBOX_BATCH_SIZE, 200, ledger.outbox.batch-size, 200",
     "JBLINK_RECONCILIATION_WORKERS, 2, ledger.reconciliation.workers, 2",
     // Ticket 07 (D-107) added the verify interval without a variable.

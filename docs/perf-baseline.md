@@ -18,6 +18,32 @@ This is the Phase 4 gate run. In short:
   proven here**. They are for the K8s environment, later. On this laptop the offered 3K/6K is
   roughly 10× one tenant's capacity, so most of those runs measure overload.
 
+## 2026-12-12: after the event counter left the commit path (ADR 0006)
+
+Suite `load-tests/results/2026-12-12-seq/`: single-tenant build, same caps (ledger 3.0, Postgres 2.5 CPU). Hot balances run sharded only (32 shards). Before: `load-tests/results/2026-12-12-fresh/`, same build with the counter lock.
+
+| run | TPS avg before → after | TPS peak after | sync p99 after | invariants |
+|---|---|---|---|---|
+| p2p | 416 → **1,600** (3.8×) | 1,920 | 1.15 s | PASS |
+| fee (sharded) | 333 → **933** (2.8×) | 1,079 | 2.66 s | PASS |
+| cash-in (sharded) | 313 → **987** (3.2×) | 1,089 | 2.50 s | PASS |
+| salary (sharded) | 68 → 104 | 405 | 10.0 s | PASS (53 % errors: 423 on the clearing balance) |
+| mixed | 311 → **1,144** (3.7×) | 1,368 | 2.90 s | money PASS; queue drain FAIL |
+| mixed-chain | 253 → **774** (3.1×) | 1,041 | 3.18 s | money and chain PASS; queue drain FAIL |
+
+- **The counter lock is gone:** 0 % of backends wait on it, against 75–86 % before.
+- **New limits:**
+  - **WAL flush.** 57–72 % of active backends wait on `LWLock/WALWrite` at `COMMIT`.
+  - **Postgres CPU**, at about 2.35–2.75 of 2.5 cores on average.
+  - This is the measurement for the Postgres sharding decision (ADR 0006, "Postgres sharding: deferred"). Sharding would spread both of these limits; one Postgres does not go much further.
+- **Money stayed correct in every run.** Every run passed: sum = 0, floors, stored = recomputed, gap-free event seqs, and the hash chain on `mixed-chain`.
+- **The queue drain failed in `mixed` and `mixed-chain`.** 14,267 and 23,375 queued transactions were still waiting after 10 minutes. The cause is the outbox relay, not the queue:
+  - Every posting writes one `MONITOR_EVAL` outbox row per balance it touches, even though the suite creates **no monitors**. The table had 2.2 million such rows.
+  - The relay drained about 145 rows/s, while the load produced about 3,000/s.
+  - The `ENQUEUE` rows of queued transactions are claimed in due order, so they waited behind about 880,000 `MONITOR_EVAL` rows.
+  - The earlier suite already showed the start of this (queued end-to-end p50 about 50 s at 311 TPS).
+  - Fix options: skip `MONITOR_EVAL` for balances without monitors; claim `ENQUEUE` ahead of `MONITOR_EVAL`; raise the relay's batch size and poll rate.
+
 ## Machine and stack
 
 | | |

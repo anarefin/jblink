@@ -1,0 +1,11 @@
+average active backends: 10.8
+share waiting on the ledger_event_counters row lock (D-110.2): 0.0%
+
+ 57.4%  LWLock/WALWrite              COMMIT
+  7.9%  cpu/running                  WITH candidates AS ( SELECT id, aggregate_type, aggregate_id FROM ledg
+  7.5%  IO/WalSync                   COMMIT
+  5.0%  cpu/running                  select be1_0.id,CASE WHEN shard_count IS NULL THEN be1_0.balance ELSE 
+  4.6%  cpu/running                  SELECT event_type, count(*) AS n FROM ledger.outbox_events WHERE statu
+  1.5%  Lock/transactionid           UPDATE ledger.balance_shards SET credit_balance = credit_balance + CAS
+  1.4%  cpu/running                  insert into ledger.transactions (allow_overdraft,amount,atomic,created
+  1.1%  cpu/running                  COMMIT

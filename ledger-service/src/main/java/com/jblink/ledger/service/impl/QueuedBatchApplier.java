@@ -1,7 +1,10 @@
 package com.jblink.ledger.service.impl;
 
 import com.jblink.ledger.common.enums.TransactionStatus;
+import com.jblink.ledger.common.exception.ErrorCode;
+import com.jblink.ledger.common.exception.ResourceLockedException;
 import com.jblink.ledger.persistence.entity.TransactionEntity;
+import com.jblink.ledger.service.QueueLaneResolver;
 import com.jblink.ledger.service.SiblingFailurePolicy;
 import com.jblink.ledger.service.config.CoalescingProperties;
 import com.jblink.ledger.service.config.TransactionProperties;
@@ -20,6 +23,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,10 +34,13 @@ import org.springframework.stereotype.Component;
  * Coalescing (04 §3.5; Jblink {@code TryRecordQueuedTransactionBatch}): a worker that picks up an
  * eligible leader also applies its QUEUED siblings with it, under one lock of the union of their
  * balances (sorted) and in one database transaction ({@link QueuedBatchWriter}). It fails open:
- * when there is nothing to coalesce, or any batch-level step fails (locks, a stale version, a
- * duplicate reference, the leader's own checks), it returns empty and the caller applies the leader
- * on the single-transaction path, which gives the leader its own ticket 15 outcome. Off when {@code
- * ledger.transaction.enable-coalescing=false} (D-6).
+ * when there is nothing to coalesce, or any batch-level step fails (a stale version, a duplicate
+ * reference, the leader's own checks), it returns empty and the caller applies the leader on the
+ * single-transaction path, which gives the leader its own ticket 15 outcome. A lock wait that times
+ * out is the exception (quirk 5): it throws the single path's {@code GEN_RESOURCE_LOCKED}, so the
+ * task waits once per try and the retry policy counts one contention. Off when {@code
+ * ledger.transaction.enable-coalescing=false} (D-6), except for a hot-lane job (spec §6), which
+ * batches whenever {@code batch-size} is 2 or more.
  *
  * <p>An inflight member becomes an INFLIGHT copy with its ticket 21 timers, as on the single path.
  */
@@ -41,6 +49,11 @@ public class QueuedBatchApplier {
 
   public static final String BATCH_SIZE_METRIC = "ledger.transaction.batch.size";
   public static final String BATCH_TOTAL_METRIC = "ledger.transaction.batch.total";
+
+  /** The {@code meta_data} key the accept path saves the chosen lane under ({@code normal|hot}). */
+  static final String QUEUE_LANE = com.jblink.ledger.service.domain.ServerOwnedFlags.QUEUE_LANE;
+
+  static final String HOT_LANE = "hot";
 
   private static final Logger log = LoggerFactory.getLogger(QueuedBatchApplier.class);
 
@@ -52,6 +65,7 @@ public class QueuedBatchApplier {
   private final ObjectProvider<SiblingFailurePolicy> policy;
   private final MeterRegistry meters;
   private final HotBalanceLocks hotLocks;
+  private final ObjectProvider<QueueLaneResolver> lanes;
 
   public QueuedBatchApplier(
       QueuedBatchReader reader,
@@ -61,8 +75,10 @@ public class QueuedBatchApplier {
       TransactionProperties lockProperties,
       ObjectProvider<SiblingFailurePolicy> policy,
       ObjectProvider<MeterRegistry> meters,
-      HotBalanceLocks hotLocks) {
+      HotBalanceLocks hotLocks,
+      ObjectProvider<QueueLaneResolver> lanes) {
     this.hotLocks = hotLocks;
+    this.lanes = lanes;
     this.reader = reader;
     this.writer = writer;
     this.locker = locker;
@@ -85,12 +101,42 @@ public class QueuedBatchApplier {
   }
 
   /**
+   * Whether the job is on the hot lane: taken by the hot-lane worker, or saved there at accept. A
+   * saved lane counts only while the hot lane is on, so turning both it and coalescing off stops
+   * every batch (D-6).
+   */
+  static boolean hot(TransactionEntity parent, boolean hotLane, boolean hotLaneEnabled) {
+    if (hotLane) {
+      return true;
+    }
+    if (!hotLaneEnabled) {
+      return false;
+    }
+    Map<String, Object> meta = parent.getMetaData();
+    return meta != null && HOT_LANE.equals(meta.get(QUEUE_LANE));
+  }
+
+  /** Whether a worker tries a batch for this job (spec §6: {@code enabled || hot}). */
+  boolean batches(TransactionEntity parent, boolean hotLane) {
+    return properties.batchSize() >= 2
+        && (properties.enableCoalescing()
+            || hot(
+                parent,
+                hotLane,
+                lanes.getIfAvailable(() -> QueueLaneResolver.NORMAL_ONLY).hotLaneEnabled()));
+  }
+
+  /**
    * Applies {@code task}'s parent with its siblings.
    *
+   * @param hotLane the job came from the hot-pair lane's worker
    * @return the leader's outcome, or empty when the caller must apply it alone
+   * @throws ResourceLockedException {@code GEN_RESOURCE_LOCKED} when the batch's locks were not all
+   *     acquired within {@code ledger.transaction.lock-wait-timeout}; nothing is written then
    */
-  public Optional<TaskOutcome> tryApply(TransactionTask task, TransactionEntity parent) {
-    if (!properties.coalesces() || !eligible(parent)) {
+  public Optional<TaskOutcome> tryApply(
+      TransactionTask task, TransactionEntity parent, boolean hotLane) {
+    if (!batches(parent, hotLane) || !eligible(parent)) {
       return Optional.empty();
     }
     QueuedBatchReader.Candidates candidates;
@@ -120,15 +166,38 @@ public class QueuedBatchApplier {
     List<String> keys = BalanceLockKeys.of(new ArrayList<>(balanceIds));
 
     BalanceLocker.Held held;
+    long started = System.nanoTime();
     try {
       held =
           locker.tryAcquire(keys, lockProperties.lockWaitTimeout(), lockProperties.lockDuration());
     } catch (InterruptedException e) {
+      // A cancelled wait is not contention (spec §8): restore the flag and let the single path
+      // decide, as before the batch path existed.
       Thread.currentThread().interrupt();
       return failedOpen("lock_interrupted", candidates);
     }
     if (held == null) {
-      return failedOpen("lock_contention", candidates);
+      List<String> leaderKeys =
+          BalanceLockKeys.of(
+              new ArrayList<>(
+                  new TreeSet<>(
+                      List.of(
+                          Objects.requireNonNull(parent.getSource()),
+                          Objects.requireNonNull(parent.getDestination())))));
+      if (!leaderKeys.containsAll(keys)) {
+        // A sibling's balance was busy, not necessarily the leader's own: the leader alone may
+        // still go through, so it is not failed (and its pair is not charged) for another pair.
+        return failedOpen("sibling_lock_contention", candidates);
+      }
+      // Quirk 5: the batch locked only the leader's own balances; no second wait on the single
+      // path, the task fails with one lock contention.
+      LedgerMetrics.timer(
+              meters,
+              TransactionApplier.LOCK_WAIT_METRIC,
+              "path",
+              TransactionApplier.Path.WORKER.tag())
+          .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+      throw locked("lock_contention", candidates, null);
     }
     QueuedBatchWriter.Result written;
     try (held) {
@@ -182,6 +251,26 @@ public class QueuedBatchApplier {
         candidates.scope(),
         task.transactionId());
     return Optional.of(TaskOutcome.applied(leaderCopy));
+  }
+
+  private ResourceLockedException locked(
+      String reason,
+      QueuedBatchReader.Candidates candidates,
+      @Nullable InterruptedException cause) {
+    log.info(
+        "coalescing could not lock ({}, {} scope, {} candidates); the task is retried",
+        reason,
+        candidates.scope(),
+        candidates.siblings().size());
+    result("failure");
+    LedgerMetrics.counter(
+            meters,
+            TransactionApplier.LOCK_FAILED_METRIC,
+            "path",
+            TransactionApplier.Path.WORKER.tag())
+        .increment();
+    return new ResourceLockedException(
+        ErrorCode.GEN_RESOURCE_LOCKED, TransactionApplier.LOCK_FAILED_MESSAGE, null, cause);
   }
 
   private Optional<TaskOutcome> failedOpen(String reason, QueuedBatchReader.Candidates candidates) {
