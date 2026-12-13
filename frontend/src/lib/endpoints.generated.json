@@ -24,7 +24,7 @@
   {
     "method": "POST",
     "path": "/admin/exports",
-    "summary": "",
+    "summary": "Requires the 'admin' role.",
     "tag": "admin-export-controller",
     "params": [],
     "hasBody": true
@@ -32,7 +32,7 @@
   {
     "method": "GET",
     "path": "/admin/exports/{id}",
-    "summary": "",
+    "summary": "Requires the 'admin' role.",
     "tag": "admin-export-controller",
     "params": [
       {
@@ -46,7 +46,7 @@
   {
     "method": "POST",
     "path": "/admin/self-recon/run",
-    "summary": "",
+    "summary": "Requires the 'admin' role.",
     "tag": "admin-self-recon-controller",
     "params": [],
     "hasBody": false
@@ -54,7 +54,7 @@
   {
     "method": "GET",
     "path": "/admin/verify-chain",
-    "summary": "",
+    "summary": "Requires the 'admin' role.",
     "tag": "admin-chain-controller",
     "params": [],
     "hasBody": false

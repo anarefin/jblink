@@ -1049,10 +1049,11 @@
           "captures": [
             "txn_queued"
           ],
-          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));\npm.collectionVariables.set('txn_queued', pm.response.json().transaction_id);\n{\n  pm.test('amount in minor units', () => pm.expect(pm.response.json().precise_amount).to.eql(10000));\n}",
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.test('QUEUED', () => pm.expect(pm.response.json().status).to.eql('QUEUED'));\npm.test('queue lane saved by the server: normal (meta_data.queue_lane; hot only once a pair is moved to the hot lane)', () => pm.expect(pm.response.json().meta_data.queue_lane).to.eql('normal'));\npm.collectionVariables.set('txn_queued', pm.response.json().transaction_id);\n{\n  pm.test('amount in minor units', () => pm.expect(pm.response.json().precise_amount).to.eql(10000));\n}",
           "checks": [
             "status is 201",
             "QUEUED",
+            "queue lane saved by the server: normal (meta_data.queue_lane; hot only once a pair is moved to the hot lane)",
             "amount in minor units"
           ]
         },

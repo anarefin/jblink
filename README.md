@@ -132,7 +132,7 @@ What starts (`docker-compose.yaml`):
 
 A Next.js 16 web console for exploring and testing every endpoint without prior ledger knowledge:
 guided "Getting started" checklist, step-by-step tutorials, one page per feature with friendly forms,
-a one-click **Seed demo data**, and all 250 happy/unhappy scenarios from the Postman collection
+a one-click **Seed demo data**, and every happy/unhappy scenario from the Postman collection
 runnable in the browser with pass/fail and plain-English error explanations.
 
 ```sh
