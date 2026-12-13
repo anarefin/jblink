@@ -35,7 +35,7 @@ Jblink is single-tenant (one ledger per deployment) and accepts only callers it 
 No client certificate, or one that reaches the app from an untrusted address (`JBLINK_TRUSTED_PROXY_CIDRS`), is 401 `AUTH_MISSING_PRINCIPAL`. A SPIFFE ID that is not configured, or lacks the role, is 403 `AUTH_INSUFFICIENT_PERMISSIONS`. Locally, make dev certificates with `scripts/dev-certs.sh` and call (file names may differ in your checkout):
 
 ```bash
-curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers
+curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers
 ```
 
 ## Removed features

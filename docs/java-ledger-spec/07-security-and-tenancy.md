@@ -18,7 +18,7 @@ The Spring Boot app does **not** terminate TLS itself. A proxy next to it does, 
 Local example (the certificate file names are placeholders and may differ; check `dev-certs/` after running the script):
 ```bash
 scripts/dev-certs.sh
-curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers
+curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers
 ```
 
 **Trust rules in the app:**

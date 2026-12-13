@@ -32,8 +32,8 @@ no Kubernetes on a laptop.
 - **TLS / HTTPS**: the encryption your browser uses. Normally only the *server* shows a certificate.
 - **mTLS (mutual TLS)**: *both* sides show a certificate. The ledger only accepts a request from a
   caller whose certificate was signed by a certificate authority (CA) it trusts.
-- **Certificate and key**: a certificate (`.crt`) is a signed ID card; the private key (`.key`) proves
-  you own it. Never share or commit a `.key` file.
+- **Certificate and key**: a certificate (`<name>.pem`) is a signed ID card; the private key
+  (`<name>-key.pem`) proves you own it. Never share or commit a `-key.pem` file.
 - **SPIFFE ID**: the caller's name written inside its certificate, e.g. `spiffe://jblink.local/gateway`.
 - **Envoy**: a proxy. In docker compose an Envoy container listens on port **8443**, checks your
   certificate, and passes the request to the ledger with an `X-Forwarded-Client-Cert` (**XFCC**)
@@ -51,8 +51,8 @@ scripts/dev-certs.sh
 
 This creates a private development CA and one certificate per caller in `dev-certs/` (git-ignored).
 You run it once; run it again if the certificates expire or you delete the folder. These
-certificates are for your laptop only. The file names used below (`ca.crt`, `gateway.crt`,
-`gateway.key`, ...) are placeholders: if the script prints different names, use those.
+certificates are for your laptop only. Each caller gets `<name>.pem` (the certificate) and
+`<name>-key.pem` (the private key); `ca.pem` is the CA.
 
 | Certificate | SPIFFE ID | Roles | Use it for |
 |---|---|---|---|
@@ -80,10 +80,10 @@ The first build takes a few minutes. Leave it running and open a second terminal
 ### Step 3: call it
 
 ```sh
-curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt \
+curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem \
   https://localhost:8443/health          # {"status":"UP"}
 
-curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt \
+curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem \
   -H 'Content-Type: application/json' -d '{"name":"wallets"}' \
   https://localhost:8443/ledgers         # creates a ledger and returns its ledger_id
 ```
@@ -188,7 +188,7 @@ In other environments, set `SPRING_DATA_REDIS_SENTINEL_MASTER` (the name the Sen
 ### Observability (09 §2, §5)
 
 ```sh
-C="--cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt"
+C="--cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem"
 curl $C -H "Authorization: Bearer ledger_metrics_dev_token" https://localhost:8443/metrics  # Prometheus scrape
 curl $C https://localhost:8443/actuator/health/readiness   # db, redis, outboxLag
 JBLINK_ENABLE_OBSERVABILITY=true docker compose --profile tracing up -d  # Jaeger UI on :16686

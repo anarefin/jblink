@@ -18,7 +18,7 @@ GET /events?after=<seq>&limit=<1-100>&type=<event type>
 The caller needs the `reader` role (or `admin`). Callers are identified by mTLS, not by a header: each service presents its own client certificate, and the certificate's SPIFFE ID (a name such as `spiffe://jblink.local/gateway`) is mapped to roles (ADR 0005). On a laptop, call it through the Envoy proxy on port 8443 with a dev certificate made by `scripts/dev-certs.sh` (the file names may differ in your checkout):
 
 ```bash
-curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt \
+curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem \
   'https://localhost:8443/events?after=0&limit=100'
 ```
 

@@ -1818,7 +1818,7 @@
       },
       {
         "type": "note",
-        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.pem` and `dev-certs/admin-key.pem`); the gateway certificate gets 403."
       }
     ],
     "related": [
@@ -1976,7 +1976,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.pem` and `dev-certs/admin-key.pem`); the gateway certificate gets 403."
       },
       {
         "type": "note",
@@ -2182,7 +2182,7 @@
       },
       {
         "type": "note",
-        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.pem` and `dev-certs/admin-key.pem`); the gateway certificate gets 403."
       }
     ],
     "related": [
@@ -2360,7 +2360,7 @@
     "callouts": [
       {
         "type": "note",
-        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.crt` and `dev-certs/admin.key`); the gateway certificate gets 403."
+        "text": "Administration endpoints need the `admin` role. In local development, call them with the admin certificate (`dev-certs/admin.pem` and `dev-certs/admin-key.pem`); the gateway certificate gets 403."
       }
     ],
     "related": [

@@ -200,7 +200,7 @@ same job as the local Envoy container; its manifests are in <code>deploy/istio/<
   <li><strong>mTLS</strong> (mutual TLS) adds the other direction: <em>you</em> also show a certificate, so the server knows
     exactly which program is calling. This certificate is your only credential. There is no password, key or token.</li>
   <li>A <strong>certificate authority (CA)</strong> is the issuer both sides trust. <code>scripts/dev-certs.sh</code> creates a
-    throwaway dev CA (<code>dev-certs/ca.crt</code>) and signs one certificate per caller with it.</li>
+    throwaway dev CA (<code>dev-certs/ca.pem</code>) and signs one certificate per caller with it.</li>
   <li>A <strong>SPIFFE ID</strong> is the caller's name written inside its certificate, shaped like a URL:
     <code>spiffe://jblink.local/gateway</code>. Think of it as a username that cannot be faked, because only the CA can sign it.</li>
   <li><strong>XFCC</strong> is the <code>X-Forwarded-Client-Cert</code> header. Envoy checks your certificate, then tells the app
@@ -225,9 +225,8 @@ same job as the local Envoy container; its manifests are in <code>deploy/istio/<
 <ol class="steps">
   <li><strong>Make the dev certificates</strong> (once; run it again if they expire or you delete <code>dev-certs/</code>):
 <pre><code>scripts/dev-certs.sh
-ls dev-certs/      # ca.crt, plus a .crt and .key for each identity: gateway, admin, recon, console, k6 ...</code></pre>
-  The file names in this guide (<code>dev-certs/gateway.crt</code> and so on) are what the script is expected to write; if
-  it prints different names, use those.</li>
+ls dev-certs/      # ca.pem, plus &lt;name&gt;.pem and &lt;name&gt;-key.pem for each identity: gateway, admin, recon, console, k6 ...</code></pre>
+  <code>&lt;name&gt;.pem</code> is the certificate and <code>&lt;name&gt;-key.pem</code> its private key.</li>
   <li><strong>Start the stack</strong>:
 <pre><code>docker compose up --build -d
 docker compose ps        # envoy and ledger show "Up"; the ledger log shows "Applied N migration(s)"</code></pre>
@@ -237,11 +236,11 @@ docker compose ps        # envoy and ledger show "Up"; the ledger log shows "App
   <li><strong>Set up your shell</strong>. These arrays hold the curl options for each identity, so you do not have to type
   three file paths on every call:
 <pre><code>export BASE=https://localhost:8443
-GW=(--cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt)    # poster + reader
-ADMIN=(--cert dev-certs/admin.crt --key dev-certs/admin.key --cacert dev-certs/ca.crt)     # admin
-RECON=(--cert dev-certs/recon.crt --key dev-certs/recon.key --cacert dev-certs/ca.crt)     # ops_recon</code></pre>
+GW=(--cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem)    # poster + reader
+ADMIN=(--cert dev-certs/admin.pem --key dev-certs/admin-key.pem --cacert dev-certs/ca.pem)     # admin
+RECON=(--cert dev-certs/recon.pem --key dev-certs/recon-key.pem --cacert dev-certs/ca.pem)     # ops_recon</code></pre>
   <code>curl "${GW[@]}" URL</code> is exactly the same as
-  <code>curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt URL</code>.
+  <code>curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem URL</code>.
   <code>--cert</code> and <code>--key</code> are your certificate and its private key; <code>--cacert</code> tells curl to trust
   Envoy's server certificate, which the same dev CA signed.</li>
   <li><strong>Wait for health</strong>:
@@ -375,12 +374,12 @@ before starting the local jar.</p></div>
 <code>ledger.security.callers</code> list gives that ID its roles.</p>
 <div class="tablewrap"><table>
   <tr><th>Files</th><th>SPIFFE ID</th><th>Roles</th><th>Use it for</th></tr>
-  <tr><td><code>dev-certs/gateway.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Normal calls: create and read ledgers, balances, transactions, monitors, metadata, events</td></tr>
-  <tr><td><code>dev-certs/admin.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td><code>/admin/**</code>: verify-chain, exports, self-recon run</td></tr>
-  <tr><td><code>dev-certs/recon.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/recon</code></td><td><code>ops_recon</code></td><td>Reconciliation and matching rules</td></tr>
-  <tr><td><code>dev-certs/console.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/console</code></td><td>all roles</td><td>The test console and Postman, so one certificate can run everything</td></tr>
-  <tr><td><code>dev-certs/k6.crt</code> / <code>.key</code></td><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>The k6 load tests</td></tr>
-  <tr><td><code>dev-certs/ca.crt</code></td><td>(the dev CA)</td><td>none</td><td>Pass it as <code>--cacert</code> so curl trusts Envoy</td></tr>
+  <tr><td><code>dev-certs/gateway.pem</code> / <code>gateway-key.pem</code></td><td><code>spiffe://jblink.local/gateway</code></td><td><code>poster</code>, <code>reader</code></td><td>Normal calls: create and read ledgers, balances, transactions, monitors, metadata, events</td></tr>
+  <tr><td><code>dev-certs/admin.pem</code> / <code>admin-key.pem</code></td><td><code>spiffe://jblink.local/admin</code></td><td><code>admin</code></td><td><code>/admin/**</code>: verify-chain, exports, self-recon run</td></tr>
+  <tr><td><code>dev-certs/recon.pem</code> / <code>recon-key.pem</code></td><td><code>spiffe://jblink.local/recon</code></td><td><code>ops_recon</code></td><td>Reconciliation and matching rules</td></tr>
+  <tr><td><code>dev-certs/console.pem</code> / <code>console-key.pem</code></td><td><code>spiffe://jblink.local/console</code></td><td>all roles</td><td>The test console and Postman, so one certificate can run everything</td></tr>
+  <tr><td><code>dev-certs/k6.pem</code> / <code>k6-key.pem</code></td><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>The k6 load tests</td></tr>
+  <tr><td><code>dev-certs/ca.pem</code></td><td>(the dev CA)</td><td>none</td><td>Pass it as <code>--cacert</code> so curl trusts Envoy</td></tr>
 </table></div>
 <div class="tablewrap"><table>
   <tr><th>Role</th><th>What it allows</th></tr>
@@ -458,10 +457,10 @@ same database. It sends no credential header: Postman presents your client certi
     <li>Select the environment <strong>Jblink local (docker compose)</strong> in the top-right selector.</li>
     <li>Give Postman a certificate: open <em>Settings → Certificates</em>.
       <ul>
-        <li><em>CA certificates</em>: switch it on and choose <code>dev-certs/ca.crt</code>, so Postman trusts Envoy.</li>
+        <li><em>CA certificates</em>: switch it on and choose <code>dev-certs/ca.pem</code>, so Postman trusts Envoy.</li>
         <li><em>Client certificates → Add certificate</em>: Host <code>localhost</code>, port <code>8443</code>,
-          CRT file <code>dev-certs/console.crt</code>, KEY file <code>dev-certs/console.key</code>. The console identity has
-          every role, so the whole collection passes. With <code>gateway.crt</code> / <code>gateway.key</code> instead, the
+          CRT file <code>dev-certs/console.pem</code>, KEY file <code>dev-certs/console-key.pem</code>. The console identity has
+          every role, so the whole collection passes. With <code>gateway.pem</code> / <code>gateway-key.pem</code> instead, the
           reconciliation and admin folders answer 403, which is a good way to see roles at work.</li>
       </ul>
       Postman picks the certificate by host and port, so every request in the run uses the same identity.</li>
@@ -480,7 +479,7 @@ same database. It sends no credential header: Postman presents your client certi
 
 # without Gradle
 cd api-tests &amp;&amp; npm ci &amp;&amp; node run.mjs --folder 05</code></pre>
-<p>Newman needs the same client certificate as the Postman app (console identity, plus <code>dev-certs/ca.crt</code>); how the
+<p>Newman needs the same client certificate as the Postman app (console identity, plus <code>dev-certs/ca.pem</code>); how the
 runner passes it is described in <a href="../api-tests/README.md">api-tests/README.md</a>. Reports land in
 <code>build/reports/newman/</code> (HTML and JUnit). Requests named <code>NEG &lt;status&gt; [CODE] …</code> are negative cases; the
 collection-level script asserts their status, error envelope and code. Folder 21 adds 9 parallel <code>pm.sendRequest</code> calls,
@@ -506,9 +505,9 @@ through the events of the earlier run.</p>
 (<code>${BAL_ALICE}</code>), and commands that create something capture the new id into a variable for the next steps.
 Run the commands from the repository root (the certificate paths are relative to it). Start each shell session with:</p>
 <pre><code>export BASE=https://localhost:8443
-GW=(--cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt)    # poster + reader
-ADMIN=(--cert dev-certs/admin.crt --key dev-certs/admin.key --cacert dev-certs/ca.crt)     # admin
-RECON=(--cert dev-certs/recon.crt --key dev-certs/recon.key --cacert dev-certs/ca.crt)     # ops_recon
+GW=(--cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem)    # poster + reader
+ADMIN=(--cert dev-certs/admin.pem --key dev-certs/admin-key.pem --cacert dev-certs/ca.pem)     # admin
+RECON=(--cert dev-certs/recon.pem --key dev-certs/recon-key.pem --cacert dev-certs/ca.pem)     # ops_recon
 export METRICS_TOKEN=ledger_metrics_dev_token
 export RUN=$(date +%s)                              # unique suffix for references
 export NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)</code></pre>
@@ -582,7 +581,7 @@ curl command.</p>
         <details class="ep">
           <summary><span class="m get">GET</span><code class="p">/ledgers</code>
             <span class="n">No certificate: refused before HTTP</span><span class="chips"><span class="chip a">none</span><span class="chip s">TLS error</span></span></summary>
-          <div class="epb"><p>Without <code>--cert</code>/<code>--key</code> Envoy ends the TLS handshake, so there is no status code and no JSON; curl prints an SSL error and exits non-zero.</p><pre><code>curl -sS -X GET &quot;${BASE}/ledgers&quot; --cacert dev-certs/ca.crt; echo &quot;curl exit code: $?&quot;</code></pre></div>
+          <div class="epb"><p>Without <code>--cert</code>/<code>--key</code> Envoy ends the TLS handshake, so there is no status code and no JSON; curl prints an SSL error and exits non-zero.</p><pre><code>curl -sS -X GET &quot;${BASE}/ledgers&quot; --cacert dev-certs/ca.pem; echo &quot;curl exit code: $?&quot;</code></pre></div>
         </details>
     </section>
 
@@ -1695,12 +1694,12 @@ which adds a field map:</p>
 <div class="tablewrap"><table>
   <tr><th>Symptom</th><th>Cause and fix</th></tr>
   <tr><td><code>ledger</code> never starts</td><td>The start-up migration failed. Run <code>docker compose logs ledger</code> and look for Flyway errors. After changing <code>LEDGER_OWNER_PASSWORD</code>, or on a Flyway checksum mismatch against a database migrated by an older build, run <code>docker compose down -v</code>, because the init script only runs on an empty volume.</td></tr>
-  <tr><td>curl: <code>SSL certificate problem</code> or <code>unable to get local issuer certificate</code></td><td>curl does not trust Envoy's certificate. Add <code>--cacert dev-certs/ca.crt</code>, and run from the repository root so the relative path works.</td></tr>
+  <tr><td>curl: <code>SSL certificate problem</code> or <code>unable to get local issuer certificate</code></td><td>curl does not trust Envoy's certificate. Add <code>--cacert dev-certs/ca.pem</code>, and run from the repository root so the relative path works.</td></tr>
   <tr><td>curl: <code>alert handshake failure</code>, <code>certificate required</code> or connection reset</td><td>No client certificate, or one the dev CA did not sign (for example after re-running <code>scripts/dev-certs.sh</code>, which makes a new CA). Pass <code>--cert</code> and <code>--key</code>, and restart Envoy after making new certificates: <code>docker compose restart envoy</code>.</td></tr>
   <tr><td><code>curl: (7) Failed to connect to localhost port 8443</code></td><td>The <code>envoy</code> service is not running. Check <code>docker compose ps</code> and <code>docker compose logs envoy</code>.</td></tr>
   <tr><td>401 <code>AUTH_MISSING_PRINCIPAL</code></td><td>The request reached the app without Envoy, or Envoy's address is not in <code>JBLINK_TRUSTED_PROXY_CIDRS</code>. Call <code>https://localhost:8443</code>, not the app port.</td></tr>
-  <tr><td>403 <code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>You used the wrong identity: <code>/admin/**</code> needs <code>admin.crt</code>, reconciliation needs <code>recon.crt</code>. In Postman, use <code>console.crt</code>.</td></tr>
-  <tr><td>Postman: every request fails with an SSL or certificate error</td><td>Check <em>Settings → Certificates</em>: the CA file is <code>dev-certs/ca.crt</code> and the client certificate is registered for host <code>localhost</code> port <code>8443</code>.</td></tr>
+  <tr><td>403 <code>AUTH_INSUFFICIENT_PERMISSIONS</code></td><td>You used the wrong identity: <code>/admin/**</code> needs <code>admin.pem</code>, reconciliation needs <code>recon.pem</code>. In Postman, use <code>console.pem</code>.</td></tr>
+  <tr><td>Postman: every request fails with an SSL or certificate error</td><td>Check <em>Settings → Certificates</em>: the CA file is <code>dev-certs/ca.pem</code> and the client certificate is registered for host <code>localhost</code> port <code>8443</code>.</td></tr>
   <tr><td>Queued transaction stays <code>QUEUED</code></td><td>No worker is running: the app needs profile <code>worker</code>. Use <code>POST /transactions/recover</code> for stale rows.</td></tr>
   <tr><td>Reconciliation upload "File upload failed"</td><td>The file field is empty in Postman (see step 8.5), or a URL upload was sent while the allow-list is empty.</td></tr>
   <tr><td>Path B: port 5001 already in use</td><td>Another process, possibly the Docker app, holds it. Run <code>docker compose stop ledger</code>.</td></tr>

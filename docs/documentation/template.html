@@ -185,7 +185,7 @@ pre.blk .copy{position:absolute;right:8px;top:8px;background:#1a2132;border-colo
 <div class="call warning"><b>Call Jblink from your backend only</b>A client certificate and its private key grant direct access to money movement. The API does not allow cross-origin browser calls (CORS is off); keep certificates and keys on your servers.</div>
 <h2 id="setup">Set up your shell</h2>
 <p>Jblink identifies you by the client certificate you present, not by a key in a header. For local development, generate the development certificates once from the repository root, then start the stack with docker compose:</p>
-<pre class="blk" data-lang="bash">scripts/dev-certs.sh          # writes dev-certs/ca.crt, dev-certs/gateway.crt, dev-certs/gateway.key, ...
+<pre class="blk" data-lang="bash">scripts/dev-certs.sh          # writes dev-certs/ca.pem, dev-certs/gateway.pem, dev-certs/gateway-key.pem, ...
 docker compose up -d</pre>
 <p>The examples in this reference call <code>https://localhost:8443</code> with the <code>gateway</code> certificate, which may post and read. Administration examples use the <code>admin</code> certificate and reconciliation examples the <code>recon</code> certificate. The certificate file names are the ones the development script produces today; if yours differ, adjust the paths. The cURL examples spell the three flags out each time; the Node.js, Python and Java examples read the base URL from <code>JBLINK_URL</code>:</p>
 <pre class="blk" data-lang="bash">export JBLINK_URL=https://localhost:8443</pre>
@@ -193,31 +193,31 @@ docker compose up -d</pre>
 <p>These five calls create a ledger and two USD wallets, fund one from the outside world, transfer between them and read the result. They use <code>jq</code> to keep the returned IDs.</p>
 <ol class="steps">
 <li><h3>Create a ledger</h3><p>A ledger groups related balances, for example all customer wallets.</p>
-<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers \
+<pre class="blk" data-lang="bash">LEDGER_ID=$(curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers \
   -H "Content-Type: application/json" \
   -d '{"name": "Customer wallets", "meta_data": {"team": "payments"}}' | jq -r .ledger_id)</pre></li>
 <li><h3>Create two balances</h3><p><code>precision: 100</code> means amounts are stored in cents. A balance's precision is fixed once set.</p>
-<pre class="blk" data-lang="bash">ALICE=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/balances \
+<pre class="blk" data-lang="bash">ALICE=$(curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/balances \
   -H "Content-Type: application/json" \
   -d "{\"ledger_id\": \"$LEDGER_ID\", \"currency\": \"USD\", \"precision\": 100}" | jq -r .balance_id)
-BOB=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/balances \
+BOB=$(curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/balances \
   -H "Content-Type: application/json" \
   -d "{\"ledger_id\": \"$LEDGER_ID\", \"currency\": \"USD\", \"precision\": 100}" | jq -r .balance_id)</pre></li>
 <li><h3>Fund Alice from the outside world</h3><p><code>@World</code> is an indicator balance that stands for money entering or leaving the system. It is created on first use and must be allowed to go negative.</p>
-<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/transactions \
+<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/transactions \
   -H "Content-Type: application/json" \
   -d "{\"amount\": 500, \"precision\": 100, \"currency\": \"USD\",
        \"reference\": \"deposit-0001\", \"description\": \"Card top-up\",
        \"source\": \"@World\", \"destination\": \"$ALICE\",
        \"allow_overdraft\": true, \"skip_queue\": true}"</pre></li>
 <li><h3>Transfer from Alice to Bob</h3><p><code>skip_queue: true</code> applies the transaction before the response, so the status is final: <code>APPLIED</code>.</p>
-<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/transactions \
+<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/transactions \
   -H "Content-Type: application/json" \
   -d "{\"amount\": 125.50, \"precision\": 100, \"currency\": \"USD\",
        \"reference\": \"p2p-0001\", \"description\": \"Dinner split\",
        \"source\": \"$ALICE\", \"destination\": \"$BOB\", \"skip_queue\": true}"</pre></li>
 <li><h3>Read Alice's balance</h3><p>Amounts come back in minor units: <code>37450</code> is $374.50.</p>
-<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt "https://localhost:8443/balances/$ALICE" | jq '{balance, credit_balance, debit_balance, precision}'</pre>
+<pre class="blk" data-lang="bash">curl -s --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem "https://localhost:8443/balances/$ALICE" | jq '{balance, credit_balance, debit_balance, precision}'</pre>
 <pre class="blk" data-lang="json">__QS_RESULT__</pre></li>
 </ol>
 <p>Next, read <a href="#core-concepts">Core concepts</a> to understand queued versus synchronous processing, then <a href="#idempotency">Idempotency &amp; retries</a> before you go to production.</p>
@@ -231,7 +231,7 @@ BOB=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert 
 <p>TLS is the encryption behind every <code>https://</code> address. In ordinary TLS only the server shows a certificate, so you know you reached the real server. In <b>mutual TLS (mTLS)</b> the client shows a certificate too, so the server also knows exactly who the client is. A certificate is a small file signed by a certificate authority (CA) that both sides trust; it comes with a private key that never leaves the caller. Nobody can pretend to be you without that private key.</p>
 <p>Jblink does not check certificates itself. A proxy in front of it does the TLS handshake and passes the verified identity on:</p>
 <ul>
-<li><b>Local development:</b> an Envoy container started by docker compose listens on <code>https://localhost:8443</code>. It only accepts clients whose certificate was signed by the development CA in <code>dev-certs/ca.crt</code>.</li>
+<li><b>Local development:</b> an Envoy container started by docker compose listens on <code>https://localhost:8443</code>. It only accepts clients whose certificate was signed by the development CA in <code>dev-certs/ca.pem</code>.</li>
 <li><b>Production:</b> the reference setup is a service mesh (Istio) that requires mTLS between every service and only lets an allow-list of callers reach the ledger.</li>
 </ul>
 <p>In both cases the proxy forwards the verified certificate details to the ledger in the <code>X-Forwarded-Client-Cert</code> header (often shortened to XFCC) and removes any copy of that header a client tried to send itself. You never set this header yourself.</p>
@@ -248,7 +248,7 @@ BOB=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert 
 <tr><td><code>admin</code></td><td>Everything, including the <a href="#verify-chain">administration endpoints</a> under <code>/admin</code>: chain verification, exports and self-reconciliation.</td></tr>
 </tbody></table></div>
 <h2 id="dev-identities">Development identities</h2>
-<p><code>scripts/dev-certs.sh</code> creates one certificate per identity below. File names such as <code>dev-certs/gateway.crt</code> follow the identity name; if the script in your checkout writes different names, use those.</p>
+<p><code>scripts/dev-certs.sh</code> creates one certificate per identity below. File names follow the identity name: <code>dev-certs/gateway.pem</code> is the certificate and <code>dev-certs/gateway-key.pem</code> its private key.</p>
 <div class="tbl"><table>
 <thead><tr><th>SPIFFE ID</th><th>Roles</th><th>Used by</th></tr></thead>
 <tbody>
@@ -259,9 +259,9 @@ BOB=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert 
 <tr><td><code>spiffe://jblink.local/k6</code></td><td><code>poster</code>, <code>reader</code></td><td>Load tests.</td></tr>
 </tbody></table></div>
 <p>A call with the gateway certificate:</p>
-<pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt https://localhost:8443/ledgers</pre>
+<pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem https://localhost:8443/ledgers</pre>
 <p><code>--cert</code> and <code>--key</code> are your certificate and its private key; <code>--cacert</code> tells cURL which CA to trust for the server's own certificate. An administration call uses the admin certificate instead:</p>
-<pre class="blk" data-lang="bash">curl --cert dev-certs/admin.crt --key dev-certs/admin.key --cacert dev-certs/ca.crt https://localhost:8443/admin/verify-chain</pre>
+<pre class="blk" data-lang="bash">curl --cert dev-certs/admin.pem --key dev-certs/admin-key.pem --cacert dev-certs/ca.pem https://localhost:8443/admin/verify-chain</pre>
 <div class="call tip"><b>One identity per service</b>Give each calling service its own certificate and only the roles it needs. A reporting job needs <code>reader</code>, not <code>poster</code>. Certificates are short-lived and rotated by the mesh in production, so there is no long-lived secret to leak.</div>
 <h2 id="from-code">Calling from code</h2>
 <p>Every HTTP client can present a client certificate. Load it once and reuse the client for all calls.</p>
@@ -270,9 +270,9 @@ BOB=$(curl -s --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert 
 import { Agent } from "undici";
 
 const dispatcher = new Agent({ connect: {
-  cert: fs.readFileSync("dev-certs/gateway.crt"),
-  key: fs.readFileSync("dev-certs/gateway.key"),
-  ca: fs.readFileSync("dev-certs/ca.crt"),
+  cert: fs.readFileSync("dev-certs/gateway.pem"),
+  key: fs.readFileSync("dev-certs/gateway-key.pem"),
+  ca: fs.readFileSync("dev-certs/ca.pem"),
 } });
 const res = await fetch("https://localhost:8443/ledgers", { dispatcher });</pre>
 <h3>Python</h3>
@@ -280,12 +280,12 @@ const res = await fetch("https://localhost:8443/ledgers", { dispatcher });</pre>
 
 res = requests.get(
     "https://localhost:8443/ledgers",
-    cert=("dev-certs/gateway.crt", "dev-certs/gateway.key"),
-    verify="dev-certs/ca.crt",
+    cert=("dev-certs/gateway.pem", "dev-certs/gateway-key.pem"),
+    verify="dev-certs/ca.pem",
 )</pre>
 <h3>Java</h3>
 <p>Java's <code>HttpClient</code> reads certificates from a key store. Bundle the certificate and key into a PKCS#12 file once:</p>
-<pre class="blk" data-lang="bash">openssl pkcs12 -export -in dev-certs/gateway.crt -inkey dev-certs/gateway.key \
+<pre class="blk" data-lang="bash">openssl pkcs12 -export -in dev-certs/gateway.pem -inkey dev-certs/gateway-key.pem \
   -out dev-certs/gateway.p12 -passout pass:changeit</pre>
 <p>Then build the <code>sslContext</code> that the Java examples on each endpoint page use:</p>
 <pre class="blk" data-lang="java">char[] pw = "changeit".toCharArray();
@@ -297,7 +297,7 @@ kmf.init(keyStore, pw);
 var trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
 trustStore.load(null, null);
 trustStore.setCertificateEntry("jblink-ca", CertificateFactory.getInstance("X.509")
-    .generateCertificate(new FileInputStream("dev-certs/ca.crt")));
+    .generateCertificate(new FileInputStream("dev-certs/ca.pem")));
 var tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
 tmf.init(trustStore);
 
@@ -439,7 +439,7 @@ sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);</pre>
 <p class="lead">Ledgers, balances and transactions can be listed with query-string filters, or searched with a JSON filter body. Paging is by <code>limit</code> and <code>offset</code>.</p>
 <h2 id="query">Query-string filters</h2>
 <p>On <code>GET</code> list endpoints, write each filter as <code>&lt;field&gt;_&lt;operator&gt;=&lt;value&gt;</code>:</p>
-<pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.crt --key dev-certs/gateway.key --cacert dev-certs/ca.crt \
+<pre class="blk" data-lang="bash">curl --cert dev-certs/gateway.pem --key dev-certs/gateway-key.pem --cacert dev-certs/ca.pem \
   "https://localhost:8443/transactions?status_eq=APPLIED&amp;currency_eq=USD&amp;created_at_gte=2026-12-01T00:00:00Z&amp;limit=50&amp;offset=0"</pre>
 <div class="tbl"><table>
 <thead><tr><th>Operator</th><th>Meaning</th><th>Example</th></tr></thead>
@@ -523,9 +523,9 @@ import { Agent } from "undici";
 
 // mTLS: present the client certificate on every call (see Authentication).
 const mtls = new Agent({ connect: {
-  cert: fs.readFileSync("dev-certs/gateway.crt"),
-  key: fs.readFileSync("dev-certs/gateway.key"),
-  ca: fs.readFileSync("dev-certs/ca.crt"),
+  cert: fs.readFileSync("dev-certs/gateway.pem"),
+  key: fs.readFileSync("dev-certs/gateway-key.pem"),
+  ca: fs.readFileSync("dev-certs/ca.pem"),
 } });
 
 async function recordWithRetry(body, attempts = 4) {
@@ -705,13 +705,13 @@ function genCode(e, l) {
   const multipart = /multipart/.test(e.body_type || '');
   const M = e.method;
   if (l === 'curl') {
-    const lines = [`curl${M === 'GET' ? '' : ' -X ' + M} --cert dev-certs/${cert}.crt --key dev-certs/${cert}.key --cacert dev-certs/ca.crt`, `"${DEV_URL}${url}"`];
+    const lines = [`curl${M === 'GET' ? '' : ' -X ' + M} --cert dev-certs/${cert}.pem --key dev-certs/${cert}-key.pem --cacert dev-certs/ca.pem`, `"${DEV_URL}${url}"`];
     if (body != null && multipart) for (const [k, v] of Object.entries(body)) lines.push(`-F "${k}=${v}"`);
     else if (body != null) { lines.push('-H "Content-Type: application/json"'); lines.push(`-d '${JSON.stringify(body, null, 2).replace(/'/g, "'\\''")}'`); }
     return lines.join(' \\\n  ');
   }
   if (l === 'node') {
-    const pre = `import fs from "node:fs";\nimport { Agent } from "undici";\n\n// mTLS: present the client certificate (see Authentication).\nconst dispatcher = new Agent({ connect: {\n  cert: fs.readFileSync("dev-certs/${cert}.crt"),\n  key: fs.readFileSync("dev-certs/${cert}.key"),\n  ca: fs.readFileSync("dev-certs/ca.crt"),\n} });\n\n`;
+    const pre = `import fs from "node:fs";\nimport { Agent } from "undici";\n\n// mTLS: present the client certificate (see Authentication).\nconst dispatcher = new Agent({ connect: {\n  cert: fs.readFileSync("dev-certs/${cert}.pem"),\n  key: fs.readFileSync("dev-certs/${cert}-key.pem"),\n  ca: fs.readFileSync("dev-certs/ca.pem"),\n} });\n\n`;
     const h = [];
     let b = '';
     if (body != null && multipart) {
@@ -726,8 +726,8 @@ function genCode(e, l) {
   }
   if (l === 'python') {
     const args = [`    f"{os.environ['JBLINK_URL']}${url.replace(/[{}]/g, c => c + c)}",`,
-      `    cert=("dev-certs/${cert}.crt", "dev-certs/${cert}.key"),  # mTLS client certificate`,
-      `    verify="dev-certs/ca.crt",`];
+      `    cert=("dev-certs/${cert}.pem", "dev-certs/${cert}-key.pem"),  # mTLS client certificate`,
+      `    verify="dev-certs/ca.pem",`];
     if (body != null && multipart) {
       const files = [], data = [];
       for (const [k, v] of Object.entries(body)) String(v).startsWith('@') ? files.push(`"${k}": open("${String(v).slice(1)}", "rb")`) : data.push(`"${k}": ${JSON.stringify(v)}`);
