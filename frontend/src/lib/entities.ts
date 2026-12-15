@@ -12,7 +12,8 @@ export type EntityKind =
   | 'rule'
   | 'upload'
   | 'reconciliation'
-  | 'batch';
+  | 'batch'
+  | 'export';
 
 export const ENTITY_PREFIX: Record<EntityKind, string> = {
   ledger: 'ldg_',
@@ -23,6 +24,7 @@ export const ENTITY_PREFIX: Record<EntityKind, string> = {
   upload: 'upload_',
   reconciliation: 'recon_',
   batch: 'bulk_',
+  export: 'exp_',
 };
 
 export const ENTITY_LABEL: Record<EntityKind, string> = {
@@ -34,6 +36,7 @@ export const ENTITY_LABEL: Record<EntityKind, string> = {
   upload: 'Recon upload',
   reconciliation: 'Reconciliation',
   batch: 'Bulk batch',
+  export: 'CSV export',
 };
 
 export interface Entity {
@@ -76,6 +79,7 @@ const PRIMARY_ID_FIELDS = [
   'rule_id',
   'balance_id',
   'batch_id',
+  'export_id',
   'ledger_id',
 ];
 

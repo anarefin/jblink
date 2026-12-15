@@ -81,7 +81,7 @@ The ledger has one **business timezone** (the \`JBLINK_TIMEZONE\` setting, defau
       successStatus: 200,
       tips: ['An unknown id is 404 GEN_NOT_FOUND.'],
       fields: [
-        { name: 'id', label: 'Export id', in: 'path', kind: 'text', required: true, help: 'The export_id (exp_…) from Export to CSV.', example: '{{export_id}}' },
+        { name: 'id', label: 'Export id', in: 'path', kind: 'ref', ref: 'export', required: true, help: 'The export_id (exp_…) from Export to CSV.', example: '{{export_id}}' },
       ],
     },
   ],
