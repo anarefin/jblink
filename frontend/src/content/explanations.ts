@@ -167,9 +167,7 @@ export const SCENARIO_WHY: Record<string, string> = {
     'Records two transactions in one request with atomic: true (all or nothing) and skip_queue (applied now). Both come back applied under one bulk_ batch id.',
   'Bulk (async)':
     'run_async: true answers 202 at once with a bulk_ id and status processing. The batch then runs in the background.',
-  'Refundable payment @World -> Bob': 'An APPLIED $25 payment that "Refund it" refunds two steps later.',
-  'Reversible payment @World -> Bob':
-    'A second APPLIED $25 payment, kept apart from the refundable one so the console\'s "Reverse a transaction" example has its own payment to correct. A transaction can be corrected only once (refund or reversal), so the two examples must not share one.',
+  'Refundable payment @World -> Bob': 'An APPLIED $25 payment that the next scenario will refund.',
   'Refund it':
     'POST /refund-transaction/{id} creates a new transaction that swaps source and destination, so Bob pays the $25 back. Its reference is <id>_refund, and the original stays unchanged.',
   'NEG 409 TXN_ALREADY_REFUNDED refund again is refused':
