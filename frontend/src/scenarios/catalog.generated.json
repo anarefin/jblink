@@ -18,6 +18,7 @@
       "hold_3": "",
       "batch_id": "",
       "txn_refundable": "",
+      "txn_reversible": "",
       "monitor_id": "",
       "rule_id": "",
       "upload_id": "",
@@ -1937,6 +1938,32 @@
         {
           "id": "08.04",
           "folder": "08",
+          "name": "Reversible payment @World -> Bob",
+          "title": "Reversible payment @World -> Bob",
+          "kind": "happy",
+          "method": "POST",
+          "path": "/transactions",
+          "credential": "console",
+          "headers": {},
+          "contentType": "application/json",
+          "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 25.0,\n  \"reference\": \"seed-reversible-{{run}}\",\n  \"description\": \"Card payment\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+          "expect": {
+            "status": [
+              201
+            ]
+          },
+          "captures": [
+            "txn_reversible"
+          ],
+          "test": "pm.test('status is 201', () => pm.response.to.have.status(201));\npm.collectionVariables.set('txn_reversible', pm.response.json().transaction_id);\n{\n  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));\n}",
+          "checks": [
+            "status is 201",
+            "APPLIED"
+          ]
+        },
+        {
+          "id": "08.05",
+          "folder": "08",
           "name": "Refund it",
           "title": "Refund it",
           "kind": "happy",
@@ -1960,7 +1987,7 @@
           ]
         },
         {
-          "id": "08.05",
+          "id": "08.06",
           "folder": "08",
           "name": "NEG 409 TXN_ALREADY_REFUNDED refund again is refused",
           "title": "refund again is refused",
@@ -1981,7 +2008,7 @@
           "checks": []
         },
         {
-          "id": "08.06",
+          "id": "08.07",
           "folder": "08",
           "name": "NEG 400 TXN_BULK_EMPTY bulk with no transactions",
           "title": "bulk with no transactions",
@@ -2002,7 +2029,7 @@
           "checks": []
         },
         {
-          "id": "08.07",
+          "id": "08.08",
           "folder": "08",
           "name": "NEG 404 TXN_NOT_FOUND refund unknown transaction",
           "title": "refund unknown transaction",
@@ -2023,7 +2050,7 @@
           "checks": []
         },
         {
-          "id": "08.08",
+          "id": "08.09",
           "folder": "08",
           "name": "Reversible payment @World -> Bob",
           "title": "Reversible payment @World -> Bob",
@@ -2048,7 +2075,7 @@
           ]
         },
         {
-          "id": "08.09",
+          "id": "08.10",
           "folder": "08",
           "name": "Reverse it (linked reversal)",
           "title": "Reverse it (linked reversal)",
@@ -2074,7 +2101,7 @@
           ]
         },
         {
-          "id": "08.10",
+          "id": "08.11",
           "folder": "08",
           "name": "NEG 409 TXN_ALREADY_REVERSED reverse again is refused",
           "title": "reverse again is refused",
@@ -2094,7 +2121,7 @@
           "checks": []
         },
         {
-          "id": "08.11",
+          "id": "08.12",
           "folder": "08",
           "name": "NEG 400 TXN_INVALID_STATUS_ACTION reversing a reversal is refused",
           "title": "reversing a reversal is refused",
@@ -2114,7 +2141,7 @@
           "checks": []
         },
         {
-          "id": "08.12",
+          "id": "08.13",
           "folder": "08",
           "name": "NEG 404 TXN_NOT_FOUND reverse unknown transaction",
           "title": "reverse unknown transaction",

@@ -215,6 +215,7 @@ export const SEED_STEPS: { name: string; why: string }[] = [
   { name: 'Create hold 2 (30.00)', why: 'A second hold, for trying bulk commit.' },
   { name: 'Create hold 3 (20.00)', why: 'A third hold, for trying bulk void.' },
   { name: 'Refundable payment @World -> Bob', why: 'A payment we can refund later.' },
+  { name: 'Reversible payment @World -> Bob', why: 'A second payment, kept for trying Reverse on the Bulk & refunds page.' },
   { name: 'Create monitor', why: 'Watch Alice — notify when her balance crosses a threshold.' },
   { name: 'Create matching rule', why: 'A reconciliation rule: match on amount + reference.' },
 ];

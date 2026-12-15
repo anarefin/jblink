@@ -62,6 +62,10 @@
       "value": ""
     },
     {
+      "key": "txn_reversible",
+      "value": ""
+    },
+    {
       "key": "monitor_id",
       "value": ""
     },
@@ -2275,6 +2279,43 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 25.0,\n  \"reference\": \"seed-refundable-{{run}}\",\n  \"description\": \"Card payment\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reversible payment @World -> Bob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('txn_reversible', pm.response.json().transaction_id);",
+                  "{",
+                  "  pm.test('APPLIED', () => pm.expect(pm.response.json().status).to.eql('APPLIED'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precision\": 100,\n  \"currency\": \"USD\",\n  \"amount\": 25.0,\n  \"reference\": \"seed-reversible-{{run}}\",\n  \"description\": \"Card payment\",\n  \"source\": \"@World\",\n  \"destination\": \"{{bal_bob}}\",\n  \"allow_overdraft\": true,\n  \"skip_queue\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

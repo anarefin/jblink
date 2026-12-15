@@ -139,6 +139,7 @@ export const VAR_LABELS: Record<string, string> = {
   hold_3: 'Hold 3 (20.00)',
   batch_id: 'Bulk batch',
   txn_refundable: 'Refundable payment',
+  txn_reversible: 'Reversible payment',
   monitor_id: 'Balance monitor',
   rule_id: 'Matching rule',
   upload_id: 'Recon upload',

@@ -149,7 +149,7 @@
   with a client certificate (mTLS), seeding it with realistic data from the bundled Postman collection, and calling each
   endpoint by hand with curl.</p>
   <div class="stats">
-    <div class="stat"><b>212</b>requests in the collection (78 negative)</div>
+    <div class="stat"><b>213</b>requests in the collection (78 negative)</div>
     <div class="stat"><b>19</b>API areas</div>
     <div class="stat"><b>https://localhost:8443</b></div>
     <div class="stat">Local development uses docker compose only</div>
@@ -442,7 +442,7 @@ response. Each run stamps a <code>{{run}}</code> suffix on references and names,
 same database. It sends no credential header: Postman presents your client certificate instead.</p>
 <div class="tablewrap"><table>
   <tr><th>File</th><th>What</th></tr>
-  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 19 folders, 212 requests, 78 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
+  <tr><td><a href="postman/jblink.postman_collection.json">docs/postman/jblink.postman_collection.json</a></td><td>Collection (v2.1): 19 folders, 213 requests, 78 of them negative cases named <code>NEG &lt;status&gt; [CODE] …</code></td></tr>
   <tr><td><a href="postman/jblink-local.postman_environment.json">docs/postman/jblink-local.postman_environment.json</a></td><td>Environment: <code>base_url</code> (<code>https://localhost:8443</code>) and <code>metrics_token</code></td></tr>
   <tr><td><a href="postman/recon-statement.csv">docs/postman/recon-statement.csv</a></td><td>Bank statement used by the reconciliation upload</td></tr>
 </table></div>
@@ -1271,6 +1271,29 @@ JSON
 )
 echo &quot;$RESP&quot; | jq .
 export TXN_REFUNDABLE=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
+        </details>
+        <details class="ep">
+          <summary><span class="m post">POST</span><code class="p">/transactions</code>
+            <span class="n">Reversible payment @World -&gt; Bob</span><span class="chips"><span class="chip a">gateway</span><span class="chip s">201</span></span></summary>
+          <div class="epb"><pre><code>RESP=$(curl -s -X POST &quot;${BASE}/transactions&quot; \
+  &quot;${GW[@]}&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d @- &lt;&lt;JSON
+{
+  &quot;precision&quot;: 100,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;amount&quot;: 25.0,
+  &quot;reference&quot;: &quot;seed-reversible-${RUN}&quot;,
+  &quot;description&quot;: &quot;Card payment&quot;,
+  &quot;source&quot;: &quot;@World&quot;,
+  &quot;destination&quot;: &quot;${BAL_BOB}&quot;,
+  &quot;allow_overdraft&quot;: true,
+  &quot;skip_queue&quot;: true
+}
+JSON
+)
+echo &quot;$RESP&quot; | jq .
+export TXN_REVERSIBLE=$(echo &quot;$RESP&quot; | jq -r .transaction_id)</code></pre></div>
         </details>
         <details class="ep">
           <summary><span class="m post">POST</span><code class="p">/refund-transaction/{{txn_refundable}}</code>
