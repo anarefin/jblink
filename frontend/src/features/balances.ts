@@ -293,7 +293,11 @@ General ledger (general_ledger_id)
         'To see the rebalancer\'s transfers, list transactions with reference_like = internal.rebalance.%',
       ],
       fields: [
-        balanceField,
+        {
+          ...balanceField,
+          example: '{{bal_cash}}',
+          help: `${balanceField.help} Fill example picks the seeded @cash balance, which has no money on hold. Alice has holds, so she would answer 409 BAL_HAS_INFLIGHT.`,
+        },
         {
           name: 'shard_count',
           label: 'Shard count',
