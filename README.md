@@ -206,7 +206,7 @@ docker compose --profile monitoring up -d       # Prometheus :9090, Alertmanager
 
 - `/metrics` (alias of `/actuator/prometheus`) needs `ledger.security.metrics-bearer-token`
   (`JBLINK_METRICS_BEARER_TOKEN`). Without one, secure mode answers 403 `AUTH_METRICS_DISABLED`.
-- Metric names start with `ledger.`; build them with `LedgerMetrics` (`ledger-service`).
+- Metric names start with `ledger.`; build them with `LedgerMetrics` (`service.metrics`).
 - Spans (HTTP, JDBC) are always created with W3C propagation. `JBLINK_ENABLE_OBSERVABILITY`
   (`management.tracing.export.otlp.enabled`) exports them over OTLP/HTTP to `JBLINK_MONITORING_DSN`
   (a base URL; `/v1/traces` is appended).
@@ -238,7 +238,7 @@ checksum mismatch on a database migrated by an older build.
 ## Configuration
 
 Settings bind to validated records under the `ledger` prefix (09 §1). The defaults are in
-`ledger-app/src/main/resources/application.yml`: `server.port` is 5001 and virtual threads are on.
+`src/main/resources/application.yml`: `server.port` is 5001 and virtual threads are on.
 
 The app does not start without these two settings, and fails with a configuration validation
 error if either is missing:
@@ -345,7 +345,7 @@ Flyway runs under `--ledger.command=migrate` (the production path: the runtime c
 no owner credentials), or at start-up when `ledger.migrate-on-startup=true` (docker compose). Either
 way it connects as `spring.flyway.user`, and the runtime role needs no DDL rights. Concurrent
 replicas are serialised by Flyway's Postgres advisory lock. Migrations roll forward only. Each ticket adds its own numbered migration in
-`ledger-persistence/src/main/resources/db/migration` (`V<ticket>.<n>__<name>.sql`).
+`src/main/resources/db/migration` (`V<ticket>.<n>__<name>.sql`).
 
 ## Build
 
@@ -368,14 +368,29 @@ It runs the k6 suite against the compose stack, capped at 8 CPUs and 16 GB with 
 (`docker-compose.loadtest.yaml`, profile `loadtest`), calling through Envoy with the `k6`
 certificate. The runs cover P2P,
 cash-in, a fee pool, a salary batch and a mixed profile, and each hot-account scenario runs
-unsharded and sharded. After every run, `:ledger-test-support:loadTestInvariants` checks the
+unsharded and sharded. After every run, `loadTestInvariants` checks the
 ledger invariants on the database. It takes about 45 minutes; see
 [load-tests/README.md](load-tests/README.md). The laptop baseline is in
 [docs/perf-baseline.md](docs/perf-baseline.md); it was recorded when Jblink was multi-tenant
 and needs re-measuring after ADR 0005.
 
-Modules and packages follow 10 §2, with base package `com.jblink.ledger.<module>`. The ArchUnit
-rules live in `ledger-app/src/test/java/com/jblink/ledger/architecture`.
-`ledger-test-support` provides `LedgerContainers` (singleton `postgres:18` and `redis:8`, migrated as
-`ledger_owner`) and `LedgerContainersConfiguration`, which a `@SpringBootTest` imports to connect
-as `ledger_app`.
+### Project layout
+
+Jblink is one Spring Boot project (ADR 0009): `src/main` holds the application and `src/test` the
+tests. The packages are layered (10 §2), with base package `com.jblink.ledger`:
+
+```
+common -> persistence -> service -> queue / security -> integration -> web -> app
+```
+
+A layer may use only the layers to its left. `queue` and `security` sit side by side, and neither
+uses the other. The ArchUnit rules in `src/test/java/com/jblink/ledger/architecture` enforce this
+order and the 10 §3 rules (no cycles between top-level packages, only services are
+`@Transactional`, no `double` in money paths, and so on).
+
+Test support lives in `src/test/java/com/jblink/ledger/testsupport`. `LedgerContainers` holds the
+singleton `postgres:18` and `redis:8`, migrated as `ledger_owner`. A `@SpringBootTest` imports
+`LedgerContainersConfiguration` to connect as `ledger_app`, or `IsolatedDatabase` to get a
+migrated database of its own. The persistence, service and queue tests boot slice apps
+(`PersistenceTestApplication`, `ServiceTestApplication`, `QueueTestApplication`) marked
+`@SliceTestApplication`. Those slices load only their own layers and do not read `application.yml`.

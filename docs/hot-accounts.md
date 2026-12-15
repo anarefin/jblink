@@ -80,12 +80,12 @@ One row in `balances`. Amounts are integers in minor units (`credit_balance`, `d
   index, so only one is ever applied.
 - **A parent is processed when a queue copy in `APPLIED`, `INFLIGHT`, `REJECTED` or `VOID`
   exists.** Never test the parent's status. Every query uses this one rule: the shared
-  "not processed" predicate in `ledger-persistence`
-  ([repository package](../ledger-persistence/src/main/java/com/jblink/ledger/persistence/repository/)),
+  "not processed" predicate in the `persistence` package
+  ([repository package](../src/main/java/com/jblink/ledger/persistence/repository/)),
   used by the task reader, coalescing, the hot-lane pending count and recovery.
 
 ### Server-owned `meta_data` keys
-[ServerOwnedFlags](../ledger-service/src/main/java/com/jblink/ledger/service/domain/ServerOwnedFlags.java)
+[ServerOwnedFlags](../src/main/java/com/jblink/ledger/service/domain/ServerOwnedFlags.java)
 writes these keys itself and drops any value the caller sent:
 
 - `inflight`, `atomic`, `allow_overdraft`, `overdraft_limit`: mirrors of the columns. The worker reads
@@ -96,8 +96,8 @@ writes these keys itself and drops any value the caller sent:
 
 ## 3. Accepting a transaction
 
-[QueuedTransactionAcceptor](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedTransactionAcceptor.java),
-[QueuedTransactionWriter](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedTransactionWriter.java)
+[QueuedTransactionAcceptor](../src/main/java/com/jblink/ledger/service/impl/QueuedTransactionAcceptor.java),
+[QueuedTransactionWriter](../src/main/java/com/jblink/ledger/service/impl/QueuedTransactionWriter.java)
 
 ```
 accept(txn):
@@ -117,7 +117,7 @@ accept(txn):
 
 - The parent and its outbox row commit together, so a saved parent always gets its task
   (see deviation "outbox"). The outbox relay adds the task to Redis after the commit
-  ([TransactionEnqueueDispatcher](../ledger-queue/src/main/java/com/jblink/ledger/queue/producer/TransactionEnqueueDispatcher.java)).
+  ([TransactionEnqueueDispatcher](../src/main/java/com/jblink/ledger/queue/producer/TransactionEnqueueDispatcher.java)).
 - The lane is chosen **before** the insert, so the transaction does not count itself as pending.
 - Each process runs at most 20 saves at once (`ledger.queue.max-concurrent-saves`). A request that
   cannot get a slot within `ledger.queue.save-wait-timeout` (2s) gets 503 and nothing is saved.
@@ -127,8 +127,8 @@ accept(txn):
   partition when due.
 
 ### Choosing the queue
-[Partitions](../ledger-service/src/main/java/com/jblink/ledger/service/domain/Partitions.java),
-[QueueLaneRouter](../ledger-queue/src/main/java/com/jblink/ledger/queue/producer/QueueLaneRouter.java)
+[Partitions](../src/main/java/com/jblink/ledger/service/domain/Partitions.java),
+[QueueLaneRouter](../src/main/java/com/jblink/ledger/queue/producer/QueueLaneRouter.java)
 
 ```
 queue_for(task):
@@ -149,8 +149,8 @@ Debits from one balance share a partition. Credits to one balance arrive from ma
 Drain the queues before changing `number-of-queues`.
 
 ### Backpressure
-[EnqueueAdmission](../ledger-service/src/main/java/com/jblink/ledger/service/impl/EnqueueAdmission.java),
-[RedisQueueBackpressure](../ledger-queue/src/main/java/com/jblink/ledger/queue/producer/RedisQueueBackpressure.java)
+[EnqueueAdmission](../src/main/java/com/jblink/ledger/service/impl/EnqueueAdmission.java),
+[RedisQueueBackpressure](../src/main/java/com/jblink/ledger/queue/producer/RedisQueueBackpressure.java)
 
 A queued request gets 503 `QUEUE_BACKPRESSURE`, with nothing saved, when:
 
@@ -166,9 +166,9 @@ The Redis verdict is cached for 500ms. If the check itself fails, the request is
 
 ## 4. Locking
 
-[BalanceLocker](../ledger-service/src/main/java/com/jblink/ledger/service/lock/BalanceLocker.java)
+[BalanceLocker](../src/main/java/com/jblink/ledger/service/lock/BalanceLocker.java)
 (the port),
-[RedisBalanceLocker](../ledger-queue/src/main/java/com/jblink/ledger/queue/lock/RedisBalanceLocker.java)
+[RedisBalanceLocker](../src/main/java/com/jblink/ledger/queue/lock/RedisBalanceLocker.java)
 (the Redis implementation; it replaces the old `RedissonBalanceLocker`), decision in
 [ADR 0007](adr/0007-all-or-nothing-balance-lock.md).
 
@@ -200,9 +200,9 @@ if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) 
 - The lock is not extended while working. If the lease runs out, the version check (section 7) and
   the database floor guard protect the data.
 - Key names come from
-  [BalanceLockKeys](../ledger-service/src/main/java/com/jblink/ledger/service/domain/BalanceLockKeys.java)
+  [BalanceLockKeys](../src/main/java/com/jblink/ledger/service/domain/BalanceLockKeys.java)
   and, for sharded balances,
-  [HotBalanceLocks](../ledger-service/src/main/java/com/jblink/ledger/service/impl/HotBalanceLocks.java).
+  [HotBalanceLocks](../src/main/java/com/jblink/ledger/service/impl/HotBalanceLocks.java).
 - The keys are plain strings (they were Redisson hashes). Restart all instances together when
   upgrading; a mixed old and new cluster only contends (`WRONGTYPE` counts as "held"), it never
   breaks.
@@ -212,12 +212,12 @@ if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) 
 
 ## 5. Processing a task
 
-[PartitionConsumer](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/PartitionConsumer.java),
-[QueuedTransactionProcessorImpl](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedTransactionProcessorImpl.java)
+[PartitionConsumer](../src/main/java/com/jblink/ledger/queue/consumer/PartitionConsumer.java),
+[QueuedTransactionProcessorImpl](../src/main/java/com/jblink/ledger/service/impl/QueuedTransactionProcessorImpl.java)
 
 Each partition has **one** consumer in the whole cluster (D-4). An instance leases at most
 `ceil(N / instances) + 1` partitions (`ledger:lease:txn:{p}`) and runs one virtual-thread consumer
-per lease ([PartitionWorker](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/PartitionWorker.java)).
+per lease ([PartitionWorker](../src/main/java/com/jblink/ledger/queue/consumer/PartitionWorker.java)).
 It takes one message at a time and acknowledges it only after the outcome is committed.
 
 ```
@@ -236,7 +236,7 @@ process(task, is_hot):
 destination set, amount above zero.
 
 ### Processing one transaction
-[TransactionApplier](../ledger-service/src/main/java/com/jblink/ledger/service/impl/TransactionApplier.java)
+[TransactionApplier](../src/main/java/com/jblink/ledger/service/impl/TransactionApplier.java)
 
 ```
 single(task):
@@ -254,8 +254,8 @@ single(task):
 ## 6. Batching (coalescing)
 
 ### Finding siblings
-[QueuedBatchReader](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedBatchReader.java),
-[CoalescingRepository](../ledger-persistence/src/main/java/com/jblink/ledger/persistence/repository/CoalescingRepository.java)
+[QueuedBatchReader](../src/main/java/com/jblink/ledger/service/impl/QueuedBatchReader.java),
+[CoalescingRepository](../src/main/java/com/jblink/ledger/persistence/repository/CoalescingRepository.java)
 
 Try three scopes in order and keep the first that finds any sibling:
 
@@ -271,8 +271,8 @@ ignores lanes, so a hot task can pick up normal-lane siblings. A batch that touc
 balance is not coalesced; each transaction is applied alone (see [hot-balances.md](hot-balances.md)).
 
 ### Applying the batch
-[QueuedBatchApplier](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedBatchApplier.java),
-[QueuedBatchWriter](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedBatchWriter.java)
+[QueuedBatchApplier](../src/main/java/com/jblink/ledger/service/impl/QueuedBatchApplier.java),
+[QueuedBatchWriter](../src/main/java/com/jblink/ledger/service/impl/QueuedBatchWriter.java)
 
 ```
 try_batch(task, parent):
@@ -301,7 +301,7 @@ try_batch(task, parent):
   (insufficient funds, overdraft limit, validation), it gets a `REJECTED` copy in the batch. If it
   would be retried, it stays `QUEUED` for its own task, and later siblings of the same source are
   left too, to keep order
-  ([ClassifiedSiblingFailures](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/ClassifiedSiblingFailures.java)).
+  ([ClassifiedSiblingFailures](../src/main/java/com/jblink/ledger/queue/consumer/ClassifiedSiblingFailures.java)).
 - A failure of the **leader**, or of the batch itself (stale version, duplicate reference), rolls
   everything back and the leader is applied alone.
 - A **lock timeout** on a batch that locks only the leader's own two balances is not followed by
@@ -324,7 +324,7 @@ conflict: the batch rolls back.
 
 ## 7. Version check
 
-[BalanceWriteRepository](../ledger-persistence/src/main/java/com/jblink/ledger/persistence/repository/BalanceWriteRepository.java)
+[BalanceWriteRepository](../src/main/java/com/jblink/ledger/persistence/repository/BalanceWriteRepository.java)
 is the only writer of balance amounts:
 
 ```sql
@@ -339,8 +339,8 @@ below its declared floor.
 
 ## 8. Applying money
 
-[FundsCheck](../ledger-service/src/main/java/com/jblink/ledger/service/domain/FundsCheck.java),
-[QueuedDebits](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedDebits.java)
+[FundsCheck](../src/main/java/com/jblink/ledger/service/domain/FundsCheck.java),
+[QueuedDebits](../src/main/java/com/jblink/ledger/service/impl/QueuedDebits.java)
 
 ```
 available = source.balance - source.inflight_debit_balance
@@ -357,12 +357,12 @@ A `skip_queue` transaction always subtracts the queued debits (D-14).
 
 ## 9. Hot lane
 
-[HotPairs](../ledger-queue/src/main/java/com/jblink/ledger/queue/hotlane/HotPairs.java),
-[HotPairRouter](../ledger-queue/src/main/java/com/jblink/ledger/queue/hotlane/HotPairRouter.java),
-[HotPairContention](../ledger-queue/src/main/java/com/jblink/ledger/queue/hotlane/HotPairContention.java),
-[HotLaneWorker](../ledger-queue/src/main/java/com/jblink/ledger/queue/hotlane/HotLaneWorker.java).
+[HotPairs](../src/main/java/com/jblink/ledger/queue/hotlane/HotPairs.java),
+[HotPairRouter](../src/main/java/com/jblink/ledger/queue/hotlane/HotPairRouter.java),
+[HotPairContention](../src/main/java/com/jblink/ledger/queue/hotlane/HotPairContention.java),
+[HotLaneWorker](../src/main/java/com/jblink/ledger/queue/hotlane/HotLaneWorker.java).
 The router is reached from the service layer through a `QueueLaneResolver` interface in
-[ledger-service](../ledger-service/src/main/java/com/jblink/ledger/service/); without the hot lane a
+[the service layer](../src/main/java/com/jblink/ledger/service/); without the hot lane a
 no-op resolver always answers `normal`.
 
 The hot lane is **off by default** (`ledger.queue.hot-lane.enabled`). It moves a pair that keeps
@@ -418,8 +418,8 @@ its leader's pair. A Redis error here is logged; the task's retry goes on.
 ## 10. Failures and recovery
 
 ### What the worker does
-[RetryRejectPolicy](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/RetryRejectPolicy.java),
-[FailureClassifier](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/FailureClassifier.java)
+[RetryRejectPolicy](../src/main/java/com/jblink/ledger/queue/consumer/RetryRejectPolicy.java),
+[FailureClassifier](../src/main/java/com/jblink/ledger/queue/consumer/FailureClassifier.java)
 
 | Error | Action |
 |---|---|
@@ -434,7 +434,7 @@ A task gets 1 try plus up to `max-retry-attempts` (5) retries, then it is reject
 first in place (`partition-retry-inline-max`, 3, about 100ms apart, doubling), then the task is
 parked with exponential backoff and jitter (1s to 5m) and moved to the partition's retry stream
 `ledger:q:txn:{p}:retry` when due
-([RetryStream](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/RetryStream.java)).
+([RetryStream](../src/main/java/com/jblink/ledger/queue/consumer/RetryStream.java)).
 The main stream moves on meanwhile ([ADR 0002](adr/0002-partition-retry-queue-trades-order-for-liveness.md)).
 
 **Reject** means: insert a `REJECTED` queue copy with the reason in
@@ -443,11 +443,11 @@ The main stream moves on meanwhile ([ADR 0002](adr/0002-partition-retry-queue-tr
 
 Messages no worker can ever process (unreadable entry, no queued parent, a rejection that keeps
 failing) go to the dead-letter stream `ledger:q:dlq`
-([DeadLetterQueue](../ledger-queue/src/main/java/com/jblink/ledger/queue/consumer/DeadLetterQueue.java)).
+([DeadLetterQueue](../src/main/java/com/jblink/ledger/queue/consumer/DeadLetterQueue.java)).
 Nothing reads it automatically.
 
 ### Recovering stuck transactions
-[QueuedTransactionRecoveryImpl](../ledger-service/src/main/java/com/jblink/ledger/service/impl/QueuedTransactionRecoveryImpl.java)
+[QueuedTransactionRecoveryImpl](../src/main/java/com/jblink/ledger/service/impl/QueuedTransactionRecoveryImpl.java)
 
 Because the outbox makes a lost task rare, recovery is a safety net (for example after Redis lost
 data). Every `ledger.recovery.interval` (30m), one worker (`ledger:lock:job:recovery`) takes up to
@@ -549,7 +549,7 @@ across many pairs. Treat the hot lane as experimental.
 | `ledger.recovery.interval` / `stuck-threshold` / `batch-size` / `max-attempts` | – | 30m / 2h / 100 / 3 |
 
 There is no per-process worker count for transfers: each partition has one consumer (section 5).
-All defaults are in [application.yml](../ledger-app/src/main/resources/application.yml).
+All defaults are in [application.yml](../src/main/resources/application.yml).
 
 ## 13. Deviations from the upstream design
 

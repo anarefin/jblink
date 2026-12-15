@@ -173,9 +173,10 @@ explain what that means. The design decision is recorded in <a href="adr/0005-si
   <tr><td><code>minio</code></td><td>127.0.0.1:9000 / 9001</td><td>S3-compatible store for the EOD exports; the backup API is removed (D-102.1). Console on 9001</td></tr>
   <tr><td>Jaeger / Prometheus / Grafana</td><td>16686 / 9090 / 3000</td><td>Profiles <code>tracing</code> and <code>monitoring</code></td></tr>
 </table></div>
-<p>Source layout: <code>ledger-app</code> (boot, config), <code>ledger-web</code> (controllers, DTOs), <code>ledger-service</code> (domain),
-<code>ledger-persistence</code> (JPA, Flyway migrations), <code>ledger-queue</code>, <code>ledger-security</code>, <code>ledger-integration</code>,
-<code>ledger-common</code>, <code>ledger-test-support</code>. The full specification is in <a href="java-ledger-spec/00-index.md">docs/java-ledger-spec</a>.</p>
+<p>Source layout: one Spring Boot project (ADR 0009). <code>src/main/java/com/jblink/ledger</code> holds the layers
+<code>common</code>, <code>persistence</code> (JPA), <code>service</code> (domain), <code>queue</code>, <code>security</code>, <code>integration</code>,
+<code>web</code> (controllers, DTOs) and <code>app</code> (boot, config). The Flyway migrations are in <code>src/main/resources/db/migration</code>,
+and the shared test fixtures are in <code>src/test/java/com/jblink/ledger/testsupport</code>. The full specification is in <a href="java-ledger-spec/00-index.md">docs/java-ledger-spec</a>.</p>
 <div class="callout"><p><strong>Kubernetes is never used locally.</strong> Production is expected to use a service mesh (Istio) that does the
 same job as the local Envoy container; its manifests are in <code>deploy/istio/</code>. On your laptop you only need docker compose.</p></div>
 
@@ -184,7 +185,7 @@ same job as the local Envoy container; its manifests are in <code>deploy/istio/<
   <tr><th>Tool</th><th>Needed for</th><th>Check</th></tr>
   <tr><td>Docker with Compose v2</td><td>Everything (infra, and the Testcontainers tests)</td><td><code>docker compose version</code></td></tr>
   <tr><td><code>openssl</code></td><td><code>scripts/dev-certs.sh</code>, which makes the dev certificates</td><td><code>openssl version</code></td></tr>
-  <tr><td>JDK 25</td><td>Path B only (local app). Gradle provisions the toolchain from <code>buildSrc</code>.</td><td><code>java -version</code></td></tr>
+  <tr><td>JDK 25</td><td>Path B only (local app). Gradle provisions the toolchain (see <code>build.gradle.kts</code>).</td><td><code>java -version</code></td></tr>
   <tr><td>Postman <em>or</em> Node.js (for Newman)</td><td>Seeding and API tests</td><td><code>npx newman --version</code></td></tr>
   <tr><td><code>curl</code> + <code>jq</code></td><td>The shell walkthrough in step 10</td><td><code>jq --version</code></td></tr>
 </table></div>
@@ -339,8 +340,8 @@ dashboard query is on <code>/metrics</code>.</p>
 <pre><code>docker compose up -d postgres redis minio</code></pre>
   The Postgres init script creates the <code>ledger_owner</code> role (password <code>ledger_owner_dev</code>) on the first start of an empty volume.</li>
   <li><strong>Build the jar</strong>. <code>-x test</code> skips the Testcontainers suite:
-<pre><code>./gradlew :ledger-app:bootJar -x test
-ls ledger-app/build/libs/ledger.jar</code></pre></li>
+<pre><code>./gradlew bootJar -x test
+ls build/libs/ledger.jar</code></pre></li>
   <li><strong>Export the shared environment</strong>. These are the compose defaults:
 <pre><code>export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/ledger
 export SPRING_DATASOURCE_USERNAME=ledger_app
@@ -350,16 +351,16 @@ export LEDGER_DB_APP_PASSWORD=ledger_app_dev
 export JBLINK_TIMEZONE=UTC                               # business timezone for EOD, statements and exports</code></pre></li>
   <li><strong>Run the migrations</strong> as <code>ledger_owner</code>. This starts no web server and no workers, and exits when done:
 <pre><code>SPRING_FLYWAY_USER=ledger_owner SPRING_FLYWAY_PASSWORD=ledger_owner_dev \
-  java -jar ledger-app/build/libs/ledger.jar --ledger.command=migrate
+  java -jar build/libs/ledger.jar --ledger.command=migrate
 # logs: "Applied N migration(s); schema version is now X"</code></pre>
   Flyway runs at API start-up only with <code>LEDGER_MIGRATE_ON_STARTUP=true</code> (plus the <code>SPRING_FLYWAY_*</code> owner credentials), so otherwise repeat this step after pulling new migrations.</li>
   <li><strong>Start the API and workers</strong>:
 <pre><code>export SPRING_PROFILES_ACTIVE=api,worker,local            # "local" = plain-text logs instead of ECS JSON
 export JBLINK_METRICS_BEARER_TOKEN=ledger_metrics_dev_token
 
-java -jar ledger-app/build/libs/ledger.jar
+java -jar build/libs/ledger.jar
 # or, with the same environment:
-./gradlew :ledger-app:bootRun</code></pre></li>
+./gradlew bootRun</code></pre></li>
   <li><strong>Send requests through Envoy</strong>. The app on its own answers every business call with
   <span class="code">401 AUTH_MISSING_PRINCIPAL</span>, because nobody has told it who is calling. To test with certificates,
   point the compose <code>envoy</code> service at your local app instead of the <code>ledger</code> container (see the Envoy
@@ -402,21 +403,21 @@ scrape token (<code>JBLINK_METRICS_BEARER_TOKEN</code>, compose default <code>le
   <li>the ArchUnit rules</li>
   <li>the JaCoCo coverage gate (85 % line coverage on <code>service.domain</code> and <code>service.impl</code>)</li>
 </ul>
-<pre><code>./gradlew :ledger-service:test                       # one module
-./gradlew :ledger-web:test --tests '*TransactionController*'
+<pre><code>./gradlew test --tests 'com.jblink.ledger.service.*'   # one layer
+./gradlew test --tests '*TransactionController*'
 ./gradlew spotlessApply                              # fix formatting</code></pre>
 <h3 id="invariants">Invariant property tests and chaos tests (CI profile)</h3>
 <p>These suites prove that a failure in Redis, the balance locks or the queue workers can cost availability (slow or refused posts) but never correctness. They are not part of <code>check</code>; run them with the <code>invariantTest</code> task. Docker must be running. They take about 1–2 minutes on a laptop.</p>
 <pre><code>./gradlew invariantTest                              # every @Tag("invariant") and @Tag("chaos") test
-./gradlew :ledger-queue:invariantTest --tests '*RedisChaosIT'   # one suite</code></pre>
-<p>After each run, <code>InvariantChecker</code> (in <code>ledger-test-support</code>) checks four rules for the ledger:</p>
+./gradlew invariantTest --tests '*RedisChaosIT'   # one suite</code></pre>
+<p>After each run, <code>InvariantChecker</code> (in <code>testsupport</code>) checks four rules for the ledger:</p>
 <ul>
   <li>the sum of all balances in each currency is 0, so money is moved, never created;</li>
   <li>no balance is below its floor: 0, or its overdraft limit;</li>
   <li>each stored balance equals a recomputation from its transactions (APPLIED rows, and INFLIGHT rows minus their commits and voids);</li>
   <li>the hash chain verifies.</li>
 </ul>
-<p>The suites, all in <code>ledger-queue</code>, package <code>invariants</code>:</p>
+<p>The suites, all in package <code>com.jblink.ledger.queue.invariants</code>:</p>
 <ul>
   <li><code>LedgerInvariantProperties</code> (jqwik, 10 tries each): random concurrent sync, queued, inflight commit/void, bulk and reversal posts; and a property that replaying an accepted message N times (same reference, or the same stream task) leaves the same state as replaying it once.</li>
   <li><code>RedisChaosIT</code> (Toxiproxy): Redis killed mid-post, and Redis partitioned away mid-post.</li>
@@ -432,7 +433,7 @@ ONLY=p2p,fee-sharded load-tests/run-suite.sh    # a subset
 SUITE=smoke DURATION=20 RATE=100 BURST_RATE=200 USERS=200 load-tests/run-suite.sh   # a quick smoke</code></pre>
 <p>k6 calls the ledger through Envoy with the <code>k6</code> certificate (<code>spiffe://jblink.local/k6</code>, roles
 <code>poster</code>, <code>reader</code> and <code>admin</code>, the last one only to create the test ledgers), the same way a real caller would. After each run the suite waits for the queue to
-drain, then runs the <code>loadTestInvariants</code> Gradle task in <code>ledger-test-support</code> against the database.</p>
+drain, then runs the <code>loadTestInvariants</code> Gradle task against the database.</p>
 <p>Results: <code>load-tests/out/&lt;suite&gt;-&lt;run&gt;/</code> (raw, git-ignored) and <code>load-tests/results/&lt;suite&gt;/summary.md</code> (tables). The recorded laptop baseline and its findings are in <a href="perf-baseline.md">docs/perf-baseline.md</a>. Every knob is explained in <a href="../load-tests/README.md">load-tests/README.md</a>.</p>
 
 <h2 id="postman"><span class="step">8</span>Seed and test with Postman</h2>

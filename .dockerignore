@@ -1,7 +1,6 @@
 .git
 .gradle
 **/build
-buildSrc/.gradle
 .idea
 .vscode
 reference

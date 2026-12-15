@@ -602,7 +602,7 @@ Hooks: Removed (jledger ticket 03, D-103.1/D-103.2). `HookRulesTest`, `HookServi
 | `cmd/verify_chain.go` (exit non-zero on a broken link) | `VerifyChainCommandIT.exitsZeroForIntactChainsAndNonZeroAtTheFirstDivergence` | Ported |
 | (new) `GET /admin/verify-chain`, role `admin` only | `AdminVerifyChainIT.*` | New (03 §13, 07 §4) |
 | (new) `ledger.chain.*` gauges; sealer off by default | `ChainMetricsTest.*`, `HashChainJobIT.queuedRows…`, `HashChainDisabledIT.noSealingJobRunsByDefault` | New (09 §2) |
-| (new) verification after sealing 1M rows | `HashChainScaleIT.verificationPassesAfterSealingOneMillionRows` (`@Tag("slow")`, `./gradlew :ledger-service:slowTest`) | New (10 §5 phase 6 exit) |
+| (new) verification after sealing 1M rows | `HashChainScaleIT.verificationPassesAfterSealingOneMillionRows` (`@Tag("slow")`, `./gradlew slowTest`) | New (10 §5 phase 6 exit) |
 
 ## `internal/pg-backups/*_test.go`, `api/admin.go` backup handlers (ticket 39)
 

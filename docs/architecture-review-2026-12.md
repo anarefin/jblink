@@ -5,12 +5,14 @@ This is a review of the whole Jblink ledger: its architecture and its critical c
 
 ## A. Module structure — do we need multi-module? **No, not in its current form.**
 
+> **Decision and status (2026-12-15): done.** Jblink is now one Spring Boot project at the repository root with the **same layered packages**. There is no Spring Modulith and no package-by-feature. ArchUnit enforces the layer order and forbids package cycles ([ADR 0009](adr/0009-single-module-layered-packages.md)). The feature-package layout proposed below was not adopted, and restructuring `service.impl` (point 4) remains open. The rest of this section is the review as written.
+
 ### What exists
 `common → persistence → service → queue → security → integration → web → app` (+ `test-support`). All of them build one Spring Boot jar.
 
 ### Why it doesn't pay for itself
 1. **The split is by technical layer, not by feature.** A change such as "add refund rule" touches service, persistence, web and sometimes queue. The modules make every feature change cross four build units.
-2. **No isolation in practice.** Every inter-module edge is `api(...)`, so `web` transitively sees the repositories in `persistence`. The real layering is already enforced by ArchUnit (`ledger-app/src/test/java/com/jblink/ledger/architecture/LedgerArchitectureRules.java`). Gradle adds build overhead and no extra protection.
+2. **No isolation in practice.** Every inter-module edge is `api(...)`, so `web` transitively sees the repositories in `persistence`. The real layering is already enforced by ArchUnit (`ledger-app/src/test/java/com/jblink/ledger/architecture/LedgerArchitectureRules.java`, now `src/test/java/...`). Gradle adds build overhead and no extra protection.
 3. **Bogus edges.** `ledger-security` declares `api(project(":ledger-queue"))` but imports nothing from it. The chain is linear (security → queue → service), so the "layers" are just a stack.
 4. **The real modularity problem is inside `ledger-service`.** It has 281 classes and `service/impl/` holds 100 of them. That package mixes transactions, inflight, queued posting, hot balances, recon, EOD, exports, CDC, hash chain and events. Every helper (`TransactionWriter`, `QueuedBatchApplier`, `HotShards`…) is public by necessity, so nothing is encapsulated.
 5. No module is a reusable contract (confirmed: single deployable), so the main benefit of modules is absent.
@@ -40,7 +42,7 @@ test-fixtures via java-test-fixtures plugin (replaces ledger-test-support)
 | L2 | High | `InflightActionWriter.java:114-156`, `InflightServiceImpl.java:437` | Inflight commit/void is serialised only by the Redis action lock. Plain reads at READ COMMITTED and a random reference for partial commits leave no unique index to stop a repeat. A Sentinel failover or lease expiry lets two commits of the same hold both succeed (overcommit). On hot balances, commit and void can both land. | Take `pg_advisory_xact_lock(hashtext(legId))` inside `settle` before reading. This makes Postgres the final guard (D-107). |
 | L3 | High | `BulkTransactionServiceImpl.java:273,346`, `BatchRollback.java` | A sync atomic bulk commits each item separately, and rollback is driven from memory. A pod crash mid-batch leaves the batch half-posted for good, and other requests can spend those funds. A client retry gets a new batch id and doesn't fix it. | Post the whole atomic batch in **one DB transaction** under the union of its locks (reuse the `QueuedBatchWriter` approach). Alternatively, persist a batch row as `PENDING` with a recovery sweeper. |
 | L4 | Med-High | `application.yml:40` (`lock-duration: 5m`), `RedisBalanceLocker` | 5-minute lease with no renewal and no transaction or statement timeout. A crashed pod locks balances (including hot merchant pairs) with 423 for up to 5 minutes. A stalled write can outlive its lock without knowing (worst on L2). | 15-30s lease with a renewal watchdog. `@Transactional(timeout)` / `SET LOCAL statement_timeout` below the lease on `TransactionWriter`, `InflightActionWriter` and `QueuedBatchWriter`. Abort the commit when renewal fails. |
-| L5 | Med | `ledger-common/.../util/Money.java:89` | Amounts are rounded `HALF_UP` without any error (`10.005` posts as `10.01`). A caller can game the rounding by splitting a payment. | Reject sub-precision amounts (`UNNECESSARY` → `TXN_INVALID_AMOUNT`). Keep the old behaviour behind a flag only if parity with the upstream ledger is required. |
+| L5 | Med | `common/util/Money.java:89` | Amounts are rounded `HALF_UP` without any error (`10.005` posts as `10.01`). A caller can game the rounding by splitting a payment. | Reject sub-precision amounts (`UNNECESSARY` → `TXN_INVALID_AMOUNT`). Keep the old behaviour behind a flag only if parity with the upstream ledger is required. |
 
 ### B2. Outbox, queue, events
 | # | Sev | Where | Defect → failure | Proposed fix |
@@ -72,7 +74,7 @@ test-fixtures via java-test-fixtures plugin (replaces ledger-test-support)
 | P4 | Med | `V8.1:9-12` | No database CHECK for `precise_amount > 0` or for currency matching the balance's currency. A zero amount or a USD posting on BDT balances is caught only by the app, and EOD sees it a day late. | Add `CHECK (precise_amount > 0) NOT VALID` + validate. Enforce currency with a composite FK `(balance_id,currency)` or a trigger. |
 | P5 | Med | `QueuedBatchWriter.java:249` | `saveAllAndFlush` with an IDENTITY id and no `jdbc.batch_size` runs 1,000 single INSERTs per coalesced batch while balance rows are locked. | Native multi-row `INSERT … unnest(...)`, or a sequence with `allocationSize` + `batch_size`/`order_inserts`. |
 | P6 | Med | `application.yml:298-312` | Virtual threads with unbounded concurrency against a pool of 50. Per-node worker limits already exceed 50. No `statement_timeout` or `idle_in_transaction_session_timeout`. Hikari waits 30s while Redis locks are held. | Role-level timeouts, Hikari `connection-timeout` of 2-3s, a DB-work semaphore, and a pool sized from the sum of the limits. |
-| P7 | Med | `ledger.java-conventions.gradle.kts:62-63` | The invariant property tests and chaos ITs run only under `invariantTest`. There is no CI pipeline in the repo, so they never run. | Add a CI pipeline that runs `check` + `invariantTest` per PR. |
+| P7 | Med | `build.gradle.kts` (test-tag routing, `invariantTest`) | The invariant property tests and chaos ITs run only under `invariantTest`. There is no CI pipeline in the repo, so they never run. | Add a CI pipeline that runs `check` + `invariantTest` per PR. |
 | P8 | Low | `V110.1:58-71` | Rows in `ledger_events_default` make later partition creation fail every day. | Alert when the default partition is non-empty, plus a step that moves those rows out. |
 
 ### What is already solid (keep)
@@ -82,11 +84,11 @@ test-fixtures via java-test-fixtures plugin (replaces ledger-test-support)
 - XFCC parsing, the central `ScopeMatrix`, error handling that doesn't leak internals, and the SSRF guard.
 
 ## C. Proposed order of work
+0. **Wave 0, restructure: done (2026-12-15).** The module collapse from section A happened first, as a pure refactor, while no fix was in flight. Every fix below therefore lands in its final location. The paths in section B are relative to the packages, which did not move.
 1. **Wave 1, security and money (do now):** S1, L1, L2, L3, Q3, S3.
 2. **Wave 2, availability:** S2, Q1, Q2, L4, P6, S6.
 3. **Wave 3, schema, before any production data exists:** P1, P3, P4, P2. The partitioning decision is cheapest while the tables are empty.
 4. **Wave 4, hardening:** Q4-Q7, P5, P7 (CI), S4, S5, L5, P8.
-5. **Wave 5, restructure:** module collapse (section A), as a pure refactor once the fixes have landed.
 
 Each fix is test-first: write a failing IT that reproduces the failure scenario, then fix it. Fixes in different areas can proceed in parallel.
 
@@ -94,5 +96,5 @@ Each fix is test-first: write a failing IT that reproduces the failure scenario,
 - L5: reject sub-precision amounts (recommended) or keep HALF_UP parity with the upstream ledger?
 - S4: move rate limiting to the gateway/Envoy (recommended) or keep it in the ledger with a circuit breaker?
 - P1: partition `transactions` now (recommended), or accept the later migration cost?
-- A: Spring Modulith or plain ArchUnit for the feature boundaries?
+- ~~A: Spring Modulith or plain ArchUnit for the feature boundaries?~~ Decided: plain ArchUnit, with layered packages and no feature packages (ADR 0009).
 

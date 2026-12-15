@@ -66,8 +66,8 @@ One topic, `jblink.events`, for the whole ledger. Jblink is single-tenant (ADR 0
 
 ## Tests
 
-`CdcOutboxIT` and `CdcChaosIT` (module `ledger-app`, tag `cdc`) start PostgreSQL, Kafka and Debezium Server with Testcontainers, using the same init scripts and Debezium configuration as compose. When an event does not arrive they leave Debezium's log, a dump of the topic and the event rows in `ledger-app/build/cdc-diagnostics/`. The first checks that every event (snapshot and streamed) reaches the topic and that a deduping consumer processes each once. The second (the Phase 3 gate) kills Kafka and then Debezium while transactions are posted, checks that `GET /events` stays gap-free, and that afterwards every event is on Kafka. They run in the CI profile, not in `check`:
+`CdcOutboxIT` and `CdcChaosIT` (package `com.jblink.ledger.cdc`, tag `cdc`) start PostgreSQL, Kafka and Debezium Server with Testcontainers, using the same init scripts and Debezium configuration as compose. When an event does not arrive they leave Debezium's log, a dump of the topic and the event rows in `build/cdc-diagnostics/`. The first checks that every event (snapshot and streamed) reaches the topic and that a deduping consumer processes each once. The second (the Phase 3 gate) kills Kafka and then Debezium while transactions are posted, checks that `GET /events` stays gap-free, and that afterwards every event is on Kafka. They run in the CI profile, not in `check`:
 
 ```bash
-./gradlew :ledger-app:invariantTest --tests 'com.jblink.ledger.cdc.*'
+./gradlew invariantTest --tests 'com.jblink.ledger.cdc.*'
 ```

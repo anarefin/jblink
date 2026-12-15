@@ -49,7 +49,7 @@ Normative keywords **MUST**, **SHOULD** and **MAY** follow RFC 2119. Acceptance 
 | A-9 | Migrations | Flyway | Spring Boot native |
 | A-10 | Concurrency model | Virtual threads (`spring.threads.virtual.enabled=true`) | I/O-bound workload |
 | A-11 | Blnk defects | Fixed, and each fix recorded as a deviation | Requested by the stakeholder |
-| A-12 | Structure | Traditional layered Spring MVC (controller, service, repository, entity, enums, exception, dto, mapper) inside a multi-module Gradle build. No Spring Modulith | Stakeholder choice |
+| A-12 | Structure | Traditional layered Spring MVC (controller, service, repository, entity, enums, exception, dto, mapper) as packages of one Spring Boot project (ADR 0009, 2026-12-15; it was a multi-module Gradle build until then). No Spring Modulith, no package-by-feature | Stakeholder choice |
 | A-13 | Deferred | CI pipelines, Helm/Kubernetes, load tests and SLO verification are out of scope for v1. The target is a laptop deployment with docker compose | Stakeholder choice |
 | A-14 | Master key | **Superseded by ADR 0005 (single tenant, mTLS).** There is no master key or any other stored credential; the `admin` role is granted to a SPIFFE ID in `ledger.security.callers` | No secrets to rotate in the ledger |
 

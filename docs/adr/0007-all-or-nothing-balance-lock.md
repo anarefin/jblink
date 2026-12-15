@@ -13,7 +13,7 @@ The coalescing path had a related flaw (quirk 5 in the same spec). When the batc
 
 ## Decision
 
-1. **`RedisBalanceLocker`** (`ledger-queue/.../lock/`) implements `BalanceLocker`:
+1. **`RedisBalanceLocker`** (`queue/lock/`) implements `BalanceLocker`:
    - The keys are sorted, de-duplicated, with empties dropped. One random UUID token is used for all of them.
    - **Each attempt is one Lua script.** It runs `SET key token NX PX lease` on each key in order. If a key is already held, it deletes the keys it took in this attempt, in reverse order, and reports failure. Between attempts the caller holds nothing.
    - **Backoff.** After a failed attempt it sleeps a random time in `[1 ms, min(5 ms·2^attempt, 100 ms)]`, never past the wait's deadline (`ledger.transaction.lock-wait-timeout`, 3 s). A timeout returns `null`, which callers turn into `GEN_RESOURCE_LOCKED` as before.

@@ -12,22 +12,26 @@
   - OWASP dependency-check or Dependabot
   - an OpenAPI diff against the contract
 
-## 2. Module and package layout (layered, multi-module; A-12)
+## 2. Package layout (layered, one Gradle project; A-12, ADR 0009)
+One Spring Boot project at the repository root. The layers are packages under `com.jblink.ledger`, not Gradle modules:
 ```
-ledger-common/        enums/, exception/ (sealed LedgerException + ErrorCode), util/ (Ids, Money, hashing)
-ledger-persistence/   entity/ (JPA @Entity), repository/ (Spring Data + native SQL), specification/ (filter DSL),
-                      config/, resources/db/migration (Flyway)
-ledger-service/       service/ (interfaces), service/impl/, domain/ (pure logic, no Spring/JPA), model/
-ledger-security/      config/, filter/, service/, context/
-ledger-queue/         config/, producer/, consumer/, lease/, outbox/, scheduler/, model/
-ledger-integration/   monitor/, reconciliation/
-ledger-web/           controller/, dto/request, dto/response, mapper/, validation/, advice/, filter/
-ledger-app/           Spring Boot main, profile config (api|worker), runner/ (CLI), application*.yml
-ledger-test-support/  Testcontainers fixtures, builders, Jblink contract fixtures
+src/main/java/com/jblink/ledger/
+  common/        enums/, exception/ (sealed LedgerException + ErrorCode), util/ (Ids, Money, hashing), filter/
+  persistence/   entity/ (JPA @Entity), repository/ (Spring Data + native SQL), specification/ (filter DSL), config/
+  service/       service interfaces and ports, impl/, domain/ (pure logic, no Spring/JPA), model/, config/
+  queue/         config/, producer/, consumer/, lease/, lock/, outbox/, scheduler/, hotlane/
+  security/      config/, filter/, service/, context/
+  integration/   export/, net/, reconciliation/
+  web/           controller/, dto/request, dto/response, mapper/, validation/, advice/, filter/
+  app/           profile config (api|worker), observability/, runner/ (CLI); LedgerApplication is in the base package
+src/main/resources/  application.yml, db/migration (Flyway)
+src/test/java/com/jblink/ledger/testsupport/  Testcontainers fixtures, IsolatedDatabase, invariant checker, slice-test support
+src/test/resources/  test config, Jblink contract baseline and fixtures
 ```
-Base package `com.jblink.ledger`. Dependencies point down: web → service → persistence → common.
+Dependencies point down: `common <- persistence <- service <- queue / security <- integration <- web <- app`. A layer may use only the layers to its left, and `queue` and `security` do not use each other. Before ADR 0009 these were nine Gradle modules (`ledger-common` ... `ledger-app`, `ledger-test-support`), merged without moving a package.
 
 **ArchUnit rules:**
+- The layer order above, and no cycle between top-level packages (ADR 0009: this replaces the boundaries the Gradle modules enforced).
 - Controllers depend only on services, DTOs and mappers, never on repositories or entities.
 - Only service classes are `@Transactional`.
 - `..service.domain..` depends on no Spring, JPA or Redisson types.
