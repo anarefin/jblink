@@ -26,7 +26,11 @@ for (const viewport of [
   });
 }
 
-/** Every endpoint form: "Fill example" then Send. Non-destructive endpoints must not hit a 5xx or UI error. */
+/**
+ * Every endpoint form: "Fill example" then Send. Each non-destructive endpoint must answer the status
+ * its example is meant to give (exampleOutcome when the example teaches an error, else successStatus),
+ * and never a 5xx or a proxy refusal.
+ */
 test('every endpoint form sends its example', async ({ page }) => {
   test.setTimeout(15 * 60_000);
   await page.goto('/');
@@ -56,8 +60,14 @@ test('every endpoint form sends its example', async ({ page }) => {
       const r = await resp;
       const line = `${f.slug}/${e.id}: ${e.method} ${new URL(r.url()).pathname} → ${r.status()}${blocked ? ' (needed Send anyway)' : ''}`;
       report.push(line);
+      const want = e.exampleOutcome?.status ?? e.successStatus;
       if (r.status() >= 500) bad.push(line + ' ' + (await r.text()).slice(0, 160));
-      if (r.status() === 403 && (await r.text()).includes('UI_PROXY')) bad.push(line + ' proxy refused');
+      else if (r.status() === 403 && (await r.text()).includes('UI_PROXY')) bad.push(line + ' proxy refused');
+      else if (want !== undefined && r.status() !== want) bad.push(`${line} (expected ${want}) ${(await r.text()).slice(0, 160)}`);
+      else if (e.exampleOutcome) {
+        expect((await r.json()).error_detail?.code, line).toBe(e.exampleOutcome.code);
+        await expect(page.getByTestId('expected-outcome'), line).toBeVisible();
+      }
     }
   }
   console.log(report.join('\n'));
