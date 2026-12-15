@@ -69,6 +69,12 @@ export interface EndpointSpec {
   fields: FieldSpec[];
   /** Expected status on success (shown as a hint). */
   successStatus?: number;
+  /**
+   * Set when "Fill example" is meant to fail, to teach an error: the status and error code the
+   * example answers, and why, in one plain sentence. The form labels the example as an expected
+   * failure and marks a matching response as expected.
+   */
+  exampleOutcome?: { status: number; code: string; why: string };
   /** Gotchas / tips, one sentence each. */
   tips?: string[];
   /** Ask for confirmation before sending (delete, suspend, rotate). */

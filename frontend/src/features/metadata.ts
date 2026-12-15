@@ -152,6 +152,11 @@ after    {"owner": "alice", "tier": "gold"}`,
       details:
         'Only `ldg_`, `bln_` and `txn_` ids are supported (identities and `idt_` ids were removed). Every other prefix answers 400 META_UNSUPPORTED_ENTITY; an id that is not `prefix_value` answers 400 META_INVALID_ENTITY_ID.',
       successStatus: 200,
+      exampleOutcome: {
+        status: 400,
+        code: 'META_UNSUPPORTED_ENTITY',
+        why: 'the example id starts with zzz_, and metadata only exists on ledgers, balances and transactions.',
+      },
       tips: COMMON_TIPS,
       fields: [
         {

@@ -165,6 +165,7 @@ There are two ways to run. **Upload then start**: upload a CSV statement to get 
         'For safety Jblink only fetches from hosts in `JBLINK_UPLOAD_DOMAIN_WHITELIST` (comma-separated). It is **empty by default**, so every URL is refused with 400 `RECON_UPLOAD_HOST_NOT_ALLOWED` until you set it. Hosts that resolve to private or loopback addresses (localhost, 127.0.0.1, 10.x) are always refused.',
       bodyMode: 'urlencoded',
       successStatus: 200,
+      exampleOutcome: { status: 400, code: 'RECON_UPLOAD_HOST_NOT_ALLOWED', why: "the example URL's host (example.com) is not in JBLINK_UPLOAD_DOMAIN_WHITELIST, which is empty by default, so Jblink refuses to download from it." },
       tips: ['A malformed URL is 400 RECON_UPLOAD_URL_INVALID. A missing url is 400 RECON_UPLOAD_FAILED.'],
       fields: [
         { name: 'url', label: 'Statement URL', in: 'form', kind: 'text', required: true, help: 'A public http(s) URL to a CSV statement on a whitelisted host.', example: 'https://example.com/statement.csv' },
@@ -179,6 +180,7 @@ There are two ways to run. **Upload then start**: upload a CSV statement to get 
       summary: 'Same as the form variant, but the url and source are sent as a JSON body.',
       details: 'The same host whitelist applies: with the default empty `JBLINK_UPLOAD_DOMAIN_WHITELIST` this answers 400 `RECON_UPLOAD_HOST_NOT_ALLOWED`.',
       successStatus: 200,
+      exampleOutcome: { status: 400, code: 'RECON_UPLOAD_HOST_NOT_ALLOWED', why: "the example URL's host (example.com) is not in JBLINK_UPLOAD_DOMAIN_WHITELIST, which is empty by default, so Jblink refuses to download from it." },
       tips: ['{"source": "bank"} with no url is 400 RECON_UPLOAD_FAILED.'],
       fields: [
         { name: 'url', label: 'Statement URL', in: 'body', kind: 'text', required: true, help: 'A public http(s) URL to a CSV statement on a whitelisted host.', example: 'https://example.com/statement.csv' },

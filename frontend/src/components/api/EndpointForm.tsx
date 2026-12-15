@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Braces, ChevronDown, Eye, Loader2, Send, Sparkles, Eraser } from 'lucide-react';
+import { Braces, CheckCircle2, ChevronDown, Eye, Loader2, Send, Sparkles, Eraser } from 'lucide-react';
 import type { EndpointSpec, FieldSpec, FieldValue } from '@/features/types';
 import type { ApiRequest, ApiResult, Credential, FormPart } from '@/lib/types';
 import { send } from '@/lib/http';
@@ -22,6 +22,13 @@ import { FilterBuilder } from './FilterBuilder';
 import { cn } from '@/lib/utils';
 
 type Values = Record<string, string | boolean | File | undefined>;
+
+/** True when the response is exactly the error the spec's "Fill example" is meant to teach. */
+function isExpectedOutcome(r: ApiResult, o: NonNullable<EndpointSpec['exampleOutcome']>): boolean {
+  if (r.status !== o.status || typeof r.body !== 'object' || r.body === null) return false;
+  const detail = (r.body as { error_detail?: { code?: unknown } }).error_detail;
+  return detail?.code === o.code;
+}
 
 const SYSTEM_BALANCES = ['@World', '@cash', '@revenue', '@fees'];
 
@@ -294,6 +301,12 @@ export function EndpointForm({ spec, onResult }: { spec: EndpointSpec; onResult?
           <code className="font-mono text-sm">{spec.path}</code>
           {spec.successStatus && <span className="text-xs text-muted-foreground">→ {spec.successStatus} on success</span>}
         </div>
+        {spec.exampleOutcome && (
+          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-800 dark:text-amber-200">
+            <span className="font-medium">Fill example is meant to fail:</span> {spec.exampleOutcome.status}{' '}
+            <code className="font-mono">{spec.exampleOutcome.code}</code> — {spec.exampleOutcome.why}
+          </p>
+        )}
         <p className="text-sm">{spec.summary}</p>
         {spec.details && <RichText text={spec.details} className="text-sm text-muted-foreground" />}
         {spec.tips && spec.tips.length > 0 && (
@@ -382,6 +395,11 @@ export function EndpointForm({ spec, onResult }: { spec: EndpointSpec; onResult?
         </p>
       )}
 
+      {result && spec.exampleOutcome && isExpectedOutcome(result, spec.exampleOutcome) && (
+        <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400" data-testid="expected-outcome">
+          <CheckCircle2 className="size-4 shrink-0" /> Expected — this is the error the example demonstrates, so nothing is broken.
+        </p>
+      )}
       <ResponseView result={result} />
 
       <Dialog open={explain} onOpenChange={setExplain}>
