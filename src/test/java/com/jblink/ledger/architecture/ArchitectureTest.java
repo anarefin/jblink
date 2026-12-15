@@ -5,10 +5,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/**
- * Enforces the 10 §2 / §3 layering rules on the production classes of every module (ledger-app is
- * the only module with all of them on its classpath).
- */
+/** Enforces the 10 §2 / §3 and ADR 0009 layering rules on the production classes. */
 @AnalyzeClasses(
     packages = "com.jblink.ledger",
     importOptions = ImportOption.DoNotIncludeTests.class)
@@ -16,6 +13,11 @@ class ArchitectureTest {
 
   private static final LedgerArchitectureRules RULES =
       new LedgerArchitectureRules("com.jblink.ledger");
+
+  @ArchTest static final ArchRule layersFollowTheModuleOrder = RULES.layersFollowTheModuleOrder();
+
+  @ArchTest
+  static final ArchRule topLevelPackagesAreFreeOfCycles = RULES.topLevelPackagesAreFreeOfCycles();
 
   @ArchTest
   static final ArchRule webDoesNotDependOnPersistence = RULES.webDoesNotDependOnPersistence();

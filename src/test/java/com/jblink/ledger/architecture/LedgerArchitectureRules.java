@@ -2,6 +2,8 @@ package com.jblink.ledger.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
@@ -38,6 +40,56 @@ final class LedgerArchitectureRules {
 
   private String pkg(String layer) {
     return base + "." + layer + "..";
+  }
+
+  /**
+   * ADR 0009: the layering the Gradle modules used to enforce, now that the ledger is one project.
+   * Each layer may be used only by the layers listed for it (measured on 2026-12-15, when the
+   * modules were merged). This is stricter than the old module graph: the queue never touches
+   * persistence directly, and security never touches the queue. {@code app} (with {@code
+   * LedgerApplication} in the base package) wires everything and is used by nothing.
+   */
+  ArchRule layersFollowTheModuleOrder() {
+    return layeredArchitecture()
+        .consideringOnlyDependenciesInLayers()
+        .withOptionalLayers(true)
+        .layer("common")
+        .definedBy(pkg("common"))
+        .layer("persistence")
+        .definedBy(pkg("persistence"))
+        .layer("service")
+        .definedBy(pkg("service"))
+        .layer("queue")
+        .definedBy(pkg("queue"))
+        .layer("security")
+        .definedBy(pkg("security"))
+        .layer("integration")
+        .definedBy(pkg("integration"))
+        .layer("web")
+        .definedBy(pkg("web"))
+        .layer("app")
+        .definedBy(pkg("app"), base)
+        .whereLayer("app")
+        .mayNotBeAccessedByAnyLayer()
+        .whereLayer("web")
+        .mayOnlyBeAccessedByLayers("app")
+        .whereLayer("integration")
+        .mayOnlyBeAccessedByLayers("web", "app")
+        .whereLayer("security")
+        .mayOnlyBeAccessedByLayers("app")
+        .whereLayer("queue")
+        .mayOnlyBeAccessedByLayers("integration", "app")
+        .whereLayer("service")
+        .mayOnlyBeAccessedByLayers("queue", "security", "integration", "web", "app")
+        .whereLayer("persistence")
+        .mayOnlyBeAccessedByLayers("service")
+        .because("the layers keep the old module order (ADR 0009, 10 §2)")
+        .allowEmptyShould(true);
+  }
+
+  /** ADR 0009: no cycle between the top-level packages (Gradle modules could not have one). */
+  ArchRule topLevelPackagesAreFreeOfCycles() {
+    return slices().matching(base + ".(*)..").should().beFreeOfCycles().allowEmptyShould(true);
   }
 
   ArchRule webDoesNotDependOnPersistence() {

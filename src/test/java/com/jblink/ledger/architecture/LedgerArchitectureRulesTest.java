@@ -19,6 +19,17 @@ class LedgerArchitectureRulesTest {
   private static final LedgerArchitectureRules RULES = new LedgerArchitectureRules(FIXTURE);
 
   @Test
+  void layersMayUseOnlyTheLayersBelowThem() {
+    assertViolation(RULES.layersFollowTheModuleOrder(), "SecurityUsingQueue");
+    assertViolation(RULES.layersFollowTheModuleOrder(), "QueueUsingSecurity");
+  }
+
+  @Test
+  void topLevelPackagesMustNotFormACycle() {
+    assertViolation(RULES.topLevelPackagesAreFreeOfCycles(), "QueueUsingSecurity");
+  }
+
+  @Test
   void webMustNotDependOnPersistence() {
     assertViolation(RULES.webDoesNotDependOnPersistence(), "WebUsingEntity");
   }
