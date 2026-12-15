@@ -99,7 +99,7 @@ const ERRORS = [
 ];
 // check against ErrorCode.java
 if (repo) {
-  const src = fs.readFileSync(path.join(repo, 'ledger-common/src/main/java/com/jblink/ledger/common/exception/ErrorCode.java'), 'utf8');
+  const src = fs.readFileSync(path.join(repo, 'src/main/java/com/jblink/ledger/common/exception/ErrorCode.java'), 'utf8');
   const java = [...src.matchAll(/^\s+([A-Z_]+)\((\d+)\)/gm)].map(m => [m[1], +m[2]]);
   const mine = new Map(ERRORS.map(([c, s]) => [c, s]));
   for (const [c, s] of java) if (mine.get(c) !== s) problems.push(`error catalogue mismatch ${c} ${s} vs ${mine.get(c)}`);

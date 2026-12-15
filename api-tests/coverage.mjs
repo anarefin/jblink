@@ -1,6 +1,6 @@
 // Fails when a controller endpoint has no request in the Postman collection.
 //
-// Reads every @RestController under ledger-web/src/main, joins class-level @RequestMapping with
+// Reads every @RestController under src/main/java/com/jblink/ledger/web, joins class-level @RequestMapping with
 // each @Get/@Post/@Put/@Patch/@Delete/@RequestMapping method, and matches the result (method,
 // path template, and the consumes media type when one is declared) against the collection's
 // requests. Exit code 1 lists the uncovered endpoints.
@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const controllersDir = join(root, 'ledger-web/src/main/java');
+const controllersDir = join(root, 'src/main/java/com/jblink/ledger/web');
 const collectionPath = process.argv[2] ?? join(root, 'docs/postman/jblink.postman_collection.json');
 
 // Endpoints the suite deliberately does not call: the servlet error page is reached only

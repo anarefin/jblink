@@ -148,7 +148,7 @@ print(",".join(sorted(ids)))')
   # (PKCS#12, password changeit) and trusts the dev CA.
   env UNLIMITED_BALANCES="$unlimited" DRAIN_TIMEOUT_SECONDS=600 CHAIN_VERIFY_URL="$chain_url" \
     CLIENT_P12="$CERTS/admin.p12" CLIENT_P12_PASSWORD=changeit CA_CERT="$CERTS/ca.pem" \
-    ./gradlew -q --console=plain :ledger-test-support:loadTestInvariants >"$dir/invariants.txt" 2>&1
+    ./gradlew -q --console=plain loadTestInvariants >"$dir/invariants.txt" 2>&1
   local status=$?
   set -e
   tail -n 4 "$dir/invariants.txt"
