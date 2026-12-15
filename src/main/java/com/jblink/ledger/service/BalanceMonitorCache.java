@@ -7,9 +7,9 @@ import java.util.Optional;
 
 /**
  * The monitors of one balance, cached for evaluation (08 §3, 07 §3) under {@code
- * ledger:monitors:{balanceId}} for {@link #TTL} by an adapter in {@code ledger-queue}. Entries are
- * evicted once a create, update or delete of one of the balance's monitors has committed. A cache
- * failure degrades to a miss; it never fails an evaluation.
+ * ledger:monitors:{balanceId}} for {@link #TTL} by an adapter in the {@code queue} package. Entries
+ * are evicted once a create, update or delete of one of the balance's monitors has committed. A
+ * cache failure degrades to a miss; it never fails an evaluation.
  */
 public interface BalanceMonitorCache {
 

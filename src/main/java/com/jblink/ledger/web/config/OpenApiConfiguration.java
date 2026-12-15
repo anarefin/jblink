@@ -45,8 +45,8 @@ import tools.jackson.databind.JsonNode;
  * </ul>
  *
  * <p>Success status codes come from the controllers' {@code @ApiResponse} annotations (springdoc
- * cannot see a status chosen inside a {@code ResponseEntity}). The contract test in ledger-app
- * diffs the result against spec 05.
+ * cannot see a status chosen inside a {@code ResponseEntity}). The contract test
+ * (OpenApiPublishingIT) diffs the result against spec 05.
  */
 // swagger-models chains return the raw Schema type.
 @SuppressWarnings("unchecked")

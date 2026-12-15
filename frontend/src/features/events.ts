@@ -2,7 +2,7 @@ import type { FeatureSpec } from './types';
 
 /**
  * Events: the ledger_events pull feed (jledger ticket 10, D-110.1), the replacement for webhooks.
- * Source of truth: ledger-web/.../controller/EventController.java,
+ * Source of truth: src/main/java/com/jblink/ledger/web/controller/EventController.java,
  * service/impl/LedgerEventLog.java (seq allocation), service/impl/TransactionSnapshots.java
  * (payload.data of a transaction event), V110.1__ledger_events.sql.
  */

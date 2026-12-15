@@ -4,9 +4,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * Where CSV exports go (jledger 17): an object store such as MinIO/S3, implemented in
- * ledger-integration. Each object is streamed, so an export holds at most one upload part in memory
- * whatever its size.
+ * Where CSV exports go (jledger 17): an object store such as MinIO/S3, implemented in the
+ * integration package. Each object is streamed, so an export holds at most one upload part in
+ * memory whatever its size.
  */
 public interface ExportStorage {
 

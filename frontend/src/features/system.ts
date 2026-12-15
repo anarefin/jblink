@@ -1,9 +1,9 @@
 import type { FeatureSpec } from './types';
 
 /**
- * Source of truth: ledger-web/.../controller/RootController.java (GET /, /health),
- * ledger-app/.../observability/MetricsAliasController.java (GET /metrics → /actuator/prometheus),
- * ledger-security (SecurityConfiguration: public routes; the X-Forwarded-Client-Cert identity
+ * Source of truth: src/main/java/com/jblink/ledger/web/controller/RootController.java (GET /, /health),
+ * src/main/java/com/jblink/ledger/app/observability/MetricsAliasController.java (GET /metrics → /actuator/prometheus),
+ * the security package (SecurityConfiguration: public routes; the X-Forwarded-Client-Cert identity
  * Envoy forwards after checking the caller's client certificate, and the per-SPIFFE-ID roles).
  */
 export const system: FeatureSpec = {

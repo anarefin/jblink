@@ -333,7 +333,7 @@ spring:
 
 # 05 API-10 (ticket 40): the OpenAPI 3.1 document at /v3/api-docs, generated from the controllers
 # and public while enabled (off under prod, where the path answers 404). The contract test in
-# ledger-app diffs it against src/test/resources/contract/jblink-contract.json (spec 05).
+# OpenApiPublishingIT diffs it against src/test/resources/contract/jblink-contract.json (spec 05).
 springdoc:
   api-docs:
     enabled: true

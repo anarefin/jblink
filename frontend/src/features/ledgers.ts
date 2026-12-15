@@ -2,7 +2,7 @@ import type { FeatureSpec } from './types';
 
 /**
  * EXEMPLAR feature spec — other feature files follow this shape and tone.
- * Source of truth for fields: ledger-web/.../dto/request/CreateLedgerRequest.java,
+ * Source of truth for fields: src/main/java/com/jblink/ledger/web/dto/request/CreateLedgerRequest.java,
  * UpdateLedgerRequest.java, FilterRequest.java and LedgerController.java.
  */
 export const ledgers: FeatureSpec = {

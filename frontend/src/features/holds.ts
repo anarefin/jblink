@@ -2,7 +2,7 @@ import type { FeatureSpec } from './types';
 import { recordTransactionFields } from './transactions';
 
 /**
- * Source of truth for fields: ledger-web/.../dto/request/RecordTransactionRequest.java (with
+ * Source of truth for fields: src/main/java/com/jblink/ledger/web/dto/request/RecordTransactionRequest.java (with
  * inflight: true), InflightUpdateRequest.java, BulkInflightCommitRequest.java,
  * BulkInflightVoidRequest.java, InflightTransactionController.java and BulkInflightController.java.
  */

@@ -6,8 +6,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The distributed multi-lock that guards every balance write together with the version check (04
- * §2, CG-1). The service layer owns the policy (keys, timeouts, metrics); an adapter in {@code
- * ledger-queue} implements it with Redisson.
+ * §2, CG-1). The service layer owns the policy (keys, timeouts, metrics); an adapter in the {@code
+ * queue} package implements it with Redisson.
  */
 public interface BalanceLocker {
 

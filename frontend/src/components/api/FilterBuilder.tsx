@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from './bits';
 
-/** Operators supported by Jblink's FilterRequest (ledger-common/.../filter/FilterOperator.java). */
+/** Operators supported by Jblink's FilterRequest (src/main/java/com/jblink/ledger/common/filter/FilterOperator.java). */
 export const FILTER_OPERATORS = [
   { value: 'eq', label: 'equals (eq)' },
   { value: 'ne', label: 'not equal (ne)' },

@@ -1,7 +1,7 @@
 import type { FeatureSpec } from './types';
 
 /**
- * Source of truth for fields: ledger-web/.../dto/request/BulkTransactionRequest.java,
+ * Source of truth for fields: src/main/java/com/jblink/ledger/web/dto/request/BulkTransactionRequest.java,
  * RecordTransactionRequest.java (each item), RefundTransactionRequest.java,
  * BulkTransactionController.java and RefundController.java.
  */

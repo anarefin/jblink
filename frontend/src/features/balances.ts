@@ -2,7 +2,7 @@ import type { FeatureSpec, FieldSpec } from './types';
 
 /**
  * Balances: where money actually sits.
- * Source of truth: ledger-web/.../controller/BalanceController.java, BalanceHistoryController.java,
+ * Source of truth: src/main/java/com/jblink/ledger/web/controller/BalanceController.java, BalanceHistoryController.java,
  * dto/request/CreateBalanceRequest.java, validation/CreateBalanceValidator.java; filterable fields from
  * FilterSchemas.BALANCES.
  */

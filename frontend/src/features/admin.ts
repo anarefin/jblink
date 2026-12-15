@@ -1,7 +1,7 @@
 import type { FeatureSpec } from './types';
 
 /**
- * Source of truth: ledger-web/.../controller/AdminChainController.java,
+ * Source of truth: src/main/java/com/jblink/ledger/web/controller/AdminChainController.java,
  * AdminSelfReconController.java and AdminExportController.java. Every /admin/** route needs the
  * admin role, which the ledger assigns per SPIFFE ID; the console (spiffe://jblink.local/console)
  * has it.

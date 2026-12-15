@@ -1,9 +1,9 @@
 import type { FeatureSpec, FieldSpec } from './types';
 
 /**
- * Source of truth: ledger-web/.../controller/ReconciliationController.java, dto/request/
+ * Source of truth: src/main/java/com/jblink/ledger/web/controller/ReconciliationController.java, dto/request/
  * MatchingRuleRequest.java, StartReconciliationRequest.java, InstantReconciliationRequest.java,
- * UploadUrlRequest.java, ledger-service/.../domain/MatchingRuleValidator.java (fields, operators,
+ * UploadUrlRequest.java, src/main/java/com/jblink/ledger/service/domain/MatchingRuleValidator.java (fields, operators,
  * drift), ReconciliationProperties.STRATEGIES and ReconCandidateRepository (grouping keys).
  */
 const STRATEGY_OPTIONS = [

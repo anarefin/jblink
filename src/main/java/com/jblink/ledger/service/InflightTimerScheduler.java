@@ -4,8 +4,8 @@ import com.jblink.ledger.service.model.InflightTimer;
 
 /**
  * Where inflight auto-void and auto-commit timers wait until due (03 §7 IF-11, 04 §5; ticket 21): a
- * delay ZSET whose mover adds due timers to {@code ledger:q:inflight-expiry}. An adapter in {@code
- * ledger-queue} implements it on Redis.
+ * delay ZSET whose mover adds due timers to {@code ledger:q:inflight-expiry}. An adapter in the
+ * {@code queue} package implements it on Redis.
  */
 public interface InflightTimerScheduler {
 

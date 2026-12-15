@@ -26,9 +26,9 @@ import org.springframework.context.annotation.Import;
 
 /**
  * 10 §5 phase 6 exit: chain verification passes after sealing 1M rows. Tagged {@code slow}: run it
- * with {@code ./gradlew :ledger-service:slowTest}. The rows are bulk-inserted as the superuser
- * (triggers off, so no journal rows on insert); sealing and verification go through the service as
- * {@code ledger_app}, exactly as the job and {@code verify-chain} do.
+ * with {@code ./gradlew slowTest}. The rows are bulk-inserted as the superuser (triggers off, so no
+ * journal rows on insert); sealing and verification go through the service as {@code ledger_app},
+ * exactly as the job and {@code verify-chain} do.
  */
 @Tag("slow")
 @SpringBootTest(

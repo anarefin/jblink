@@ -1,7 +1,7 @@
 import type { FeatureSpec, FieldOption } from './types';
 
 /**
- * Source of truth for fields: ledger-web/.../dto/request/CreateBalanceMonitorRequest.java,
+ * Source of truth for fields: src/main/java/com/jblink/ledger/web/dto/request/CreateBalanceMonitorRequest.java,
  * validation/CreateBalanceMonitorValidator.java, mapper/BalanceMonitorMapper.java (PUT patch),
  * service/domain/MonitorConditions.java and BalanceMonitorController.java.
  */

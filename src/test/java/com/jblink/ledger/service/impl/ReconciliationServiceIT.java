@@ -43,7 +43,8 @@ import org.springframework.context.annotation.Import;
 /**
  * Ticket 36 at the service seam against PostgreSQL (08 §5.3-5.4): start validation, the three
  * strategies, dry run, the worker's open-run poll and a failing plan. The HTTP and worker paths are
- * covered by {@code ReconciliationRunIT} and {@code ReconciliationWorkerIT} in ledger-app.
+ * covered by {@code ReconciliationRunIT} and {@code ReconciliationWorkerIT} in the application
+ * tests.
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

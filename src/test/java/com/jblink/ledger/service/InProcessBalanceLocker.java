@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.context.TestComponent;
 
 /**
- * A JVM-local {@link BalanceLocker} for service tests (the Redisson adapter is in {@code
- * ledger-queue}, which this module does not see). {@link #refuseNext()} simulates a lock timeout.
+ * A JVM-local {@link BalanceLocker} for service tests (the Redisson adapter is in the {@code queue}
+ * package, which the service tests do not load). {@link #refuseNext()} simulates a lock timeout.
  */
 @TestComponent
 public class InProcessBalanceLocker implements BalanceLocker {

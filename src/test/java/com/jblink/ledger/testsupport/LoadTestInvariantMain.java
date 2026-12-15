@@ -28,8 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Jledger 19: runs the {@link InvariantChecker} over the whole ledger of a running stack (the
- * compose database) after a load-test run. Gradle task {@code
- * :ledger-test-support:loadTestInvariants}.
+ * compose database) after a load-test run. Gradle task {@code loadTestInvariants}.
  *
  * <p>Environment:
  *

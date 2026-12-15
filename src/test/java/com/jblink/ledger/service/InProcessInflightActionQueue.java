@@ -8,9 +8,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.test.context.TestComponent;
 
 /**
- * A JVM-local {@link InflightActionQueue} for service tests (the Redis adapter is in {@code
- * ledger-queue}): one pending task per task id until {@link #take} hands it to the test. Tests that
- * read it {@link #clear} it first, since the Spring context (and this bean) is shared.
+ * A JVM-local {@link InflightActionQueue} for service tests (the Redis adapter is in the {@code
+ * queue} package): one pending task per task id until {@link #take} hands it to the test. Tests
+ * that read it {@link #clear} it first, since the Spring context (and this bean) is shared.
  */
 @TestComponent
 public class InProcessInflightActionQueue implements InflightActionQueue {

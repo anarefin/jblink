@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.context.TestComponent;
 
 /**
- * JVM-local {@link AtomicBatchMarks} for service tests (the Redis adapter is in {@code
- * ledger-queue}). {@link #failNextMarks} simulates Redis refusing the failed mark; {@link
+ * JVM-local {@link AtomicBatchMarks} for service tests (the Redis adapter is in the {@code queue}
+ * package). {@link #failNextMarks} simulates Redis refusing the failed mark; {@link
  * #failBatchAfterChecks} simulates a worker failing a batch while its request is still running.
  */
 @TestComponent

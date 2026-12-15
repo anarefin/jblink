@@ -60,7 +60,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The queued accept path against PostgreSQL (03 §3 step 6, TE-1, TE-2, D-13, CG-5, 04 §3.2). Ports
  * Jblink {@code api/transaction_queue_durability_test.go} at the service seam. A recording ENQUEUE
- * dispatcher stands in for Redis (the Redis dispatcher is in {@code ledger-queue}).
+ * dispatcher stands in for Redis (the Redis dispatcher is in the {@code queue} package).
  */
 @SpringBootTest(
     classes = ServiceTestApplication.class,

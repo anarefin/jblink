@@ -36,7 +36,7 @@ stay in, so don't publish reports from a shared environment.
 |---|---|
 | `run.mjs` | Waits for `/actuator/health/readiness` (the compose `ledger` service has no healthcheck, so `up --wait` returns early), resolves folder dependencies, runs Newman with the client certificate |
 | `folders.json` | Folder → folders whose collection variables it needs (e.g. `07` needs `05`, which needs `04`, ...) |
-| `coverage.mjs` | Parses every `@*Mapping` in `ledger-web` and fails when one has no request in the collection (method, path template, and consumes type for the three `/reconciliation/upload` variants) |
+| `coverage.mjs` | Parses every `@*Mapping` under `src/main/java/com/jblink/ledger/web` and fails when one has no request in the collection (method, path template, and consumes type for the three `/reconciliation/upload` variants) |
 | `package.json` | Pinned `newman` and `newman-reporter-htmlextra` |
 
 ## Conventions in the collection

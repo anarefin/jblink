@@ -1,5 +1,5 @@
 /**
- * Human hints for every Jblink error code (ledger-common/.../exception/ErrorCode.java).
+ * Human hints for every Jblink error code (src/main/java/com/jblink/ledger/common/exception/ErrorCode.java).
  * `why`: what it means in plain English. `fix`: what to do next in this console.
  *
  * Keep this map complete: tests/coverage expects one entry per ErrorCode constant.

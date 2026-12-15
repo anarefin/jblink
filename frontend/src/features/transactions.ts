@@ -1,12 +1,12 @@
 import type { FeatureSpec, FieldSpec } from './types';
 
 /**
- * Source of truth for fields: ledger-web/.../dto/request/RecordTransactionRequest.java,
+ * Source of truth for fields: src/main/java/com/jblink/ledger/web/dto/request/RecordTransactionRequest.java,
  * DistributionRequest.java, FilterRequest.java, TransactionController.java,
  * TransactionQueryController.java and TransactionRecoveryController.java.
  */
 
-/** Filterable transaction fields (ledger-persistence FilterSchemas.TRANSACTIONS). */
+/** Filterable transaction fields (persistence FilterSchemas.TRANSACTIONS). */
 export const TRANSACTION_FILTER_FIELDS = [
   'transaction_id',
   'parent_transaction',

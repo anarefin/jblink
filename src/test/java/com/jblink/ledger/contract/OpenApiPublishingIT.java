@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  * §4) against its schemas.
  *
  * <p>On every run the generated document and its comparable form are written to {@code
- * ledger-app/build/contract/}; when an API change is intended, update {@code
+ * build/contract/}; when an API change is intended, update {@code
  * src/test/resources/contract/jblink-contract.json} (and spec 05) from {@code
  * generated-contract.json}.
  */
@@ -104,7 +104,7 @@ class OpenApiPublishingIT {
       assertThat(result.problems())
           .as(
               "OpenAPI drifted from the 05 baseline %s (generated form in"
-                  + " ledger-app/build/contract/generated-contract.json)",
+                  + " build/contract/generated-contract.json)",
               BASELINE)
           .isEmpty();
     }

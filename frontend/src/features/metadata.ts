@@ -3,7 +3,7 @@ import type { EntityKind } from '@/lib/entities';
 
 /**
  * Metadata: merge your own JSON into a ledger, balance or transaction.
- * Source of truth: ledger-web/.../controller/MetadataController.java,
+ * Source of truth: src/main/java/com/jblink/ledger/web/controller/MetadataController.java,
  * dto/request/UpdateMetadataRequest.java, service/domain/MetadataEntities.java,
  * service/impl/MetadataServiceImpl.java.
  */

@@ -36,7 +36,7 @@ It:
 2. warms up the JVM with a short unrecorded run;
 3. runs the 6 runs below, each on a **fresh ledger** (`POST /ledgers`), and after each one:
    - waits until every queued transaction has been processed and every event has its seq,
-   - runs the invariant check (`./gradlew :ledger-test-support:loadTestInvariants`),
+   - runs the invariant check (`./gradlew loadTestInvariants`),
    - reads the queued end-to-end latency and the peak TPS from Prometheus,
    - keeps samples of what Postgres was waiting on and of each container's CPU and memory;
 4. writes `load-tests/results/<suite>/summary.md` (tables) and a folder per run.
@@ -96,7 +96,7 @@ docker compose -f docker-compose.yaml -f docker-compose.loadtest.yaml \
 
 # 3. The invariant check over the whole database (funding balances from the run's result.json):
 UNLIMITED_BALANCES=$(jq -r '.unlimited_balances | join(",")' load-tests/out/try-1/result.json) \
-  ./gradlew -q :ledger-test-support:loadTestInvariants
+  ./gradlew -q loadTestInvariants
 ```
 
 Always pass `--no-deps` to `docker compose run`: without it, compose may recreate the ledger with a
