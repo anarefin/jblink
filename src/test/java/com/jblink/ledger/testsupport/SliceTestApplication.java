@@ -14,9 +14,9 @@ import org.springframework.boot.test.context.TestComponent;
  * <ul>
  *   <li>It is a {@link TestComponent}, so no other component scan (in particular {@code
  *       LedgerApplication}'s, in the full-application ITs) picks it up.
- *   <li>{@link SliceTestConfigIsolation} keeps {@code application.yml} out of its context. The
- *       slices are configured by their tests and the property defaults, not by the deployment
- *       settings of the full application.
+ *   <li>{@link SliceTestConfigIsolation} keeps {@code application.yml} out of its context and
+ *       leaves OTLP export off. The slices are configured by their tests and the property defaults,
+ *       not by the deployment settings of the full application.
  * </ul>
  */
 @Target(ElementType.TYPE)

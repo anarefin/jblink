@@ -16,7 +16,9 @@ import org.springframework.core.env.MapPropertySource;
  * names the {@code outboxLag} health contributor that only the application module defines). A slice
  * context runs on the property defaults plus what its test sets, so it points {@code
  * spring.config.name} at a name that has no file. It runs before {@link
- * ConfigDataEnvironmentPostProcessor} reads that property.
+ * ConfigDataEnvironmentPostProcessor} reads that property. OTLP export stays off: Boot 4 enables it
+ * when the property is absent, and a slice has no collector on port 4318. Those flags sit below
+ * every other source, so a test property can still turn export on.
  */
 public final class SliceTestConfigIsolation implements EnvironmentPostProcessor, Ordered {
 
@@ -43,6 +45,17 @@ public final class SliceTestConfigIsolation implements EnvironmentPostProcessor,
           .addFirst(
               new MapPropertySource(
                   "sliceTestConfigIsolation", Map.of("spring.config.name", NO_CONFIG_FILE)));
+      // Below every other source. Boot 4 exports OTLP metrics when this is unset, and the
+      // default receiver is localhost:4318, which these tests do not start.
+      environment
+          .getPropertySources()
+          .addLast(
+              new MapPropertySource(
+                  "sliceTestOtlpExportOff",
+                  Map.of(
+                      "management.otlp.metrics.export.enabled", "false",
+                      "management.tracing.export.otlp.enabled", "false",
+                      "management.logging.export.otlp.enabled", "false")));
     }
   }
 }
